@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-21 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-11-21 |
@@ -14,8 +14,8 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | in_progress | Draft: 6 Must, 1 Should, 37 ACs; awaiting review |
-| solution.md | pending | |
+| requirements.md | completed | 6 Must, 1 Should, 37 ACs; approved 2026-11-21 |
+| solution.md | in_progress | Draft: ADR-55–66, awaiting confirmation |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -38,6 +38,9 @@
 | 2026-11-21 | A tag change opens a dialog: rename the tag across the vault (primary) or only change the setting | User request, modelled on Tag Wrangler (pjeby/tag-wrangler); covers both "rename my tag" and "point at the tag I already use" (merge is announced) |
 | 2026-11-21 | Rename covers frontmatter `tags`, inline `#tags` in note text, and nested child tags | Inline tags are documented as valid; first time Story Forge edits note text, limited to the tag token and never inside code |
 | 2026-11-21 | The rename is undoable as one group through Story Forge's undo | The undo journal must learn text edits, not only frontmatter fields |
+| 2026-11-21 | SDD research: undo journal, artifact/catalog params, tag grammar + Tag Wrangler | Journal is frontmatter-only with overwrite policy, 10 s group timeout, 16 KB/1 MiB caps; executePlan reuses record params; catalog okayed checksum doubles as version; Tag Wrangler edits cached offsets back to front, no undo, ignores Bases filters |
+| 2026-11-21 | Undo stores tag-token edits + hashes; frontmatter via processFrontMatter; rename undo skips changed notes; no tag placeholders in DataviewJS catalog sources | User decisions on the four open design alternatives |
+| 2026-11-21 | PRD approved | Includes self-set rules: case-insensitive matching (written as typed), setting saved first on confirm, tag changes serialised |
 
 ## Context
 
