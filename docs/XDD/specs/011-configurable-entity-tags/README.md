@@ -16,7 +16,7 @@
 |----------|--------|-------|
 | requirements.md | completed | 6 Must, 1 Should, 37 ACs; approved 2026-11-21 |
 | solution.md | completed | ADR-55–66 confirmed; validation checklist passed |
-| plan/ | completed | 9 phases, 38 tasks; Phase 1 = mockup sign-off gate for Phase 8 |
+| plan/ | completed | 9 phases, 40 tasks; Phase 1 = mockup sign-off gate for Phase 8 |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
