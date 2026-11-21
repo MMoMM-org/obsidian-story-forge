@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-21 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-11-21 |
 
 ## Documents
@@ -15,8 +15,8 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | 6 Must, 1 Should, 37 ACs; approved 2026-11-21 |
-| solution.md | in_progress | ADR-55–66 confirmed; validation pending |
-| plan/ | pending | |
+| solution.md | completed | ADR-55–66 confirmed; validation checklist passed |
+| plan/ | completed | 9 phases, 38 tasks; Phase 1 = mockup sign-off gate for Phase 8 |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -42,6 +42,9 @@
 | 2026-11-21 | Undo stores tag-token edits + hashes; frontmatter via processFrontMatter; rename undo skips changed notes; no tag placeholders in DataviewJS catalog sources | User decisions on the four open design alternatives |
 | 2026-11-21 | PRD approved | Includes self-set rules: case-insensitive matching (written as typed), setting saved first on confirm, tag changes serialised |
 | 2026-11-21 | ADR-55–66 confirmed; ADR-56 without migration | User: only the test vault exists, so fix it there once instead of shipping migration code. Its only override (`character: canon/character`) equalled the default and was removed from its `data.json` |
+| 2026-11-21 | Decomposition tier: Incremental | Classifier recommended Incremental (6 Must features, 37 ACs, ~10 new components). Accepted. |
+| 2026-11-21 | Model tier: hard | Classifier recommended hard (adr_count=12; high_risks=1; no new pattern). Accepted. |
+| 2026-11-21 | Plan: 9 phases (mockups → foundation → classification, story files, catalog, undo v2, rename engine → flow + UI → docs/E2E) | Phases 3, 4, 6, 7 independent after Phase 2; Phase 5 needs T4.1; mockups gate Phase 8 only |
 
 ## Context
 
