@@ -1,0 +1,47 @@
+# Specification: 011-configurable-entity-tags
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-11-21 |
+| **Current Phase** | PRD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-11-21 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | in_progress | Draft: 6 Must, 1 Should, 37 ACs; awaiting review |
+| solution.md | pending | |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-11-21 | Spec created for issue #43 | Changing a built-in collection's tag changed the Codex but not what the Workbench and Anvil classify as that entity |
+| 2026-11-21 | Variant 2: one tag per entity type drives everything | User decision: tags must never diverge between Codex, Workbench/Anvil and generated artifacts. Rejected: Library tag as a Codex-only filter (keeps the divergence), locking the built-in tags (removes the need for user tag vocabularies) |
+| 2026-11-21 | No migration of existing notes | Only the development test vault exists; no user vault carries the old tags |
+| 2026-11-21 | Research: Standard mode, three perspectives (technical, integration, UX) | Findings: three membership mechanisms today (`TAG_KIND_MAP`, Library tag in `resolveCollection`, Workbench sections); tags reach artifacts as FileClass `tagNames`, relation `dv.pages("#…")` queries (separate `RELATION_TAG` map) and template `tags`; `lore.related` queries the `#canon` family; artifact params are folders only and never trigger an update (ADR-0003 row 2 deferred); catalog installs verbatim; user docs state the old Codex-only behaviour |
+| 2026-11-21 | Tags are set in a new "Entity tags" group (Scope tab); the built-in collections' Library Tag field edits the same value | One fact, one place; "Change tag" in the Codex keeps working |
+| 2026-11-21 | A tag change offers unedited story files as updates (build ADR-0003's params-changed row) | FileClass `tagNames` must follow the tag or the editor loses its fields; edited files are never overwritten |
+| 2026-11-21 | Catalog sources get tag placeholders resolved at install; a tag change offers installed, unedited catalog collections as updates | Same rule as story files |
+| 2026-11-21 | A tag change opens a dialog: rename the tag across the vault (primary) or only change the setting | User request, modelled on Tag Wrangler (pjeby/tag-wrangler); covers both "rename my tag" and "point at the tag I already use" (merge is announced) |
+| 2026-11-21 | Rename covers frontmatter `tags`, inline `#tags` in note text, and nested child tags | Inline tags are documented as valid; first time Story Forge edits note text, limited to the tag token and never inside code |
+| 2026-11-21 | The rename is undoable as one group through Story Forge's undo | The undo journal must learn text edits, not only frontmatter fields |
+
+## Context
+
+Today an entity type's tag lives in three places: `schema/<type>.json` `tag` (drives the generated FileClasses, templates and schema notes), `TAG_KIND_MAP` in `src/scoping/NoteContext.ts` (classification for Workbench, Anvil and scene views; frontmatter `type` is the fallback), and the built-in Codex collections' editable Library tag (`src/codex/builtinCollections.ts`). Only the last is configurable, and only four of the seven types (character, location, object, lore) have a built-in collection. `character-fantasy` extends `character` and has no tag of its own. Generated artifacts already resolve `{{sf:…}}` folder placeholders at write time (spec 010, ADR-38); catalog collections such as `catalog/characters-by-role.base` hardcode tags.
+
+---
+*This file is managed by the xdd-meta skill.*
