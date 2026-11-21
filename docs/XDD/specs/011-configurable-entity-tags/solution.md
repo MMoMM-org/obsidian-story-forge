@@ -283,7 +283,7 @@ data:
 - **API Contracts:** `EntityTags` (the value type) is the only contract between settings and every consumer; consumers never read `settings.entityTags` directly.
 - **Team Ownership:** single maintainer.
 - **Shared Resources:** `data.json` writes go through the existing DataFile queue (settings, ArtifactStore, ViewStore share it).
-- **Breaking Change Policy:** `data.json` and `undo-journal.json` gain fields/versions; old shapes are read and upgraded on load, never rejected. An older plugin build reading a v2 journal discards it (journal is history, not data — accepted).
+- **Breaking Change Policy:** `data.json` gains `entityTags` (the removed `builtInCollections[id].tag` is ignored, not migrated); `undo-journal.json` v1 is read and upgraded on load, never rejected. An older plugin build reading a v2 journal discards it (journal is history, not data — accepted).
 
 ### Project Commands
 
@@ -383,7 +383,7 @@ src/
 │   ├── cardTileField.ts                # MODIFY: takes kindOf
 │   └── collectionResolver.ts           # MODIFY: case-insensitive tag match
 ├── library/collectionStore.ts          # MODIFY: builtInRow tag from registry; configureBuiltIn tag → TagChangeService
-├── types/index.ts                      # MODIFY: PluginSettings.entityTags; drop BuiltInCollectionOverride.tag (migrated)
+├── types/index.ts                      # MODIFY: PluginSettings.entityTags; drop BuiltInCollectionOverride.tag (no migration, ADR-56)
 ├── settings/
 │   ├── SettingsTab.ts                  # MODIFY: Scope tab hosts EntityTagsSection; openTab deep link to a kind
 │   ├── EntityTagsSection.ts            # NEW
@@ -437,7 +437,7 @@ settings:
     book?: string
   builtInCollections:
     <id>:
-      tag: REMOVED            # migrated on load into entityTags[<kind of id>] (ADR-56)
+      tag: REMOVED            # no longer read; no migration (ADR-56)
       # enabled, anvil, workbench, excludedFolders unchanged
 
 artifacts:                    # ArtifactStore records (spec 010 ADR-40)
@@ -783,11 +783,11 @@ Because the rename changes body first and frontmatter after, the body offsets in
   - Trade-offs: signature changes ripple through ~60 test files (fixtures pass the default map).
   - User confirmed: Yes (2026-11-21, "one tag per entity type drives everything")
 
-- [x] **ADR-56 Built-in collections derive their tag; the per-collection override is migrated and removed.**
-  - Choice: `builtInRow` reads `registry.current()[kind]`; on load, a stored `builtInCollections[id].tag` that validates is moved into `entityTags[kind]` (only if `entityTags[kind]` is unset) and dropped.
-  - Rationale: one fact, one place; the Library Tag field edits the entity tag (user decision 2026-11-21).
-  - Trade-offs: the migration runs silently without a dialog (no notes are renamed; only the dev vault has overrides).
-  - User confirmed: Yes (2026-11-21, Library shows and edits the same value)
+- [x] **ADR-56 Built-in collections derive their tag; the per-collection override is removed without migration.**
+  - Choice: `builtInRow` reads `registry.current()[kind]`; `BuiltInCollectionOverride.tag` is deleted from the type and no longer read. A stale `tag` key left in `data.json` is ignored. No load-time migration code.
+  - Rationale: one fact, one place; the Library Tag field edits the entity tag (user decision 2026-11-21). The only vault with an override is the dev test vault, and its single override (`character: canon/character`) equals the default; it was removed from that vault's `data.json` by hand.
+  - Trade-offs: a user vault that had changed a Library tag before this release would fall back to the default tag; none exists.
+  - User confirmed: Yes (2026-11-21, "aktuell existiert nur der test vault … sparen uns code in plugin")
 
 - [x] **ADR-57 Case-insensitive matching everywhere Story Forge matches tags.**
   - Choice: classification, Codex/Workbench membership (`resolveCollection`, `claims`), the count line and the rename compare lowercase; written tags keep the writer's casing.
@@ -862,7 +862,7 @@ Because the rename changes body first and frontmatter after, the body offsets in
 - [ ] THE SYSTEM SHALL derive every entity tag from `EntityTagRegistry.current()`; no other tag literal for an entity kind exists in `src/` (enforced by a test that scans `src/` for the seven default tags outside `entityTags.ts`).
 - [ ] WHEN the configure panel Tag field or **Change tag** commits a value, THE SYSTEM SHALL route it through `TagChangeService.request` exactly like the Entity tags field.
 - [ ] IF a value fails `validateEntityTag`, THEN THE SYSTEM SHALL show the reason inline and leave settings, notes and files unchanged.
-- [ ] WHEN `data.json` holds a valid `builtInCollections[id].tag` and no `entityTags[kind]`, THE SYSTEM SHALL move it into `entityTags[kind]` on load.
+- [ ] WHEN `data.json` still holds a `builtInCollections[id].tag`, THE SYSTEM SHALL ignore it and use `entityTags[kind]` or the default.
 
 **Feature 2 — classification [PRD F2]**
 - [ ] THE SYSTEM SHALL classify with `classifyEntityKind(tags, type, registry.current())` in ScopingService, Cards (via `kindOf`) and workspace scope.

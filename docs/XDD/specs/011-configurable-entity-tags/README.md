@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | 6 Must, 1 Should, 37 ACs; approved 2026-11-21 |
-| solution.md | in_progress | Draft: ADR-55–66, awaiting confirmation |
+| solution.md | in_progress | ADR-55–66 confirmed; validation pending |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -41,6 +41,7 @@
 | 2026-11-21 | SDD research: undo journal, artifact/catalog params, tag grammar + Tag Wrangler | Journal is frontmatter-only with overwrite policy, 10 s group timeout, 16 KB/1 MiB caps; executePlan reuses record params; catalog okayed checksum doubles as version; Tag Wrangler edits cached offsets back to front, no undo, ignores Bases filters |
 | 2026-11-21 | Undo stores tag-token edits + hashes; frontmatter via processFrontMatter; rename undo skips changed notes; no tag placeholders in DataviewJS catalog sources | User decisions on the four open design alternatives |
 | 2026-11-21 | PRD approved | Includes self-set rules: case-insensitive matching (written as typed), setting saved first on confirm, tag changes serialised |
+| 2026-11-21 | ADR-55–66 confirmed; ADR-56 without migration | User: only the test vault exists, so fix it there once instead of shipping migration code. Its only override (`character: canon/character`) equalled the default and was removed from its `data.json` |
 
 ## Context
 
