@@ -45,7 +45,7 @@ Makes catalog collections install with the configured tags and follow a change.
   4. Validate: Unit tests pass; existing catalog tests unchanged
   5. Success: `[ref: PRD/F5-AC1]`; `[ref: SDD/AC F5, item 1]`
 
-- [ ] **T5.3 `planRetag` / `retag`** `[activity: backend-api]`
+- [x] **T5.3 `planRetag` / `retag`** `[activity: backend-api]`
 
   1. Prime: ADR-60; Runtime step 6.4 `[ref: SDD/Primary Flow; lines: 630-645]`
   2. Test: An unedited install using the changed tag → `retag`, rewritten with the new tag and its record updated; an edited install → `skip-edited`; an install not using the changed tag → untouched; `retag` emits `managed` journal entries through a sink (sink is a plain callback here; wired in Phase 8)
