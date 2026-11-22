@@ -19,104 +19,22 @@ vi.mock("tags/bodyTagEditor", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("tags/bodyTagEditor")>();
 	return { ...actual, editBody: vi.fn(actual.editBody) };
 });
-import {
-	App, createMockCachedMetadata, parseYaml, stringifyYaml, wireMemoryVault, type MemoryVault, type TFile,
-} from "../__mocks__/obsidian";
-import { installWriteRecorder } from "inspector/frontmatterWriter";
+import { createMockCachedMetadata, type TFile } from "../__mocks__/obsidian";
 import { editBody } from "tags/bodyTagEditor";
 import type { InlineTagOccurrence } from "tags/findTagOccurrences";
 import { isTagTokenEdit, renameNoteTags, type NoteRenameResult } from "tags/tagRenamer";
 import type { Entry, FieldEntry, TokenEdit, TokensEntry } from "undo/journalTypes";
 import { sha256Hex, undoTokenEdits } from "undo/tokenEdits";
-import { createUndoJournal, type OwnedUndoJournal } from "undo/undoJournal";
-import { fakeStore } from "../undo/journalHarness";
+import { note, rig, split, stopRigs, type Fm } from "./fixtures/renameRig";
 import { CORPUS_FROM, CORPUS_TO, TAG_CORPUS, buildNote, type CorpusNote } from "./fixtures/tagCorpus";
 
 const LONGER = "story/people/main-cast";
 const P = "20 Characters/Mara.md";
 
-const live: (() => void)[] = [];
 afterEach(() => {
-	for (const stop of live.splice(0)) stop();
+	stopRigs();
 	vi.restoreAllMocks();
 });
-
-// --- the note text -----------------------------------------------------------
-
-type Fm = Record<string, unknown>;
-
-/** A note as `processFrontMatter` writes it: a YAML header (none when empty), then the body. */
-function note(fm: Fm, body: string): string {
-	return Object.keys(fm).length === 0 ? body : `---\n${stringifyYaml(fm)}---\n${body}`;
-}
-
-/** The parsed header and the body; a malformed header throws (YAMLParseError). */
-function split(text: string): { fm: Fm; body: string } {
-	if (!text.startsWith("---\n")) return { fm: {}, body: text };
-	const end = text.indexOf("\n---\n", 3);
-	if (end < 0) return { fm: {}, body: text };
-	const yaml = text.slice(4, end + 1);
-	return { fm: (parseYaml(yaml) as Fm | null) ?? {}, body: text.slice(end + 5) };
-}
-
-type ProcessFrontMatter = (file: TFile, fn: (fm: Fm) => void) => Promise<void>;
-
-/** `processFrontMatter` as Obsidian does it: parse the header, run `fn`, write the note back. */
-function frontmatterInText(app: App, vault: MemoryVault): ProcessFrontMatter {
-	const real: ProcessFrontMatter = async (file, fn) => {
-		const text = vault.files.get(file.path);
-		if (text === undefined) throw new Error(`File not found: ${file.path}`);
-		const { fm, body } = split(text);
-		fn(fm);
-		vault.files.set(file.path, note(fm, body));
-	};
-	vi.mocked(app.fileManager.processFrontMatter).mockImplementation(real);
-	return real;
-}
-
-function cacheFromText(app: App, vault: MemoryVault): void {
-	vi.mocked(app.metadataCache.getFileCache).mockImplementation((file: TFile) => {
-		const text = vault.files.get(file.path);
-		if (text === undefined) return null;
-		try {
-			return createMockCachedMetadata({ frontmatter: split(text).fm });
-		} catch {
-			return createMockCachedMetadata();
-		}
-	});
-}
-
-// --- the rig -----------------------------------------------------------------
-
-interface Rig {
-	readonly app: App;
-	readonly vault: MemoryVault;
-	readonly journal: OwnedUndoJournal;
-	/** The text-backed processFrontMatter, for a test that wraps it. */
-	readonly processFrontMatter: ProcessFrontMatter;
-	file(path: string, text: string): TFile;
-	text(path: string): string | undefined;
-}
-
-function rig(): Rig {
-	const app = new App();
-	const vault = wireMemoryVault(app);
-	const processFrontMatter = frontmatterInText(app, vault);
-	cacheFromText(app, vault);
-	let restore: ReturnType<typeof installWriteRecorder>["restore"] | null = null;
-	const journal = createUndoJournal({ app, store: fakeStore(), persist: () => true, notify: () => undefined, now: () => 1_000, restore: () => restore! });
-	const handle = installWriteRecorder(app, journal);
-	restore = handle.restore;
-	live.push(() => { handle.uninstall(); journal.dispose(); });
-	return {
-		app, vault, journal, processFrontMatter,
-		file: (path, text) => {
-			vault.files.set(path, text);
-			return app.vault.getFileByPath(path)!;
-		},
-		text: (path) => vault.files.get(path),
-	};
-}
 
 /** A corpus note under a YAML header: its own header (if any) merged with `fm`, occurrences shifted. */
 function withHeader(c: CorpusNote, fm: Fm): { text: string; occurrences: InlineTagOccurrence[] } {
