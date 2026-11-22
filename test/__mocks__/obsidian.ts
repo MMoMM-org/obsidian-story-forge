@@ -254,9 +254,27 @@ export type PluginManifest = {
 /** Matches the real Obsidian IconName type (a string alias). */
 export type IconName = string;
 
+/** Matches the real Obsidian Loc interface (0-based line, column and offset). */
+export interface Loc {
+	line: number;
+	col: number;
+	offset: number;
+}
+
+/** Matches the real Obsidian Pos interface. */
+export interface Pos {
+	start: Loc;
+	end: Loc;
+}
+
+/**
+ * Matches the real Obsidian TagCache (`tag` includes the `#`). The real
+ * `position` is required; it stays optional here so the many fixtures that
+ * only need `tag` keep compiling.
+ */
 export interface TagCache {
 	tag: string;
-	position?: unknown;
+	position?: Pos;
 }
 
 /** Matches the real Obsidian Reference interface. */
