@@ -5,7 +5,7 @@
  * All of it lives here so one file changes. Pure.
  */
 import { fieldEntries } from "./journalEntries";
-import type { ChangeCounts, ConflictReport, Slot, Step, StepSummary, UndoDirection, UndoOutcome } from "./journalTypes";
+import type { ChangeCounts, ConflictReport, SkippedEntry, Slot, Step, StepSummary, UndoDirection, UndoOutcome } from "./journalTypes";
 
 /** Values longer than this are cut and end in an ellipsis. */
 export const MAX_DISPLAY_CHARS = 40;
@@ -119,9 +119,24 @@ function vanishedSentence(paths: readonly string[], counts: ChangeCounts): strin
 	return `${names} ${clause} removed from the undo history.`;
 }
 
+/**
+ * The entries left as they were (spec 011 ADR-64). Interim wording: T6.3 replaces it with the
+ * signed-off E6 notice (first five by name, then "and N more").
+ */
+function skippedSentence(skipped: readonly SkippedEntry[]): string {
+	const names = andList(skipped.map((s) => noteName(s.name)));
+	return skipped.length === 1 ? `${names} changed since and was left as it is.` : `${names} changed since and were left as they are.`;
+}
+
+function skippedNotice(o: Extract<UndoOutcome, { kind: "skipped" }>): string {
+	const main = `Nothing to ${o.direction}: ${skippedSentence(o.skipped)}`;
+	return o.vanishedPaths.length > 0 ? `${main} ${vanishedSentence(o.vanishedPaths, o.changeCounts)}` : main;
+}
+
 function appliedNotice(o: Extract<UndoOutcome, { kind: "applied" }>): string {
 	const main = o.conflicts.length > 0 ? conflictSentence(o) : `${verb(o.direction)}: ${stepLabel(o.step)}`;
 	const extras: string[] = [];
+	if (o.skipped !== undefined) extras.push(skippedSentence(o.skipped));
 	if (o.failedPaths.length > 0) extras.push(failedSentence(o.failedPaths, o.direction, o.changeCounts));
 	if (o.vanishedPaths.length > 0) extras.push(vanishedSentence(o.vanishedPaths, o.changeCounts));
 	if (extras.length === 0) return main;
@@ -135,7 +150,11 @@ function failedNotice(o: Extract<UndoOutcome, { kind: "failed" }>): string {
 	const where = noteCount === 1 && first !== undefined ? noteName(first.path) : `${noteCount} notes`;
 	const stays = fieldCount === 1 ? "It stays" : "They stay";
 	const main = `Couldn't ${o.direction} ${what} in ${where}. ${stays} on the ${o.direction} stack; try again.`;
-	return o.vanishedPaths.length > 0 ? `${main} ${vanishedSentence(o.vanishedPaths, o.changeCounts)}` : main;
+	const extras = [
+		...(o.skipped === undefined ? [] : [skippedSentence(o.skipped)]),
+		...(o.vanishedPaths.length > 0 ? [vanishedSentence(o.vanishedPaths, o.changeCounts)] : []),
+	];
+	return [main, ...extras].join(" ");
 }
 
 /** The notice for an undo or redo that rejected unexpectedly (P1); the console warning stays. */
@@ -159,5 +178,7 @@ export function outcomeNotice(o: UndoOutcome): string {
 			return vanishedSentence(o.paths, o.changeCounts);
 		case "applied":
 			return appliedNotice(o);
+		case "skipped":
+			return skippedNotice(o);
 	}
 }

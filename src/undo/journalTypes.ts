@@ -38,9 +38,12 @@ export interface TokenEdit {
 export interface TokensEntry {
 	readonly kind: "tokens";
 	readonly path: string;
-	/** Lower-case hex SHA-256 of the note text before the edits. */
+	/**
+	 * Lower-case hex SHA-256 of the INTERMEDIATE text: the final text with these edits reversed and the
+	 * new frontmatter still in place (what undo reaches after this entry, and redo starts from).
+	 */
 	readonly beforeHash: string;
-	/** Lower-case hex SHA-256 of the note text after the edits. */
+	/** Lower-case hex SHA-256 of the note text after the rename (body and frontmatter). */
 	readonly afterHash: string;
 	readonly edits: readonly TokenEdit[];
 }
@@ -131,11 +134,58 @@ export type UndoOutcome =
 			failedPaths: readonly string[];
 			vanishedPaths: readonly string[];
 			changeCounts: ChangeCounts;
+			/** Entries left as they were; present only when there is one (spec 011 ADR-64). */
+			skipped?: readonly SkippedEntry[];
 	  }
 	| { kind: "empty"; direction: UndoDirection }
 	| { kind: "refused"; direction: UndoDirection; path: string; reason: "draft" | "write" }
-	| { kind: "failed"; direction: UndoDirection; step: Step; vanishedPaths: readonly string[]; changeCounts: ChangeCounts }
-	| { kind: "vanished"; direction: UndoDirection; paths: readonly string[]; changeCounts: ChangeCounts };
+	| {
+			kind: "failed";
+			direction: UndoDirection;
+			step: Step;
+			vanishedPaths: readonly string[];
+			changeCounts: ChangeCounts;
+			skipped?: readonly SkippedEntry[];
+	  }
+	| { kind: "vanished"; direction: UndoDirection; paths: readonly string[]; changeCounts: ChangeCounts; skipped?: readonly SkippedEntry[] }
+	/** Nothing was written and nothing failed: every entry left was skipped, and the step is gone. */
+	| { kind: "skipped"; direction: UndoDirection; skipped: readonly SkippedEntry[]; vanishedPaths: readonly string[]; changeCounts: ChangeCounts };
+
+/**
+ * Why an entry was left as it is. `changed`: its target is no longer in the state the step left it
+ * in. `mismatch`: a `tokens` entry's edits did not reproduce the recorded hash (the file is untouched).
+ */
+export type SkipReason = "changed" | "mismatch";
+
+/** An entry undo/redo left alone, for the notice: `name` is its path, or `SETTING_ENTRY_NAME` (journalEntries). */
+export interface SkippedEntry {
+	readonly kind: Entry["kind"];
+	readonly name: string;
+	readonly reason: SkipReason;
+}
+
+/** Where `setting` entries are applied: the entity tag registry (`current`/`set`). */
+export interface EntityTagsTarget {
+	current(): EntityTags;
+	set(tags: EntityTags): Promise<void>;
+}
+
+/** One install-record store (`ArtifactStore` or `ViewStore`) as `managed` entries need it. Records are opaque here. */
+export interface ManagedRecordTarget {
+	/** The record stored for `id`, or `undefined` when there is none. */
+	get(id: string): Promise<unknown>;
+	/** Store `record` for `id`; rejects when it is not a valid record of this store. */
+	set(id: string, record: unknown): Promise<void>;
+	delete(id: string): Promise<void>;
+	/** The "sha256:…" checksum `record` holds for the file it installed, or null when it holds none. */
+	checksumOf(record: unknown): string | null;
+}
+
+/** What the journal writes besides notes (spec 011 ADR-63), injected by `wireUndoJournal`. */
+export interface UndoTargets {
+	readonly entityTags: EntityTagsTarget;
+	readonly managed: Readonly<Record<ManagedEntry["store"], ManagedRecordTarget>>;
+}
 
 /** Why a note cannot be undone right now: unsaved text, or a write in flight or pending. */
 export type PendingReason = "draft" | "write";

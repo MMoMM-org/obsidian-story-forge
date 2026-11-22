@@ -20,6 +20,7 @@ import { CatalogService } from "catalog/CatalogService";
 import { BrowseOfficialModal } from "catalog/BrowseOfficialModal";
 import type { CollectionParams } from "library/baseGenerator";
 import type { CatalogIndex } from "catalog/catalogTypes";
+import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
 import { wireUndoJournal } from "undo/wireUndoJournal";
 import { wireLibrary, type LibraryWiring } from "library/wireLibrary";
 import { openLibrarySettings } from "library/openLibrary";
@@ -131,7 +132,10 @@ export default class StoryForgePlugin extends Plugin {
 		// only while one of them is the active view (ADR-37).
 		const journal = await wireUndoJournal(this, () =>
 			this.app.workspace.getActiveViewOfType(AnvilView)
-			?? this.app.workspace.getActiveViewOfType(SidebarView));
+			?? this.app.workspace.getActiveViewOfType(SidebarView), {
+			entityTags: this.entityTags,
+			managed: { artifacts: artifactRecordTarget(this.artifactStore), views: viewRecordTarget(this.store) },
+		});
 
 		// Construct the shared engine infrastructure injected into SidebarView
 		// and SettingsTab. Registry starts empty; populated in onLayoutReady and

@@ -142,6 +142,21 @@ describe("onload — journal and recorder", () => {
 		expect(Notice._instances.map((n) => n.message)).toContain("Undone: Mara");
 	});
 
+	it("applies setting and managed entries to the plugin's own registry and stores (spec 011 T6.2)", async () => {
+		const { plugin } = await makePlugin();
+		await plugin.onload();
+		const targets = captured.deps?.targets;
+		expect(targets?.entityTags).toBe(plugin.entityTags);
+		await plugin.artifactStore.setRecord("fc", {
+			path: "fc.md", sourceChecksum: `sha256:${"a".repeat(64)}`, instanceChecksum: `sha256:${"b".repeat(64)}`,
+			params: { fileClassesFolder: "f", templatesFolder: "t", schemaFolder: "s" }, pluginVersion: "0", tags: plugin.entityTags.current(),
+		});
+		expect(targets?.managed.artifacts.checksumOf(await targets.managed.artifacts.get("fc"))).toBe(`sha256:${"b".repeat(64)}`);
+		const view = { provenance: "curated", enabled: true, installedSourceChecksum: `sha256:${"c".repeat(64)}` } as Awaited<ReturnType<typeof plugin.store.getViews>>[string];
+		vi.spyOn(plugin.store, "getViews").mockResolvedValue({ v: view });
+		expect(targets?.managed.views.checksumOf(await targets.managed.views.get("v"))).toBe(`sha256:${"c".repeat(64)}`);
+	});
+
 	it("load completes before onload returns, so a persistence toggle cannot overtake it", async () => {
 		let release: () => void = () => {};
 		captured.store.load.mockImplementationOnce(() => new Promise((r) => { release = () => r({ undo: [], redo: [] }); }));

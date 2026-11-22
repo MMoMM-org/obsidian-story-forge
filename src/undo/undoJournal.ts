@@ -19,8 +19,13 @@
  *
  * Journal v2 (spec 011 T6.1): steps hold kind-tagged entries and a policy; an explicit step
  * (`beginStep`/`recordEntry`/`commitStep`) is pushed once and no timer cuts it (ADR-64). Path
- * upkeep and probes look only at entries with a path (ADR-63). Undo/redo apply `field` entries;
- * the other kinds stay on the stack unapplied until their appliers exist (T6.2).
+ * upkeep and probes look only at entries with a path (ADR-63).
+ *
+ * Applying v2 entries (T6.2): per entry, in `inApplyOrder` (undo: tokens, field, managed, setting;
+ * redo the reverse). A `field` entry in a `skip-changed` step is written only if it still holds its
+ * expected value; `tokens`, `managed` and `setting` entries always check (`entryAppliers.ts`). A
+ * skipped entry leaves the step and is named in the outcome's `skipped`. Path upkeep spares an
+ * undone creation on the redo stack: its file is absent by design (`expectsNoFile`).
  *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — ADR-46, ADR-48, Complex Logic
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64
@@ -28,10 +33,11 @@
 import { TFolder, type App, type TAbstractFile, type TFile } from "obsidian";
 import type { RestoreFn, RestoreOp, WriteRecorder } from "../inspector/frontmatterWriter";
 import type {
-	ChangeCounts, ConflictReport, Entry, FieldChange, FieldEntry, JournalSnapshot, JournalStore, PathEntry, Slot, Step,
-	StepOptions, StepSummary, JournalGroup, PendingProbe, UndoDirection, UndoOutcome,
+	ChangeCounts, ConflictReport, Entry, FieldChange, FieldEntry, JournalSnapshot, JournalStore, PathEntry, SkippedEntry, Slot, Step,
+	StepOptions, StepPolicy, StepSummary, JournalGroup, PendingProbe, UndoDirection, UndoOutcome, UndoTargets,
 } from "undo/journalTypes";
-import { fieldEntries, hasPath } from "undo/journalEntries";
+import { applyManaged, applySetting, applyTokens, type ApplierContext, type Verdict } from "undo/entryAppliers";
+import { expectsNoFile, fieldEntries, hasPath, inApplyOrder, skippedEntry } from "undo/journalEntries";
 import { outcomeNotice, summariseStep } from "undo/stepLabel";
 import { slotsEqual, valueSize } from "undo/yamlValue";
 
@@ -141,6 +147,8 @@ export interface UndoJournalDeps {
 	/** Shows one notice per outcome (`new Notice(message)`). */
 	readonly notify: (message: string) => void;
 	readonly now?: () => number;
+	/** Where `setting` and `managed` entries are applied (spec 011). Absent: those entries fail and stay. */
+	readonly targets?: UndoTargets;
 }
 
 interface Stacks {
@@ -149,11 +157,13 @@ interface Stacks {
 }
 
 interface ApplyResult {
-	readonly moved: FieldEntry[];
-	/** Entries that stay on the stack: field writes that failed, and kinds without an applier yet (T6.2). */
+	readonly moved: Entry[];
+	/** Entries that stay on the stack: their write failed. */
 	readonly failed: Entry[];
 	readonly vanished: string[];
 	readonly conflicts: ConflictReport[];
+	/** Entries left as they were; they leave the step (no retry stack). */
+	readonly skipped: SkippedEntry[];
 }
 
 export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
@@ -343,13 +353,18 @@ function renamedEntries(entries: readonly Entry[], rename: (path: string) => str
 	return kept.map((e) => (hasPath(e) ? { ...e, path: rename(e.path) } : e));
 }
 
-/** Drop the path entries whose path matches, then any step left with no entries, on both stacks. */
+/**
+ * Drop the path entries whose path matches, then any step left with no entries, on both stacks. An
+ * entry that expects its file to be absent (an undone creation on redo) is kept: the file is gone
+ * because the undo trashed it, and redo creates it again.
+ */
 function dropAll(stacks: Stacks, changed: () => void, drop: (path: string) => boolean): void {
 	let touched = false;
-	for (const stack of [stacks.undo, stacks.redo]) {
+	for (const side of ["undo", "redo"] as const) {
+		const stack = stacks[side];
 		const next: Step[] = [];
 		for (const step of stack) {
-			const entries = step.entries.filter((e) => !hasPath(e) || !drop(e.path));
+			const entries = step.entries.filter((e) => !hasPath(e) || expectsNoFile(e, side) || !drop(e.path));
 			if (entries.length !== step.entries.length) touched = true;
 			if (entries.length === step.entries.length) next.push(step);
 			else if (entries.length > 0) next.push({ ...step, entries });
@@ -403,9 +418,10 @@ function explicitSteps(pusher: StepPusher, pushAlone: (entries: readonly Entry[]
 			return open.head.id;
 		},
 		add: (entry) => {
-			if (open !== null) return void open.entries.push(entry);
+			const copy = structuredClone(entry); // the caller's object may change later; the step must not
+			if (open !== null) return void open.entries.push(copy);
 			console.warn("[StoryForge] Undo journal: an entry arrived with no step open; it becomes its own step.");
-			pushAlone([entry]);
+			pushAlone([copy]);
 		},
 		commit: () => {
 			const step = open;
@@ -552,21 +568,47 @@ async function loadInto(store: JournalStore, stacks: Stacks, changed: () => void
 async function applyTop(deps: UndoJournalDeps, stacks: Stacks, dir: UndoDirection, changed: () => void): Promise<UndoOutcome> {
 	const step = stacks[dir][stacks[dir].length - 1];
 	if (step === undefined) return { kind: "empty", direction: dir };
-	const r: ApplyResult = { moved: [], failed: [], vanished: [], conflicts: [] };
-	for (const e of step.entries) {
-		if (e.kind === "field") await applyFile(deps, e, dir, r);
-		else r.failed.push(e); // no applier for this kind yet (T6.2): it stays on the stack, nothing lost
+	const r: ApplyResult = { moved: [], failed: [], vanished: [], conflicts: [], skipped: [] };
+	const ctx: ApplierContext = { app: deps.app, targets: deps.targets };
+	for (const e of inApplyOrder(step.entries, dir)) {
+		if (e.kind === "field") await applyFile(deps, e, dir, step.policy, r);
+		else collectVerdict(r, e, await applyOther(ctx, e, dir));
 	}
 	const moved = r.moved.length > 0 ? stepWith(step, r.moved) : null;
 	const failed = r.failed.length > 0 ? stepWith(step, r.failed) : null;
 	settleStacks(stacks, dir, step, moved, failed);
-	if (moved !== null || r.vanished.length > 0) changed();
-	const changeCounts = countChanges(step);
+	if (moved !== null || r.vanished.length > 0 || r.skipped.length > 0) changed();
+	return outcomeOf(dir, r, moved, failed, countChanges(step));
+}
+
+/** Dispatch a non-field entry to its applier. */
+function applyOther(ctx: ApplierContext, e: Exclude<Entry, FieldEntry>, dir: UndoDirection): Promise<Verdict> {
+	switch (e.kind) {
+		case "tokens":
+			return applyTokens(ctx, e, dir);
+		case "managed":
+			return applyManaged(ctx, e, dir);
+		case "setting":
+			return applySetting(ctx, e, dir);
+	}
+}
+
+function collectVerdict(r: ApplyResult, e: Entry, v: Verdict): void {
+	if (v.kind === "moved") r.moved.push(v.entry);
+	else if (v.kind === "failed") r.failed.push(e);
+	else if (v.kind === "skipped") r.skipped.push(skippedEntry(e, v.reason));
+	else if (hasPath(e)) r.vanished.push(e.path);
+}
+
+/** The outcome: applied when anything moved, else failed, else skipped, else vanished. `skipped` only when non-empty. */
+function outcomeOf(dir: UndoDirection, r: ApplyResult, moved: Step | null, failed: Step | null, changeCounts: ChangeCounts): UndoOutcome {
+	const skipped = r.skipped.length > 0 ? { skipped: r.skipped } : {};
 	if (moved !== null) {
 		const failedPaths = r.failed.filter(hasPath).map((e) => e.path);
-		return { kind: "applied", direction: dir, step: moved, conflicts: r.conflicts, failedPaths, vanishedPaths: r.vanished, changeCounts };
+		return { kind: "applied", direction: dir, step: moved, conflicts: r.conflicts, failedPaths, vanishedPaths: r.vanished, changeCounts, ...skipped };
 	}
-	if (failed !== null) return { kind: "failed", direction: dir, step: failed, vanishedPaths: r.vanished, changeCounts };
+	if (failed !== null) return { kind: "failed", direction: dir, step: failed, vanishedPaths: r.vanished, changeCounts, ...skipped };
+	if (r.skipped.length > 0) return { kind: "skipped", direction: dir, skipped: r.skipped, vanishedPaths: r.vanished, changeCounts };
 	return { kind: "vanished", direction: dir, paths: r.vanished, changeCounts };
 }
 
@@ -589,17 +631,35 @@ function settleStacks(stacks: Stacks, dir: UndoDirection, step: Step, moved: Ste
 	if (moved !== null) pushTrimmed(stacks[dir === "undo" ? "redo" : "undo"], moved);
 }
 
-async function applyFile(deps: UndoJournalDeps, f: FieldEntry, dir: UndoDirection, r: ApplyResult): Promise<void> {
+/** What a field change expects to find: undo `after`, redo `before`. */
+function expectedOf(c: FieldChange, dir: UndoDirection): Slot {
+	return dir === "undo" ? c.after : c.before;
+}
+
+/**
+ * Write one note's field changes. `overwrite` (ADR-46): written whatever is found, a difference is a
+ * conflict. `skip-changed` (ADR-64): written only if every key holds its expected value (checked
+ * inside the write), else the entry is skipped and named.
+ */
+async function applyFile(deps: UndoJournalDeps, f: FieldEntry, dir: UndoDirection, policy: StepPolicy, r: ApplyResult): Promise<void> {
 	// getFileByPath, not getAbstractFileByPath: a folder at this path is not the note.
 	const file = deps.app.vault.getFileByPath(f.path);
 	if (file === null) {
 		r.vanished.push(f.path);
 		return;
 	}
-	const ops: RestoreOp[] = f.changes.map((c) => ({ key: c.key, target: dir === "undo" ? c.before : c.after }));
+	const guard = policy === "skip-changed";
+	const ops: RestoreOp[] = f.changes.map((c) => ({
+		key: c.key, target: dir === "undo" ? c.before : c.after, ...(guard ? { expected: expectedOf(c, dir) } : {}),
+	}));
 	const found = await tryRestore(deps, file, ops);
 	if (found === null) {
 		r.failed.push(f);
+		return;
+	}
+	if (guard && f.changes.some((c, i) => !slotsEqual(found[i] ?? ABSENT, expectedOf(c, dir)))) {
+		console.debug(`[StoryForge] Undo journal: left ${f.path} as it is (changed).`);
+		r.skipped.push(skippedEntry(f, "changed"));
 		return;
 	}
 	r.moved.push({ kind: "field", path: f.path, changes: f.changes.map((c, i) => reoriented(c, found[i] ?? ABSENT, dir)) });

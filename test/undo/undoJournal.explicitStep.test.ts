@@ -158,24 +158,6 @@ describe("UndoJournal — explicit step", () => {
 	});
 });
 
-describe("UndoJournal — applying a v2 step before the entry appliers exist (interim until T6.2)", () => {
-	it("undo applies the field entries; the other kinds stay on the undo stack, unapplied, with the step id", async () => {
-		const h = setup({ [MARA]: { status: "alive" } });
-		const id = h.journal.beginStep({ policy: "skip-changed", label: LABEL });
-		h.journal.recordEntry(setting);
-		h.journal.recordEntry({ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] });
-		h.journal.recordEntry(tokensAt(MARA));
-		h.journal.commitStep();
-		h.outsideEdit(MARA, { status: "dead" });
-		const outcome = await h.journal.undo();
-		expect(outcome.kind).toBe("applied");
-		expect(h.fm(MARA).status).toBe("alive");
-		const { undo, redo } = h.lastSave();
-		expect(undo).toEqual([expect.objectContaining({ id, policy: "skip-changed", label: LABEL, entries: [setting, tokensAt(MARA)] })]);
-		expect(redo).toEqual([expect.objectContaining({ id, entries: [expect.objectContaining({ kind: "field", path: MARA })] })]);
-	});
-});
-
 describe("UndoJournal — path upkeep on v2 entries (ADR-63)", () => {
 	function committed(h: ReturnType<typeof setup>, entries: readonly Entry[]): void {
 		h.journal.beginStep({ policy: "skip-changed", label: LABEL });

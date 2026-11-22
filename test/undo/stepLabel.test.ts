@@ -296,3 +296,20 @@ describe("unexpectedErrorNotice", () => {
 		);
 	});
 });
+
+describe("outcomeNotice — skipped entries (spec 011 T6.2; interim wording, T6.3 replaces it)", () => {
+	const skip = (name: string): { kind: "tokens"; name: string; reason: "changed" } => ({ kind: "tokens", name, reason: "changed" });
+
+	it("an apply that skipped entries names them after the main sentence", () => {
+		expect(outcomeNotice(applied({ skipped: [skip(SCENE4)] }))).toBe("Undo: status in Mara Stoneway. Scene 4 changed since and was left as it is.");
+	});
+
+	it("an undo that skipped every entry says nothing was undone and names them, the setting by its name", () => {
+		const o: UndoOutcome = { kind: "skipped", direction: "undo", skipped: [skip(SCENE4), { kind: "setting", name: "entity tags setting", reason: "changed" }], vanishedPaths: [], changeCounts: {} };
+		expect(outcomeNotice(o)).toBe("Nothing to undo: Scene 4 and entity tags setting changed since and were left as they are.");
+	});
+
+	it("a failed undo names its skipped entries too", () => {
+		expect(outcomeNotice(failed({ skipped: [skip(SCENE4)] }))).toContain("Scene 4 changed since and was left as it is.");
+	});
+});

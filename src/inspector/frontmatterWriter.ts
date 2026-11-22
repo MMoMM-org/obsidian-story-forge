@@ -306,9 +306,14 @@ export interface WriteRecorder {
 export interface RestoreOp {
 	readonly key: string;
 	readonly target: Slot;
+	/** Write only if every op that names one finds it (spec 011 `skip-changed`); else nothing is written. */
+	readonly expected?: Slot;
 }
 
-/** One processFrontMatter: per op, read what is there, then write the target. Not recorded. */
+/**
+ * One processFrontMatter: read what is there for every op, then write the targets, unless an op's
+ * `expected` is not what was found (then none is written). Returns the found slots. Not recorded.
+ */
 export type RestoreFn = (file: TFile, ops: readonly RestoreOp[]) => Promise<readonly Slot[]>;
 
 /** The one active recorder; module state, so tests must uninstall. */
@@ -347,13 +352,16 @@ function report(path: string, changes: readonly FieldChange[], group: JournalGro
 	}
 }
 
+const ABSENT_SLOT: Slot = { present: false };
+
 function makeRestore(app: App): RestoreFn {
 	return async (file, ops) => {
 		const found: Slot[] = [];
 		await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 			found.length = 0; // a repeated callback must not duplicate slots
+			for (const op of ops) found.push(slotOf(fm, op.key));
+			if (ops.some((op, i) => op.expected !== undefined && !slotsEqual(found[i] ?? ABSENT_SLOT, op.expected))) return;
 			for (const op of ops) {
-				found.push(slotOf(fm, op.key));
 				if (op.target.present) fm[op.key] = op.target.value;
 				else delete fm[op.key];
 			}

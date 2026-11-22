@@ -9,7 +9,7 @@ import { Notice, type Plugin, type TAbstractFile, type Tasks } from "obsidian";
 // Relative: the bare `inspector/...` alias reads as Node's builtin to import/no-nodejs-modules.
 import { installWriteRecorder, type RestoreFn } from "../inspector/frontmatterWriter";
 import { createJournalStore, undoJournalPath } from "undo/journalStore";
-import type { UndoDirection } from "undo/journalTypes";
+import type { UndoDirection, UndoTargets } from "undo/journalTypes";
 import { reportRejectedUndo } from "undo/undoNotice";
 import { createUndoJournal, type OwnedUndoJournal } from "undo/undoJournal";
 import { createUndoKeyHandler, type UndoKeyHost } from "undo/undoKeys";
@@ -101,10 +101,13 @@ function registerVaultEvents(plugin: Plugin, journal: OwnedUndoJournal): void {
  * that toggles persistence (the settings tab, wired after this) can overtake the load.
  * Call after the settings are loaded: `persist` reads `settings.keepUndoHistory`.
  * `activeHost` names the Anvil or Workbench when it is the active view, for the Mod+Z handler.
+ * `targets` are the entity tag registry and the install-record stores that `setting` and `managed`
+ * entries are applied to (spec 011 T6.2).
  */
 export async function wireUndoJournal(
 	plugin: UndoWiringHost,
 	activeHost: () => UndoKeyHost | null,
+	targets: UndoTargets,
 ): Promise<OwnedUndoJournal> {
 	const { app } = plugin;
 	const store = createJournalStore({
@@ -121,6 +124,7 @@ export async function wireUndoJournal(
 		store,
 		persist: () => plugin.settings.keepUndoHistory,
 		notify: (message) => { new Notice(message); },
+		targets,
 	});
 	const handle = installWriteRecorder(app, journal);
 	restore = handle.restore;
