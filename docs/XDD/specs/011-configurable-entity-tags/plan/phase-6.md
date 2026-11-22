@@ -1,6 +1,6 @@
 ---
 title: "Phase 6: Undo journal v2"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 6
 ---
@@ -57,6 +57,6 @@ Lets the journal record and reverse token edits, setting changes and managed fil
   4. Validate: Unit tests pass; strings match signed-off mockups
   5. Success: `[ref: PRD/F6-AC2]`; `[ref: SDD/ADR-65]`
 
-- [ ] **T6.4 Phase Validation** `[activity: validate]`
+- [x] **T6.4 Phase Validation** `[activity: validate]`
 
   - Run full suite and typechecks. Verify ADR-63–65 and CON-6 (no body text in any entry).
