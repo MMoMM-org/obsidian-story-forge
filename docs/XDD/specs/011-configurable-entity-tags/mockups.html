@@ -110,6 +110,11 @@
   .lb-f{background:var(--panel);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;min-height:23px;
     display:flex;align-items:center;gap:6px;color:var(--text);font-size:11.5px;overflow:hidden;white-space:nowrap}
   .lb-f.ph{color:var(--faint)}
+  .set-sec .ctl{display:flex;align-items:center;gap:4px}
+  .set-sec .ctl .lb-f{flex:1}
+  .et-reset{width:23px;height:23px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;
+    color:var(--muted);font-size:13px;cursor:pointer;flex:none}
+  .et-reset:hover{background:var(--border-2);color:var(--text)}
   .lb-f.foc{outline:2px solid var(--accent);outline-offset:1px}
   .lb-f.bad{border-color:var(--miss-bd)}
   .msg.err{color:var(--miss-tx)}
@@ -195,38 +200,38 @@ marks a new settings group or row.
 </div>
 
 <div class="mk-open">
-<h3>Open decisions — please answer or accept</h3>
+<h3>Decisions — signed off 2026-11-22</h3>
 <ol>
-  <li><b>D1 — Default shown as placeholder.</b> A type that uses its default shows an empty field with the default
-    greyed in (like the folder fields). Clearing a field is therefore the same as "back to default" (PRD F1-AC4).
-    <span class="rec"><b>Recommended</b> as drawn. Alternative: always show the value, with a reset icon.</span></li>
+  <li><b>D1 — Value always shown, with a reset icon.</b> Every field shows the tag in use, also when it is the
+    default. An overridden row gets a <i>Restore the default tag</i> icon (↺); it starts the same change as typing
+    the default. Clearing the field also restores the default (PRD F1-AC4).
+    <span class="rec"><b>Decided 2026-11-22</b>: this, not the placeholder.</span></li>
   <li><b>D2 — Where the "still carry" line lives.</b> After <i>Only change the setting</i>, the type's row says how
     many notes still carry the old tag (PRD F3-AC3). Proposed: the line has a <i>Rename them…</i> link that opens
     the same dialog for old → current tag.
-    <span class="rec"><b>Recommended</b>: the link, because otherwise a writer who chose setting-only has no way back
+    <span class="rec"><b>Accepted 2026-11-22</b>: the link, because otherwise a writer who chose setting-only has no way back
     to the rename except typing the old tag again. It is new scope (small): it reuses the dialog with
-    <code>from</code> = the previous tag. If you do not want it, the line stays plain text.</span></li>
+    <code>from</code> = the previous tag. The SDD and plan include it.</span></li>
   <li><b>D3 — No Cancel while renaming.</b> During E4 the dialog has no Cancel; stopping halfway would leave a
     half-renamed vault inside a single undo step. Closing Obsidian mid-run is the accepted interruption (SDD Error
-    Handling). <span class="rec"><b>Recommended</b> as drawn.</span></li>
+    Handling). <span class="rec"><b>Accepted 2026-11-22</b> as drawn.</span></li>
   <li><b>D4 — Lists collapsed.</b> Story files, catalog collections and your own collections are collapsed behind
     <i>Show</i> links; counts are always visible. Edited files and your own collections are <b>expanded</b> by
-    default because they need action from you. <span class="rec"><b>Recommended</b> as drawn.</span></li>
-  <li><b>D5 — Notice stays until dismissed.</b> The completion notice (E5) carries the Undo button, so it does not
-    time out after a few seconds; it stays until you close it or another notice replaces it, with a 30&nbsp;s
-    fallback timeout. <span class="rec"><b>Recommended</b>: 30&nbsp;s. The Story Forge undo command keeps working after
-    that.</span></li>
+    default because they need action from you. <span class="rec"><b>Accepted 2026-11-22</b> as drawn.</span></li>
+  <li><b>D5 — Notice stays until dismissed.</b> The completion notice (E5) carries the Undo button, so it has no
+    timeout; it stays until you close it. The Story Forge undo command keeps working after that.
+    <span class="rec"><b>Decided 2026-11-22</b>: no timeout.</span></li>
   <li><b>D6 — Dialog title and primary button.</b> Title <i>Change the character tag</i>; primary
     <i>Rename in 30 notes</i>; secondary <i>Only change the setting</i>; with no note carrying the old tag the
     primary becomes <i>Change the tag</i> and the secondary disappears (PRD F3-AC5).
-    <span class="rec"><b>Recommended</b> as drawn.</span></li>
+    <span class="rec"><b>Accepted 2026-11-22</b> as drawn.</span></li>
   <li><b>D7 — Group position.</b> The SDD says <i>Entity tags</i> goes above <i>Story files</i>. Drawn first in the
     Scope tab, above <i>Vault folders</i>, because collections, views and story files all depend on it.
-    <span class="rec"><b>Recommended</b>: first. If you agree, the SDD's UI section is updated to match.</span></li>
+    <span class="rec"><b>Accepted 2026-11-22</b>: first. The SDD's UI section is updated to match.</span></li>
   <li><b>D8 — No dialog when nothing follows.</b> If no note carries the old tag and no story file or collection
     uses it (for example before setup), the change is saved straight away and a short notice with Undo appears;
     E3c only shows when there is something to update.
-    <span class="rec"><b>Recommended</b>: saves one pointless click. Alternative: always show E3c.</span></li>
+    <span class="rec"><b>Accepted 2026-11-22</b>: saves one pointless click. </span></li>
 </ol>
 </div>
 
@@ -250,20 +255,20 @@ marks a new settings group or row.
 <figure>
 <figcaption><b>E1a · Fresh install.</b> New group <i>Entity tags</i> <span class="mk-tag sdd">SDD</span> above
 <i>Vault folders</i> and <i>Story files</i> <span class="mk-tag prop">proposed</span> (the SDD says above Story files;
-first in the tab because every other setting depends on it). Seven rows in PRD order; each field shows its default
-as placeholder <span class="mk-tag prop">D1</span>.</figcaption>
+first in the tab because every other setting depends on it). Seven rows in PRD order; each field shows the tag in use, here the default
+<span class="mk-tag sdd">D1</span>; no reset icon at the default.</figcaption>
 <div class="view set">
   <div class="vhead"><span class="brand">Story Forge</span>
     <div class="tabs"><span>Library</span><span class="sel">Scope</span><span>Behaviour</span></div></div>
   <div class="set-grp new">Entity tags</div>
-  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f ph">canon/character</div></div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">canon/character</div></div>
     <div class="d">Fantasy characters use this tag too.</div></div>
-  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f ph">canon/location</div></div><div class="d"></div></div>
-  <div class="set-sec new"><h4>Object</h4><div class="ctl"><div class="lb-f ph">canon/object</div></div><div class="d"></div></div>
-  <div class="set-sec new"><h4>Lore</h4><div class="ctl"><div class="lb-f ph">canon/lore</div></div><div class="d"></div></div>
-  <div class="set-sec new"><h4>Scene</h4><div class="ctl"><div class="lb-f ph">manuscript/scene</div></div><div class="d"></div></div>
-  <div class="set-sec new"><h4>Plotline</h4><div class="ctl"><div class="lb-f ph">planning/plotline</div></div><div class="d"></div></div>
-  <div class="set-sec new"><h4>Book</h4><div class="ctl"><div class="lb-f ph">planning/book</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f">canon/location</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Object</h4><div class="ctl"><div class="lb-f">canon/object</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Lore</h4><div class="ctl"><div class="lb-f">canon/lore</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Scene</h4><div class="ctl"><div class="lb-f">manuscript/scene</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Plotline</h4><div class="ctl"><div class="lb-f">planning/plotline</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Book</h4><div class="ctl"><div class="lb-f">planning/book</div></div><div class="d"></div></div>
   <div class="set-grp dim">Vault folders</div>
   <div class="set-grp dim" style="border-bottom:none">Story files</div>
 </div>
@@ -277,16 +282,17 @@ existing tags. A leading <code>#</code> is dropped silently (PRD F1-AC5).</p>
 <figure>
 <figcaption><b>E1b · Character overridden; setting-only change.</b> The writer pointed Character at
 <code>people</code> with <i>Only change the setting</i>. The row now says how many notes still carry the old tag
-<span class="mk-tag sdd">PRD F3-AC3</span>, with <i>Rename them…</i> <span class="mk-tag prop">D2</span>.</figcaption>
+<span class="mk-tag sdd">PRD F3-AC3</span>, with <i>Rename them…</i> <span class="mk-tag sdd">D2</span>.</figcaption>
 <div class="view set">
   <div class="set-grp new">Entity tags</div>
-  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div></div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div><span class="et-reset" role="button" aria-label="Restore the default tag" title="Restore the default tag">↺</span></div>
     <div class="d">Fantasy characters use this tag too. Default: canon/character</div>
     <div class="msg warn" role="status">12 notes still carry #canon/character and are no longer tracked as characters. <span class="lnk">Rename them…</span></div></div>
-  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f ph">canon/location</div></div><div class="d"></div></div>
-  <div class="set-sec new" style="border-bottom:none"><h4>Object</h4><div class="ctl"><div class="lb-f ph">canon/object</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f">canon/location</div></div><div class="d"></div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Object</h4><div class="ctl"><div class="lb-f">canon/object</div></div><div class="d"></div></div>
 </div>
-<p class="note"><b>"Default: …"</b> appears in the description only once a row is overridden. <b>The count</b> is
+<p class="note"><b>↺</b> appears only on an overridden row and restores the default through the same dialog
+<span class="mk-tag sdd">D1</span>. <b>"Default: …"</b> appears in the description only once a row is overridden. <b>The count</b> is
 read from the metadata cache when the tab is drawn and after each change; it disappears at zero.</p>
 </figure>
 
@@ -318,7 +324,7 @@ its saved value again (Escape, or a valid commit). The field keeps the refused t
   <div class="vhead"><span class="brand">Story Forge</span>
     <div class="tabs"><span>Library</span><span class="sel">Scope</span><span>Behaviour</span></div></div>
   <div class="set-grp new">Entity tags</div>
-  <div class="set-sec new" style="border-bottom:none"><h4>Character</h4><div class="ctl"><div class="lb-f ph foc">canon/character</div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Character</h4><div class="ctl"><div class="lb-f foc">canon/character</div></div>
     <div class="d">Fantasy characters use this tag too.</div></div>
 </div>
 </figure>
@@ -328,7 +334,7 @@ its saved value again (Escape, or a valid commit). The field keeps the refused t
 message wraps under the row.</figcaption>
 <div class="view set nar">
   <div class="set-grp new">Entity tags</div>
-  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div></div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div><span class="et-reset" role="button" aria-label="Restore the default tag" title="Restore the default tag">↺</span></div>
     <div class="d">Fantasy characters use this tag too. Default: canon/character</div>
     <div class="msg warn">12 notes still carry #canon/character and are no longer tracked as characters. <span class="lnk">Rename them…</span></div></div>
   <div class="set-sec new" style="border-bottom:none"><h4>Lore</h4><div class="ctl"><div class="lb-f bad">canon</div></div><div class="d"></div>
@@ -367,7 +373,7 @@ link that opens E1d for that type <span class="mk-tag prop">proposed</span>.</p>
 <figure>
 <figcaption><b>E3a · Rename with child tags.</b> Old and new tag, then the counts, then what else follows
 <span class="mk-tag sdd">PRD F3-AC1</span>. Child tags are counted separately. Lists collapsed
-<span class="mk-tag prop">D4</span>. Buttons <span class="mk-tag prop">D6</span>.</figcaption>
+<span class="mk-tag sdd">D4</span>. Buttons <span class="mk-tag sdd">D6</span>.</figcaption>
 <div class="md">
   <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
   <div class="et-body">
@@ -435,7 +441,7 @@ dialog <span class="mk-tag prop">proposed</span>.</figcaption>
 <figure>
 <figcaption><b>E3d · Things that keep the old tag.</b> An edited story file and an edited catalog collection are
 not overwritten <span class="mk-tag sdd">PRD F4-AC4, F5-AC3</span>; your own collections that name the old tag are
-listed <span class="mk-tag sdd">PRD F7-AC1</span>. These lists are open by default <span class="mk-tag prop">D4</span>.</figcaption>
+listed <span class="mk-tag sdd">PRD F7-AC1</span>. These lists are open by default <span class="mk-tag sdd">D4</span>.</figcaption>
 <div class="md">
   <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
   <div class="et-body">
@@ -490,7 +496,7 @@ neither, the whole <i>Keeps</i> section is absent. Each item opens its file <spa
 <figure>
 <figcaption><b>E4a · Renaming.</b> The dialog body is replaced by the steps in the order they run
 <span class="mk-tag sdd">ADR-66</span> and a progress bar updated at least every 10 notes
-<span class="mk-tag sdd">SDD Quality</span>. No buttons, no ✕ <span class="mk-tag prop">D3</span>; the dialog closes
+<span class="mk-tag sdd">SDD Quality</span>. No buttons, no ✕ <span class="mk-tag sdd">D3</span>; the dialog closes
 itself when done and E5 appears.</figcaption>
 <div class="md nar">
   <div class="md-head"><p class="t">Change the character tag</p></div>
@@ -516,7 +522,7 @@ show this state; the dialog then closes straight to E5.</p>
 <figure>
 <figcaption><b>E5a · After a rename.</b> Counts, then the skipped notes by name (first five, then "and N more")
 <span class="mk-tag sdd">SDD Quality</span>, and an <b>Undo</b> button bound to this change
-<span class="mk-tag sdd">ADR-65</span>. Stays 30&nbsp;s <span class="mk-tag prop">D5</span>.</figcaption>
+<span class="mk-tag sdd">ADR-65</span>. Stays until closed <span class="mk-tag sdd">D5</span>.</figcaption>
 <div class="notice-stack"><div class="notice">
   <span class="h">Character tag changed to #cast</span>
   <span class="l">28 notes renamed</span>

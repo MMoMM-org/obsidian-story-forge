@@ -635,7 +635,7 @@ Code blocks, inline code, links and URLs never appear in `cache.tags`, so they a
 2. `TagChangeService` queues the request behind any running one (PRD edge case: serialised).
 3. `validateEntityTag` → refusal shown inline under the field (no dialog) or the normalised tag. Unchanged tag → done, nothing happens.
 4. `planTagChange` builds the snapshot: `findTagOccurrences` over `vault.getMarkdownFiles()` + `getFileCache` (excluding paths of artifact and catalog records); `planSetup` with the new tags (story files: `retag` / `skip-edited`); `CatalogService.planRetag`; imported collections whose source text names the old tag.
-5. `TagChangeModal` shows the plan. Cancel/Escape/✕ → done, nothing written.
+5. `TagChangeModal` shows the plan. Cancel/Escape/✕ → done, nothing written. If the plan is empty (no notes, story files or collections), the modal is skipped and step 6 runs as "setting-only".
 6. On confirm, `applyTagChange`:
    1. Start a journal step (`policy: "skip-changed"`, built explicitly, not a timed group — ADR-64).
    2. `registry.set(next)` → settings saved, `onChange` fires → every view re-classifies (setting entry recorded).
@@ -643,7 +643,7 @@ Code blocks, inline code, links and URLs never appear in `cache.tags`, so they a
    4. Catalog: `CatalogService.retag` for unedited installs → managed entries recorded.
    5. If "rename": for each planned note, `tagRenamer` (body via `bodyTagEditor` in `vault.process`, then `frontmatterWriter.renameTags`), with progress; per-note failure or mismatch → skipped list.
    6. Close the step (one undo group), persist.
-7. Notice: counts renamed/skipped, story files/catalog updated/skipped, with an **Undo** button bound to the step id.
+7. Notice (no timeout; closed by the writer): counts renamed/skipped, story files/catalog updated/skipped, with an **Undo** button bound to the step id.
 
 ```mermaid
 sequenceDiagram
@@ -751,7 +751,7 @@ Because the rename changes body first and frontmatter after, the body offsets in
 ### User Interface & UX
 
 **Information architecture:**
-- Settings › Scope: new group **Entity tags** above **Story files** (seven rows: name, field with default as placeholder, inline refusal / "N notes still carry <old tag>" line).
+- Settings › Scope: new group **Entity tags**, first in the tab above **Vault folders** (seven rows: name, field showing the tag in use, a **Restore the default tag** icon on overridden rows, inline refusal / "N notes still carry <old tag>" line with a **Rename them…** link that opens the dialog for old → current tag).
 - Settings › Library › configure (built-ins): the Tag field shows and edits the entity tag; its description says "This is the {kind} tag Story Forge uses everywhere."
 - Codex empty state: **Change tag** opens Scope › Entity tags with that kind focused.
 - New modal **Change the {kind} tag**.
@@ -759,14 +759,16 @@ Because the rename changes body first and frontmatter after, the body offsets in
 **Design system:** Obsidian `Setting` rows and `Modal` (`setTitle`), existing `sf-` classes; no new colours.
 
 **Interaction design:**
-- Fields commit on change (blur/Enter) like the folder fields; committing opens the dialog; the field reverts to the saved value on cancel.
+- Fields commit on change (blur/Enter) like the folder fields; committing opens the dialog; the field reverts to the saved value on cancel. Clearing a field or the reset icon requests the default.
+- When nothing follows (no note carries the old tag, no story file or collection uses it), the change is saved without the dialog and the notice with Undo appears.
 - The dialog shows counts first, then lists (story files, catalog, own collections) collapsed with "Show files".
 - Primary button: **Rename in N notes** (or **Change the tag** when no note carries it); secondary: **Only change the setting**; **Cancel**.
-- Progress inside the dialog during apply; the dialog closes on completion and the notice appears.
+- Progress inside the dialog during apply, with no Cancel; the dialog closes on completion and the notice appears.
+- The completion notice has no timeout; it stays until the writer closes it.
 
 **Accessibility:** the inline refusal uses the polite live region pattern of the Story files status; dialog title via `setTitle` (`aria-labelledby`); keyboard: Enter on the primary only when focused, Escape cancels.
 
-**Mockup states (to be signed off, CON-7):** E1 Entity tags group (defaults; one overridden; refusal; "still carry" line), E2 configure panel Tag field, E3 dialog (rename with child tags; merge; no notes; edited story file; own collections), E4 progress, E5 notice with Undo, E6 undo notice with skipped notes, at 400 px and dark.
+**Mockup states (signed off 2026-11-22, CON-7):** E1 Entity tags group (defaults; one overridden; refusal; "still carry" line), E2 configure panel Tag field, E3 dialog (rename with child tags; merge; no notes; edited story file; own collections), E4 progress, E5 notice with Undo, E6 undo notice with skipped notes, at 400 px and dark.
 
 ### System-Wide Patterns
 

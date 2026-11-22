@@ -52,7 +52,7 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
 - [ ] **T8.3 `TagChangeModal` and completion notice** `[activity: frontend-ui]`
 
   1. Prime: Mockups E3, E4, E5
-  2. Test: Dialog shows old/new tag, counts, merge sentence, collapsed lists (story files, catalog, own collections, edited ones as "still uses <old tag>"); with no notes the primary is **Change the tag** and no rename choice; Escape/✕ cancel; progress inside the dialog; notice counts renamed/skipped, story files/catalog updated/skipped, names first five skipped, Undo button bound to the step id
+  2. Test: Dialog shows old/new tag, counts, merge sentence, collapsed lists (story files, catalog, own collections, edited ones as "still uses <old tag>"); with no notes the primary is **Change the tag** and no rename choice; an empty plan skips the dialog; Escape/✕ cancel; progress inside the dialog with no Cancel; notice has no timeout; notice counts renamed/skipped, story files/catalog updated/skipped, names first five skipped, Undo button bound to the step id
   3. Implement: Create `src/tags/TagChangeModal.ts`; notice through `undoNotice`
   4. Validate: DOM tests pass; sentence case; `setTitle` for the title
   5. Success: `[ref: PRD/F3-AC1]`, `[ref: PRD/F3-AC5]`, `[ref: PRD/F3-AC6]`, `[ref: PRD/F3-AC9]`, `[ref: PRD/F4-AC4]`, `[ref: PRD/F5-AC3]`, `[ref: PRD/F7-AC1]`
@@ -60,8 +60,8 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
 - [ ] **T8.4 Entity tags group in Settings › Scope** `[activity: frontend-ui]`
 
   1. Prime: Mockup E1; `src/settings/SettingsTab.ts` (folder fields pattern)
-  2. Test: Seven rows in PRD order with defaults as placeholders; commit on blur/Enter calls `request`; refusal shown inline in a polite live region; clearing restores the default; "N notes still carry <old tag>" line after a setting-only change; `openTab` deep link focuses a kind's field
-  3. Implement: Create `src/settings/EntityTagsSection.ts`; host it above Story files
+  2. Test: Seven rows in PRD order, each showing the tag in use; reset icon only on overridden rows, requesting the default; commit on blur/Enter calls `request`; refusal shown inline in a polite live region; clearing restores the default; "N notes still carry <old tag>" line after a setting-only change, whose **Rename them…** link requests old → current tag; `openTab` deep link focuses a kind's field
+  3. Implement: Create `src/settings/EntityTagsSection.ts`; host it first in the Scope tab, above Vault folders
   4. Validate: DOM tests pass; lint
   5. Success: `[ref: PRD/F1-AC1]`, `[ref: PRD/F1-AC4]`..`[ref: PRD/F1-AC7]`, `[ref: PRD/F3-AC3]`
 
