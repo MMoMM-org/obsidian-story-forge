@@ -17,6 +17,7 @@ import {
 	type ResolvedEntity,
 } from "./NoteContext";
 import { buildBacklinks } from "./reverseIndex";
+import { DEFAULT_ENTITY_TAGS } from "../tags/entityTags";
 
 /** Strip Obsidian's leading `#` so a raw metadataCache tag matches `classifyEntityKind`'s unprefixed vocabulary. */
 function stripLeadingHash(tag: string): string {
@@ -50,7 +51,8 @@ export class ScopingService {
 		if (!cache) return "unknown";
 
 		const tags = (getAllTags(cache) ?? []).map(stripLeadingHash);
-		return classifyEntityKind(tags, cache.frontmatter?.["type"]);
+		// Defaults until T3.2 injects the registry (`constructor(app, tags)`).
+		return classifyEntityKind(tags, cache.frontmatter?.["type"], DEFAULT_ENTITY_TAGS);
 	}
 
 	// -------------------------------------------------------------------------

@@ -38,6 +38,7 @@ import type { CardEntry } from "codex/cardRegistry";
 import { wikilinkTarget } from "panel/assetResolver";
 import { humanizeFieldLabel } from "panel/components";
 import { classifyEntityKind, type EntityKind } from "scoping/NoteContext";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 declare const activeDocument: Document;
 
@@ -57,7 +58,8 @@ declare const activeDocument: Document;
  * to apply.
  */
 export function entryKind(entry: CardEntry): EntityKind {
-	return classifyEntityKind(entry.field("tags").items, entry.field("type").text);
+	// Defaults until T3.3 routes this through `CardRenderDeps.kindOf`.
+	return classifyEntityKind(entry.field("tags").items, entry.field("type").text, DEFAULT_ENTITY_TAGS);
 }
 
 // ---------------------------------------------------------------------------
