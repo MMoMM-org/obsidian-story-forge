@@ -1,6 +1,7 @@
 /**
  * UndoJournal — undo bound to one step (spec 011 T6.3, ADR-65): `undo({ expectTop })` undoes that
- * step only while it is on top; `peek()` names the top step's id.
+ * step only while it is on top; `peek()` names the top step's id; `onUndoStack` says whether a step
+ * is anywhere on the undo stack.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { MARA, SCENE_4, setup, teardownAndCheckUntouched } from "./journalHarness";
@@ -17,6 +18,25 @@ describe("UndoJournal — peek names the step", () => {
 		expect(h.journal.peek().undo?.id).toBe(id);
 		await h.journal.undo();
 		expect(h.journal.peek().redo?.id).toBe(id);
+	});
+});
+
+describe("UndoJournal — onUndoStack", () => {
+	it("is true for a step under a newer one, and false once the step is undone", async () => {
+		const h = setup({ [MARA]: { status: "alive" }, [SCENE_4]: { mood: "calm" } });
+		await h.write(MARA, "status", "dead");
+		const id = h.lastSave().undo[0]!.id;
+		await h.write(SCENE_4, "mood", "tense");
+		expect(h.journal.onUndoStack(id)).toBe(true);
+		await h.journal.undo();
+		await h.journal.undo();
+		expect(h.journal.onUndoStack(id)).toBe(false);
+		expect(h.journal.peek().redo?.id).toBe(id);
+	});
+
+	it("is false for an id the journal never held", () => {
+		const h = setup({});
+		expect(h.journal.onUndoStack("u-9-9")).toBe(false);
 	});
 });
 

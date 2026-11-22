@@ -29,7 +29,8 @@
  * upkeep spares an undone creation on the redo stack: its file is absent by design (`expectsNoFile`).
  *
  * Step-bound undo (T6.3, ADR-65): `undo({ expectTop })` undoes only that step; another step on top
- * gives `blocked` (nothing written), a step no longer on the stack `empty`. `peek()` names the ids.
+ * gives `blocked` (nothing written), a step no longer on the stack `empty`. `peek()` names the ids;
+ * `onUndoStack(id)` says whether a step is anywhere on the undo stack, not only on top.
  *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — ADR-46, ADR-48, Complex Logic
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64, ADR-65
@@ -78,6 +79,8 @@ export interface UndoJournal {
 	redo(): Promise<UndoOutcome>;
 	/** The top step of each stack, with its id. */
 	peek(): StackPeek;
+	/** Whether step `stepId` is anywhere on the undo stack (ADR-65: a newer step on top does not remove it). */
+	onUndoStack(stepId: string): boolean;
 	/** Called after any stack change. @returns the call that stops it */
 	subscribe(listener: () => void): () => void;
 	/** Called with each undo/redo outcome and its notice text. @returns the call that stops it */
@@ -225,6 +228,7 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 		undo: (options) => apply("undo", options?.expectTop),
 		redo: () => apply("redo"),
 		peek: () => ({ undo: summaryOf(stacks.undo), redo: summaryOf(stacks.redo) }),
+		onUndoStack: (stepId) => stacks.undo.some((s) => s.id === stepId),
 		subscribe: (listener) => addTo(subscribers, listener),
 		onOutcome: (listener) => addTo(outcomeListeners, listener),
 		beginStep: (options) => explicit.begin(options),

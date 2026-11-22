@@ -8,6 +8,7 @@
  *   and one line per span (E6).
  * - `showStepNotice` is a notice with an Undo button bound to one step (E5): it calls
  *   `undo({ expectTop })`, so it undoes that step or nothing, and the journal's own notice says which.
+ *   It closes when the step leaves the undo stack, however it leaves.
  *
  * DOM safety: element helpers only, drawn into the notice's own `messageEl`, never a fragment from
  * another window's document (see `StoryFilesModal.showResult`).
@@ -52,38 +53,59 @@ export function showUndoNotice(message: string): Notice {
 /** What the step-bound Undo needs of the journal. */
 export interface StepUndoJournal {
 	undo(options?: UndoOptions): Promise<UndoOutcome>;
+	onUndoStack(stepId: string): boolean;
+	subscribe(listener: () => void): () => void;
 }
-
-/** Outcomes after which the step is still on the undo stack, so the notice and its button stay. */
-const STEP_STAYS: ReadonlySet<UndoOutcome["kind"]> = new Set(["blocked", "refused", "failed"]);
 
 /**
  * A notice with `content` and an Undo button that undoes step `stepId` only while it is on top
- * (ADR-65). It has no timeout (D5). After an undo that took the step off the stack it closes; a
- * refusal (E5c, unsaved edit) or a failure leaves it open, and the journal's notice says why.
- * A click does not reach the notice, so Obsidian's click-to-close does not close it first.
+ * (ADR-65). It has no timeout (D5). It closes once the step is off the undo stack, by its button or
+ * by any other route (Mod+Z, the palette). While the step stays (a refusal, E5c; a failure; a
+ * partial failure that keeps the failed remainder as the same step) the notice and button stay, and
+ * the journal's notice says why. A click does not reach the notice, so Obsidian's click-to-close
+ * does not close it first.
  */
 export function showStepNotice(journal: StepUndoJournal, stepId: string, content: NoticeContent): Notice {
 	const notice = new Notice("", 0);
+	const closeIfGone = closeWhenStepLeaves(journal, stepId, notice);
 	const acts = drawContent(notice, content).createDiv({ cls: "sf-undo-notice-acts" });
 	const button = acts.createEl("button", { text: "Undo", attr: { type: "button" } });
 	button.addEventListener("click", (evt) => {
 		evt.stopPropagation();
 		button.disabled = true;
-		void undoStep(journal, stepId).then((outcome) => {
-			if (outcome !== null && !STEP_STAYS.has(outcome.kind)) notice.hide();
-			else button.disabled = false;
+		void undoStep(journal, stepId).then(() => {
+			if (!closeIfGone()) button.disabled = false;
 		});
 	});
 	return notice;
 }
 
-/** Undo `stepId` if it is on top. @returns the outcome, or null when the undo rejected (reported). */
-async function undoStep(journal: StepUndoJournal, stepId: string): Promise<UndoOutcome | null> {
+/**
+ * Hide `notice` and stop listening once `stepId` is off the undo stack. Not "off the top": a newer
+ * step on top leaves it there, and the button then says to undo the later change first (E5c).
+ * Obsidian's Notice has no close event, so a notice the user dismisses keeps this listener until
+ * the step leaves the stack (or the journal is disposed); that bounds it.
+ * @returns a check that closes the notice if the step is gone; true when it is closed
+ */
+function closeWhenStepLeaves(journal: StepUndoJournal, stepId: string, notice: Notice): () => boolean {
+	let closed = false;
+	const closeIfGone = (): boolean => {
+		if (closed) return true;
+		if (journal.onUndoStack(stepId)) return false;
+		closed = true;
+		stop();
+		notice.hide();
+		return true;
+	};
+	const stop = journal.subscribe(() => void closeIfGone());
+	return closeIfGone;
+}
+
+/** Undo `stepId` if it is on top; a rejection is reported, and the caller reads the stack after. */
+async function undoStep(journal: StepUndoJournal, stepId: string): Promise<void> {
 	try {
-		return await journal.undo({ expectTop: stepId });
+		await journal.undo({ expectTop: stepId });
 	} catch (err) {
 		reportRejectedUndo("undo", err);
-		return null;
 	}
 }
