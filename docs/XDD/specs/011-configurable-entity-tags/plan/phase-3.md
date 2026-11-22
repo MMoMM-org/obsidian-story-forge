@@ -47,7 +47,7 @@ Makes every view classify and select by the configured tags, live.
   4. Validate: Unit tests pass; typecheck
   5. Success: `[ref: PRD/F2-AC3]`; `[ref: SDD/AC F2, item 1]`
 
-- [ ] **T3.3 Cards, collections and built-ins** `[activity: frontend-ui]`
+- [x] **T3.3 Cards, collections and built-ins** `[activity: frontend-ui]`
 
   1. Prime: `src/codex/cardRegistry.ts`, `cards/shared.ts`, `cardTileField.ts`, `collectionResolver.ts`, `builtinCollections.ts`, `src/library/collectionStore.ts`, `src/bases/CardBasesView.ts`, `src/settings/cardPreview.ts`, `src/anvil/AnvilView.ts`
   2. Test: `CardRenderDeps.kindOf` drives card kind (a `people` note renders facts and relations, not a bare name); `resolveCollection`/`claims` match tags case-insensitively; `builtInRow` shows `registry.current()[kind]`; no host reads `settings.builtInCollections[id].tag`; restore the Sidebar library test "follow the built-in's own tag" (removed in T2.3) against a registry-driven tag
