@@ -46,6 +46,10 @@
 | 2026-11-21 | Model tier: hard | Classifier recommended hard (adr_count=12; high_risks=1; no new pattern). Accepted. |
 | 2026-11-21 | Plan: 9 phases (mockups → foundation → classification, story files, catalog, undo v2, rename engine → flow + UI → docs/E2E) | Phases 3, 4, 6, 7 independent after Phase 2; Phase 5 needs T4.1; mockups gate Phase 8 only |
 | 2026-11-22 | Mockups E1–E6 signed off | D1 changed: fields always show the tag in use, with a reset icon on overridden rows (not the default as placeholder). D5 changed: completion notice has no timeout, the writer closes it. D2 ("Rename them…" link, small added scope), D3, D4, D6, D7 (group first in Scope, SDD updated), D8 (no dialog when nothing follows) accepted as drawn |
+| 2026-11-22 | Phase 2 done (T2.1–T2.4) | entityTags, validateEntityTag, settings `entityTags` + EntityTagRegistry; suite 4490/4490, lint 0 errors, three typechecks clean. All tasks on the opus rung, no escalations |
+| 2026-11-22 | Interim: Library Tag field read-only until T8.5 | Removing `BuiltInCollectionOverride.tag` (ADR-56) leaves the field nothing to write; read-only shows the default instead of a silent no-op. T8.5 rewires it to the entity tag |
+| 2026-11-22 | Two refusal strings not in mockup E1c | "<tag> is a child of the <Kind> tag. Choose a tag that is not a parent or child of another type's tag." and "A tag cannot contain an empty level (//)." Same family as the signed-off strings; to confirm when T8.4 renders them |
+| 2026-11-22 | Clearing a field validates the default too | Code review found a cleared field could restore a default another kind already uses; the default now passes the same overlap check and is refused with the usual reason |
 
 ## Context
 

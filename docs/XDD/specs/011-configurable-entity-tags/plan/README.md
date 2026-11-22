@@ -141,7 +141,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 **Dependencies:** Phase 1 (mockups) gates Phase 8 only. Phase 2 precedes everything else. After Phase 2, Phases 3, 4, 6 and 7 are independent of each other; Phase 5 needs Phase 4's resolver. Phase 8 needs 1–7. Phase 9 closes.
 
 - [x] [Phase 1: Mockups and sign-off](phase-1.md)
-- [ ] [Phase 2: Entity tag foundation](phase-2.md)
+- [x] [Phase 2: Entity tag foundation](phase-2.md)
 - [ ] [Phase 3: Classification and membership](phase-3.md)
 - [ ] [Phase 4: Story files follow the tag](phase-4.md)
 - [ ] [Phase 5: Catalog collections follow the tag](phase-5.md)

@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Entity tag foundation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -48,7 +48,7 @@ Establishes the single tag source every later phase reads.
   4. Validate: Unit tests pass; reasons are sentence case and name the other type
   5. Success: `[ref: PRD/F1-AC4]`, `[ref: PRD/F1-AC5]`, `[ref: PRD/F1-AC6]`, `[ref: PRD/F1-AC7]`
 
-- [ ] **T2.3 Settings type and `EntityTagRegistry`** `[activity: backend-api]`
+- [x] **T2.3 Settings type and `EntityTagRegistry`** `[activity: backend-api]`
 
   1. Prime: `src/types/index.ts` (`PluginSettings`, `BuiltInCollectionOverride`, `normalizeSettings`); `[ref: SDD/Implementation Gotchas; lines: 912-922]` (normalise `entityTags` separately)
   2. Test: `normalizeSettings` keeps `entityTags` overrides, drops a stale `builtInCollections[id].tag` without error, and never invents overrides for defaults; registry `current()` always has seven keys; `set()` normalises, saves once and notifies listeners with `(next, prev)`; unsubscribe works; a no-op `set` does not notify
@@ -56,6 +56,6 @@ Establishes the single tag source every later phase reads.
   4. Validate: `npm run typecheck && npm run typecheck:test`; unit tests pass
   5. Success: A stale override is ignored `[ref: SDD/AC F1, item 4]`; one registry instance per plugin load `[ref: SDD/ADR-55]`
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - Run all Phase 2 tests, lint and the three typechecks. Verify against ADR-55–57.
