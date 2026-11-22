@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Catalog collections follow the tag"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
