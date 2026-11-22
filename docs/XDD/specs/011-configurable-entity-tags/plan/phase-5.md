@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Catalog collections follow the tag"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -53,6 +53,6 @@ Makes catalog collections install with the configured tags and follow a change.
   4. Validate: Unit tests pass
   5. Success: `[ref: PRD/F5-AC2]`, `[ref: PRD/F5-AC3]`; `[ref: SDD/AC F5, item 2]`
 
-- [ ] **T5.4 Phase Validation** `[activity: validate]`
+- [x] **T5.4 Phase Validation** `[activity: validate]`
 
   - Run full suite and `npm run build`. Verify ADR-60/62.
