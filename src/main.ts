@@ -28,6 +28,7 @@ import { ArtifactStore } from "artifacts/ArtifactStore";
 import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
+import { EntityTagRegistry } from "tags/EntityTagRegistry";
 import catalogIndexRaw from "../dist/catalog-index.json";
 
 // The bundled catalog-index.json is built by `catalog:build` before esbuild
@@ -48,6 +49,17 @@ export default class StoryForgePlugin extends Plugin {
 	readonly dataFile: DataFile = createDataFile({
 		load: () => this.loadData() as Promise<unknown>,
 		save: (d: unknown) => this.saveData(d),
+	});
+	/**
+	 * The one entity-tag source (spec 011, ADR-55): every host reads tags through it. It reads
+	 * `settings.entityTags` live, so it is usable once `loadSettings` has run, before anything else.
+	 */
+	readonly entityTags: EntityTagRegistry = new EntityTagRegistry({
+		read: () => this.settings.entityTags,
+		save: async (entityTags) => {
+			this.settings = { ...this.settings, entityTags };
+			await this.saveSettings();
+		},
 	});
 	/** Install records for the shipped vault artifacts (spec 010, ADR-40). Reading only: nothing here writes a vault file. */
 	readonly artifactStore: ArtifactStore = new ArtifactStore(this.dataFile);

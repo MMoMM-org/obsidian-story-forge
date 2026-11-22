@@ -476,16 +476,17 @@ describe("L3a · a built-in", () => {
 		expect(q(loc, ".sf-lb-count")?.classList.contains("is-warn")).toBe(false);
 	});
 
-	it("strips a leading # from the typed tag, saves it, and refreshes the count", async () => {
+	it("shows the tag read-only: a built-in's tag is no longer stored per collection (spec 011, ADR-56)", async () => {
 		const w = await open();
+		const spy = vi.spyOn(w.collections, "configureBuiltIn");
 		const panel = await configure(w.root, "character");
 		const input = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		input.value = "#canon/location";
+		expect(input.readOnly).toBe(true);
+		input.value = "canon/location";
 		input.dispatchEvent(new Event("change", { bubbles: true }));
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
-		const again = q<HTMLInputElement>(item(w.root, "character"), "input[aria-label='Tag for Characters']")!;
-		expect(again.value).toBe("canon/location");
-		expect(text(q(item(w.root, "character"), ".sf-lb-count"))).toContain("1 note matches");
+		await flush();
+		expect(spy).not.toHaveBeenCalled();
+		expect(w.plugin.settings.builtInCollections).toEqual({});
 	});
 
 	it("unchecking 'Same as Scope' reveals a list prefilled with Scope's, saved on change, and the count follows", async () => {
@@ -1047,15 +1048,20 @@ describe("sentence case in the rendered text (test 10)", () => {
 // ---------------------------------------------------------------------------
 
 describe("editing inside a configure panel", () => {
-	it("keeps focus on a live control after a field is committed and focus moves on", async () => {
-		const w = await open();
+	/** A built-in with an own folder list: its editable text field (the Tag field is read-only). */
+	async function ownList(): Promise<{ w: Awaited<ReturnType<typeof open>>; panel: HTMLElement; list: HTMLInputElement }> {
+		const w = await open({ settings: { builtInCollections: { character: { excludedFolders: ["Drafts"] } } } });
 		const panel = await configure(w.root, "character");
-		const tag = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		tag.focus();
-		tag.value = "canon/location";
-		tag.dispatchEvent(new Event("change", { bubbles: true }));
+		return { w, panel, list: q<HTMLInputElement>(panel, "input[aria-label='Excluded folders for Characters']")! };
+	}
+
+	it("keeps focus on a live control after a field is committed and focus moves on", async () => {
+		const { w, panel, list } = await ownList();
+		list.focus();
+		list.value = "Archive";
+		list.dispatchEvent(new Event("change", { bubbles: true }));
 		q<HTMLInputElement>(panel, "input[type=checkbox]")!.focus(); // the Tab that caused the change
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
+		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.excludedFolders).toEqual(["Archive"]));
 		await flush();
 		const active = document.activeElement as HTMLElement;
 		expect(active).not.toBe(document.body);
@@ -1065,15 +1071,13 @@ describe("editing inside a configure panel", () => {
 	});
 
 	it("keeps focus in the field itself when nothing else took it", async () => {
-		const w = await open();
-		const panel = await configure(w.root, "character");
-		const tag = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		tag.focus();
-		tag.value = "canon/location";
-		tag.dispatchEvent(new Event("change", { bubbles: true }));
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
+		const { w, list } = await ownList();
+		list.focus();
+		list.value = "Archive";
+		list.dispatchEvent(new Event("change", { bubbles: true }));
+		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.excludedFolders).toEqual(["Archive"]));
 		await flush();
-		expect((document.activeElement as HTMLElement).dataset["focus"]).toBe("tag:character");
+		expect((document.activeElement as HTMLElement).dataset["focus"]).toBe("folders:character");
 	});
 
 	/** Focus a name field, type without committing, then let another source repaint the list. */

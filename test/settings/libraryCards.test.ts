@@ -591,13 +591,13 @@ describe("focus and stale reads", () => {
 // ---------------------------------------------------------------------------
 
 describe("the Cards list follows a built-in collection change (T7.1d1)", () => {
-	it("a tag change made from the Collections list shows in the open preview, with no reselect", async () => {
+	it("a folder change made from the Collections list shows in the open preview, with no reselect", async () => {
 		const w = await open();
 		const r = await preview(w.slot, "hero");
 		await sampleFrom(r, "character");
 		expect(text(region(w.slot, "hero")!.querySelector(".sf-cx-name"))).toBe("Mara");
 
-		await w.collections.configureBuiltIn("character", { tag: "canon/nobody" });
+		await w.collections.configureBuiltIn("character", { excludedFolders: ["00 Meta", "30 Canon/Characters"] });
 		await flush();
 
 		expect(text(region(w.slot, "hero")!.querySelector(".sf-lb-prev-body"))).toContain("Characters has no entries yet");

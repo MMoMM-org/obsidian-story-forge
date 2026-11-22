@@ -54,6 +54,7 @@ const FIXTURE_ALL_FIELDS_STORED = {
 		dismissedHints: ["bases-disabled"],
 		keepUndoHistory: false,
 		builtInCollections: { lore: { enabled: false, tag: "story/lore" } },
+		entityTags: { character: "people" },
 		disabledCards: ["table"],
 		libraryMigratedCount: 2,
 	},
@@ -186,7 +187,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 		expect("exampleSetting" in plugin.settings).toBe(false);
 	});
 
-	it("round-trips all fourteen declared fields when every one is stored, and carries no stray key", async () => {
+	it("round-trips all fifteen declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
 		const plugin = await makePlugin();
 		plugin.loadData.mockResolvedValue(FIXTURE_ALL_FIELDS_STORED);
 
@@ -204,7 +205,8 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 			cardByCollection: { character: "table" },
 			dismissedHints: ["bases-disabled"],
 			keepUndoHistory: false,
-			builtInCollections: { lore: { enabled: false, tag: "story/lore" } },
+			builtInCollections: { lore: { enabled: false } },
+			entityTags: { character: "people" },
 			disabledCards: ["table"],
 			libraryMigratedCount: 2,
 		});
@@ -241,6 +243,7 @@ describe("Phase 3 upgrade — settings save through main.ts's saveSettings()", (
 			dismissedHints: [],
 			keepUndoHistory: true,
 			builtInCollections: {},
+			entityTags: {},
 			disabledCards: [],
 			libraryMigratedCount: 0,
 		});

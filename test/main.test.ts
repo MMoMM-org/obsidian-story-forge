@@ -15,6 +15,7 @@ import { App, WorkspaceLeaf, TFile, createMockCachedMetadata, createMockDataview
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { StoryForgeData } from "store/types";
 import { EngineRegistry } from "engines/QueryEngine";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // Mock registerCodexView so we can assert call counts + simulate Bases availability
 vi.mock("bases/BasesAdapter", () => ({
@@ -131,6 +132,7 @@ describe("StoryForgePlugin — settings persistence across reload", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(stored);
@@ -175,6 +177,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
 			},
 			views: { "view-1": makeViewRecord() },
 		};
@@ -211,6 +214,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(existingData);
@@ -944,7 +948,7 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		expect(typeof deps.openCapabilities).toBe("function");
 	});
 
-	it("the Anvil reads built-ins with the Library's own tag and folders, live", async () => {
+	it("the Anvil reads built-ins with the shipped tag (a stale stored tag is ignored, ADR-56) and the Library's folders, live", async () => {
 		const blob = { data: { settings: { builtInCollections: { character: { tag: "canon/person", excludedFolders: ["Drafts"] } } } } as unknown as StoryForgeData };
 		const { plugin, app } = await makePersistentPlugin(blob);
 		await plugin.onload();
@@ -953,11 +957,11 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		const factory = plugin.registerView.mock.calls.find((c: unknown[]) => c[0] === WORKSPACE_VIEW_TYPE)?.[1] as (l: WorkspaceLeaf) => { getCollections(): { id: string; tag: string; excludedFolders?: string[] }[] };
 		const view = factory(leaf);
 
-		expect(view.getCollections().find((c) => c.id === "character")).toMatchObject({ tag: "canon/person", excludedFolders: ["Drafts"] });
+		expect(view.getCollections().find((c) => c.id === "character")).toMatchObject({ tag: "canon/character", excludedFolders: ["Drafts"] });
 
-		await plugin.library.collections.configureBuiltIn("character", { tag: "canon/hero" });
+		await plugin.library.collections.configureBuiltIn("character", { excludedFolders: ["Archive"] });
 		await new Promise((r) => setTimeout(r, 0)); // the snapshot is rebuilt right after the signal
-		expect(view.getCollections().find((c) => c.id === "character")?.tag).toBe("canon/hero");
+		expect(view.getCollections().find((c) => c.id === "character")?.excludedFolders).toEqual(["Archive"]);
 	});
 
 	it("the Anvil still shows only the built-ins (the pills change in d2), even with a migrated view in the Library", async () => {
@@ -1094,4 +1098,41 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		expect(spy).toHaveBeenCalledTimes(1);
 	});
 
+});
+
+// ---------------------------------------------------------------------------
+// Spec 011 T2.3 — the one EntityTagRegistry (ADR-55)
+// ---------------------------------------------------------------------------
+
+describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () => {
+	async function loaded(data: StoryForgeData) {
+		const { plugin } = await makePlugin();
+		let blob = structuredClone(data);
+		plugin.loadData.mockImplementation(async () => structuredClone(blob));
+		plugin.saveData.mockImplementation(async (d: unknown) => { blob = structuredClone(d as StoryForgeData); });
+		await plugin.onload();
+		return { plugin, persisted: () => blob };
+	}
+
+	it("is one instance for the plugin's lifetime and reads the stored overrides", async () => {
+		const { plugin } = await loaded({ settings: { entityTags: { character: "people" } } as unknown as StoryForgeData["settings"] });
+		const registry = plugin.entityTags;
+		expect(registry.current()).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		await plugin.loadSettings();
+		expect(plugin.entityTags).toBe(registry);
+	});
+
+	it("reads the live settings, not a copy captured at load", async () => {
+		const { plugin } = await loaded({});
+		plugin.settings = { ...plugin.settings, entityTags: { lore: "world" } };
+		expect(plugin.entityTags.current().lore).toBe("world");
+	});
+
+	it("persists only the overrides into data.json settings, keeping the other settings", async () => {
+		const { plugin, persisted } = await loaded({ settings: { fileClassesFolder: "Keep/Me" } as unknown as StoryForgeData["settings"] });
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		expect(persisted().settings?.entityTags).toEqual({ scene: "story/scene" });
+		expect(persisted().settings?.fileClassesFolder).toBe("Keep/Me");
+		expect(plugin.settings.entityTags).toEqual({ scene: "story/scene" });
+	});
 });

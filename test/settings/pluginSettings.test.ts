@@ -465,3 +465,32 @@ describe("normalizeSettings — settings saved before the two folder keys existe
 		expect(out.schemaFolder).toBe("00 Meta/Schema");
 	});
 });
+
+describe("normalizeSettings — entityTags (spec 011, ADR-55/56)", () => {
+	it("defaults to no overrides", () => {
+		expect(DEFAULT_SETTINGS.entityTags).toEqual({});
+		expect(normalizeSettings({}).entityTags).toEqual({});
+	});
+
+	it("keeps stored overrides, cleaned of a leading #", () => {
+		const out = normalizeSettings({ entityTags: { character: "people", scene: " #story/scene " } });
+		expect(out.entityTags).toEqual({ character: "people", scene: "story/scene" });
+	});
+
+	it("never invents overrides for defaults: a stored default, a blank, a non-string and an unknown kind are dropped", () => {
+		const out = normalizeSettings({
+			entityTags: { character: "canon/character", location: "  ", object: 7, "character-fantasy": "x", unknown: "y" },
+		});
+		expect(out.entityTags).toEqual({});
+	});
+
+	it("falls back to no overrides for a malformed value", () => {
+		for (const v of [null, "people", 3, ["people"]]) expect(normalizeSettings({ entityTags: v }).entityTags).toEqual({});
+	});
+
+	it("drops a stale builtInCollections[id].tag without error, keeping the other members (ADR-56)", () => {
+		const out = normalizeSettings({ builtInCollections: { character: { tag: "canon/person", anvil: false } } });
+		expect(out.builtInCollections).toEqual({ character: { anvil: false } });
+		expect(out.entityTags).toEqual({});
+	});
+});

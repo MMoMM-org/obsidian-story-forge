@@ -68,9 +68,8 @@ export interface LibraryCard {
 	readonly canDisable: boolean;
 }
 
+/** A built-in's tag is its kind's entity tag (spec 011, ADR-56), so it is not configured here. */
 export interface BuiltInConfigPatch {
-	/** Replaces the default tag; a leading `#` is dropped, blank restores the default. */
-	readonly tag?: string;
 	/** An own list, or `null` for "same as Scope". */
 	readonly excludedFolders?: readonly string[] | null;
 }
@@ -96,7 +95,7 @@ function builtInRow(base: CodexCollection, o: BuiltInCollectionOverride, scope: 
 		enabled,
 		surfaces,
 		effective: effectiveOf(enabled, surfaces),
-		tag: o.tag ?? base.tag,
+		tag: base.tag,
 		excludedFolders: o.excludedFolders ?? scope,
 		sameAsScope: o.excludedFolders === undefined,
 	};
@@ -291,7 +290,6 @@ export class CollectionStore {
 	private async configureBuiltInNow(id: string, patch: BuiltInConfigPatch): Promise<Outcome> {
 		if (!isBuiltInId(id)) return REFUSE(`"${id}" is not a built-in collection`);
 		const next: BuiltInCollectionOverride = { ...(await this.builtInOverride(id)) };
-		if (patch.tag !== undefined) setOrDrop(next, "tag", patch.tag.trim().replace(/^#+/, "").trim() || undefined);
 		if (patch.excludedFolders !== undefined) {
 			setOrDrop(next, "excludedFolders", patch.excludedFolders === null ? undefined : [...patch.excludedFolders]);
 		}

@@ -342,6 +342,7 @@ describe("linkClickAction value round-trip", () => {
 			builtInCollections: {},
 			disabledCards: [],
 			libraryMigratedCount: 0,
+			entityTags: {},
 		});
 		// Load it back
 		const result = await loadSettings();
@@ -381,6 +382,7 @@ describe("linkClickAction value round-trip", () => {
 			builtInCollections: {},
 			disabledCards: [],
 			libraryMigratedCount: 0,
+			entityTags: {},
 		});
 		const result = await loadSettings();
 		expect(result.linkClickAction).toBe("drill");

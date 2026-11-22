@@ -295,8 +295,9 @@ describe("Codex tab: a built-in collection's own config (Library, T7.1d1)", () =
 	const rows = (builtInCollections: PluginSettings["builtInCollections"], excludedFolders: string[] = ["00 Meta"]): readonly CodexCollection[] =>
 		buildCollections({}, { ...DEFAULT_SETTINGS, builtInCollections, excludedFolders });
 
-	it("resolves by the tag override, not the shipped tag", async () => {
-		const view = await openCodex(app, { collections: rows({ character: { tag: "canon/location" } }) });
+	it("resolves by the row's tag, not the shipped tag", async () => {
+		const retagged = rows({}).map((c) => (c.id === "character" ? { ...c, tag: "canon/location" } : c));
+		const view = await openCodex(app, { collections: retagged });
 
 		expect(selectedPill(view)?.getAttribute("data-sf-collection")).toBe("character");
 		expect(cardPaths(view)).toEqual([harbor.path]);

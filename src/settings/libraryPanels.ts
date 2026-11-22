@@ -13,7 +13,7 @@ import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
 import type { CollectionStore, LibraryCollection } from "library/collectionStore";
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
-import { attachFolderSuggest, attachTagSuggest } from "./suggesters";
+import { attachFolderSuggest } from "./suggesters";
 
 /** A collection row together with what the panel needs beyond the store's view of it. */
 export interface RowModel {
@@ -131,10 +131,9 @@ function renderFolders(panel: HTMLElement, c: LibraryCollection, h: PanelHost): 
 
 function renderBuiltIn(panel: HTMLElement, m: RowModel, h: PanelHost): void {
 	const { c } = m;
-	const tag = textInput(field(panel, "Tag"), `Tag for ${c.label}`, c.tag, (v) => {
-		void h.collections.configureBuiltIn(c.id, { tag: v }).then(() => h.done());
-	}, `tag:${c.id}`);
-	attachTagSuggest(h.app, tag, () => h.notes().flatMap((n) => n.tags));
+	// Read-only until the field edits the entity tag (spec 011, T8.5): a built-in's tag is no
+	// longer stored per collection (ADR-56).
+	textInput(field(panel, "Tag"), `Tag for ${c.label}`, c.tag, null, `tag:${c.id}`);
 	renderFolders(panel, c, h);
 	renderCount(panel, countLine(c, h.notes()));
 	panel.createDiv({

@@ -471,18 +471,6 @@ describe("the Codex tab's sections", () => {
 		expect(builtInSections(view)).toEqual(["Characters", "Locations", "Lore"]);
 	});
 
-	it("follow the built-in's own tag: a note outside it moves out of the section, not out of the panel", async () => {
-		const w = await makeWorld({}, maraVault([[ELKE, cache("#cast")]]));
-		const view = await w.open();
-
-		await w.library.collections.configureBuiltIn("character", { tag: "cast" });
-		await settle();
-
-		const drawn = sections(view);
-		expect(drawn.find((s) => s.label === "Characters")?.rows).toEqual([["Elke Stoneway", "family"]]);
-		expect(drawn.find((s) => s.label === "Relationships")?.rows.map((r) => r[0])).toEqual(["Tobias Ferro"]);
-	});
-
 	it("follow the built-in's own excluded folders", async () => {
 		const w = await makeWorld({}, maraVault());
 		const view = await w.open();

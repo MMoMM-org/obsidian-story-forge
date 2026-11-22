@@ -107,7 +107,7 @@ describe("(b) nothing regenerates a curated .base", () => {
 		const plugin = { settings: { ...DEFAULT_SETTINGS } as PluginSettings, saveSettings: vi.fn(async () => {}) };
 		const library = new CollectionStore(createLibraryPort(store, plugin));
 		expect((await library.setScope(["Archive", "00 Meta"])).ok).toBe(true);
-		expect((await library.configureBuiltIn("character", { tag: "people", excludedFolders: ["Drafts"] })).ok).toBe(true);
+		expect((await library.configureBuiltIn("character", { excludedFolders: ["Drafts"] })).ok).toBe(true);
 		expect((await library.setSurface(id, "workbench", true)).ok).toBe(true);
 		expect((await library.setEnabled(id, false)).ok).toBe(true);
 
