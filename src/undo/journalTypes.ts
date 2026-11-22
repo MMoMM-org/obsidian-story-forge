@@ -1,11 +1,12 @@
 /**
- * journalTypes — the shared vocabulary of the undo journal (spec 009).
+ * journalTypes — the shared vocabulary of the undo journal (spec 009; v2 entries: spec 011 ADR-63/64).
  *
  * Type-only: the writer (`frontmatterWriter.ts`) and the journal
  * (`undoJournal.ts`) both import from here, which keeps them from importing
  * each other. `JournalGroup`, `PendingReason` and `JournalStore` live here
  * rather than in `undoJournal.ts` for that reason (plan deviation, recorded).
  */
+import type { EntityTags, TaggedEntityKind } from "../tags/entityTags";
 
 /** One frontmatter key's state: absent is not the same as an empty value. */
 export type Slot = { readonly present: false } | { readonly present: true; readonly value: unknown };
@@ -18,17 +19,84 @@ export interface FieldChange {
 	readonly after: Slot;
 }
 
-export interface FileChanges {
+/** Frontmatter keys of one note (the spec 009 record; a v1 file's `files[]` load as these). */
+export interface FieldEntry {
+	readonly kind: "field";
 	readonly path: string;
 	readonly changes: readonly FieldChange[];
 }
 
+/** One inline token replaced in a note body. */
+export interface TokenEdit {
+	/** Offset in the AFTER text (undo applies back to front; redo maps it to the BEFORE text). */
+	readonly offset: number;
+	readonly before: string;
+	readonly after: string;
+}
+
+/** Inline tag edits in a note body: the tokens and SHA-256 hashes of the text, never the text (CON-6). */
+export interface TokensEntry {
+	readonly kind: "tokens";
+	readonly path: string;
+	/** Lower-case hex SHA-256 of the note text before the edits. */
+	readonly beforeHash: string;
+	/** Lower-case hex SHA-256 of the note text after the edits. */
+	readonly afterHash: string;
+	readonly edits: readonly TokenEdit[];
+}
+
+/** A plugin setting change; it has no path, so path upkeep leaves it alone. Applied via `setEntityTags`. */
+export interface SettingEntry {
+	readonly kind: "setting";
+	readonly key: "entityTags";
+	readonly before: Readonly<EntityTags>;
+	readonly after: Readonly<EntityTags>;
+}
+
+/** A file Story Forge generated and rewrote (story files, catalog installs), with its install record. */
+export interface ManagedEntry {
+	readonly kind: "managed";
+	readonly path: string;
+	readonly store: "artifacts" | "views";
+	readonly id: string;
+	/** Story Forge's own generated text; `before` is null when the file did not exist. */
+	readonly text: { readonly before: string | null; readonly after: string };
+	/** The install record; `before` is null when there was none. `after` carries the checksum undo compares with. */
+	readonly record: { readonly before: unknown; readonly after: unknown };
+}
+
+export type Entry = FieldEntry | TokensEntry | SettingEntry | ManagedEntry;
+
+/** The entries that name a vault path: the ones rename, delete and prune look at. */
+export type PathEntry = Exclude<Entry, SettingEntry>;
+
+/** `overwrite`: spec 009 (ADR-46). `skip-changed`: an entry whose current state is not its `after` is skipped (ADR-64). */
+export type StepPolicy = "overwrite" | "skip-changed";
+
+/** What a tag change step says it was, for its notice and control label. */
+export interface RetagLabel {
+	readonly kind: "retag";
+	readonly entityKind: TaggedEntityKind;
+	readonly from: string;
+	readonly to: string;
+}
+
+export type StepLabel = RetagLabel;
+
 export interface Step {
 	readonly id: string;
 	readonly at: number;
-	readonly files: readonly FileChanges[];
+	readonly policy: StepPolicy;
+	readonly label?: StepLabel;
+	readonly entries: readonly Entry[];
 	/** false when any value exceeds MAX_VALUE_CHARS: kept this session, never persisted (ADR-48). */
 	readonly persist: boolean;
+}
+
+/** What `beginStep` takes: the step's policy and, optionally, its label. */
+export interface StepOptions {
+	readonly policy: StepPolicy;
+	readonly label?: StepLabel;
 }
 
 export interface StepSummary {

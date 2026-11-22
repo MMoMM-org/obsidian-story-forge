@@ -16,7 +16,8 @@ const step = (files: Array<[string, FieldChange[]]>): Step => ({
 	id: "u-1-0",
 	at: 1,
 	persist: true,
-	files: files.map(([path, changes]) => ({ path, changes })),
+	policy: "overwrite",
+	entries: files.map(([path, changes]) => ({ kind: "field", path, changes })),
 });
 const statusStep = (): Step => step([[MARA, [change("status")]]]);
 const conflict = (key: string, path = MARA, written: Slot = present("dead"), found: Slot = present("missing")): ConflictReport => ({

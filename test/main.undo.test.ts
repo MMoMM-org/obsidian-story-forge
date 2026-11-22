@@ -20,6 +20,7 @@ import type { JournalStore } from "undo/journalTypes";
 import { commit, installWriteRecorder } from "inspector/frontmatterWriter";
 import type { JournalSnapshot } from "undo/journalTypes";
 import { unexpectedErrorNotice } from "undo/stepLabel";
+import { fieldEntries } from "undo/journalEntries";
 
 vi.mock("bases/BasesAdapter", () => ({
 	registerCodexView: vi.fn(() => false),
@@ -393,7 +394,7 @@ describe("shutdown settles pending gestures before the save (spec 009 T3.4)", ()
 	});
 
 	const persistedPaths = (s: JournalSnapshot | null): string[] =>
-		(s?.undo ?? []).flatMap((step) => step.files.map((f) => f.path));
+		(s?.undo ?? []).flatMap((step) => fieldEntries(step.entries).map((f) => f.path));
 
 	it("a pending Kanban write at unload is flushed into the group and reaches the persisted journal", async () => {
 		const log = storeLog();

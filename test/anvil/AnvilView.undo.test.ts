@@ -32,6 +32,7 @@ import { ANVIL_TABS } from "anvil/anvilTabs";
 import { InteractionHandler } from "workspace/interactionHandler";
 import type { PendingProbe, UndoDirection, UndoOutcome } from "undo/journalTypes";
 import { unexpectedErrorNotice } from "undo/stepLabel";
+import { fieldEntries } from "undo/journalEntries";
 import type { OwnedUndoJournal } from "undo/undoJournal";
 import { MARA, setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
 
@@ -180,7 +181,7 @@ function holdNextWrite(app: App, path: string, fail = false): { release: () => v
 	return { release: () => release() };
 }
 
-const stepPaths = (o: UndoOutcome): string[] => (o.kind === "applied" ? o.step.files.map((f) => f.path) : []);
+const stepPaths = (o: UndoOutcome): string[] => (o.kind === "applied" ? fieldEntries(o.step.entries).map((f) => f.path) : []);
 
 beforeEach(() => {
 	vi.useFakeTimers();

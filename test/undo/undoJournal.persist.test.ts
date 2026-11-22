@@ -9,7 +9,7 @@ import { MARA, fakeStore, present, setup, stepOf, teardownAndCheckUntouched, typ
 
 afterEach(teardownAndCheckUntouched);
 
-const seeded = (id = "u-9-9") => stepOf(id, [{ path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
+const seeded = (id = "u-9-9") => stepOf(id, [{ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
 
 function spyStore(initial = { undo: [seeded()], redo: [] as ReturnType<typeof seeded>[] }) {
 	const store = fakeStore(initial);

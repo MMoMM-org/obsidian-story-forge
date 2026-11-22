@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JournalGroup } from "undo/journalTypes";
 import { GROUP_TIMEOUT_MS, MAX_STEPS, MAX_VALUE_CHARS } from "undo/undoJournal";
-import { ABSENT, MARA, SCENE_4, fakeStore, present, setup, stepOf, teardownAndCheckUntouched } from "./journalHarness";
+import { ABSENT, MARA, SCENE_4, fakeStore, fieldsOf, present, setup, stepOf, teardownAndCheckUntouched } from "./journalHarness";
 
 afterEach(teardownAndCheckUntouched);
 
@@ -23,7 +23,7 @@ describe("UndoJournal — record", () => {
 			redo: null,
 		});
 		const [step] = h.lastSave().undo;
-		expect(step!.files).toEqual([{ path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
+		expect(step!.entries).toEqual([{ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
 		expect(step!.at).toBe(1_000);
 	});
 
@@ -39,7 +39,7 @@ describe("UndoJournal — record", () => {
 		const h = setup({ [MARA]: { status: "alive" }, [SCENE_4]: {} });
 		await h.write(MARA, "status", "dead");
 		await h.write(SCENE_4, "mood", "calm");
-		expect(h.lastSave().undo.map((s) => s.files[0]!.path)).toEqual([MARA, SCENE_4]);
+		expect(h.lastSave().undo.map((s) => fieldsOf(s)[0]!.path)).toEqual([MARA, SCENE_4]);
 		expect(h.journal.peek().undo!.label).toBe("mood in Scene 4");
 		const ids = h.lastSave().undo.map((s) => s.id);
 		expect(new Set(ids).size).toBe(2);
@@ -67,15 +67,15 @@ describe("UndoJournal — record", () => {
 		for (let i = 1; i <= MAX_STEPS + 1; i++) await h.write(MARA, "order", i);
 		const undo = h.lastSave().undo;
 		expect(undo).toHaveLength(50);
-		expect(undo[0]!.files[0]!.changes[0]!.after).toEqual(present(2));
-		expect(undo[49]!.files[0]!.changes[0]!.after).toEqual(present(51));
+		expect(fieldsOf(undo[0]!)[0]!.changes[0]!.after).toEqual(present(2));
+		expect(fieldsOf(undo[49]!)[0]!.changes[0]!.after).toEqual(present(51));
 	});
 
 	it("the 51st step on redo drops the oldest", async () => {
 		// Only a loaded journal can hold 50 on redo and one more on undo.
 		const redo = Array.from({ length: MAX_STEPS }, (_, i) =>
-			stepOf(`r${i}`, [{ path: MARA, changes: [{ key: "order", before: present(i), after: present(i + 1) }] }]));
-		const top = stepOf("u", [{ path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
+			stepOf(`r${i}`, [{ kind: "field", path: MARA, changes: [{ key: "order", before: present(i), after: present(i + 1) }] }]));
+		const top = stepOf("u", [{ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
 		const h = setup({ [MARA]: { status: "dead" } }, { store: fakeStore({ undo: [top], redo }) });
 		await h.journal.load();
 		await h.journal.undo();
@@ -170,8 +170,8 @@ describe("UndoJournal — the persist flag (ADR-48)", () => {
 
 describe("UndoJournal — load", () => {
 	it("load takes both stacks from the store and tells subscribers", async () => {
-		const a = stepOf("a", [{ path: MARA, changes: [{ key: "status", before: ABSENT, after: present("dead") }] }]);
-		const b = stepOf("b", [{ path: SCENE_4, changes: [{ key: "mood", before: present("x"), after: present("y") }] }]);
+		const a = stepOf("a", [{ kind: "field", path: MARA, changes: [{ key: "status", before: ABSENT, after: present("dead") }] }]);
+		const b = stepOf("b", [{ kind: "field", path: SCENE_4, changes: [{ key: "mood", before: present("x"), after: present("y") }] }]);
 		const h = setup({ [MARA]: {}, [SCENE_4]: {} }, { store: fakeStore({ undo: [a], redo: [b] }) });
 		const listener = vi.fn();
 		h.journal.subscribe(listener);
@@ -187,7 +187,7 @@ describe("UndoJournal — load", () => {
 	it("load keeps only the newest 50 steps of each stored stack", async () => {
 		// The notes do not exist, so the undo below only drops its step: that save shows both lengths.
 		const many = (prefix: string) => Array.from({ length: MAX_STEPS + 1 }, (_, i) =>
-			stepOf(`${prefix}${i}`, [{ path: `gone/${prefix}${i}.md`, changes: [{ key: "k", before: ABSENT, after: present(i) }] }]));
+			stepOf(`${prefix}${i}`, [{ kind: "field", path: `gone/${prefix}${i}.md`, changes: [{ key: "k", before: ABSENT, after: present(i) }] }]));
 		const h = setup({}, { store: fakeStore({ undo: many("u"), redo: many("r") }) });
 		await h.journal.load();
 		await h.journal.undo();
@@ -198,7 +198,7 @@ describe("UndoJournal — load", () => {
 	});
 
 	it("an undo asked for while load runs waits for it", async () => {
-		const a = stepOf("a", [{ path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
+		const a = stepOf("a", [{ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("dead") }] }]);
 		const store = fakeStore({ undo: [a], redo: [] });
 		let release!: () => void;
 		const gate = new Promise<void>((r) => (release = r));
@@ -213,14 +213,14 @@ describe("UndoJournal — load", () => {
 	});
 
 	it("a step recorded before load resolves stays on top, and the loaded redo is dropped", async () => {
-		const a = stepOf("a", [{ path: MARA, changes: [{ key: "status", before: ABSENT, after: present("dead") }] }]);
-		const b = stepOf("b", [{ path: SCENE_4, changes: [{ key: "mood", before: present("x"), after: present("y") }] }]);
+		const a = stepOf("a", [{ kind: "field", path: MARA, changes: [{ key: "status", before: ABSENT, after: present("dead") }] }]);
+		const b = stepOf("b", [{ kind: "field", path: SCENE_4, changes: [{ key: "mood", before: present("x"), after: present("y") }] }]);
 		const h = setup({ [MARA]: {}, [SCENE_4]: {} }, { store: fakeStore({ undo: [a], redo: [b] }) });
 		await h.write(SCENE_4, "order", 3);
 		await h.journal.load();
 		const saved = h.lastSave();
 		expect(saved.undo.map((s) => s.id)).toEqual(["a", saved.undo[1]!.id]);
-		expect(saved.undo[1]!.files[0]!.changes[0]!.key).toBe("order");
+		expect(fieldsOf(saved.undo[1]!)[0]!.changes[0]!.key).toBe("order");
 		expect(saved.redo).toEqual([]);
 	});
 });
@@ -237,7 +237,7 @@ describe("UndoJournal — gesture groups (ADR-38)", () => {
 		g.close();
 		await g.settled;
 		expect(h.lastSave().undo).toHaveLength(1);
-		expect(h.lastSave().undo[0]!.files.map((f) => f.path)).toEqual([MARA, SCENE_4]);
+		expect(fieldsOf(h.lastSave().undo[0]!).map((f) => f.path)).toEqual([MARA, SCENE_4]);
 		expect(h.journal.peek().undo).toEqual({ label: "2 changes in 2 notes", fieldCount: 2, noteCount: 2 });
 	});
 
@@ -323,8 +323,8 @@ describe("UndoJournal — gesture groups (ADR-38)", () => {
 		await h.write(MARA, "status", "missing", g);
 		g.close();
 		await g.settled;
-		expect(h.lastSave().undo[0]!.files).toEqual([
-			{ path: MARA, changes: [{ key: "status", before: present("alive"), after: present("missing") }] },
+		expect(h.lastSave().undo[0]!.entries).toEqual([
+			{ kind: "field", path: MARA, changes: [{ key: "status", before: present("alive"), after: present("missing") }] },
 		]);
 	});
 
@@ -350,7 +350,7 @@ describe("UndoJournal — gesture groups (ADR-38)", () => {
 		await h.write(MARA, "status", "alive", g);
 		g.close();
 		await g.settled;
-		expect(h.lastSave().undo[0]!.files.map((f) => f.path)).toEqual([SCENE_4]);
+		expect(fieldsOf(h.lastSave().undo[0]!).map((f) => f.path)).toEqual([SCENE_4]);
 	});
 
 	it("a group step follows the ungrouped rules: clears redo, notifies, saves once", async () => {

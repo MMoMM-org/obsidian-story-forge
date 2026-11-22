@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createJournalStore, MAX_FILE_CHARS, undoJournalPath } from "undo/journalStore";
-import type { FileChanges, JournalSnapshot, Step } from "undo/journalTypes";
+import type { FieldEntry, JournalSnapshot, Step } from "undo/journalTypes";
 import { ABSENT, EMPTY, present } from "./journalHarness";
 
 const PATH = ".obsidian/plugins/story-forge/undo-journal.json";
@@ -28,16 +28,16 @@ function storeOn(adapter: ReturnType<typeof memAdapter>, now = () => 5_000) {
 	return createJournalStore({ adapter, path: PATH, now });
 }
 
-function change(key: string, before: unknown, after: unknown): FileChanges["changes"][number] {
+function change(key: string, before: unknown, after: unknown): FieldEntry["changes"][number] {
 	return { key, before: before === undefined ? ABSENT : present(before), after: present(after) };
 }
 
 function step(id: string, over: Partial<Step> = {}): Step {
-	return { id, at: 1, persist: true, files: [{ path: "a.md", changes: [change("status", "alive", "dead")] }], ...over };
+	return { id, at: 1, persist: true, policy: "overwrite", entries: [{ kind: "field", path: "a.md", changes: [change("status", "alive", "dead")] }], ...over };
 }
 
 function bigStep(id: string, chars: number): Step {
-	return step(id, { files: [{ path: "a.md", changes: [change("k", "x", "y".repeat(chars))] }] });
+	return step(id, { entries: [{ kind: "field", path: "a.md", changes: [change("k", "x", "y".repeat(chars))] }] });
 }
 
 const written = (a: ReturnType<typeof memAdapter>): Record<string, unknown> => JSON.parse(a.files.get(PATH)!) as Record<string, unknown>;
@@ -49,7 +49,7 @@ describe("JournalStore — round trip", () => {
 	it("restores both stacks in order, with absent and empty slots told apart", async () => {
 		const a = memAdapter();
 		const snap: JournalSnapshot = {
-			undo: [step("u-1-1"), step("u-2-2", { files: [{ path: "b.md", changes: [{ key: "k", before: ABSENT, after: present("") }, change("n", null, []) ] }] })],
+			undo: [step("u-1-1"), step("u-2-2", { entries: [{ kind: "field", path: "b.md", changes: [{ key: "k", before: ABSENT, after: present("") }, change("n", null, []) ] }] })],
 			redo: [step("u-3-3"), step("u-4-4")],
 		};
 		const s = storeOn(a);
@@ -58,14 +58,14 @@ describe("JournalStore — round trip", () => {
 		expect(await storeOn(a).load()).toEqual(snap);
 	});
 
-	it("writes the SDD file shape: version 1, savedAt, {} for absent and {v} for present", async () => {
+	it("writes the SDD file shape: version 2, savedAt, {} for absent and {v} for present", async () => {
 		const a = memAdapter();
 		const s = storeOn(a, () => 7_777);
-		s.save({ undo: [step("u-1-1", { files: [{ path: "a.md", changes: [{ key: "k", before: ABSENT, after: present(null) }] }] })], redo: [] });
+		s.save({ undo: [step("u-1-1", { entries: [{ kind: "field", path: "a.md", changes: [{ key: "k", before: ABSENT, after: present(null) }] }] })], redo: [] });
 		await s.flushNow();
 		expect(written(a)).toEqual({
-			version: 1, savedAt: 7_777, redo: [],
-			undo: [{ id: "u-1-1", at: 1, files: [{ path: "a.md", changes: [{ key: "k", before: {}, after: { v: null } }] }] }],
+			version: 2, savedAt: 7_777, redo: [],
+			undo: [{ id: "u-1-1", at: 1, policy: "overwrite", entries: [{ kind: "field", path: "a.md", changes: [{ key: "k", before: {}, after: { v: null } }] }] }],
 		});
 	});
 
@@ -79,6 +79,8 @@ describe("JournalStore — round trip", () => {
 	});
 });
 
+// A version 1 file (spec 009): still read (ADR-63). Every case here leaves nothing valid, so the
+// snapshot is empty; whether the whole file or each part was refused, one warning is given.
 describe("JournalStore — a bad file gives an empty snapshot and one warning", () => {
 	const good = { id: "u-1-1", at: 1, files: [{ path: "a.md", changes: [{ key: "k", before: {}, after: { v: 1 } }] }] };
 	const file = (over: Record<string, unknown>): string => JSON.stringify({ version: 1, savedAt: 1, undo: [good], redo: [], ...over });
@@ -87,7 +89,7 @@ describe("JournalStore — a bad file gives an empty snapshot and one warning", 
 	const bad: Record<string, string> = {
 		"invalid JSON": "{not json",
 		"a JSON array": "[]",
-		"a wrong version": file({ version: 2 }),
+		"a wrong version": file({ version: 3 }),
 		"a missing version": JSON.stringify({ undo: [], redo: [] }),
 		"undo not an array": file({ undo: {} }),
 		"redo missing": JSON.stringify({ version: 1, undo: [] }),
@@ -256,7 +258,7 @@ describe("JournalStore — saving", () => {
 });
 
 describe("JournalStore — a save that cannot be serialised", () => {
-	const unserialisable = (): Step => step("u-1-1", { files: [{ path: "a.md", changes: [change("k", "x", BigInt(1))] }] });
+	const unserialisable = (): Step => step("u-1-1", { entries: [{ kind: "field", path: "a.md", changes: [change("k", "x", BigInt(1))] }] });
 
 	it("warns once and does not throw; later saves, flushes and removes still work", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);

@@ -10,18 +10,18 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { TFile, TFolder, createMockTFile } from "../__mocks__/obsidian";
-import type { FileChanges, Step } from "undo/journalTypes";
-import { MARA, SCENE_4, SCENE_5, fakeStore, present, setup, stepOf, teardownAndCheckUntouched } from "./journalHarness";
+import type { FieldEntry, Step } from "undo/journalTypes";
+import { MARA, SCENE_4, SCENE_5, fakeStore, fieldsOf, present, setup, stepOf, teardownAndCheckUntouched } from "./journalHarness";
 
 afterEach(teardownAndCheckUntouched);
 
-const edit = (path: string, key = "status"): FileChanges =>
-	({ path, changes: [{ key, before: present("a"), after: present("b") }] });
+const edit = (path: string, key = "status"): FieldEntry =>
+	({ kind: "field", path, changes: [{ key, before: present("a"), after: present("b") }] });
 
 const fileAt = (path: string): TFile => createMockTFile({ path, name: path.split("/").pop()! });
 const folderAt = (path: string): TFolder => Object.assign(new TFolder(), { path });
 
-const pathsOf = (steps: readonly Step[]): string[][] => steps.map((s) => s.files.map((f) => f.path));
+const pathsOf = (steps: readonly Step[]): string[][] => steps.map((s) => fieldsOf(s).map((f) => f.path));
 
 /** A journal loaded with the given undo and redo steps; notes exist for every path used. */
 async function loaded(undo: Step[], redo: Step[] = [], notes: string[] = [MARA, SCENE_4, SCENE_5]) {
@@ -65,7 +65,7 @@ describe("UndoJournal — renames", () => {
 		const stale = edit(SCENE_4, "order");
 		const { h } = await loaded([stepOf("u", [first, stale])]);
 		await h.journal.onRename(fileAt(SCENE_4), MARA);
-		const files = h.lastSave().undo[0]!.files;
+		const files = h.lastSave().undo[0]!.entries;
 		expect(files).toEqual([{ ...first, path: SCENE_4 }]);
 	});
 

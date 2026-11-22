@@ -76,6 +76,9 @@ import { extractQueryBlocks } from "import/queryBlocks";
 import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
 import { checkOccupied, editedRefusal, messageOf, readExisting, undo, write, type Written } from "vault/managedFileWriter";
+import type { ManagedEntry } from "undo/journalTypes";
+
+export type { ManagedEntry } from "undo/journalTypes";
 
 // ---------------------------------------------------------------------------
 // Public result type
@@ -92,21 +95,7 @@ export interface CatalogRetagItem {
 	action: "retag" | "skip-edited";
 }
 
-/**
- * A file Story Forge rewrote, for the undo journal (SDD journal v2 `managed` entry; the journal
- * types themselves arrive in T6.1). `record.after` carries the new `installedSourceChecksum`,
- * which undo compares the file with.
- */
-export interface ManagedEntry {
-	kind: "managed";
-	path: string;
-	store: "artifacts" | "views";
-	id: string;
-	text: { before: string | null; after: string };
-	record: { before: unknown; after: unknown };
-}
-
-/** Where `retag` hands its journal entries. */
+/** Where `retag` hands its journal entries (`managed` entries of the undo journal v2, ADR-63). */
 export type ManagedEntrySink = (entry: ManagedEntry) => void;
 
 /** What `retag` did: rewritten installs, and the ones it left alone with why. */

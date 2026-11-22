@@ -17,14 +17,21 @@
  * (rename, delete, startup prune), the persistence gate with `flushNow`, gesture groups
  * (ADR-38), probes with flushers, `settle` for the shutdown, and `clear` (T5.5).
  *
+ * Journal v2 (spec 011 T6.1): steps hold kind-tagged entries and a policy; an explicit step
+ * (`beginStep`/`recordEntry`/`commitStep`) is pushed once and no timer cuts it (ADR-64). Path
+ * upkeep and probes look only at entries with a path (ADR-63). Undo/redo apply `field` entries;
+ * the other kinds stay on the stack unapplied until their appliers exist (T6.2).
+ *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — ADR-46, ADR-48, Complex Logic
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64
  */
 import { TFolder, type App, type TAbstractFile, type TFile } from "obsidian";
 import type { RestoreFn, RestoreOp, WriteRecorder } from "../inspector/frontmatterWriter";
 import type {
-	ChangeCounts, ConflictReport, FieldChange, FileChanges, JournalSnapshot, JournalStore, Slot, Step, StepSummary,
-	JournalGroup, PendingProbe, UndoDirection, UndoOutcome,
+	ChangeCounts, ConflictReport, Entry, FieldChange, FieldEntry, JournalSnapshot, JournalStore, PathEntry, Slot, Step,
+	StepOptions, StepSummary, JournalGroup, PendingProbe, UndoDirection, UndoOutcome,
 } from "undo/journalTypes";
+import { fieldEntries, hasPath } from "undo/journalEntries";
 import { outcomeNotice, summariseStep } from "undo/stepLabel";
 import { slotsEqual, valueSize } from "undo/yamlValue";
 
@@ -62,6 +69,20 @@ export interface UndoJournal {
 	subscribe(listener: () => void): () => void;
 	/** Called with each undo/redo outcome and its notice text. @returns the call that stops it */
 	onOutcome(listener: OutcomeListener): () => void;
+	/**
+	 * Open an explicit step (ADR-64): entries handed to `recordEntry` collect into it, and
+	 * `commitStep` pushes it once. No timer commits or splits it, and nothing of it is saved
+	 * or shown before the commit. One at a time: a second `beginStep` while one is open throws.
+	 * Writes reported through `record` meanwhile stay steps of their own.
+	 * @returns the id the step will have on the stack
+	 */
+	beginStep(options: StepOptions): string;
+	/** Add an entry to the open step. With none open it warns and becomes its own `overwrite` step. */
+	recordEntry(entry: Entry): void;
+	/** Push the open step. @returns its id, or null when it held no entry or none was open (warns) */
+	commitStep(): string | null;
+	/** Drop the open step without pushing it (an interrupted change leaves no partial undo entry). */
+	discardStep(): void;
 }
 
 /** The plugin's handle: only `main.ts` holds it (ADR-43). */
@@ -100,8 +121,9 @@ export interface OwnedUndoJournal extends UndoJournal, WriteRecorder {
 	flushNow(): Promise<void>;
 	/**
 	 * Drop every listener and stop asking the store to save: no new save follows, not even from an
-	 * apply in flight. It does not flush. A save the store has already debounced stays pending
-	 * there, and is written only by the store's own timer or `flushNow`.
+	 * apply in flight. An open explicit step is discarded, not committed. It does not flush. A save
+	 * the store has already debounced stays pending there, and is written only by the store's own
+	 * timer or `flushNow`.
 	 *
 	 * Unload order: `await journal.flushNow()` first, then `journal.dispose()`. Disposing first
 	 * makes `flushNow` a no-op, so the last change (up to the debounce window) is lost.
@@ -127,8 +149,9 @@ interface Stacks {
 }
 
 interface ApplyResult {
-	readonly moved: FileChanges[];
-	readonly failed: FileChanges[];
+	readonly moved: FieldEntry[];
+	/** Entries that stay on the stack: field writes that failed, and kinds without an applier yet (T6.2). */
+	readonly failed: Entry[];
 	readonly vanished: string[];
 	readonly conflicts: ConflictReport[];
 }
@@ -147,8 +170,10 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 	};
 	const notify = (message: string): void => isolated(() => deps.notify(message), "notify failed");
 	const enqueue = serialQueue();
-	const pushStep = stepPusher(stacks, deps.now ?? Date.now, changed);
+	const pusher = stepPusher(stacks, deps.now ?? Date.now, changed);
+	const pushStep = (entries: readonly Entry[]): void => pusher.push(pusher.next({ policy: "overwrite" }), entries);
 	const groups = createGroups(pushStep);
+	const explicit = explicitSteps(pusher, pushStep);
 	const probes = new Set<PendingProbe>();
 	const flushers = new Set<() => Promise<void>>();
 	const settlePending = async (): Promise<void> => {
@@ -167,7 +192,7 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 			if (changes.length === 0) return;
 			if (group !== undefined && groups.add(group, path, changes)) return;
 			if (group !== undefined) console.warn("[StoryForge] Undo journal: a write named a group that is closed or unknown; it becomes its own step.");
-			pushStep([{ path, changes: [...changes] }]);
+			pushStep([{ kind: "field", path, changes: [...changes] }]);
 		},
 		openGroup: () => groups.open(),
 		group: async (fn) => {
@@ -185,6 +210,10 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 		peek: () => ({ undo: summaryOf(stacks.undo), redo: summaryOf(stacks.redo) }),
 		subscribe: (listener) => addTo(subscribers, listener),
 		onOutcome: (listener) => addTo(outcomeListeners, listener),
+		beginStep: (options) => explicit.begin(options),
+		recordEntry: (entry) => explicit.add(entry),
+		commitStep: () => explicit.commit(),
+		discardStep: () => explicit.discard(),
 		load: () => enqueue(() => (persisting() && !gate.loaded ? loadInto(deps.store, stacks, changed, tell, gate) : undefined)),
 		setPersistence: (on) => {
 			gate.on = on;
@@ -211,6 +240,7 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 			probes.clear();
 			flushers.clear();
 			groups.closeAll();
+			explicit.discard();
 		},
 	};
 }
@@ -233,7 +263,7 @@ async function runFlushers(flushers: ReadonlySet<() => Promise<void>>): Promise<
  */
 function refusal(step: Step | undefined, probes: ReadonlySet<PendingProbe>, dir: UndoDirection): UndoOutcome | null {
 	if (step === undefined) return null;
-	for (const { path } of step.files) {
+	for (const { path } of step.entries.filter(hasPath)) {
 		for (const probe of probes) {
 			const reason = askProbe(probe, path);
 			if (reason !== null) return { kind: "refused", direction: dir, path, reason };
@@ -292,8 +322,8 @@ function rewriteAll(stacks: Stacks, changed: () => void, rename: (path: string) 
 	let touched = false;
 	for (const stack of [stacks.undo, stacks.redo]) {
 		stack.forEach((step, i) => {
-			if (!step.files.some((f) => rename(f.path) !== f.path)) return;
-			stack[i] = { ...step, files: renamedFiles(step.files, rename) };
+			if (!step.entries.some((e) => hasPath(e) && rename(e.path) !== e.path)) return;
+			stack[i] = { ...step, entries: renamedEntries(step.entries, rename) };
 			touched = true;
 		});
 	}
@@ -301,42 +331,93 @@ function rewriteAll(stacks: Stacks, changed: () => void, rename: (path: string) 
 }
 
 /** A record that stays put but sits where another record in the step is being renamed to: the renamed one wins. */
-function isStaleTarget(f: FileChanges, files: readonly FileChanges[], rename: (path: string) => string): boolean {
-	if (rename(f.path) !== f.path) return false;
-	return files.some((o) => o !== f && rename(o.path) !== o.path && rename(o.path) === f.path);
+function isStaleTarget(e: PathEntry, paths: readonly PathEntry[], rename: (path: string) => string): boolean {
+	if (rename(e.path) !== e.path) return false;
+	return paths.some((o) => o !== e && rename(o.path) !== o.path && rename(o.path) === e.path);
 }
 
-function renamedFiles(files: readonly FileChanges[], rename: (path: string) => string): FileChanges[] {
-	const kept = files.filter((f) => !isStaleTarget(f, files, rename));
-	return kept.map((f) => ({ ...f, path: rename(f.path) }));
+/** Path entries renamed (stale targets dropped); entries without a path pass through unchanged. */
+function renamedEntries(entries: readonly Entry[], rename: (path: string) => string): Entry[] {
+	const paths = entries.filter(hasPath);
+	const kept = entries.filter((e) => !hasPath(e) || !isStaleTarget(e, paths, rename));
+	return kept.map((e) => (hasPath(e) ? { ...e, path: rename(e.path) } : e));
 }
 
-/** Drop the records whose path matches, then any step left with no files, on both stacks. */
+/** Drop the path entries whose path matches, then any step left with no entries, on both stacks. */
 function dropAll(stacks: Stacks, changed: () => void, drop: (path: string) => boolean): void {
 	let touched = false;
 	for (const stack of [stacks.undo, stacks.redo]) {
 		const next: Step[] = [];
 		for (const step of stack) {
-			const files = step.files.filter((f) => !drop(f.path));
-			if (files.length !== step.files.length) touched = true;
-			if (files.length === step.files.length) next.push(step);
-			else if (files.length > 0) next.push({ ...step, files });
+			const entries = step.entries.filter((e) => !hasPath(e) || !drop(e.path));
+			if (entries.length !== step.entries.length) touched = true;
+			if (entries.length === step.entries.length) next.push(step);
+			else if (entries.length > 0) next.push({ ...step, entries });
 		}
 		stack.splice(0, stack.length, ...next);
 	}
 	if (touched) changed();
 }
 
-/** Put one step on top of undo (clears redo, caps the stack, saves, notifies). Nothing to record: no-op. */
-function stepPusher(stacks: Stacks, now: () => number, changed: () => void): (files: readonly FileChanges[]) => void {
+/** A step's identity and options before its entries are known. */
+type StepHead = Pick<Step, "id" | "at" | "policy" | "label">;
+
+interface StepPusher {
+	/** A fresh head: id `u-<at>-<counter>`, taken now. */
+	next(options: StepOptions): StepHead;
+	/** Put one step on top of undo (clears redo, caps the stack, saves, notifies). No entries: no-op. */
+	push(head: StepHead, entries: readonly Entry[]): void;
+}
+
+function stepPusher(stacks: Stacks, now: () => number, changed: () => void): StepPusher {
 	let seq = 0;
-	return (files) => {
-		if (files.length === 0) return;
-		const at = now();
-		seq += 1;
-		pushTrimmed(stacks.undo, stepWith({ id: `u-${at}-${seq}`, at }, files));
-		stacks.redo.length = 0;
-		changed();
+	return {
+		next: ({ policy, label }) => {
+			const at = now();
+			seq += 1;
+			return { id: `u-${at}-${seq}`, at, policy, ...(label === undefined ? {} : { label }) };
+		},
+		push: (head, entries) => {
+			if (entries.length === 0) return;
+			pushTrimmed(stacks.undo, stepWith(head, entries));
+			stacks.redo.length = 0;
+			changed();
+		},
+	};
+}
+
+interface ExplicitSteps {
+	begin(options: StepOptions): string;
+	add(entry: Entry): void;
+	commit(): string | null;
+	discard(): void;
+}
+
+/** The one explicit step (ADR-64): held in memory until `commit`; no timer, no save before. */
+function explicitSteps(pusher: StepPusher, pushAlone: (entries: readonly Entry[]) => void): ExplicitSteps {
+	let open: { head: StepHead; entries: Entry[] } | null = null;
+	return {
+		begin: (options) => {
+			if (open !== null) throw new Error(`[StoryForge] Undo journal: step ${open.head.id} is already open; commit or discard it first.`);
+			open = { head: pusher.next(options), entries: [] };
+			return open.head.id;
+		},
+		add: (entry) => {
+			if (open !== null) return void open.entries.push(entry);
+			console.warn("[StoryForge] Undo journal: an entry arrived with no step open; it becomes its own step.");
+			pushAlone([entry]);
+		},
+		commit: () => {
+			const step = open;
+			open = null;
+			if (step === null) console.warn("[StoryForge] Undo journal: commitStep was called with no step open.");
+			if (step === null || step.entries.length === 0) return null;
+			pusher.push(step.head, step.entries);
+			return step.head.id;
+		},
+		discard: () => {
+			open = null;
+		},
 	};
 }
 
@@ -361,7 +442,7 @@ interface Groups {
 }
 
 /** Gesture groups (ADR-38): ref-counted holds plus tracked promises; the merged step is pushed once. */
-function createGroups(pushStep: (files: readonly FileChanges[]) => void): Groups {
+function createGroups(pushStep: (entries: readonly FieldEntry[]) => void): Groups {
 	const open = new Set<GroupState>();
 	const states = new WeakMap<JournalGroup, GroupState>();
 	let seq = 0;
@@ -441,11 +522,11 @@ function collect(files: Map<string, Map<string, FieldChange>>, path: string, cha
 }
 
 /** The collected changes minus those that ended where they began, and files left with none. */
-function mergedFiles(files: ReadonlyMap<string, ReadonlyMap<string, FieldChange>>): FileChanges[] {
-	const merged: FileChanges[] = [];
+function mergedFiles(files: ReadonlyMap<string, ReadonlyMap<string, FieldChange>>): FieldEntry[] {
+	const merged: FieldEntry[] = [];
 	for (const [path, keys] of files) {
 		const changes = [...keys.values()].filter((c) => !slotsEqual(c.before, c.after));
-		if (changes.length > 0) merged.push({ path, changes });
+		if (changes.length > 0) merged.push({ kind: "field", path, changes });
 	}
 	return merged;
 }
@@ -472,14 +553,17 @@ async function applyTop(deps: UndoJournalDeps, stacks: Stacks, dir: UndoDirectio
 	const step = stacks[dir][stacks[dir].length - 1];
 	if (step === undefined) return { kind: "empty", direction: dir };
 	const r: ApplyResult = { moved: [], failed: [], vanished: [], conflicts: [] };
-	for (const f of step.files) await applyFile(deps, f, dir, r);
+	for (const e of step.entries) {
+		if (e.kind === "field") await applyFile(deps, e, dir, r);
+		else r.failed.push(e); // no applier for this kind yet (T6.2): it stays on the stack, nothing lost
+	}
 	const moved = r.moved.length > 0 ? stepWith(step, r.moved) : null;
 	const failed = r.failed.length > 0 ? stepWith(step, r.failed) : null;
 	settleStacks(stacks, dir, step, moved, failed);
 	if (moved !== null || r.vanished.length > 0) changed();
 	const changeCounts = countChanges(step);
 	if (moved !== null) {
-		const failedPaths = r.failed.map((f) => f.path);
+		const failedPaths = r.failed.filter(hasPath).map((e) => e.path);
 		return { kind: "applied", direction: dir, step: moved, conflicts: r.conflicts, failedPaths, vanishedPaths: r.vanished, changeCounts };
 	}
 	if (failed !== null) return { kind: "failed", direction: dir, step: failed, vanishedPaths: r.vanished, changeCounts };
@@ -487,7 +571,7 @@ async function applyTop(deps: UndoJournalDeps, stacks: Stacks, dir: UndoDirectio
 }
 
 function countChanges(step: Step): ChangeCounts {
-	return Object.fromEntries(step.files.map((f) => [f.path, f.changes.length]));
+	return Object.fromEntries(fieldEntries(step.entries).map((f) => [f.path, f.changes.length]));
 }
 
 /**
@@ -505,7 +589,7 @@ function settleStacks(stacks: Stacks, dir: UndoDirection, step: Step, moved: Ste
 	if (moved !== null) pushTrimmed(stacks[dir === "undo" ? "redo" : "undo"], moved);
 }
 
-async function applyFile(deps: UndoJournalDeps, f: FileChanges, dir: UndoDirection, r: ApplyResult): Promise<void> {
+async function applyFile(deps: UndoJournalDeps, f: FieldEntry, dir: UndoDirection, r: ApplyResult): Promise<void> {
 	// getFileByPath, not getAbstractFileByPath: a folder at this path is not the note.
 	const file = deps.app.vault.getFileByPath(f.path);
 	if (file === null) {
@@ -518,7 +602,7 @@ async function applyFile(deps: UndoJournalDeps, f: FileChanges, dir: UndoDirecti
 		r.failed.push(f);
 		return;
 	}
-	r.moved.push({ path: f.path, changes: f.changes.map((c, i) => reoriented(c, found[i] ?? ABSENT, dir)) });
+	r.moved.push({ kind: "field", path: f.path, changes: f.changes.map((c, i) => reoriented(c, found[i] ?? ABSENT, dir)) });
 	f.changes.forEach((c, i) => {
 		const expected = dir === "undo" ? c.after : c.before;
 		const got = found[i] ?? ABSENT;
@@ -545,15 +629,26 @@ function reoriented(c: FieldChange, found: Slot, dir: UndoDirection): FieldChang
 	return dir === "undo" ? { key: c.key, before: c.before, after: found } : { key: c.key, before: found, after: c.after };
 }
 
-/** A step with these files; `persist` follows the values it now holds (ADR-48). */
-function stepWith(base: Pick<Step, "id" | "at">, files: readonly FileChanges[]): Step {
-	return { id: base.id, at: base.at, files, persist: fitsPersistLimit(files) };
+/** A step with these entries, keeping id, time, policy and label; `persist` follows the values it now holds (ADR-48). */
+function stepWith(head: StepHead, entries: readonly Entry[]): Step {
+	const label = head.label === undefined ? {} : { label: head.label };
+	return { id: head.id, at: head.at, policy: head.policy, ...label, entries, persist: fitsPersistLimit(entries) };
 }
 
-/** True when no value in `files` is longer than MAX_VALUE_CHARS (ADR-48). */
-export function fitsPersistLimit(files: readonly FileChanges[]): boolean {
+/**
+ * True when no value in `entries` is longer than MAX_VALUE_CHARS (ADR-48), measured as JSON text:
+ * field slots, and `managed.text` before and after (spec 011 T6.1). Tokens, settings and records are
+ * small by construction and are not measured; they still count toward the store's 1 MiB file cap.
+ */
+export function fitsPersistLimit(entries: readonly Entry[]): boolean {
+	return entries.every(entryFits);
+}
+
+function entryFits(e: Entry): boolean {
 	const fits = (s: Slot): boolean => valueSize(s) <= MAX_VALUE_CHARS;
-	return files.every((f) => f.changes.every((c) => fits(c.before) && fits(c.after)));
+	if (e.kind === "field") return e.changes.every((c) => fits(c.before) && fits(c.after));
+	if (e.kind === "managed") return [e.text.before, e.text.after].every((t) => t === null || fits({ present: true, value: t }));
+	return true;
 }
 
 function pushTrimmed(stack: Step[], step: Step): void {

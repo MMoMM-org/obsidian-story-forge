@@ -4,6 +4,7 @@
  * The wording is the signed-off text of mockups U5-U9 (2026-11-06, P1/P6/P8/P9/P10).
  * All of it lives here so one file changes. Pure.
  */
+import { fieldEntries } from "./journalEntries";
 import type { ChangeCounts, ConflictReport, Slot, Step, StepSummary, UndoDirection, UndoOutcome } from "./journalTypes";
 
 /** Values longer than this are cut and end in an ellipsis. */
@@ -41,8 +42,9 @@ export function formatValue(slot: Slot): string {
 }
 
 export function summariseStep(step: Step): StepSummary {
-	const fieldCount = step.files.reduce((sum, f) => sum + f.changes.length, 0);
-	const noteCount = step.files.length;
+	const fields = fieldEntries(step.entries);
+	const fieldCount = fields.reduce((sum, f) => sum + f.changes.length, 0);
+	const noteCount = fields.length;
 	return { label: labelFor(step, fieldCount, noteCount), fieldCount, noteCount };
 }
 
@@ -51,7 +53,7 @@ export function stepLabel(step: Step): string {
 }
 
 function labelFor(step: Step, fieldCount: number, noteCount: number): string {
-	const first = step.files[0];
+	const first = fieldEntries(step.entries)[0];
 	if (noteCount === 1 && first !== undefined) {
 		const name = noteName(first.path);
 		return fieldCount === 1 && first.changes[0] ? `${first.changes[0].key} in ${name}` : `${fieldCount} changes in ${name}`;
@@ -129,7 +131,7 @@ function appliedNotice(o: Extract<UndoOutcome, { kind: "applied" }>): string {
 function failedNotice(o: Extract<UndoOutcome, { kind: "failed" }>): string {
 	const { fieldCount, noteCount } = summariseStep(o.step);
 	const what = fieldCount === 1 ? "the change" : "the changes";
-	const first = o.step.files[0];
+	const first = fieldEntries(o.step.entries)[0];
 	const where = noteCount === 1 && first !== undefined ? noteName(first.path) : `${noteCount} notes`;
 	const stays = fieldCount === 1 ? "It stays" : "They stay";
 	const main = `Couldn't ${o.direction} ${what} in ${where}. ${stays} on the ${o.direction} stack; try again.`;
