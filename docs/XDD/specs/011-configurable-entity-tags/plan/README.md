@@ -143,7 +143,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Mockups and sign-off](phase-1.md)
 - [x] [Phase 2: Entity tag foundation](phase-2.md)
 - [x] [Phase 3: Classification and membership](phase-3.md)
-- [ ] [Phase 4: Story files follow the tag](phase-4.md)
+- [x] [Phase 4: Story files follow the tag](phase-4.md)
 - [ ] [Phase 5: Catalog collections follow the tag](phase-5.md)
 - [ ] [Phase 6: Undo journal v2](phase-6.md)
 - [ ] [Phase 7: Rename engine](phase-7.md)

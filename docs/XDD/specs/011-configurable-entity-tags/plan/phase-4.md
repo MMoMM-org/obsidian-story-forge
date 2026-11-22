@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Story files follow the tag"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -65,6 +65,6 @@ Makes FileClasses, templates and schema notes carry the configured tags and foll
   4. Validate: Unit tests pass; strings match existing Story files style
   5. Success: `[ref: PRD/F4-AC3]`, `[ref: PRD/F4-AC4]`; `[ref: SDD/AC F4, item 3]`
 
-- [ ] **T4.5 Phase Validation** `[activity: validate]`
+- [x] **T4.5 Phase Validation** `[activity: validate]`
 
   - Run full suite, `schema:check`, `npm run build`. Confirm byte-identical default output and ADR-58/59.
