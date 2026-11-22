@@ -70,6 +70,7 @@ describe("(a) installing a curated .base", () => {
 			provenance: "curated", kind: "collection", engine: "bases", enabled: true, command: false,
 			source: PATH, commandName: "Characters by role", catalogId: "characters-by-role",
 			okayed: { version: 1, checksum: e.checksum }, installedSourceChecksum: e.checksum,
+			catalogChecksum: e.checksum, installedParams: { tags: { ...DEFAULT_ENTITY_TAGS } },
 			surfaces: { anvil: true, workbench: false },
 		});
 	});

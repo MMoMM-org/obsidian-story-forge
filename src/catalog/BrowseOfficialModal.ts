@@ -15,7 +15,8 @@
  *
  * Update-available detection (F7): an entry is installed when a curated record matches it by
  * `catalogId` (primary, rename-proof) or `commandName` (records from before T4.5); it is current
- * when that record's `okayed.checksum` equals `installedChecksum(entry)`, else "Update available".
+ * when `isCurrentInstall` says it holds the catalog's version (its `catalogChecksum`, or for older
+ * records its `okayed.checksum`), else "Update available".
  *
  * DOM safety: no innerHTML — every write is createEl / textContent. Popout-safe: Obsidian element
  * helpers only.
@@ -30,7 +31,7 @@ import { BrowserList, renderFeedback, renderLabelled } from "catalog/browserList
 import type { Feedback } from "catalog/browserList";
 import { describeRefusal, installedPath } from "catalog/CatalogService";
 import type { CatalogService, InstallResult } from "catalog/CatalogService";
-import { installedChecksum } from "catalog/catalogTypes";
+import { isCurrentInstall } from "catalog/catalogTypes";
 import type { CatalogEntry } from "catalog/catalogTypes";
 import { STATUS_TEXT, queryOf, shortChecksum } from "catalog/catalogView";
 import type { Status } from "catalog/catalogView";
@@ -142,7 +143,7 @@ export class BrowseOfficialModal extends Modal {
 		if (this.installedNow.has(entry.id)) return "installed";
 		const rec = this.installedRecords.get(entry.id);
 		if (!rec) return "none";
-		return rec.okayed?.checksum === installedChecksum(entry) ? "installed" : "update";
+		return isCurrentInstall(rec, entry) ? "installed" : "update";
 	}
 
 	/** The file an install of `entry` writes, or the installed file it updates. */

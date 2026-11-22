@@ -10,6 +10,8 @@
  * @ref scripts/build-catalog.mjs (source of truth for the emitted shape)
  */
 
+import type { ViewRecord } from "store/types";
+
 /**
  * A curated `.base` file.
  *
@@ -57,6 +59,17 @@ export type CatalogEntry = BasesCatalogEntry | DataviewCatalogEntry;
  */
 export function installedChecksum(entry: CatalogEntry): string {
 	return entry.engine === "bases" ? entry.checksum : entry.queryChecksum;
+}
+
+/**
+ * Does `record` hold the catalog's current version of `entry`? A record with `catalogChecksum`
+ * (spec 011 ADR-60) names the unresolved source it installed, so it is compared with the index
+ * checksum: its `okayed` is over the resolved file and differs whenever a tag was resolved.
+ * Older records compare `okayed` with `installedChecksum(entry)`, as before.
+ */
+export function isCurrentInstall(record: ViewRecord, entry: CatalogEntry): boolean {
+	if (record.catalogChecksum !== undefined) return record.catalogChecksum === entry.checksum;
+	return record.okayed?.checksum === installedChecksum(entry);
 }
 
 /**

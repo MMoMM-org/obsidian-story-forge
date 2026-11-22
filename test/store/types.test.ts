@@ -23,6 +23,7 @@ import {
   parseSurfaces,
 } from "../../src/store/types";
 import type { ViewRecord } from "../../src/store/types";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // parseOkayed
@@ -539,5 +540,36 @@ describe("parseGenerated", () => {
   it("returns undefined when params is missing", () => {
     const { params: _params, ...rest } = validGenerated;
     expect(parseGenerated(rest)).toBeUndefined();
+  });
+});
+
+describe("applyDefaults — catalog version and install params (spec 011 T5.2, ADR-60)", () => {
+  const tags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+
+  it("keeps catalogChecksum and installedParams.tags across a save and load", () => {
+    const saved = JSON.parse(JSON.stringify(applyDefaults({ catalogChecksum: "sha256:cat", installedParams: { tags } }))) as Partial<ViewRecord>;
+    const loaded = applyDefaults(saved);
+    expect(loaded.catalogChecksum).toBe("sha256:cat");
+    expect(loaded.installedParams).toEqual({ tags });
+  });
+
+  it("adds neither field to a legacy record that has none", () => {
+    const loaded = applyDefaults({});
+    expect("catalogChecksum" in loaded).toBe(false);
+    expect("installedParams" in loaded).toBe(false);
+  });
+
+  it("drops a catalogChecksum that is not a string", () => {
+    expect("catalogChecksum" in applyDefaults({ catalogChecksum: 7 as unknown as string })).toBe(false);
+  });
+
+  it("drops installedParams without a tags object", () => {
+    expect("installedParams" in applyDefaults({ installedParams: "x" as unknown as ViewRecord["installedParams"] })).toBe(false);
+    expect("installedParams" in applyDefaults({ installedParams: {} as unknown as ViewRecord["installedParams"] })).toBe(false);
+  });
+
+  it("normalises the stored tags: a missing kind falls back to its default", () => {
+    const loaded = applyDefaults({ installedParams: { tags: { character: "#people" } } as unknown as ViewRecord["installedParams"] });
+    expect(loaded.installedParams).toEqual({ tags });
   });
 });

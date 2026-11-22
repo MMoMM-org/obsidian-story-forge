@@ -10,6 +10,7 @@ import {
 	resolvePlaceholders,
 	placeholdersIn,
 	normalizeFolder,
+	resolveTagPlaceholders,
 } from "../../src/artifacts/resolvePlaceholders";
 import {
 	ARTIFACT_PLACEHOLDERS,
@@ -164,5 +165,26 @@ describe("tag placeholders (spec 011, ADR-58)", () => {
 
 	it("only checks tags that are used", () => {
 		expect(resolvePlaceholders("{{sf:tag.scene}}", at(folders, { ...tags, book: "" }))).toBe(DEFAULT_ENTITY_TAGS.scene);
+	});
+});
+
+describe("resolveTagPlaceholders (spec 011 T5.2: catalog sources)", () => {
+	const tags = { ...DEFAULT_ENTITY_TAGS, character: "people", scene: "story/scene" };
+
+	it("replaces every tag placeholder with the given tag and leaves other text alone", () => {
+		expect(resolveTagPlaceholders('file.hasTag("{{sf:tag.character}}") FROM #{{sf:tag.scene}} {{title}}', tags))
+			.toBe('file.hasTag("people") FROM #story/scene {{title}}');
+	});
+
+	it("refuses a folder placeholder: a catalog source names tags only", () => {
+		expect(() => resolveTagPlaceholders('"{{sf:fileClassesFolder}}"', tags)).toThrow(/fileClassesFolder/);
+	});
+
+	it("refuses an unknown placeholder", () => {
+		expect(() => resolveTagPlaceholders("{{sf:tag.nope}}", tags)).toThrow(/tag\.nope/);
+	});
+
+	it("refuses a tag that is empty", () => {
+		expect(() => resolveTagPlaceholders("{{sf:tag.lore}}", { ...tags, lore: " " })).toThrow(/empty tag/);
 	});
 });

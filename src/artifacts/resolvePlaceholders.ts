@@ -19,9 +19,10 @@
 import type { EntityTags, TaggedEntityKind } from "../tags/entityTags";
 import {
 	ARTIFACT_PLACEHOLDERS,
+	TAG_PLACEHOLDERS,
 	type ArtifactFolders,
 	type ArtifactPlaceholder,
-	type FolderPlaceholder,
+	type TagPlaceholder,
 } from "./artifactTypes";
 
 /** What placeholders resolve against. */
@@ -57,14 +58,21 @@ export function placeholdersIn(text: string): string[] {
 	return seen;
 }
 
+function isTagPlaceholder(name: string): name is TagPlaceholder {
+	return (TAG_PLACEHOLDERS as readonly string[]).includes(name);
+}
+
+/** The value of one tag placeholder; throws when it would be empty. */
+function tagValue(name: TagPlaceholder, tags: Readonly<EntityTags>): string {
+	const tag = tags[name.slice(TAG_PREFIX.length) as TaggedEntityKind];
+	if (tag.trim() === "") throw new Error(`Artifact placeholder "${name}" resolves to an empty tag`);
+	return tag;
+}
+
 /** The value of one known placeholder; throws when it would be empty. */
 function valueOf(name: ArtifactPlaceholder, values: PlaceholderValues): string {
-	if (name.startsWith(TAG_PREFIX)) {
-		const tag = values.tags[name.slice(TAG_PREFIX.length) as TaggedEntityKind];
-		if (tag.trim() === "") throw new Error(`Artifact placeholder "${name}" resolves to an empty tag`);
-		return tag;
-	}
-	const folder = normalizeFolder(values.folders[name as FolderPlaceholder]);
+	if (isTagPlaceholder(name)) return tagValue(name, values.tags);
+	const folder = normalizeFolder(values.folders[name]);
 	if (folder === "") throw new Error(`Artifact placeholder "${name}" resolves to an empty folder`);
 	return folder;
 }
@@ -76,4 +84,17 @@ export function resolvePlaceholders(text: string, values: PlaceholderValues): st
 		throw new Error(`Unknown artifact placeholder(s): ${unknown.join(", ")}`);
 	}
 	return text.replace(PLACEHOLDER_RE, (_m, name: ArtifactPlaceholder) => valueOf(name, values));
+}
+
+/**
+ * Replace every `{{sf:tag.<kind>}}` (catalog sources, spec 011 ADR-60). Throws listing every
+ * `{{sf:…}}` that is not a tag placeholder (folders included: a catalog source names tags only),
+ * or on an empty tag.
+ */
+export function resolveTagPlaceholders(text: string, tags: Readonly<EntityTags>): string {
+	const notTags = placeholdersIn(text).filter((n) => !isTagPlaceholder(n));
+	if (notTags.length > 0) {
+		throw new Error(`Not a tag placeholder: ${notTags.join(", ")}`);
+	}
+	return text.replace(PLACEHOLDER_RE, (_m, name: TagPlaceholder) => tagValue(name, tags));
 }
