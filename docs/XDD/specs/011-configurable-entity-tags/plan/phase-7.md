@@ -1,6 +1,6 @@
 ---
 title: "Phase 7: Rename engine"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 7
 ---
@@ -65,6 +65,6 @@ Renames one tag in one note safely and reports exactly what changed.
   4. Validate: Unit tests pass; round-trip rename → undo → redo on the corpus
   5. Success: `[ref: PRD/F3-AC2]`; `[ref: SDD/AC F3, items 2-3]`; `[ref: SDD/Quality Requirements]` (reliability)
 
-- [ ] **T7.5 Phase Validation** `[activity: validate]`
+- [x] **T7.5 Phase Validation** `[activity: validate]`
 
   - Run full suite; throughput check ≥ 50 notes/s on the mock; verify ADR-61 and CON-5/CON-6.
