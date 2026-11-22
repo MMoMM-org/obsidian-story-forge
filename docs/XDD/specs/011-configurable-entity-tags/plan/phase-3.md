@@ -55,7 +55,7 @@ Makes every view classify and select by the configured tags, live.
   4. Validate: Unit tests pass; lint
   5. Success: `[ref: PRD/F2-AC2]`; `[ref: SDD/AC F2, item 3]`
 
-- [ ] **T3.4 Live re-render on registry change** `[activity: frontend-ui]`
+- [x] **T3.4 Live re-render on registry change** `[activity: frontend-ui]`
 
   1. Prime: `wireLibrary` change signal; `SidebarView` and `AnvilView` refresh paths
   2. Test: One `registry.set` → the Workbench recomputes its context once and every open Anvil layout re-renders once (not once per note); listeners are unregistered on view close
