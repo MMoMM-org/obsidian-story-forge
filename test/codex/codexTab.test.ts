@@ -37,6 +37,7 @@ import { buildCollections } from "library/collectionStore";
 import { DEFAULT_SETTINGS, type PluginSettings } from "types/index";
 import { CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import { nativeTileField } from "codex/cardTileField";
+import { defaultKindOf } from "../helpers/cardKind";
 import type { CardRenderer } from "codex/cardRegistry";
 import { walkTargetMarkers } from "navigation/domTargetWalk";
 import type { TargetKind } from "navigation/navigationController";
@@ -743,7 +744,7 @@ describe("renderCodexTab: the shared body", () => {
 			selection: new CodexSelectionStore(),
 			index: [{ path: "30 Canon/31 Characters/Mara Stoneway.md", tags: ["canon/character"] }],
 			excludedFolders: ["00 Meta"],
-			tileField: nativeTileField,
+			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 			compact,
 			...(cardId !== undefined ? { cardId } : {}),
 		});
@@ -792,7 +793,7 @@ describe("renderCodexTab: the shared body", () => {
 			selection: new CodexSelectionStore(),
 			index: [],
 			excludedFolders: [],
-			tileField: nativeTileField,
+			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		});
 
 		expect(container.contains(stale)).toBe(false);
@@ -806,7 +807,7 @@ describe("renderCodexTab: the shared body", () => {
 			selection: new CodexSelectionStore(),
 			index: [],
 			excludedFolders: [],
-			tileField: nativeTileField,
+			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		});
 
 		expect(container.querySelectorAll("[data-sf-collection]").length).toBe(0);
@@ -830,7 +831,7 @@ describe("renderCodexTab: an engine collection's host (T7.2 live-test fix, embed
 			selection: new CodexSelectionStore(),
 			index: [],
 			excludedFolders: [],
-			tileField: nativeTileField,
+			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 			cardId,
 			basesCapability,
 			...(renderEmbed ? { renderEmbed } : {}),

@@ -15,12 +15,12 @@
  * does not share Hero's multi-column card grid.
  *
  * @ref docs/XDD/specs/008-codex-surface/requirements.md — Feature F4
- * @ref src/codex/cards/shared.ts — entryKind, fieldChip (the shared PRD/F4 vocabulary)
+ * @ref src/codex/cards/shared.ts — fieldChip (the shared PRD/F4 vocabulary)
  */
 
 import type { CardEntry, CardRenderDeps, CardRenderer } from "codex/cardRegistry";
 import { kindFields } from "panel/kindFields";
-import { entryKind, fieldChip } from "./shared";
+import { fieldChip } from "./shared";
 
 declare const activeDocument: Document;
 
@@ -36,7 +36,7 @@ export const tableCard: CardRenderer = {
 		nameCell.appendChild(deps.nameEl(entry));
 		el.appendChild(nameCell);
 
-		const { facts, relations } = kindFields(entryKind(entry));
+		const { facts, relations } = kindFields(deps.kindOf(entry));
 		for (const id of [...facts, ...relations]) {
 			const cell = activeDocument.createElement("span");
 			cell.className = "sf-cx-table-cell";

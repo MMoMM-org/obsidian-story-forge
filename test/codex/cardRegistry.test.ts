@@ -34,6 +34,7 @@ import {
 	type CardRenderer,
 } from "codex/cardRegistry";
 import { nativeTileField } from "codex/cardTileField";
+import { defaultKindOf } from "../helpers/cardKind";
 import { createAssetResolver } from "panel/assetResolver";
 import { heroCard } from "codex/cards/heroCard";
 
@@ -107,7 +108,7 @@ function getDeps(overrides?: Partial<CardRenderDeps>): CardRenderDeps {
 		// Identity, as the panel renderer suites already stub it. The asset
 		// tests below replace it with the *real* resolver over a mock vault.
 		resolveAsset: (raw: string): string => raw,
-		tileField: nativeTileField,
+		kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		...overrides,
 	};
 }

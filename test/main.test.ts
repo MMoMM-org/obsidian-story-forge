@@ -681,7 +681,7 @@ describe("StoryForgePlugin T2.3 — Bases availability capture", () => {
 		// The second argument is a getter closure, not the setting's value at
 		// onload time — asserted by calling it below after changing the setting,
 		// mirroring the same getLinkClickAction wiring SidebarView/AnvilView get.
-		expect(registerCodexView).toHaveBeenCalledWith(plugin, expect.any(Function), expect.any(Object));
+		expect(registerCodexView).toHaveBeenCalledWith(plugin, expect.any(Function), expect.any(Object), expect.any(Function));
 
 		const call = vi.mocked(registerCodexView).mock.calls[0];
 		if (!call) throw new Error("registerCodexView was never called");
@@ -702,6 +702,13 @@ describe("StoryForgePlugin T2.3 — Bases availability capture", () => {
 		expect(fileClasses.lookup.getFileClassFrontmatter("fc-x")).toBeUndefined();
 		plugin.settings = { ...plugin.settings, fileClassesFolder: "Elsewhere" };
 		expect(fileClasses.lookup.getFileClassFrontmatter("fc-x")).toEqual({ fields: [] });
+
+		// Spec 011 T3.3: Cards in a `.base` classify by the plugin's entity tags, read live.
+		const getEntityTags = call[3];
+		if (!getEntityTags) throw new Error("registerCodexView was called without the entity tag getter");
+		expect(getEntityTags().character).toBe("canon/character");
+		plugin.settings = { ...plugin.settings, entityTags: { character: "people" } };
+		expect(getEntityTags().character).toBe("people");
 	});
 
 	it("registerCodexView is NOT called again when the late-join dataview:api-ready fires", async () => {
@@ -1144,5 +1151,15 @@ describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () =
 		expect(view.getEntityTags()).toEqual(DEFAULT_ENTITY_TAGS);
 		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
 		expect(view.getEntityTags().scene).toBe("story/scene");
+	});
+
+	// T3.3: the Library's Card preview classifies by the same registry.
+	it("hands the settings tab a live getter on the registry", async () => {
+		settingsTabArgs.calls.length = 0;
+		const { plugin } = await loaded({});
+		const deps = settingsTabArgs.calls.at(-1)?.[8] as { entityTags?: () => Readonly<Record<string, string>> };
+		expect(deps.entityTags?.()).toEqual(DEFAULT_ENTITY_TAGS);
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		expect(deps.entityTags?.().character).toBe("people");
 	});
 });

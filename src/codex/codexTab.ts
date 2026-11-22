@@ -45,6 +45,7 @@ import { renderCardSelector } from "./cardSelector";
 import { renderBasesOffState, renderCodexEmptyState } from "./codexEmptyState";
 import { renderBasesHint, BASES_DISABLED_HINT_ID } from "./basesHint";
 import type { BasesCapability } from "bases/basesCapability";
+import type { EntityKind } from "scoping/NoteContext";
 
 // Obsidian's popout-window-aware document — the mock polyfills this to
 // globalThis.document in jsdom test environments (see test/__mocks__/obsidian.ts).
@@ -170,6 +171,12 @@ export interface CodexTabOptions {
 	 * with the panel.
 	 */
 	readonly tileField: (entry: CardEntry) => string | null;
+	/**
+	 * The entry's kind by the entity tags in use (spec 011, `CardRenderDeps.kindOf`). The host
+	 * builds it with `createCardKindOf` over its live tag getter. Required, like `tileField`,
+	 * so a host that forgets it fails to compile instead of classifying by the shipped tags.
+	 */
+	readonly kindOf: (entry: CardEntry) => EntityKind;
 	/**
 	 * The Card id this collection is currently rendered with. Optional:
 	 * `undefined` resolves to the registry default (Hero, T4.2). The host reads
@@ -421,6 +428,7 @@ function renderEntry(note: IndexedNote, card: CardRenderer, opts: CodexTabOption
 		compact: Boolean(opts.compact),
 		resolveAsset: (raw: string): string => opts.resolveAsset?.(note.path, raw) ?? raw,
 		tileField: opts.tileField,
+		kindOf: opts.kindOf,
 		selected: opts.openPath === note.path,
 	});
 }

@@ -164,7 +164,7 @@ export class CardsSection {
 		const id = m.card.id;
 		const options = sampleOptions(this.all);
 		const sample = pickSample(options, m.usedBy, this.sampled.get(id));
-		const host: PreviewHost = { app: this.d.app, notes: this.d.notes, registry: this.registry(), ...(this.d.fileClasses ? { fileClasses: this.d.fileClasses } : {}) };
+		const host: PreviewHost = { app: this.d.app, notes: this.d.notes, registry: this.registry(), kindOf: this.d.kindOf, ...(this.d.fileClasses ? { fileClasses: this.d.fileClasses } : {}) };
 		paintPreview(item, { card: m.card, options, sample, anyEnabled: this.all.some((c) => c.enabled) }, host, {
 			onSample: (collectionId) => this.onSample(id, collectionId),
 			onClose: () => this.closePreview(id),

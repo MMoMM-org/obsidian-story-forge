@@ -31,12 +31,13 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
-import { App, Plugin, TFile, BasesEntry, BasesQueryResult, _setApiVersion, _resetApiVersion } from "../__mocks__/obsidian";
+import { App, Plugin, TFile, BasesEntry, BasesQueryResult, _setApiVersion, _resetApiVersion, createMockCachedMetadata } from "../__mocks__/obsidian";
 import { isBasesAvailable, registerCodexView, getBasesCapability } from "bases/BasesAdapter";
 import { CodexBasesView } from "bases/CodexBasesView";
 import { CardBasesView } from "bases/CardBasesView";
 import * as SidebarViewModule from "views/SidebarView";
 import type { LinkClickAction } from "navigation/navigationController";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Mock helpers
@@ -806,5 +807,42 @@ describe("getBasesCapability", () => {
 
 		_setApiVersion("1.13.1");
 		expect(getBasesCapability(plugin)).toBe("disabled");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Spec 011 T3.3: the entity tag getter reaches every Card factory
+// ---------------------------------------------------------------------------
+
+describe("registerCodexView — Cards classify by the entity tags in use", () => {
+	it("hands each Card factory the getter, so a `people` note draws as a character", () => {
+		const app = new App();
+		const plugin = new Plugin(app);
+		const factories: Record<string, (c: unknown, el: HTMLElement) => unknown> = {};
+		Object.assign(plugin, {
+			registerBasesView: vi.fn((viewId: string, registration: { factory: (c: unknown, el: HTMLElement) => unknown }) => {
+				factories[viewId] = registration.factory;
+				return true;
+			}),
+		});
+		registerCodexView(plugin, undefined, undefined, () => ({ ...DEFAULT_ENTITY_TAGS, character: "people" }));
+
+		const container = document.createElement("div");
+		document.body.appendChild(container);
+		const view = requireFactory(factories, "story-forge-hero")({ load: vi.fn(), unload: vi.fn(), register: vi.fn() }, container) as CardBasesView;
+		const file = new TFile();
+		file.path = "Characters/Mara.md";
+		const frontmatter: Record<string, unknown> = { tags: ["people"], role: "Protagonist" };
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({ frontmatter }));
+		const entry = new BasesEntry();
+		entry.file = file;
+		entry.getValue.mockImplementation((id: string) => ({ toString: () => String(frontmatter[id] ?? "") }));
+		const result = new BasesQueryResult();
+		result.data = [entry];
+		view.data = result;
+		view.onDataUpdated();
+
+		expect(container.querySelector(".sf-cx-hero-facts")?.textContent).toContain("Protagonist");
+		document.body.removeChild(container);
 	});
 });

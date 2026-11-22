@@ -280,6 +280,7 @@ export default class StoryForgePlugin extends Plugin {
 			this,
 			() => this.settings.linkClickAction,
 			fileClasses,
+			() => this.entityTags.current(),
 		);
 
 		// T2.3 (spec 008, PRD F1): the single entry point into the Anvil, opened with
@@ -395,7 +396,7 @@ export default class StoryForgePlugin extends Plugin {
 			this._removeViewCommand.bind(this),
 			journal,
 			// T7.4: "What Story Forge can use…" opens the capability screen (Close only).
-			{ fileClasses, collections: this.library.collections, openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles },
+			{ fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(), openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles },
 		);
 		this.addSettingTab(settingsTab);
 	}

@@ -35,6 +35,7 @@
  * @ref docs/XDD/specs/008-codex-surface/solution.md — ADR-28, ADR-30, CON-6
  */
 
+import type { EntityKind } from "scoping/NoteContext";
 import type { CardEntry, CardRenderDeps, CardRenderer } from "./cardRegistry";
 
 // Obsidian's popout-window-aware document — the mock polyfills this to
@@ -89,6 +90,8 @@ export interface CardWrapperDeps {
 	readonly resolveAsset: (raw: string) => string;
 	/** The entry's tile field, resolved by the host — see `CardRenderDeps.tileField`. */
 	readonly tileField: (entry: CardEntry) => string | null;
+	/** The entry's kind by the entity tags in use — see `CardRenderDeps.kindOf`. */
+	readonly kindOf: (entry: CardEntry) => EntityKind;
 	/**
 	 * This entry is the one the editor pane is showing (S92/S99's `.hero.sel`,
 	 * T5.1). Optional and defaulting to `false`: a standalone `.base` Card grid
@@ -132,6 +135,7 @@ export function buildCardWrapper(
 		nameEl: buildNameEl,
 		resolveAsset: deps.resolveAsset,
 		tileField: deps.tileField,
+		kindOf: deps.kindOf,
 	};
 
 	card.render(entry, cardEl, renderDeps);

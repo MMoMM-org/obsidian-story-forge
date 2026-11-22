@@ -18,6 +18,7 @@ import type { IndexedNote } from "../../src/codex/collectionResolver";
 import { CollectionStore, type LibraryCard } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
 
 // ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ function makeWorld(opts: WorldOptions = {}) {
 	const collections = new CollectionStore(createLibraryPort(views, plugin));
 	const gate = { evaluate: vi.fn(async () => ({ status: "consented" })), requestConsent: vi.fn(), requestReConsent: vi.fn() };
 	const importFromVault = vi.fn();
-	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, openCapabilities: vi.fn() };
+	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, entityTags: () => DEFAULT_ENTITY_TAGS, openCapabilities: vi.fn() };
 	const noUndo = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(
 		app, plugin as never, views, gate as unknown as ConsentGate, { scanVault: vi.fn(async () => []) } as unknown as ViewImporter, vi.fn(), vi.fn(), noUndo, deps,

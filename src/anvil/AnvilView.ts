@@ -121,6 +121,7 @@ import { resolveFileClassChain } from "fileclass/fileClassReader";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import { createLinkedImageResolver } from "panel/assetResolver";
 import { createCardTileField } from "codex/cardTileField";
+import { createCardKindOf } from "codex/cards/shared";
 import type { BasesCapability } from "bases/basesCapability";
 import { CollectionEmbed, type CollectionEmbedDeps } from "./collectionEmbed";
 
@@ -1179,6 +1180,7 @@ export class AnvilView extends ItemView {
 			if (!file) return null;
 			return this.app.metadataCache.getFileCache(file)?.frontmatter ?? null;
 		};
+		const kindOf = createCardKindOf(this.getEntityTags);
 		renderCodexTab(body, {
 			// S92/S99 draw the open entry as a selected card; the grid is the
 			// only place that cue can live (T5.1).
@@ -1192,7 +1194,8 @@ export class AnvilView extends ItemView {
 			excludedFolders: this.getExcludedFolders(),
 			frontmatterFor,
 			resolveAsset: (sourcePath, raw): string => createLinkedImageResolver(this.app, sourcePath)(raw),
-			tileField: createCardTileField(this.fileClasses, (path) => this._noteIndex?.fileFor(path) ?? null),
+			kindOf,
+			tileField: createCardTileField(this.fileClasses, (path) => this._noteIndex?.fileFor(path) ?? null, kindOf),
 			cardId: active ? this.getCardByCollection()[active.id] : undefined,
 			basesCapability: this.getBasesCapability(),
 			dismissedHints: this.getDismissedHints(),

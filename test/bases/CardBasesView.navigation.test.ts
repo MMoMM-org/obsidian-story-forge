@@ -26,6 +26,7 @@ import { QueryController, BasesEntry, BasesQueryResult, App, TFile } from "../__
 import { CardBasesView, type CardBasesViewDeps } from "bases/CardBasesView";
 import { createCardRegistry, type CardEntry, type CardRegistry, type CardRenderer } from "codex/cardRegistry";
 import type { LinkClickAction } from "navigation/navigationController";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Fixtures (mirrors test/bases/CardBasesView.test.ts's local factories)
@@ -88,6 +89,7 @@ function makeView(overrides?: Partial<CardBasesViewDeps>): {
 		registry: makeRegistry(),
 		cardId: "hero",
 		onEntryClick,
+		getEntityTags: () => DEFAULT_ENTITY_TAGS,
 		...overrides,
 	};
 	const view = new CardBasesView("story-forge-hero", controller, container, deps);

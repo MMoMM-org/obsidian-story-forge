@@ -25,6 +25,8 @@ import { CollectionStore } from "library/collectionStore";
 import { createLibraryPort } from "library/settingsPort";
 import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
+import { createCardKindOf } from "codex/cards/shared";
+import type { EntityTags } from "tags/entityTags";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { StoryFilesHintKind } from "artifacts/storyFilesWiring";
 
@@ -52,6 +54,8 @@ export interface LibraryDeps {
 	notes?: () => readonly IndexedNote[];
 	/** The plugin's FileClass cache, so a Card preview draws its tile as the Anvil does. */
 	fileClasses?: FileClassSource;
+	/** The entity tags in use (spec 011), so a Card preview classifies as the Anvil does. Defaults to the plugin's registry. */
+	entityTags?: () => Readonly<EntityTags>;
 	/** The "What Story Forge can use…" link: opens the capability screen (T7.4). */
 	openCapabilities?: () => void;
 	/** "+ Browse repo…" (T7.2): opens the catalog. Absent, the button stays disabled. */
@@ -111,8 +115,9 @@ export class SettingsTab extends PluginSettingTab {
 		this.collections = collections;
 		const notes = library.notes ?? this.defaultNotes();
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
+		const entityTags = library.entityTags ?? ((): Readonly<EntityTags> => plugin.entityTags.current());
 		this.cards = new CardsSection({
-			app, collections, notes, importFromVault,
+			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
 			...(library.fileClasses ? { fileClasses: library.fileClasses } : {}),
 		});
 		this.library = new LibrarySection({

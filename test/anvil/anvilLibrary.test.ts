@@ -38,6 +38,7 @@ import { ViewStore } from "store/ViewStore";
 import { type PluginDataPort, type StoryForgeData, type ViewRecord } from "store/types";
 import { DEFAULT_SETTINGS, normalizeSettings } from "types/index";
 import type { BasesCapability } from "bases/basesCapability";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // The world
@@ -661,7 +662,7 @@ describe("a name click inside an embedded .base with linkClickAction 'open'", ()
 		const container = document.createElement("div");
 		body(view).querySelector(".sf-cx-embed")!.appendChild(container);
 		const cards = new CardBasesView("story-forge-hero", new QueryController(), container, {
-			app: w.app, registry: CODEX_CARD_REGISTRY, cardId: "hero", onEntryClick: revealAndShowFile, getLinkClickAction: () => "open",
+			app: w.app, registry: CODEX_CARD_REGISTRY, cardId: "hero", onEntryClick: revealAndShowFile, getLinkClickAction: () => "open", getEntityTags: () => DEFAULT_ENTITY_TAGS,
 		});
 		const entry = new BasesEntry();
 		entry.file = MARA;

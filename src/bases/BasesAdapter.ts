@@ -32,6 +32,7 @@ import { CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import { basesCapability, type BasesCapability } from "bases/basesCapability";
 import type { LinkClickAction } from "navigation/navigationController";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
 
 /**
  * Shape of the registerBasesView method as it appears on Plugin
@@ -127,12 +128,16 @@ function onEntryOpen(plugin: Plugin, path: string): void {
  *   to always `"drill"`, `AnvilView`/`SidebarView`'s own unconfigured default
  * @param fileClasses - the plugin's FileClass cache, so Cards draw the same
  *   tile field the panel does (T6.2b)
+ * @param getEntityTags - live getter for the entity tags in use (spec 011), so
+ *   Cards classify as the panel does; defaults to the shipped tags like
+ *   `AnvilView`/`SidebarView`
  * @returns true when registration succeeded (Bases enabled); false otherwise
  */
 export function registerCodexView(
 	plugin: Plugin,
 	getLinkClickAction: () => LinkClickAction = (): LinkClickAction => "drill",
 	fileClasses?: FileClassCache,
+	getEntityTags: () => Readonly<EntityTags> = (): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS,
 ): boolean {
 	if (availabilityCache.has(plugin)) {
 		return availabilityCache.get(plugin)!;
@@ -168,7 +173,7 @@ export function registerCodexView(
 	availabilityCache.set(plugin, available);
 
 	if (available) {
-		registerCardViews(plugin, call, getLinkClickAction, fileClasses);
+		registerCardViews(plugin, call, getLinkClickAction, fileClasses, getEntityTags);
 	}
 
 	return available;
@@ -203,7 +208,8 @@ function registerCardViews(
 	plugin: Plugin,
 	call: RegisterBasesViewFn,
 	getLinkClickAction: () => LinkClickAction,
-	fileClasses?: FileClassCache,
+	fileClasses: FileClassCache | undefined,
+	getEntityTags: () => Readonly<EntityTags>,
 ): void {
 	for (const spec of CARD_VIEW_SPECS) {
 		const registration: BasesViewRegistration = {
@@ -215,6 +221,7 @@ function registerCardViews(
 				cardId: spec.cardId,
 				onEntryClick: (path: string): void => onEntryOpen(plugin, path),
 				getLinkClickAction,
+				getEntityTags,
 				...(fileClasses ? { fileClasses } : {}),
 			}),
 		};

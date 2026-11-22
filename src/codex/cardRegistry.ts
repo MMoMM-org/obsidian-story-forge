@@ -33,6 +33,7 @@
  */
 
 import { stringifyFieldValue } from "panel/components";
+import type { EntityKind } from "scoping/NoteContext";
 
 // ---------------------------------------------------------------------------
 // The normalised entry
@@ -120,6 +121,12 @@ export interface CardRenderDeps {
 	 * does), so a Card needs neither `App` nor a field-name list.
 	 */
 	tileField(entry: CardEntry): string | null;
+	/**
+	 * The entry's kind, classified by the entity tags in use (spec 011, ADR-55).
+	 * The host closes over its tag getter (`createCardKindOf`), so a Card reads
+	 * neither settings nor `App` and still follows a changed tag.
+	 */
+	kindOf(entry: CardEntry): EntityKind;
 }
 
 /**

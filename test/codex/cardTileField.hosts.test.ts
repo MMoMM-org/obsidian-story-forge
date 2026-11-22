@@ -28,6 +28,7 @@ import { CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { createFileClassCache, type FileClassCache } from "fileclass/fileClassVault";
 import type { NoteContext } from "scoping/NoteContext";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 const FOLDER = "00 Meta/FileClasses";
 
@@ -189,6 +190,7 @@ function baseView(
 		registry: CODEX_CARD_REGISTRY,
 		cardId: "hero",
 		onEntryClick: vi.fn(),
+		getEntityTags: () => DEFAULT_ENTITY_TAGS,
 		...(fileClasses ? { fileClasses } : {}),
 	});
 	const entries = notes.map((n) => {
