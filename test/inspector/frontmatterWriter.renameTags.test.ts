@@ -55,6 +55,13 @@ describe("renaming values", () => {
 		expect(read().tags).toEqual(["canon/characters", "cast"]);
 	});
 
+	// "İ" is one code unit; its lower case "i̇" is two: the suffix is cut where the prefix ends.
+	it("keeps the child suffix when lower-casing changes the old tag's length", async () => {
+		const { app, file, read } = setup({ tags: ["İstanbul/Old", "i\u0307stanbul/new"] });
+		await renameTags(app, file, "i\u0307stanbul", "city");
+		expect(read().tags).toEqual(["city/Old", "city/new"]);
+	});
+
 	it("matches a stored leading # but never writes one", async () => {
 		const { app, file, read } = setup({ tags: ["#canon/character", "#canon/character/villain"] });
 		await renameTags(app, file, FROM, TO);

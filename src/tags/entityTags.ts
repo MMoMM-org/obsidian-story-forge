@@ -94,6 +94,22 @@ export function tagMatches(noteTag: string, entityTag: string): TagMatch | null 
 	return note.startsWith(`${entity}/`) ? "child" : null;
 }
 
+/**
+ * What follows `entityTag` in `noteTag`, as written: "" when they are equal, the child part with
+ * its leading "/" (`/Villain`) when `noteTag` is nested below it, otherwise null. Case-insensitive
+ * like `tagMatches`, but the cut is made where the matching prefix of `noteTag` ends, never at
+ * `entityTag.length`: lower-casing can change a string's length (`İ` → `i̇`), so the two lengths
+ * need not agree.
+ */
+export function tagSuffix(noteTag: string, entityTag: string): string | null {
+	const entity = entityTag.toLowerCase();
+	if (noteTag.toLowerCase() === entity) return "";
+	for (let slash = noteTag.indexOf("/"); slash >= 0; slash = noteTag.indexOf("/", slash + 1)) {
+		if (noteTag.slice(0, slash).toLowerCase() === entity) return noteTag.slice(slash);
+	}
+	return null;
+}
+
 /** Obsidian's rule for the frontmatter keys holding tags: `tags` or legacy `tag`, in any case. */
 const FRONTMATTER_TAG_KEY = /^tags?$/i;
 

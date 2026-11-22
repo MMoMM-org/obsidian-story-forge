@@ -12,6 +12,7 @@ import {
 	sameEntityTags,
 	isFrontmatterTagKey,
 	tagMatches,
+	tagSuffix,
 	type EntityTags,
 } from "../../src/tags/entityTags";
 
@@ -123,6 +124,28 @@ describe("tagMatches", () => {
 	it("returns null for a parent or unrelated tag", () => {
 		expect(tagMatches("canon", "canon/character")).toBeNull();
 		expect(tagMatches("canon/location", "canon/character")).toBeNull();
+	});
+});
+
+describe("tagSuffix", () => {
+	it("returns an empty suffix for the same tag, ignoring case", () => {
+		expect(tagSuffix("Canon/Character", "canon/character")).toBe("");
+	});
+
+	it("returns the child suffix as written, with its '/'", () => {
+		expect(tagSuffix("Canon/Character/Villain/old", "canon/character")).toBe("/Villain/old");
+	});
+
+	it("returns null for a shared prefix, a parent or an unrelated tag", () => {
+		expect(tagSuffix("canon/characters", "canon/character")).toBeNull();
+		expect(tagSuffix("canon", "canon/character")).toBeNull();
+		expect(tagSuffix("canon/location", "canon/character")).toBeNull();
+	});
+
+	// "İ" (1 code unit) lower-cases to "i̇" (2 code units): cutting at the old tag's length goes wrong.
+	it("cuts after the matching prefix when lower-casing changes the length", () => {
+		expect(tagSuffix("İstanbul/Old", "i\u0307stanbul")).toBe("/Old");
+		expect(tagSuffix("i\u0307stanbul/old", "İstanbul")).toBe("/old");
 	});
 });
 

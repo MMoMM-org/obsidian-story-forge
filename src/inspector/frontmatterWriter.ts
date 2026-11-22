@@ -20,7 +20,7 @@
 import type { App, TFile } from "obsidian";
 import type { FieldChange, JournalGroup, Slot } from "../undo/journalTypes";
 import { slotOf, slotsEqual } from "../undo/yamlValue";
-import { isFrontmatterTagKey, tagMatches } from "../tags/entityTags";
+import { isFrontmatterTagKey, tagMatches, tagSuffix } from "../tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -306,10 +306,9 @@ interface RenamedValue {
 /** Rename one value: exact → `to`, child → `to` + the suffix as written; anything else as it was. */
 function renameValue(value: unknown, from: string, to: string): RenamedValue {
 	if (typeof value !== "string") return { value, renamed: false };
-	const tag = bareTag(value);
-	const match = tagMatches(tag, from);
-	if (match === null) return { value, renamed: false };
-	return { value: match === "exact" ? to : to + tag.slice(from.length), renamed: true };
+	const suffix = tagSuffix(bareTag(value), from);
+	if (suffix === null) return { value, renamed: false };
+	return { value: to + suffix, renamed: true };
 }
 
 /** Lower-cased bare form, the dedupe key; null for non-strings (never deduped). */
