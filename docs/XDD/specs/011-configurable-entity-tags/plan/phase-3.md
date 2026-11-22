@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Classification and membership"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -63,7 +63,7 @@ Makes every view classify and select by the configured tags, live.
   4. Validate: Unit tests pass; no listener leak (unsubscribe asserted)
   5. Success: `[ref: PRD/F2-AC5]`; `[ref: SDD/AC F2, item 2]`; `[ref: SDD/Quality Requirements]` (one re-render per change)
 
-- [ ] **T3.5 No stray tag literals** `[activity: validate]`
+- [x] **T3.5 No stray tag literals** `[activity: validate]`
 
   1. Prime: `[ref: SDD/AC F1, item 1]`
   2. Test: A test scans `src/` for the seven default tags and fails on any occurrence outside `src/tags/entityTags.ts` (generated files excepted only if they are rewritten in Phase 4)
@@ -71,6 +71,6 @@ Makes every view classify and select by the configured tags, live.
   4. Validate: Mutation-check: re-add one literal → test fails
   5. Success: Single source by construction `[ref: SDD/ADR-55]`
 
-- [ ] **T3.6 Phase Validation** `[activity: validate]`
+- [x] **T3.6 Phase Validation** `[activity: validate]`
 
   - Run full suite, lint, typechecks. Verify ADR-55/57 and PRD Feature 2.

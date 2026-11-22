@@ -51,6 +51,7 @@
 | 2026-11-22 | Two refusal strings not in mockup E1c | "<tag> is a child of the <Kind> tag. Choose a tag that is not a parent or child of another type's tag." and "A tag cannot contain an empty level (//)." Same family as the signed-off strings; to confirm when T8.4 renders them |
 | 2026-11-22 | Clearing a field validates the default too | Code review found a cleared field could restore a default another kind already uses; the default now passes the same overlap check and is refused with the usual reason |
 | 2026-11-22 | T3.4: one signal path for live re-render (deviates from plan wording) | Plan said "subscribe views to registry.onChange". Built instead: `wireLibrary` subscribes once, rebuilds the library snapshot (built-ins re-derive), then fires `library.onChange`; Workbench and Anvil detect the tag change and re-render once. Subscribing views too would double-fire and draw with stale built-in tags. Card views in user `.base` files pick up new tags on Obsidian's next data update (not in F2-AC5 scope) |
+| 2026-11-22 | Phase 3 done (T3.1–T3.6) | Classification, scoping, cards, collections and built-ins follow the registry live; no default tag literal left outside `src/tags/entityTags.ts` (scan test). Suite 4564/4564, lint 0 errors, typechecks and build clean. Open: Sidebar/Anvil/registerCodexView still default a missing getter to the shipped tags (wired in main.ts, covered by main.test.ts) |
 
 ## Context
 
