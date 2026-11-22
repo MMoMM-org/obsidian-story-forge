@@ -462,7 +462,7 @@ undo/redo: Step[]
 Step:
   id, at, persist
   policy: "overwrite" | "skip-changed"   # NEW; v1 steps load as "overwrite"
-  label?: { kind: "retag", kind_: EntityKind, from: string, to: string }   # NEW for labels
+  label?: { kind: "retag", entityKind: TaggedEntityKind, from: string, to: string }   # NEW for labels
   entries: Entry[]                       # replaces files[]; v1 files[] load as field entries
 Entry (tagged union):
   - kind: "field",   path, changes: FieldChange[]                     # spec 009 shape
