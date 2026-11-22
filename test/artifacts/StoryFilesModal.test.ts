@@ -26,6 +26,7 @@ import { computeChecksum } from "../../src/consent/checksum";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
 import { sentenceCaseViolations } from "../helpers/sentenceCase";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -83,6 +84,7 @@ async function record(path: string, sourceText: string, instanceText: string, pa
 		instanceChecksum: await computeChecksum(instanceText),
 		params: { ...params },
 		pluginVersion: "0.1.0",
+		tags: { ...DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -93,6 +95,7 @@ let settings: StoryFilesSettings;
 let saveFolders: ReturnType<typeof vi.fn<(folders: ArtifactFolders) => Promise<void>>>;
 let addExcludedFolder: ReturnType<typeof vi.fn<(folder: string) => Promise<void>>>;
 let port: Port;
+let tags: EntityTags;
 let modal: StoryFilesModal | null;
 
 beforeEach(async () => {
@@ -109,6 +112,7 @@ beforeEach(async () => {
 		settings = { ...settings, excludedFolders: [...settings.excludedFolders, folder] };
 	});
 	port = fakePort();
+	tags = { ...DEFAULT_ENTITY_TAGS };
 	modal = null;
 });
 
@@ -128,6 +132,7 @@ function deps(): StoryFilesDeps {
 		store,
 		index,
 		pluginVersion: VERSION,
+		tags: () => tags,
 	};
 }
 
@@ -373,6 +378,17 @@ describe("StoryFilesModal — cancel and folder change", () => {
 		expect(saveFolders).toHaveBeenCalledWith({ ...DEFAULTS, templatesFolder: "Writing/Templates" });
 		expect(mem.files.has("Writing/Templates/t-a.md")).toBe(true);
 		expect(mem.files.has("00 Meta/Templates/t-a.md")).toBe(false);
+	});
+
+	it("confirm writes with the tags read when the dialog opened and records them (spec 011)", async () => {
+		index.entries[0] = await entry("fileclasses", "fc-a.md", "---\ntagNames: [{{sf:tag.character}}]\n---\n");
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		await open();
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "later" };
+		await confirm();
+		expect(mem.files.get("00 Meta/FileClasses/fc-a.md")).toBe("---\ntagNames: [people]\n---\n");
+		const saved = (port.data as { artifacts: Record<string, ArtifactRecord> }).artifacts;
+		expect(saved["fileclasses/fc-a.md"]?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
 	});
 
 	it("confirm without a folder change saves no setting", async () => {

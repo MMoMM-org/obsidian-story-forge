@@ -8,6 +8,7 @@ import type { ArtifactRecord } from "../../src/artifacts/artifactTypes";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
 import { ViewStore } from "../../src/store/ViewStore";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 vi.mock("bases/BasesAdapter", () => ({
 	registerCodexView: vi.fn(() => false),
@@ -38,6 +39,7 @@ function record(over: Record<string, unknown> = {}): ArtifactRecord {
 		instanceChecksum: HASH_B,
 		params: { fileClassesFolder: "fc", templatesFolder: "tpl", schemaFolder: "sch" },
 		pluginVersion: "0.1.0",
+		tags: { ...DEFAULT_ENTITY_TAGS },
 		...over,
 	} as ArtifactRecord;
 }
@@ -87,7 +89,6 @@ describe("ArtifactStore.load", () => {
 		["non-string instanceChecksum", { instanceChecksum: 7 }],
 		["non-sha256 instanceChecksum", { instanceChecksum: "md5:abc" }],
 		["params missing a folder key", { params: { fileClassesFolder: "a", templatesFolder: "b" } }],
-		["params with an extra key", { params: { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c", extra: "d" } }],
 		["non-string params value", { params: { fileClassesFolder: "a", templatesFolder: 3, schemaFolder: "c" } }],
 		["params not an object", { params: "x" }],
 		["missing pluginVersion", { pluginVersion: undefined }],
@@ -97,6 +98,29 @@ describe("ArtifactStore.load", () => {
 	it.each(bad)("drops an entry with %s and keeps a valid sibling", async (_name, over) => {
 		const loaded = await loadWith({ bad: record(over), good: record() });
 		expect(Object.keys(loaded)).toEqual(["good"]);
+	});
+
+	it("keeps a record whose params carry an extra key, without the extra key (spec 011)", async () => {
+		const params = { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c" };
+		const loaded = await loadWith({ a: record({ params: { ...params, extra: "d" } }) });
+		expect(loaded["a"]?.params).toEqual(params);
+	});
+
+	it("reads an old record without tags with the default tags (spec 011, ADR-59)", async () => {
+		const { tags: _tags, ...old } = record();
+		const loaded = await loadWith({ a: old });
+		expect(loaded["a"]).toEqual({ ...old, tags: DEFAULT_ENTITY_TAGS });
+	});
+
+	it("keeps the stored tags and fills a missing or malformed kind with its default", async () => {
+		const loaded = await loadWith({ a: record({ tags: { character: "people", location: 4, junk: "x" } }) });
+		expect(loaded["a"]?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+	});
+
+	it("reads non-object tags as the default tags", async () => {
+		const loaded = await loadWith({ a: record({ tags: "people" }), b: record({ tags: null }) });
+		expect(loaded["a"]?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+		expect(loaded["b"]?.tags).toEqual(DEFAULT_ENTITY_TAGS);
 	});
 
 	it("drops a non-object entry", async () => {
@@ -120,6 +144,24 @@ describe("ArtifactStore writes", () => {
 		expect(data["settings"]).toEqual({ s: 1 });
 		expect(data["views"]).toEqual({ v: { source: "x" } });
 		expect(data["other"]).toBe(true);
+	});
+
+	it("persists the full tag map of a record, defaults filled in", async () => {
+		const port = fakePort({ artifacts: { old: { ...record(), tags: undefined } } });
+		const store = new ArtifactStore(createDataFile(port));
+		await store.setRecord("a", record({ tags: { ...DEFAULT_ENTITY_TAGS, scene: "beat" } }));
+		const saved = (port.data as { artifacts: Record<string, ArtifactRecord> }).artifacts;
+		expect(saved["a"]?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, scene: "beat" });
+		expect(saved["old"]?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+	});
+
+	it("normalises the tags of a record it is given before saving them", async () => {
+		const port = fakePort({});
+		const store = new ArtifactStore(createDataFile(port));
+		await store.setRecord("a", record({ tags: { character: "#people" } }));
+		const saved = (port.data as { artifacts: Record<string, ArtifactRecord> }).artifacts;
+		expect(saved["a"]?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		expect(store.get("a")?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
 	});
 
 	it("never writes records under views", async () => {

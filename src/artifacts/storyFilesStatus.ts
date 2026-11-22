@@ -16,9 +16,9 @@
 import type { App } from "obsidian";
 import { readExisting } from "../vault/managedFileWriter";
 import { planSetup } from "./planSetup";
+import type { PlaceholderValues } from "./resolvePlaceholders";
 import type {
 	ArtifactFileRead,
-	ArtifactFolders,
 	ArtifactIndex,
 	ArtifactRecords,
 	ArtifactSet,
@@ -117,7 +117,7 @@ export async function readStoryFilesStatus(
 	app: App,
 	index: ArtifactIndex,
 	records: ArtifactRecords,
-	folders: ArtifactFolders,
+	values: PlaceholderValues,
 ): Promise<StoryFilesStatus> {
 	const readFile = async (path: string): Promise<ArtifactFileRead> => {
 		const found = await readExisting(app, path, "Story files");
@@ -125,6 +125,6 @@ export async function readStoryFilesStatus(
 		if ("absent" in found) return { kind: "absent" };
 		return { kind: "content", text: found.content };
 	};
-	const plan = await planSetup(index, records, readFile, folders, ["fileclasses", "templates", "schema"]);
+	const plan = await planSetup(index, records, readFile, values, ["fileclasses", "templates", "schema"]);
 	return summarizeStoryFiles(plan, records);
 }

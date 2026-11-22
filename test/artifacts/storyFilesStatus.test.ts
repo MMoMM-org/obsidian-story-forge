@@ -9,12 +9,13 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { readStoryFilesStatus, summarizeStoryFiles } from "artifacts/storyFilesStatus";
 import type { ArtifactEntry, ArtifactRecords, PlanAction, PlanItem } from "artifacts/artifactTypes";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 function item(id: string, set: ArtifactEntry["set"], action: PlanAction): PlanItem {
 	return { entry: { id, set, relPath: `${id}.md`, source: "", checksum: "", placeholders: [] }, path: `${id}.md`, action };
 }
 const rec = (ids: string[]): ArtifactRecords =>
-	Object.fromEntries(ids.map((id) => [id, { path: `${id}.md`, sourceChecksum: "sha256:" + "0".repeat(64), instanceChecksum: "sha256:" + "0".repeat(64), params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0" }]));
+	Object.fromEntries(ids.map((id) => [id, { path: `${id}.md`, sourceChecksum: "sha256:" + "0".repeat(64), instanceChecksum: "sha256:" + "0".repeat(64), params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0", tags: { ...DEFAULT_ENTITY_TAGS } }]));
 
 describe("summarizeStoryFiles", () => {
 	it("nothing set up", () => {
@@ -61,7 +62,7 @@ describe("readStoryFilesStatus", () => {
 	it("reads the vault through the real index: an empty vault is not set up, and nothing is written", async () => {
 		const app = new App();
 		vi.mocked(app.vault.getAbstractFileByPath).mockReturnValue(null);
-		const s = await readStoryFilesStatus(app, artifactIndex, {}, DEFAULT_ARTIFACT_FOLDERS);
+		const s = await readStoryFilesStatus(app, artifactIndex, {}, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
 		expect(s).toMatchObject({ kind: "none", total: artifactIndex.entries.length });
 		expect(app.vault.getAbstractFileByPath).toHaveBeenCalled();
 		for (const fn of [app.vault.create, app.vault.modify, app.vault.process, app.vault.createFolder]) {
@@ -72,7 +73,7 @@ describe("readStoryFilesStatus", () => {
 	it("an unreadable path is not counted as set up and does not throw", async () => {
 		const app = new App();
 		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation(() => { throw new Error("boom"); });
-		const s = await readStoryFilesStatus(app, artifactIndex, {}, DEFAULT_ARTIFACT_FOLDERS);
+		const s = await readStoryFilesStatus(app, artifactIndex, {}, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
 		expect(s.kind).toBe("none");
 	});
 });

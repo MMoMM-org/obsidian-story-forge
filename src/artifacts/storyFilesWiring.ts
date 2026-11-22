@@ -6,7 +6,7 @@
  * - `command`: `set-up-story-files`, "Set up story files", no default hotkey (S1c, ADR-42).
  * - `open(onClose?)`: the setup dialog; `onClose` runs after it closes (the settings tab redraws
  *   its status line and hint then).
- * - `getStatus()`: the read-only status (S1b) with the current three folders.
+ * - `getStatus()`: the read-only status (S1b) with the current three folders and entity tags.
  * - `isHintDismissed(kind)` / `dismissHint(kind)`: the Library hints' dismissals, one id each in
  *   `dismissedHints` — operational state in data.json, never story data. `setup` is S7a's
  *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version.
@@ -23,6 +23,7 @@ import { openStoryFiles } from "artifacts/StoryFilesModal";
 import { readStoryFilesStatus, type StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { ArtifactStore } from "./ArtifactStore";
 import type { ArtifactFolders, ArtifactIndex } from "./artifactTypes";
+import type { EntityTags } from "../tags/entityTags";
 
 export const STORY_FILES_COMMAND_ID = "set-up-story-files";
 /** `dismissedHints` id for the Library tab's "Story files are not set up" hint (S7, O8). */
@@ -47,6 +48,8 @@ export interface StoryFilesWiringDeps {
 	store: ArtifactStore;
 	index: ArtifactIndex;
 	pluginVersion: string;
+	/** The entity tags in force (the registry's `current()`), read on every call (spec 011). */
+	tags: () => Readonly<EntityTags>;
 }
 
 export interface StoryFilesWiring {
@@ -77,13 +80,14 @@ export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
 			store: d.store,
 			index: d.index,
 			pluginVersion: d.pluginVersion,
+			tags: d.tags,
 		});
 		if (onClose) modal.setCloseCallback(onClose);
 	};
 	return {
 		command: { id: STORY_FILES_COMMAND_ID, name: "Set up story files", callback: () => open() },
 		open,
-		getStatus: () => readStoryFilesStatus(d.app, d.index, d.store.all(), folders()),
+		getStatus: () => readStoryFilesStatus(d.app, d.index, d.store.all(), { folders: folders(), tags: d.tags() }),
 		isHintDismissed: (kind) => d.settings().dismissedHints.includes(hintId(kind)),
 		dismissHint: (kind) => d.dismissHint(hintId(kind)),
 	};

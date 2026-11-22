@@ -4,8 +4,10 @@
  * Writes `create`, `update` and `missing` items in plan order; every other action is skipped with
  * its reason. Each write is followed by its record save; when that save fails the write is undone
  * (a new file trashed, a replaced file restored), so a failure never claims a write (PRD Rule 5).
- * Every placeholder resolves with the `folders` the plan was computed with, and the record keeps
- * them as `params`.
+ * Folder placeholders resolve with the `folders` the plan was computed with (an update or missing
+ * item: its record's), and the record keeps them as `params`. Tag placeholders resolve with the
+ * `tags` given, the tags in force at confirm, for every write; the record keeps the full map as
+ * `tags` (spec 011, ADR-59).
  *
  * Planning and writing are apart in time, so each write is re-checked first: a create (or
  * missing) target must still be free, an update target must still hold the bytes Story Forge
@@ -40,9 +42,9 @@ import {
 	type Written,
 } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
-import type { ArtifactFolders, PlanItem } from "./artifactTypes";
-import { resolvePlaceholders } from "./resolvePlaceholders";
-import { DEFAULT_ENTITY_TAGS } from "../tags/entityTags";
+import type { PlanItem } from "./artifactTypes";
+import { resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
+import { normalizeEntityTags } from "../tags/entityTags";
 
 export interface ExecutePlanDeps {
 	app: App;
@@ -127,7 +129,7 @@ async function undoNote(app: App, written: Written, ok = ""): Promise<string> {
 }
 
 /** Write one item and save its record; throws a Skip or an Error with the reported reason. */
-async function writeItem(item: PlanItem, folders: ArtifactFolders, deps: ExecutePlanDeps): Promise<void> {
+async function writeItem(item: PlanItem, values: PlaceholderValues, deps: ExecutePlanDeps): Promise<void> {
 	const { app, store } = deps;
 	const { entry, path } = item;
 	const prefix = prefixOf(item);
@@ -138,11 +140,11 @@ async function writeItem(item: PlanItem, folders: ArtifactFolders, deps: Execute
 	// An update or missing item stays at its record path, so its content keeps naming the folders its
 	// siblings were written to; only a create uses the folders currently configured.
 	const record = item.action === "create" ? undefined : store.get(entry.id);
-	const params = record?.params ?? folders;
+	const params = record?.params ?? values.folders;
+	const tags = normalizeEntityTags(values.tags);
 	let content: string;
 	try {
-		// Tags: defaults until T4.2/T4.3 pass the current tags and record them (spec 011).
-		content = resolvePlaceholders(entry.source, { folders: params, tags: DEFAULT_ENTITY_TAGS });
+		content = resolvePlaceholders(entry.source, { folders: params, tags });
 	} catch (err) {
 		throw new Error(`${prefix}: ${messageOf(err)}`);
 	}
@@ -180,6 +182,7 @@ async function writeItem(item: PlanItem, folders: ArtifactFolders, deps: Execute
 			instanceChecksum: await computeChecksum(content),
 			params: { ...params },
 			pluginVersion: deps.pluginVersion,
+			tags,
 		});
 	} catch (err) {
 		throw new Error(`${prefix}: could not record ${path}: ${messageOf(err)}${await undoNote(app, written)}`);
@@ -187,12 +190,12 @@ async function writeItem(item: PlanItem, folders: ArtifactFolders, deps: Execute
 }
 
 /**
- * Execute `plan` (from planSetup, computed with `folders`). The result lists the paths written,
+ * Execute `plan` (from planSetup, computed with `values`). The result lists the paths written,
  * and each skipped or failed item with its reason, in plan order.
  */
 export async function executePlan(
 	plan: readonly PlanItem[],
-	folders: ArtifactFolders,
+	values: PlaceholderValues,
 	deps: ExecutePlanDeps,
 ): Promise<ExecutePlanResult> {
 	const result: ExecutePlanResult = { written: [], skipped: [], failed: [] };
@@ -209,7 +212,7 @@ export async function executePlan(
 			continue;
 		}
 		try {
-			await writeItem(item, folders, deps);
+			await writeItem(item, values, deps);
 			result.written.push(item.path);
 		} catch (err) {
 			const outcome = { path: item.path, reason: messageOf(err) };

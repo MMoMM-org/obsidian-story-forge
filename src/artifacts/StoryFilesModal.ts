@@ -28,6 +28,7 @@ import { attachFolderSuggest } from "settings/suggesters";
 import { isExcluded } from "scoping/workspaceScope";
 import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeTemplatesFolder } from "types/index";
 import type { PluginSettings } from "types/index";
+import { normalizeEntityTags, type EntityTags } from "../tags/entityTags";
 import { editedRefusal, parentFolderOf, readExisting } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
 import type {
@@ -59,6 +60,11 @@ export interface StoryFilesDeps {
 	store: ArtifactStore;
 	index: ArtifactIndex;
 	pluginVersion: string;
+	/**
+	 * The entity tags in force (spec 011). Read once when the dialog opens: its plans and its
+	 * confirm use that one map, so what it writes is what it showed.
+	 */
+	tags: () => Readonly<EntityTags>;
 }
 
 const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder }[] = [
@@ -141,6 +147,7 @@ interface SetView {
 
 export class StoryFilesModal extends Modal {
 	private folders: ArtifactFolders;
+	private readonly tags: EntityTags;
 	private readonly saved: ArtifactFolders;
 	private plan = new Map<ArtifactSet, PlanItem[]>();
 	private readonly ticked = new Set<string>();
@@ -162,6 +169,7 @@ export class StoryFilesModal extends Modal {
 		const s = deps.settings();
 		this.saved = { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
 		this.folders = { ...this.saved };
+		this.tags = normalizeEntityTags(deps.tags());
 	}
 
 	onOpen(): void {
@@ -191,7 +199,7 @@ export class StoryFilesModal extends Modal {
 	};
 
 	private async _planSets(sets: readonly ArtifactSet[]): Promise<Map<ArtifactSet, PlanItem[]>> {
-		const items = await planSetup(this.deps.index, this.deps.store.all(), this.readFile, { ...this.folders }, sets);
+		const items = await planSetup(this.deps.index, this.deps.store.all(), this.readFile, { folders: { ...this.folders }, tags: this.tags }, sets);
 		const out = new Map<ArtifactSet, PlanItem[]>();
 		for (const set of sets) out.set(set, this._ordered(items.filter((i) => i.entry.set === set)));
 		return out;
@@ -628,7 +636,7 @@ export class StoryFilesModal extends Modal {
 				return;
 			}
 		}
-		const result = await executePlan(items, folders, { app: this.app, store: this.deps.store, pluginVersion: this.deps.pluginVersion });
+		const result = await executePlan(items, { folders, tags: this.tags }, { app: this.app, store: this.deps.store, pluginVersion: this.deps.pluginVersion });
 		this.close();
 		showResult(result, items, refusals);
 	}

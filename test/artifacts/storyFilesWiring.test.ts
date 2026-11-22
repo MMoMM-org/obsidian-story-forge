@@ -15,6 +15,7 @@ import type { StoryFilesDeps } from "../../src/artifacts/StoryFilesModal";
 import type { ArtifactIndex } from "../../src/artifacts/artifactTypes";
 import type { ArtifactStore } from "../../src/artifacts/ArtifactStore";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 const doubles = vi.hoisted(() => ({
 	opened: [] as StoryFilesDeps[],
@@ -49,6 +50,7 @@ function setup(overrides: Partial<PluginSettings> = {}) {
 	const saveSettings = vi.fn(async (patch: Partial<PluginSettings>) => { settings = { ...settings, ...patch }; });
 	const setScope = vi.fn(async (_folders: readonly string[]) => {});
 	const dismissHint = vi.fn((_id: string) => {});
+	let tags: EntityTags = { ...DEFAULT_ENTITY_TAGS };
 	const app = new App();
 	const wiring = wireStoryFiles({
 		app,
@@ -59,8 +61,13 @@ function setup(overrides: Partial<PluginSettings> = {}) {
 		store,
 		index,
 		pluginVersion: "0.2.0",
+		tags: () => tags,
 	});
-	return { wiring, app, saveSettings, setScope, dismissHint, set: (p: Partial<PluginSettings>) => { settings = { ...settings, ...p }; } };
+	return {
+		wiring, app, saveSettings, setScope, dismissHint,
+		set: (p: Partial<PluginSettings>) => { settings = { ...settings, ...p }; },
+		setTags: (t: EntityTags) => { tags = t; },
+	};
 }
 
 beforeEach(() => {
@@ -103,6 +110,13 @@ describe("wireStoryFiles — the dialog's dependencies", () => {
 		expect(deps.pluginVersion).toBe("0.2.0");
 	});
 
+	it("reads the current entity tags each time (spec 011: setup writes with the tags in force)", () => {
+		const { wiring, setTags } = setup();
+		wiring.open();
+		setTags({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		expect(doubles.opened[0]!.tags().character).toBe("people");
+	});
+
 	it("saves the three folders as settings", async () => {
 		const { wiring, saveSettings } = setup();
 		wiring.open();
@@ -143,11 +157,13 @@ describe("wireStoryFiles — the dialog's dependencies", () => {
 });
 
 describe("wireStoryFiles — the status (one settings → folders mapping)", () => {
-	it("reads the status with the current three folders and the store's records", async () => {
-		const { wiring, set, app } = setup();
+	it("reads the status with the current three folders, the current tags and the store's records", async () => {
+		const { wiring, set, setTags, app } = setup();
 		set({ fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S" });
+		const tags = { ...DEFAULT_ENTITY_TAGS, scene: "beat" };
+		setTags(tags);
 		await wiring.getStatus();
-		expect(doubles.statusCalls[0]).toEqual([app, index, records, { fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S" }]);
+		expect(doubles.statusCalls[0]).toEqual([app, index, records, { folders: { fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S" }, tags }]);
 	});
 });
 

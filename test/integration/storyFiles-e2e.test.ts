@@ -30,7 +30,7 @@ import { ArtifactStore } from "../../src/artifacts/ArtifactStore";
 import type { ArtifactEntry, ArtifactFileRead, ArtifactFolders, ArtifactIndex, PlanAction } from "../../src/artifacts/artifactTypes";
 import { planSetup, targetPathOf } from "../../src/artifacts/planSetup";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
-import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 import { openStoryFiles, type StoryFilesModal } from "../../src/artifacts/StoryFilesModal";
 import { computeChecksum } from "../../src/consent/checksum";
 import { buildFieldModel } from "../../src/editor/fieldModel";
@@ -158,7 +158,7 @@ const primary = (): HTMLButtonElement => $<HTMLButtonElement>(".sf-picker-foot b
 const rowEl = (path: string): HTMLElement => $(`.sf-story-row[data-path="${path}"]`);
 
 /** Open the dialog over `index` with a store freshly loaded from data.json (a plugin start). */
-async function openDialog(index: ArtifactIndex): Promise<ArtifactStore> {
+async function openDialog(index: ArtifactIndex, tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<ArtifactStore> {
 	const store = new ArtifactStore(createDataFile(port));
 	await store.load();
 	let settings = { ...DEFAULTS, excludedFolders: ["00 Meta"] };
@@ -170,6 +170,7 @@ async function openDialog(index: ArtifactIndex): Promise<ArtifactStore> {
 		store,
 		index,
 		pluginVersion: VERSION,
+		tags: () => ({ ...tags }),
 	});
 	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(3));
 	await vi.waitFor(() => expect(primary().disabled).toBe(false));
@@ -187,8 +188,8 @@ async function confirm(): Promise<string[]> {
 }
 
 /** Set up all three sets through the dialog, as a first-time user does. */
-async function setUpAll(): Promise<string[]> {
-	await openDialog(artifactIndex);
+async function setUpAll(tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<string[]> {
+	await openDialog(artifactIndex, tags);
 	expect(primary().textContent).toBe(`Set up ${artifactIndex.entries.length} files`);
 	return confirm();
 }
@@ -237,8 +238,29 @@ describe("story files end to end — set up all in a fresh vault", () => {
 			expect(record.instanceChecksum).toBe(await computeChecksum(expected));
 			expect(record.params).toEqual(DEFAULTS);
 			expect(record.pluginVersion).toBe(VERSION);
+			expect(record.tags).toEqual(DEFAULT_ENTITY_TAGS);
 		}
 		expect(mem.files.size).toBe(artifactIndex.entries.length);
+	});
+
+	it("with character = people, writes FileClasses that use people and records the full tag map (spec 011, F4-AC1)", async () => {
+		const tags: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		await setUpAll(tags);
+
+		const character = mem.files.get(pathOf("fileclass/fc-character"))!;
+		expect(cacheOf(character).frontmatter?.["tagNames"]).toEqual(["people"]);
+		const scene = mem.files.get(pathOf("fileclass/fc-scene"))!;
+		expect(scene).toContain('dv.pages("#people")');
+		expect(scene).not.toContain(DEFAULT_ENTITY_TAGS.character);
+
+		const records = new ArtifactStore(createDataFile(port));
+		await records.load();
+		for (const entry of artifactIndex.entries) {
+			expect(mem.files.get(targetPathOf(entry, DEFAULTS)), entry.id).toBe(resolvePlaceholders(entry.source, { folders: DEFAULTS, tags }));
+			expect(records.get(entry.id)?.tags, entry.id).toEqual(tags);
+		}
+		const saved = (port.data as { artifacts: Record<string, { tags: unknown }> }).artifacts;
+		expect(Object.keys(saved["fileclass/fc-scene"]!.tags as object)).toHaveLength(7);
 	});
 
 	it("writes nothing outside the three folders", async () => {
@@ -327,7 +349,7 @@ describe("story files end to end — a plugin update", () => {
 		await userChanges();
 		const next = await updatedIndex();
 		const store = new ArtifactStore(createDataFile(port));
-		const plan = await planSetup(next, await store.load(), readFile, DEFAULTS, ALL_SETS);
+		const plan = await planSetup(next, await store.load(), readFile, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }, ALL_SETS);
 
 		const expected = (id: string): PlanAction =>
 			id === CHANGED_ID ? "update" : id === EDITED_ID ? "skip-edited" : id === DELETED_ID ? "missing" : "up-to-date";

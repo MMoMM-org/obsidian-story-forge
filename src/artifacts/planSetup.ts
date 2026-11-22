@@ -23,8 +23,7 @@ import type {
 	ArtifactSet,
 	PlanItem,
 } from "./artifactTypes";
-import { normalizeFolder, resolvePlaceholders } from "./resolvePlaceholders";
-import { DEFAULT_ENTITY_TAGS } from "../tags/entityTags";
+import { normalizeFolder, resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
 
 const FOLDER_OF: Record<ArtifactSet, FolderPlaceholder> = {
 	fileclasses: "fileClassesFolder",
@@ -37,11 +36,13 @@ export function targetPathOf(entry: ArtifactEntry, folders: ArtifactFolders): st
 	return normalizeFolder(`${normalizeFolder(folders[FOLDER_OF[entry.set]])}/${entry.relPath}`);
 }
 
-/** Whether `text` equals `entry`'s shipped copy resolved with `folders`; an unresolvable copy never does. */
-function sameAsShipped(entry: ArtifactEntry, text: string, folders: ArtifactFolders): boolean {
+/**
+ * Whether `text` equals `entry`'s shipped copy resolved with `values` — what a create would write
+ * now; an unresolvable copy never does.
+ */
+function sameAsShipped(entry: ArtifactEntry, text: string, values: PlaceholderValues): boolean {
 	try {
-		// Tags: defaults until T4.2/T4.3 pass the current tags (spec 011).
-		return text === resolvePlaceholders(entry.source, { folders, tags: DEFAULT_ENTITY_TAGS });
+		return text === resolvePlaceholders(entry.source, values);
 	} catch {
 		return false;
 	}
@@ -51,8 +52,9 @@ async function planEntry(
 	entry: ArtifactEntry,
 	records: ArtifactRecords,
 	readFile: (path: string) => Promise<ArtifactFileRead>,
-	folders: ArtifactFolders,
+	values: PlaceholderValues,
 ): Promise<PlanItem> {
+	const { folders } = values;
 	const target = targetPathOf(entry, folders);
 	if ((await computeChecksum(entry.source)) !== entry.checksum) {
 		return { entry, path: target, action: "refused", note: "checksum mismatch" };
@@ -74,8 +76,9 @@ async function planEntry(
 
 	if (!record) {
 		if (file.kind === "absent") return item("create");
-		// Without a record the path is the target, so the shipped copy resolves with `folders` (R1).
-		return { ...item("skip-exists"), sameContent: sameAsShipped(entry, file.text, folders) };
+		// Without a record the path is the target, and no tags were recorded: the shipped copy
+		// resolves with the current folders and tags, as a create would write it (R1).
+		return { ...item("skip-exists"), sameContent: sameAsShipped(entry, file.text, values) };
 	}
 	if (file.kind === "absent") return item("missing");
 	if (entry.checksum === record.sourceChecksum) return item("up-to-date");
@@ -83,18 +86,21 @@ async function planEntry(
 	return item("skip-edited");
 }
 
-/** One PlanItem per index entry in a selected set, in index order. */
+/**
+ * One PlanItem per index entry in a selected set, in index order. `values` are the folders and
+ * tags to plan with: the caller's current ones (spec 011, ADR-59).
+ */
 export async function planSetup(
 	index: ArtifactIndex,
 	records: ArtifactRecords,
 	readFile: (path: string) => Promise<ArtifactFileRead>,
-	folders: ArtifactFolders,
+	values: PlaceholderValues,
 	selectedSets: readonly ArtifactSet[],
 ): Promise<PlanItem[]> {
 	const plan: PlanItem[] = [];
 	for (const entry of index.entries) {
 		if (!selectedSets.includes(entry.set)) continue;
-		plan.push(await planEntry(entry, records, readFile, folders));
+		plan.push(await planEntry(entry, records, readFile, values));
 	}
 	return plan;
 }

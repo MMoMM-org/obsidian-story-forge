@@ -108,6 +108,8 @@ export default class StoryForgePlugin extends Plugin {
 			store: this.artifactStore,
 			index: this.artifactIndex,
 			pluginVersion: this.manifest.version,
+			// Spec 011 (ADR-59): story files are written with the tags in force, read at call time.
+			tags: () => this.entityTags.current(),
 		});
 		this.addCommand(storyFiles.command);
 

@@ -19,12 +19,15 @@ import type {
 	ArtifactSet,
 	PlanAction,
 } from "../../src/artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
 	templatesFolder: "Story/Templates",
 	schemaFolder: "Story/Schema",
 };
+
+const values = { folders, tags: DEFAULT_ENTITY_TAGS };
 
 const ALL_SETS: ArtifactSet[] = ["fileclasses", "templates", "schema"];
 
@@ -59,6 +62,7 @@ async function record(
 		instanceChecksum: await computeChecksum(writtenBytes),
 		params: folders,
 		pluginVersion: "0.1.0",
+		tags: { ...DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -139,7 +143,7 @@ describe("planSetup decision table", () => {
 			: {};
 		const { readFile } = fakeVault(file ? { [TARGET]: file } : {});
 
-		const plan = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const plan = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(plan).toHaveLength(1);
 		expect(plan[0]?.action).toBe(action);
@@ -150,7 +154,7 @@ describe("planSetup decision table", () => {
 	it("reports the read failure reason on an unreadable item", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: { kind: "unreadable", reason: "EACCES" } });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item?.note).toContain("EACCES");
 	});
 });
@@ -159,37 +163,48 @@ describe("planSetup edge cases", () => {
 	it("never claims a file it did not write, even with identical bytes (PRD Rule 2)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item?.action).toBe("skip-exists");
 	});
 
 	it("marks a skip-exists file whose bytes equal the resolved shipped copy as sameContent (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: true });
 	});
 
 	it("marks a skip-exists file with other bytes as not sameContent (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(EDITED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: false });
 	});
 
 	it("compares with the resolved copy, not the raw source with its placeholders (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(SOURCE) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: false });
+	});
+
+	it("compares with the shipped copy resolved with the tags it is given (spec 011)", async () => {
+		const source = "---\ntagNames: [{{sf:tag.character}}]\n---\n";
+		const e = await entry({ source, placeholders: ["tag.character"] });
+		const people = { folders, tags: { ...DEFAULT_ENTITY_TAGS, character: "people" } };
+		const { readFile } = fakeVault({ [TARGET]: content("---\ntagNames: [people]\n---\n") });
+		const [withPeople] = await planSetup(index(e), {}, readFile, people, ALL_SETS);
+		const [withDefaults] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
+		expect(withPeople).toMatchObject({ action: "skip-exists", sameContent: true });
+		expect(withDefaults).toMatchObject({ action: "skip-exists", sameContent: false });
 	});
 
 	it("sets sameContent only on skip-exists items", async () => {
 		const e = await entry();
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED) };
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [upToDate] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
-		const [created] = await planSetup(index(e), {}, fakeVault({}).readFile, folders, ALL_SETS);
+		const [upToDate] = await planSetup(index(e), records, readFile, values, ALL_SETS);
+		const [created] = await planSetup(index(e), {}, fakeVault({}).readFile, values, ALL_SETS);
 		expect(upToDate).not.toHaveProperty("sameContent");
 		expect(created).not.toHaveProperty("sameContent");
 	});
@@ -200,7 +215,7 @@ describe("planSetup edge cases", () => {
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED, oldPath) };
 		const { readFile, reads } = fakeVault({ [oldPath]: content(RESOLVED) });
 
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(item?.path).toBe(oldPath);
 		expect(item?.action).toBe("up-to-date");
@@ -214,7 +229,7 @@ describe("planSetup edge cases", () => {
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED, oldPath) };
 		const { readFile } = fakeVault({});
 
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(item?.action).toBe("missing");
 		expect(item?.path).toBe(oldPath);
@@ -224,7 +239,7 @@ describe("planSetup edge cases", () => {
 		const e = await entry();
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED) };
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 		expect(item?.note).toBeUndefined();
 	});
 
@@ -234,7 +249,7 @@ describe("planSetup edge cases", () => {
 		const sch = await entry({ id: "schema/character.md", set: "schema", relPath: "character.md" });
 		const { readFile, reads } = fakeVault({});
 
-		const plan = await planSetup(index(fc, tpl, sch), {}, readFile, folders, ["templates"]);
+		const plan = await planSetup(index(fc, tpl, sch), {}, readFile, values, ["templates"]);
 
 		expect(plan.map((i) => i.entry.id)).toEqual(["templates/character.md"]);
 		expect(plan[0]?.path).toBe("Story/Templates/character.md");
@@ -245,7 +260,7 @@ describe("planSetup edge cases", () => {
 		const sch = await entry({ id: "schema/sub/a.md", set: "schema", relPath: "sub/a.md" });
 		const { readFile } = fakeVault({});
 		const messy: ArtifactFolders = { ...folders, schemaFolder: " /Story//Schema/ " };
-		const [item] = await planSetup(index(sch), {}, readFile, messy, ALL_SETS);
+		const [item] = await planSetup(index(sch), {}, readFile, { folders: messy, tags: DEFAULT_ENTITY_TAGS }, ALL_SETS);
 		expect(item?.path).toBe("Story/Schema/sub/a.md");
 	});
 
@@ -253,7 +268,7 @@ describe("planSetup edge cases", () => {
 		const e = await entry({ checksum: await computeChecksum("something else") });
 		const { readFile, reads } = fakeVault({});
 
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 
 		expect(item?.action).toBe("refused");
 		expect(item?.note).toBe("checksum mismatch");

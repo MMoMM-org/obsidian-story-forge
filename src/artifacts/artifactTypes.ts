@@ -10,7 +10,7 @@
  * @ref spec 011 SDD/ADR-58 (tag placeholders)
  */
 
-import { KIND_ORDER, type TaggedEntityKind } from "../tags/entityTags";
+import { KIND_ORDER, type EntityTags, type TaggedEntityKind } from "../tags/entityTags";
 
 /** Folder placeholders: `{{sf:<folder>}}`, one per artifact set. */
 export const FOLDER_PLACEHOLDERS = [
@@ -82,6 +82,11 @@ export interface ArtifactRecord {
 	params: ArtifactFolders;
 	/** Manifest version at write time (diagnostics only). */
 	pluginVersion: string;
+	/**
+	 * The full tag map the placeholders were resolved with (spec 011, ADR-59). Absent on records
+	 * written before spec 011: those read as DEFAULT_ENTITY_TAGS, the tags they were written with.
+	 */
+	tags: EntityTags;
 }
 
 /** Records keyed by artifact id. */
@@ -110,7 +115,7 @@ export interface PlanItem {
 	/** e.g. "setting now points to <folder>", a read failure, "checksum mismatch". */
 	note?: string;
 	/**
-	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders.
+	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders and tags.
 	 * Shown in the dialog's reason line; it never makes Story Forge claim the file (ADR-41).
 	 */
 	sameContent?: boolean;
