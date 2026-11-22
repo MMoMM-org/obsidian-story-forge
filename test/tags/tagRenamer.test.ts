@@ -13,6 +13,12 @@
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-61, Error Handling, Complex Logic
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// editBody stays real unless a test queues a return; the CON-6 test feeds it an unsafe edit.
+vi.mock("tags/bodyTagEditor", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("tags/bodyTagEditor")>();
+	return { ...actual, editBody: vi.fn(actual.editBody) };
+});
 import {
 	App, createMockCachedMetadata, parseYaml, stringifyYaml, wireMemoryVault, type MemoryVault, type TFile,
 } from "../__mocks__/obsidian";
@@ -253,6 +259,47 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 		const r = await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
 		expect(r).toMatchObject({ status: "skipped", path: P, reason: "half-renamed" });
 		expect(h.text(P)).toBe(afterBodyPass(n.text, n.occurrences, CORPUS_TO).text + "typed\n");
+	});
+
+	it("a revert whose write fails after a frontmatter failure is reported as possibly half-renamed", async () => {
+		const h = rig();
+		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const f = h.file(P, n.text);
+		vi.mocked(h.app.fileManager.processFrontMatter).mockRejectedValueOnce(new Error("locked"));
+		const process = vi.mocked(h.app.vault.process);
+		const real = process.getMockImplementation()!;
+		process.mockImplementationOnce(real).mockRejectedValueOnce(new Error("EBUSY: file is locked"));
+		const r = await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ status: "skipped", path: P, reason: "half-renamed" });
+		expect((r as { message: string }).message).toContain("locked");
+		expect(process).toHaveBeenCalledTimes(2);
+		expect(h.text(P)).toBe(afterBodyPass(n.text, n.occurrences, CORPUS_TO).text);
+	});
+
+	it("a final read-back that fails skips the note as possibly half-renamed", async () => {
+		const h = rig();
+		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const f = h.file(P, n.text);
+		vi.mocked(h.app.vault.read).mockRejectedValueOnce(new Error("EIO"));
+		const r = await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ status: "skipped", path: P, reason: "half-renamed" });
+		expect((r as { message: string }).message).toMatch(/could not be read back \(EIO\)/);
+		expect(h.app.vault.read).toHaveBeenCalledTimes(1);
+	});
+
+	it("an edit that is not a single tag token (CON-6) skips the note; nothing is written, frontmatter included", async () => {
+		const h = rig();
+		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const f = h.file(P, n.text);
+		const o = n.occurrences[0]!;
+		const after = "#a plus text";
+		const text = n.text.slice(0, o.offset) + after + n.text.slice(o.end);
+		vi.mocked(editBody).mockClear().mockReturnValueOnce({ text, edits: [{ offset: o.offset, before: n.text.slice(o.offset, o.end), after }] });
+		const r = await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toEqual({ status: "skipped", path: P, reason: "unsafe-edit", message: "an edit was not a tag token; nothing written" });
+		expect(editBody).toHaveBeenCalledTimes(1);
+		expect(h.text(P)).toBe(n.text);
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 	});
 
 	it("a body write that fails skips the note and names the error; frontmatter is not attempted", async () => {

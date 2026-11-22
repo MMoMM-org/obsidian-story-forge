@@ -16,7 +16,7 @@
  * write too, which only `tagRenamer` sees.
  */
 import type { TokenEdit } from "../undo/journalTypes";
-import { tagSuffix } from "./entityTags";
+import { requireTagArgument, tagSuffix } from "./entityTags";
 import type { InlineTagOccurrence } from "./findTagOccurrences";
 
 /** The edited text and its edits, or a note whose cache no longer fits its text. */
@@ -27,13 +27,6 @@ interface Replacement {
 	readonly start: number;
 	readonly before: string;
 	readonly after: string;
-}
-
-/** A tag argument without leading `#`s and surrounding space; an empty one is refused. */
-function requireTag(raw: string, role: string): string {
-	const tag = raw.trim().replace(/^#+/, "");
-	if (tag === "") throw new Error(`[StoryForge] editBody: the ${role} tag is empty.`);
-	return tag;
 }
 
 /**
@@ -95,8 +88,8 @@ function toTokenEdits(replacements: readonly Replacement[]): TokenEdit[] {
  * its token. Throws when `from` or `to` is empty.
  */
 export function editBody(text: string, occurrences: readonly InlineTagOccurrence[], from: string, to: string): BodyEdit {
-	const oldTag = requireTag(from, "old");
-	const newTag = requireTag(to, "new");
+	const oldTag = requireTagArgument(from, "old", "editBody");
+	const newTag = requireTagArgument(to, "new", "editBody");
 	const sorted = verified(text, occurrences);
 	if (sorted === null) return { mismatch: true };
 	const replacements = replacementsFor(text, sorted, oldTag, newTag);

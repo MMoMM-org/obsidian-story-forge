@@ -20,7 +20,7 @@
 import type { App, TFile } from "obsidian";
 import type { FieldChange, JournalGroup, Slot } from "../undo/journalTypes";
 import { slotOf, slotsEqual } from "../undo/yamlValue";
-import { isFrontmatterTagKey, tagMatches, tagSuffix } from "../tags/entityTags";
+import { isFrontmatterTagKey, requireTagArgument, tagMatches, tagSuffix } from "../tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -350,13 +350,6 @@ function renameInKey(fm: Record<string, unknown>, key: string, from: string, to:
 	return { key, before, after: slotOf(fm, key) };
 }
 
-/** A validated tag argument: bare, non-empty. */
-function requireTag(raw: string, role: string): string {
-	const tag = bareTag(raw);
-	if (tag === "") throw new Error(`[StoryForge] renameTags: the ${role} tag is empty.`);
-	return tag;
-}
-
 /** The keys of `fm` Obsidian reads tags from (`tags` / `tag` in any case), spelled as in the note. */
 function tagKeysOf(fm: Readonly<Record<string, unknown>>): string[] {
 	return Object.keys(fm).filter(isFrontmatterTagKey);
@@ -387,8 +380,8 @@ function mayHoldTag(app: App, file: TFile, from: string): boolean {
  * processFrontMatter rejection (e.g. YAMLParseError) reaches the caller.
  */
 export async function renameTags(app: App, file: TFile, from: string, to: string): Promise<readonly FieldChange[] | null> {
-	const oldTag = requireTag(from, "old");
-	const newTag = requireTag(to, "new");
+	const oldTag = requireTagArgument(from, "old", "renameTags");
+	const newTag = requireTagArgument(to, "new", "renameTags");
 	if (!mayHoldTag(app, file, oldTag)) return null;
 	const changes: FieldChange[] = [];
 	await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {

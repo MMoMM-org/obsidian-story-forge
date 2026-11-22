@@ -23,6 +23,7 @@ import { renameTags } from "../inspector/frontmatterWriter";
 import type { FieldChange, FieldEntry, TokenEdit, TokensEntry } from "../undo/journalTypes";
 import { sha256Hex, undoTokenEdits } from "../undo/tokenEdits";
 import { editBody } from "./bodyTagEditor";
+import { requireTagArgument } from "./entityTags";
 import type { InlineTagOccurrence } from "./findTagOccurrences";
 
 /**
@@ -64,17 +65,14 @@ function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-/** A tag argument without leading `#`s and surrounding space; an empty one is refused. */
-function bareTag(raw: string, role: string): string {
-	const tag = raw.trim().replace(/^#+/, "");
-	if (tag === "") throw new Error(`[StoryForge] renameNoteTags: the ${role} tag is empty.`);
-	return tag;
-}
-
 /**
  * The body pass inside one `vault.process`: verify and edit, or leave the text as it is. Returns the
  * written body, null when no token changed, or a skip. Edits whose tokens are unchanged (a case-only
  * rename of a token already in the new casing) are dropped: they change no character.
+ *
+ * When the pass changes nothing, mismatches or is unsafe, `vault.process` still runs and the callback
+ * returns `data` unchanged: the content stays byte-identical, but real Obsidian may still touch the
+ * file's mtime.
  */
 async function bodyPass(app: App, file: TFile, inline: readonly InlineTagOccurrence[], from: string, to: string): Promise<WrittenBody | null | Skipped> {
 	// A holder, not a `let`: the callback assigns it, and a repeated callback overwrites it.
@@ -162,8 +160,8 @@ async function entriesFor(app: App, file: TFile, body: WrittenBody | null, chang
  * Throws when `from` or `to` is empty.
  */
 export async function renameNoteTags(app: App, file: TFile, inline: readonly InlineTagOccurrence[], from: string, to: string): Promise<NoteRenameResult> {
-	const oldTag = bareTag(from, "old");
-	const newTag = bareTag(to, "new");
+	const oldTag = requireTagArgument(from, "old", "renameNoteTags");
+	const newTag = requireTagArgument(to, "new", "renameNoteTags");
 	if (oldTag === newTag) return UNCHANGED;
 	const body = inline.length > 0 ? await bodyPass(app, file, inline, oldTag, newTag) : null;
 	if (body !== null && "status" in body) return body;

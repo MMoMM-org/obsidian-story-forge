@@ -9,6 +9,7 @@ import {
 	KIND_ORDER,
 	kindOfTag,
 	normalizeEntityTags,
+	requireTagArgument,
 	sameEntityTags,
 	isFrontmatterTagKey,
 	tagMatches,
@@ -166,5 +167,19 @@ describe("isFrontmatterTagKey", () => {
 
 	it("rejects keys that only contain or extend tags", () => {
 		for (const key of ["tagline", "mytags", "tags2", " tags", "ta", ""]) expect(isFrontmatterTagKey(key)).toBe(false);
+	});
+});
+
+describe("requireTagArgument", () => {
+	it.each([
+		["canon/character", "canon/character"],
+		["  #canon/character ", "canon/character"],
+		["##Cast", "Cast"],
+	])("%j → %j", (raw, bare) => {
+		expect(requireTagArgument(raw, "old", "caller")).toBe(bare);
+	});
+
+	it.each(["", "   ", "#", " ## "])("refuses %j, naming the caller and the role", (raw) => {
+		expect(() => requireTagArgument(raw, "new", "renameTags")).toThrow("[StoryForge] renameTags: the new tag is empty.");
 	});
 });

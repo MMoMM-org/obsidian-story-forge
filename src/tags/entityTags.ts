@@ -54,6 +54,16 @@ function cleanTag(value: unknown): string | null {
 }
 
 /**
+ * A tag argument trimmed and stripped of leading `#`s. Throws when nothing remains, naming the
+ * `caller` (e.g. "renameTags") and the tag's `role` (e.g. "old") so the error says which one is empty.
+ */
+export function requireTagArgument(raw: string, role: string, caller: string): string {
+	const tag = cleanTag(raw);
+	if (tag === null) throw new Error(`[StoryForge] ${caller}: the ${role} tag is empty.`);
+	return tag;
+}
+
+/**
  * Normalizer: a full `EntityTags` map from stored (partial) overrides.
  * Missing, non-string or empty kinds fall back to the default; unknown keys
  * are dropped; a leading `#` is stripped. Always returns a fresh object.
