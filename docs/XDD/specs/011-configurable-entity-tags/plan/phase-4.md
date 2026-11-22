@@ -49,7 +49,7 @@ Makes FileClasses, templates and schema notes carry the configured tags and foll
   4. Validate: Unit tests pass; mutation-check the default fill
   5. Success: `[ref: PRD/F4-AC1]`; `[ref: SDD/AC F4, item 1]`
 
-- [ ] **T4.3 `retag` planning and execution** `[activity: backend-api]`
+- [x] **T4.3 `retag` planning and execution** `[activity: backend-api]`
 
   1. Prime: `src/artifacts/planSetup.ts`, `executePlan.ts`; traced example in Complex Logic
   2. Test: `fc-scene` with record defaults, current character = `cast`, file unedited → `retag`; same but edited → `skip-edited` with "still uses <old tag>"; `template/entity-lore` → `up-to-date`; a case-only change is a change; `update`/`missing`/`retag` render with record folders + current tags and record the new tags
