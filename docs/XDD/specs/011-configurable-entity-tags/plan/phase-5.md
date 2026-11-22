@@ -37,7 +37,7 @@ Makes catalog collections install with the configured tags and follow a change.
   4. Validate: `npm run build` passes; mutation-check the DataviewJS refusal
   5. Success: `[ref: SDD/AC Drift and build]`; `[ref: SDD/ADR-62]`
 
-- [ ] **T5.2 Install resolved, record params** `[activity: backend-api]`
+- [x] **T5.2 Install resolved, record params** `[activity: backend-api]`
 
   1. Prime: `src/catalog/CatalogService.ts`, `src/store/types.ts` (`ViewRecord`, `applyDefaults`)
   2. Test: Install with character = `people` writes a `.base` selecting `people`; record has `catalogChecksum` = unresolved checksum, `installedParams.tags`, `installedSourceChecksum` = resolved text checksum; a freshly installed file is neither "edited" nor "update available"; legacy records without the new fields compare as before
