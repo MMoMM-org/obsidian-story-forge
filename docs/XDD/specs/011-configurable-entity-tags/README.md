@@ -8,7 +8,7 @@
 | **Current Phase** | PLAN |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-21 |
+| **Last Updated** | 2026-11-22 |
 
 ## Documents
 
@@ -53,6 +53,8 @@
 | 2026-11-22 | T3.4: one signal path for live re-render (deviates from plan wording) | Plan said "subscribe views to registry.onChange". Built instead: `wireLibrary` subscribes once, rebuilds the library snapshot (built-ins re-derive), then fires `library.onChange`; Workbench and Anvil detect the tag change and re-render once. Subscribing views too would double-fire and draw with stale built-in tags. Card views in user `.base` files pick up new tags on Obsidian's next data update (not in F2-AC5 scope) |
 | 2026-11-22 | Phase 3 done (T3.1–T3.6) | Classification, scoping, cards, collections and built-ins follow the registry live; no default tag literal left outside `src/tags/entityTags.ts` (scan test). Suite 4564/4564, lint 0 errors, typechecks and build clean. Open: Sidebar/Anvil/registerCodexView still default a missing getter to the shipped tags (wired in main.ts, covered by main.test.ts) |
 | 2026-11-22 | T4.1: default-tag output not fully byte-identical | Exception to the plan's "git diff empty": `fc-lore.md` (lore.related becomes the four-tag disjunction, ADR-58), `Schema/lore.md` (its description) and the seven raw `Schema/*.json` copies (must equal `schema/*.json`, which now carry placeholders). Every other FileClass, template and schema note is byte-identical |
+| 2026-11-22 | T4.4: Story files strings not in any mockup, to confirm at T9.3 | No signed-off mockup covers the Set up story files dialog or the Library hint for retags. Built in the existing Story files style, aligned with E3d/E5 wording: retag reason line "The character tag changed to #cast." (several: "The character and location tags changed to #cast and #places."); edited file kept by a tag change: existing `editedRefusal` + " It keeps #canon/character." (row, result notice, skip reason); Library hint when every update is a retag: "Your entity tags changed, and these files still use the old tags."; Scope status line stays "N updates available."; chip "tag update". |
+| 2026-11-22 | T4.4: updates-hint dismissal id fingerprints the pending tag changes, not the current tags | Spec review FAIL on the first build: an id from the current tags alone reused the dismissed spec-010 id after defaults → custom → defaults, hiding a pending retag. Now: no retag pending → spec-010 id `story-files-updates-<version>` (old dismissals hold); retags pending → id + FNV-1a of current tags and the sorted distinct kind/from/to of pending retags (fix 7dbd9e8). Side effect accepted: a dismissal made while only plain updates were pending does not hide a hint once retags are pending. |
 
 ## Context
 

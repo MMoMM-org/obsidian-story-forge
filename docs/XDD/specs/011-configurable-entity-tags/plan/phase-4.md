@@ -57,7 +57,7 @@ Makes FileClasses, templates and schema notes carry the configured tags and foll
   4. Validate: Unit tests pass; existing spec-010 planner tests unchanged
   5. Success: `[ref: PRD/F4-AC2]`, `[ref: PRD/F4-AC4]`; `[ref: SDD/AC F4, item 2]`
 
-- [ ] **T4.4 Status line, Library hint and Story files dialog** `[activity: frontend-ui]`
+- [x] **T4.4 Status line, Library hint and Story files dialog** `[activity: frontend-ui]`
 
   1. Prime: `src/artifacts/storyFilesStatus.ts`, `StoryFilesModal.ts`, `storyFilesNotice.ts`; gotcha on the hint dismissal id
   2. Test: A pending `retag` counts as an update in the Scope status line and the Library hint; the hint reappears after a tag change even if the previous version's hint was dismissed (dismissal id includes a tags fingerprint); Set up story files lists `retag` items with a reason line and `skip-edited` ones as keeping the old tag
