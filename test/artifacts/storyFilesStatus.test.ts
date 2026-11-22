@@ -65,6 +65,20 @@ describe("summarizeStoryFiles", () => {
 		expect(summarizeStoryFiles([item("c", "templates", "update")], rec(["c"])).retags).toBe(0);
 	});
 
+	it("hands on the tag changes of the pending retags only, for the updates hint id (spec 011, T4.4)", () => {
+		const a = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" } as const;
+		const b = { kind: "location", from: DEFAULT_ENTITY_TAGS.location, to: "places" } as const;
+		const kept = { kind: "scene", from: DEFAULT_ENTITY_TAGS.scene, to: "beat" } as const;
+		const plan = [
+			{ ...item("a", "fileclasses", "retag"), tagChanges: [a] },
+			{ ...item("b", "templates", "retag"), tagChanges: [a, b] },
+			{ ...item("c", "templates", "skip-edited"), tagChanges: [kept] },
+			item("d", "schema", "update"),
+		];
+		expect(summarizeStoryFiles(plan, rec(["a", "b", "c", "d"])).retagChanges).toEqual([a, a, b]);
+		expect(summarizeStoryFiles([item("d", "schema", "update")], rec(["d"])).retagChanges).toEqual([]);
+	});
+
 	it("skip-exists (a file you own) does not count as set up", () => {
 		const s = summarizeStoryFiles([item("a", "fileclasses", "skip-exists")], {});
 		expect(s.kind).toBe("none");

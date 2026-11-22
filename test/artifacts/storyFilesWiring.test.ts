@@ -12,7 +12,8 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App } from "obsidian";
 import type { StoryFilesDeps } from "../../src/artifacts/StoryFilesModal";
-import type { ArtifactIndex } from "../../src/artifacts/artifactTypes";
+import type { ArtifactIndex, TagChange } from "../../src/artifacts/artifactTypes";
+import type { PendingRetags } from "../../src/artifacts/storyFilesWiring";
 import type { ArtifactStore } from "../../src/artifacts/ArtifactStore";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
@@ -42,6 +43,12 @@ vi.mock("artifacts/storyFilesStatus", () => ({
 const { wireStoryFiles, STORY_FILES_COMMAND_ID, STORY_FILES_HINT_ID, storyFilesUpdatesHintId } = await import("../../src/artifacts/storyFilesWiring");
 
 const index: ArtifactIndex = { version: "1", entries: [] };
+/** The pending retags a status reports (spec 011, T4.4): none, or these tag changes. */
+const NOTHING: PendingRetags = { retags: 0, retagChanges: [] };
+const pending = (...retagChanges: TagChange[]): PendingRetags => ({ retags: retagChanges.length, retagChanges });
+const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+const TO_CAST: TagChange = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" };
+const BACK_FROM_CAST: TagChange = { kind: "character", from: "cast", to: DEFAULT_ENTITY_TAGS.character };
 const records = { "00 Meta/FileClasses/fc-a.md": { path: "00 Meta/FileClasses/fc-a.md" } };
 const store = { all: () => records } as unknown as ArtifactStore;
 
@@ -184,55 +191,87 @@ describe("wireStoryFiles — the Library hint preference (S7)", () => {
 	it("R3: the updates hint has one id per plugin version", () => {
 		const { wiring, set, dismissHint } = setup();
 		expect(storyFilesUpdatesHintId("0.2.0")).toBe("story-files-updates-0.2.0");
-		expect(wiring.isHintDismissed("updates")).toBe(false);
-		wiring.dismissHint("updates");
+		expect(wiring.isHintDismissed("updates", NOTHING)).toBe(false);
+		wiring.dismissHint("updates", NOTHING);
 		expect(dismissHint).toHaveBeenCalledWith("story-files-updates-0.2.0");
 		set({ dismissedHints: ["story-files-updates-0.2.0"] });
-		expect(wiring.isHintDismissed("updates")).toBe(true);
+		expect(wiring.isHintDismissed("updates", NOTHING)).toBe(true);
 	});
 
 	it("R3: an updates dismissal from another version does not hide it", () => {
 		const { wiring } = setup({ dismissedHints: ["story-files-updates-0.1.0"] });
-		expect(wiring.isHintDismissed("updates")).toBe(false);
+		expect(wiring.isHintDismissed("updates", NOTHING)).toBe(false);
 	});
 
-	it("R3: with the default tags the updates id stays the per-version id (spec 011, T4.4)", () => {
-		expect(storyFilesUpdatesHintId("0.2.0", DEFAULT_ENTITY_TAGS)).toBe("story-files-updates-0.2.0");
-		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS })).toBe("story-files-updates-0.2.0");
+	it("R3: with no retag pending the updates id is the per-version id, whatever the tags (spec 011, T4.4)", () => {
+		expect(storyFilesUpdatesHintId("0.2.0", DEFAULT_ENTITY_TAGS, NOTHING)).toBe("story-files-updates-0.2.0");
+		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS }, NOTHING)).toBe("story-files-updates-0.2.0");
+		expect(storyFilesUpdatesHintId("0.2.0", CAST, NOTHING)).toBe("story-files-updates-0.2.0");
+		const { wiring, setTags, dismissHint } = setup();
+		setTags(CAST);
+		wiring.dismissHint("updates", NOTHING);
+		expect(dismissHint).toHaveBeenCalledWith("story-files-updates-0.2.0");
 	});
 
-	it("R3: with changed tags the updates id adds a fingerprint of the tags", () => {
-		const cast = storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "cast" });
-		expect(cast).toMatch(/^story-files-updates-0\.2\.0-[0-9a-z]+$/);
-		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "cast" })).toBe(cast);
-		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "Cast" })).not.toBe(cast);
-		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, location: "cast" })).not.toBe(cast);
+	it("R3: with retags pending the updates id adds a fingerprint of the tags and the pending changes", () => {
+		const id = storyFilesUpdatesHintId("0.2.0", CAST, pending(TO_CAST));
+		expect(id).toMatch(/^story-files-updates-0\.2\.0-[0-9a-z]+$/);
+		expect(storyFilesUpdatesHintId("0.2.0", { ...CAST }, pending({ ...TO_CAST }))).toBe(id);
+		expect(storyFilesUpdatesHintId("0.2.0", { ...CAST, location: "places" }, pending(TO_CAST))).not.toBe(id);
+		expect(storyFilesUpdatesHintId("0.2.0", CAST, pending({ ...TO_CAST, from: "people" }))).not.toBe(id);
+		expect(storyFilesUpdatesHintId("0.2.0", CAST, pending({ ...TO_CAST, to: "Cast" }))).not.toBe(id);
+		expect(storyFilesUpdatesHintId("0.2.0", CAST, pending({ ...TO_CAST, kind: "location" }))).not.toBe(id);
 		const swapped = (character: string, location: string): string =>
-			storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character, location });
+			storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character, location }, pending(TO_CAST));
 		expect(swapped("cast", "places")).not.toBe(swapped("places", "cast"));
 	});
 
-	it("R3: dismissed under one set of tags, the updates hint shows again after a tag change", () => {
-		const { wiring, set, setTags, dismissHint } = setup();
-		setTags({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
-		wiring.dismissHint("updates");
-		const dismissedId = dismissHint.mock.calls[0]![0];
-		set({ dismissedHints: [dismissedId] });
-		expect(wiring.isHintDismissed("updates")).toBe(true);
-		setTags({ ...DEFAULT_ENTITY_TAGS, character: "people" });
-		expect(wiring.isHintDismissed("updates")).toBe(false);
+	it("R3: the fingerprint ignores the order and repeats of the pending changes", () => {
+		const a = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" } as const;
+		const b = { kind: "location", from: DEFAULT_ENTITY_TAGS.location, to: "places" } as const;
+		const tags = { ...CAST, location: "places" };
+		const id = storyFilesUpdatesHintId("0.2.0", tags, { retags: 2, retagChanges: [a, b] });
+		expect(storyFilesUpdatesHintId("0.2.0", tags, { retags: 3, retagChanges: [b, a, { ...b }] })).toBe(id);
 	});
 
-	it("R3: a dismissal under the default tags does not hide the hint after a tag change", () => {
+	it("R3: dismissed under the default tags with nothing pending, the hint shows once a tag change back to them is pending", () => {
+		const { wiring, set, setTags, dismissHint } = setup();
+		wiring.dismissHint("updates", NOTHING);
+		set({ dismissedHints: [dismissHint.mock.calls[0]![0]] });
+		setTags(CAST);
+		expect(wiring.isHintDismissed("updates", NOTHING)).toBe(true);
+		setTags({ ...DEFAULT_ENTITY_TAGS });
+		expect(wiring.isHintDismissed("updates", pending(BACK_FROM_CAST))).toBe(false);
+	});
+
+	it("R3: dismissed while retags are pending, the hint stays hidden while the same changes are pending", () => {
+		const { wiring, set, setTags, dismissHint } = setup();
+		setTags(CAST);
+		wiring.dismissHint("updates", pending(TO_CAST));
+		set({ dismissedHints: [dismissHint.mock.calls[0]![0]] });
+		expect(wiring.isHintDismissed("updates", pending({ ...TO_CAST }))).toBe(true);
+	});
+
+	it("R3: a different pending tag change brings a dismissed hint back", () => {
+		const { wiring, set, setTags, dismissHint } = setup();
+		setTags(CAST);
+		wiring.dismissHint("updates", pending(TO_CAST));
+		set({ dismissedHints: [dismissHint.mock.calls[0]![0]] });
+		expect(wiring.isHintDismissed("updates", pending({ ...TO_CAST, from: "people" }))).toBe(false);
+		setTags({ ...CAST, character: "people" });
+		expect(wiring.isHintDismissed("updates", pending({ ...TO_CAST, to: "people" }))).toBe(false);
+	});
+
+	it("R3: a dismissal under the default tags does not hide the hint once a change to other tags is pending", () => {
 		const { wiring, setTags } = setup({ dismissedHints: ["story-files-updates-0.2.0"] });
-		expect(wiring.isHintDismissed("updates")).toBe(true);
-		setTags({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
-		expect(wiring.isHintDismissed("updates")).toBe(false);
+		expect(wiring.isHintDismissed("updates", NOTHING)).toBe(true);
+		setTags(CAST);
+		expect(wiring.isHintDismissed("updates", pending(TO_CAST))).toBe(false);
 	});
 
 	it("R3: the two hints are dismissed independently", () => {
 		const a = setup({ dismissedHints: [STORY_FILES_HINT_ID] });
-		expect(a.wiring.isHintDismissed("updates")).toBe(false);
+		expect(a.wiring.isHintDismissed("updates", NOTHING)).toBe(false);
 		const b = setup({ dismissedHints: ["story-files-updates-0.2.0"] });
 		expect(b.wiring.isHintDismissed("setup")).toBe(false);
 	});

@@ -7,9 +7,9 @@
  * - `open(onClose?)`: the setup dialog; `onClose` runs after it closes (the settings tab redraws
  *   its status line and hint then).
  * - `getStatus()`: the read-only status (S1b) with the current three folders and entity tags.
- * - `isHintDismissed(kind)` / `dismissHint(kind)`: the Library hints' dismissals, one id each in
+ * - `isHintDismissed(kind, pending?)` / `dismissHint(kind, pending?)`: the Library hints' dismissals, one id each in
  *   `dismissedHints` — operational state in data.json, never story data. `setup` is S7a's
- *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version and entity tags.
+ *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version and pending tag changes.
  *
  * Nothing here writes a vault file; only the dialog's own confirm does.
  *
@@ -22,33 +22,48 @@ import { normalizeExcludedFolders, type PluginSettings } from "types/index";
 import { openStoryFiles } from "artifacts/StoryFilesModal";
 import { readStoryFilesStatus, type StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { ArtifactStore } from "./ArtifactStore";
-import type { ArtifactFolders, ArtifactIndex } from "./artifactTypes";
-import { DEFAULT_ENTITY_TAGS, KIND_ORDER, sameEntityTags, type EntityTags } from "../tags/entityTags";
+import type { ArtifactFolders, ArtifactIndex, TagChange } from "./artifactTypes";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags } from "../tags/entityTags";
 
 export const STORY_FILES_COMMAND_ID = "set-up-story-files";
 /** `dismissedHints` id for the Library tab's "Story files are not set up" hint (S7, O8). */
 export const STORY_FILES_HINT_ID = "story-files-not-set-up";
 
-/** FNV-1a (32 bit) of the tags in kind order, base 36: short and stable across sessions. */
-function tagsFingerprint(tags: Readonly<EntityTags>): string {
+/** FNV-1a (32 bit) of the lines, base 36: short and stable across sessions. */
+function fingerprint(lines: readonly string[]): string {
 	let hash = 0x811c9dc5;
-	for (const ch of KIND_ORDER.map((k) => tags[k]).join("\n")) {
+	for (const ch of lines.join("\n")) {
 		hash ^= ch.codePointAt(0) ?? 0;
 		hash = Math.imul(hash, 0x01000193) >>> 0;
 	}
 	return hash.toString(36);
 }
 
+/** What the updates hint id depends on beyond the version: the status's pending retags (spec 011, T4.4). */
+export type PendingRetags = Pick<StoryFilesStatus, "retags" | "retagChanges">;
+
+const NOTHING_PENDING: PendingRetags = { retags: 0, retagChanges: [] };
+
+/** The pending tag changes, each once, in a stable order. */
+function changeLines(changes: readonly TagChange[]): string[] {
+	return [...new Set(changes.map((c) => `${c.kind}\t${c.from}\t${c.to}`))].sort();
+}
+
 /**
  * `dismissedHints` id for the Library hint for available updates (R3): one per plugin version and,
- * once the entity tags differ from the defaults, per tags too, so a tag change brings a dismissed
- * hint back (spec 011, ADR-59). With the default tags the id is the spec 010 one, so existing
- * dismissals still hold.
+ * while retags are pending, per entity tags and pending tag changes too, so a tag change brings a
+ * dismissed hint back (spec 011, ADR-59). With no retag pending the id is the spec 010 one, so
+ * existing dismissals still hold.
  */
-export const storyFilesUpdatesHintId = (pluginVersion: string, tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): string =>
-	sameEntityTags(tags, DEFAULT_ENTITY_TAGS)
-		? `story-files-updates-${pluginVersion}`
-		: `story-files-updates-${pluginVersion}-${tagsFingerprint(tags)}`;
+export const storyFilesUpdatesHintId = (
+	pluginVersion: string,
+	tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS,
+	pending: PendingRetags = NOTHING_PENDING,
+): string => {
+	const base = `story-files-updates-${pluginVersion}`;
+	if (pending.retags === 0) return base;
+	return `${base}-${fingerprint([...KIND_ORDER.map((k) => tags[k]), ...changeLines(pending.retagChanges)])}`;
+};
 
 /** Which Library hint: S7a "not set up" (`setup`) or R3 "updates available" (`updates`). */
 export type StoryFilesHintKind = "setup" | "updates";
@@ -74,8 +89,11 @@ export interface StoryFilesWiring {
 	command: { id: string; name: string; callback: () => void };
 	open: (onClose?: () => void) => void;
 	getStatus: () => Promise<StoryFilesStatus>;
-	isHintDismissed: (kind: StoryFilesHintKind) => boolean;
-	dismissHint: (kind: StoryFilesHintKind) => void;
+	/** `updates` needs the rendered status's pending retags: the id depends on them (T4.4). */
+	isHintDismissed(kind: "setup"): boolean;
+	isHintDismissed(kind: "updates", pending: PendingRetags): boolean;
+	dismissHint(kind: "setup"): void;
+	dismissHint(kind: "updates", pending: PendingRetags): void;
 }
 
 export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
@@ -83,8 +101,8 @@ export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
 		const s = d.settings();
 		return { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
 	};
-	const hintId = (kind: StoryFilesHintKind): string =>
-		kind === "setup" ? STORY_FILES_HINT_ID : storyFilesUpdatesHintId(d.pluginVersion, d.tags());
+	const hintId = (kind: StoryFilesHintKind, pending?: PendingRetags): string =>
+		kind === "setup" ? STORY_FILES_HINT_ID : storyFilesUpdatesHintId(d.pluginVersion, d.tags(), pending);
 	const open = (onClose?: () => void): void => {
 		const modal = openStoryFiles({
 			app: d.app,
@@ -106,7 +124,8 @@ export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
 		command: { id: STORY_FILES_COMMAND_ID, name: "Set up story files", callback: () => open() },
 		open,
 		getStatus: () => readStoryFilesStatus(d.app, d.index, d.store.all(), { folders: folders(), tags: d.tags() }),
-		isHintDismissed: (kind) => d.settings().dismissedHints.includes(hintId(kind)),
-		dismissHint: (kind) => d.dismissHint(hintId(kind)),
+		isHintDismissed: (kind: StoryFilesHintKind, pending?: PendingRetags) =>
+			d.settings().dismissedHints.includes(hintId(kind, pending)),
+		dismissHint: (kind: StoryFilesHintKind, pending?: PendingRetags) => d.dismissHint(hintId(kind, pending)),
 	};
 }

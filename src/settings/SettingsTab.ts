@@ -28,7 +28,7 @@ import type { IndexedNote } from "codex/collectionResolver";
 import { createCardKindOf } from "codex/cards/shared";
 import type { EntityTags } from "tags/entityTags";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
-import type { StoryFilesHintKind } from "artifacts/storyFilesWiring";
+import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
 
 /** Callback injected from main.ts to remove a view's command palette entry on deletion. */
 export type RemoveCommandCallback = (viewId: string) => void;
@@ -42,9 +42,9 @@ export interface StoryFilesTabDeps {
 	getStatus: () => Promise<StoryFilesStatus>;
 	/** Open the setup dialog; `onClose` runs once it has closed. */
 	open: (onClose?: () => void) => void;
-	/** The Library hints' dismissals: S7a "Don't show again", R3 "Not now". */
-	isHintDismissed: (kind: StoryFilesHintKind) => boolean;
-	dismissHint: (kind: StoryFilesHintKind) => void;
+	/** The Library hints' dismissals: S7a "Don't show again", R3 "Not now" (with the status's pending retags). */
+	isHintDismissed: StoryFilesWiring["isHintDismissed"];
+	dismissHint: StoryFilesWiring["dismissHint"];
 }
 
 /** What the Library tab reads beyond the view store. Each member defaults to the plugin's own. */
@@ -552,25 +552,23 @@ export class SettingsTab extends PluginSettingTab {
 		if (!deps) return;
 		if (status.kind === "none") {
 			if (deps.isHintDismissed("setup")) return;
-			this.drawStoryHint(slot, "setup", "Story files are not set up.",
+			this.drawStoryHint(slot, () => deps.dismissHint("setup"), "Story files are not set up.",
 				" Without them the editor shows no sections or option lists, and there are no templates for new scenes and entities.",
 				"Set up story files…", "Don't show again");
 		} else if (status.updates >= 1) {
-			if (deps.isHintDismissed("updates")) return;
+			if (deps.isHintDismissed("updates", status)) return;
 			const n = status.updates;
 			const why = status.retags === n
 				? " Your entity tags changed, and these files still use the old tags."
 				: " This version of Story Forge ships newer FileClasses, templates or schema notes.";
-			this.drawStoryHint(slot, "updates", `${n} story file ${n === 1 ? "update" : "updates"} available.`,
+			this.drawStoryHint(slot, () => deps.dismissHint("updates", status), `${n} story file ${n === 1 ? "update" : "updates"} available.`,
 				`${why} Files you edited are left as they are.`, "Review updates…", "Not now");
 		}
 	}
 
 	private drawStoryHint(
-		slot: HTMLElement, kind: StoryFilesHintKind, lead: string, rest: string, openLabel: string, dismissLabel: string,
+		slot: HTMLElement, dismissHint: () => void, lead: string, rest: string, openLabel: string, dismissLabel: string,
 	): void {
-		const deps = this.storyFiles;
-		if (!deps) return;
 		const hint = slot.createDiv({ cls: "sf-story-nudge", attr: { role: "status" } });
 		const text = hint.createSpan({ cls: "sf-story-nudge-text" });
 		text.createEl("b", { text: lead });
@@ -580,7 +578,7 @@ export class SettingsTab extends PluginSettingTab {
 		open.addEventListener("click", () => this.openStoryFiles());
 		const dismiss = actions.createEl("button", { cls: "sf-lb-link", text: dismissLabel, attr: { type: "button" } });
 		dismiss.addEventListener("click", () => {
-			deps.dismissHint(kind);
+			dismissHint();
 			slot.empty();
 		});
 	}

@@ -17,6 +17,7 @@ import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { StoryFilesStatus } from "../../src/artifacts/storyFilesStatus";
+import type { PendingRetags } from "../../src/artifacts/storyFilesWiring";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
 import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
@@ -25,7 +26,7 @@ afterEach(() => { document.body.innerHTML = ""; });
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function status(kind: StoryFilesStatus["kind"], line: string): StoryFilesStatus {
-	return { kind, line, short: line, tone: "neutral", updates: 0, retags: 0, missing: 0, setUp: 0, total: 27 };
+	return { kind, line, short: line, tone: "neutral", updates: 0, retags: 0, retagChanges: [], missing: 0, setUp: 0, total: 27 };
 }
 const NONE = status("none", "Not set up. Writes FileClasses, templates and a schema reference into the folders above, after you confirm.");
 const UP = status("up-to-date", "27 story files set up and up to date.");
@@ -41,6 +42,7 @@ interface Harness {
 		getStatus: Mock;
 		open: Mock;
 		dismissHint: Mock;
+		isHintDismissed: Mock;
 	};
 	tab: SettingsTab;
 }
@@ -65,8 +67,8 @@ async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | Story
 			return next === FAIL ? Promise.reject(new Error("boom")) : Promise.resolve(next);
 		}),
 		open: vi.fn((_onClose?: () => void) => {}),
-		isHintDismissed: (k: "setup" | "updates") => dismissed.has(k),
-		dismissHint: vi.fn((k: "setup" | "updates") => { dismissed.add(k); }),
+		isHintDismissed: vi.fn((k: "setup" | "updates", _pending?: PendingRetags) => dismissed.has(k)),
+		dismissHint: vi.fn((k: "setup" | "updates", _pending?: PendingRetags) => { dismissed.add(k); }),
 	};
 	const none = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(
@@ -426,7 +428,17 @@ describe("R3 · the Library tab hint for updates", () => {
 		expect(b.classList.contains("sf-lb-link")).toBe(true);
 		b.click();
 		expect(deps.dismissHint).toHaveBeenCalledTimes(1);
-		expect(deps.dismissHint).toHaveBeenCalledWith("updates");
+		expect(deps.dismissHint).toHaveBeenCalledWith("updates", updates(3));
 		expect(hint(root)).toBeNull();
+	});
+
+	it("checks and stores the dismissal against the pending tag changes it renders (spec 011, T4.4)", async () => {
+		const change = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" } as const;
+		const s: StoryFilesStatus = { ...updates(2), retags: 2, retagChanges: [change, change] };
+		const { root, deps } = await render({ statuses: [s] });
+		await flush();
+		expect(deps.isHintDismissed).toHaveBeenCalledWith("updates", s);
+		button(hint(root)!, "Not now").click();
+		expect(deps.dismissHint).toHaveBeenCalledWith("updates", s);
 	});
 });
