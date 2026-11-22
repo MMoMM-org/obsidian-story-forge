@@ -7,8 +7,8 @@
  * switch is off has no section, and its links are shown nowhere else: that is what the switch is
  * for. A link whose target belongs to no built-in stays wherever its panel drew it before.
  *
- * Membership is the Library's own rule (`resolveCollection`): the collection's tag, which may be
- * the user's override, outside the collection's own excluded folders. The panel renderers stay
+ * Membership is the Library's own rule (`resolveCollection`, case-insensitive): the collection's tag (for a
+ * built-in, its kind's entity tag), outside the collection's own excluded folders. The panel renderers stay
  * pure; they are handed `PanelCollections` and never see the vault.
  */
 
