@@ -27,7 +27,7 @@ import { App, TFolder, WorkspaceLeaf, type EventRef, type TFile } from "obsidian
 import { createMockCachedMetadata, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
 import { AnvilView } from "anvil/AnvilView";
 import {
-	BUILT_IN_COLLECTIONS,
+	builtInCollections,
 	CodexSelectionStore,
 	renderCodexTab,
 	type CodexCollection,
@@ -44,6 +44,10 @@ import type { TargetKind } from "navigation/navigationController";
 import type { BasesCapability } from "bases/basesCapability";
 import { CODEX_CHANGE_TAG_ATTR } from "codex/codexEmptyState";
 import { BASES_DISABLED_HINT_ID, CODEX_HINT_DISMISS_ATTR } from "codex/basesHint";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+
+/** The built-ins under the shipped entity tags. */
+const BUILT_INS = builtInCollections(DEFAULT_ENTITY_TAGS);
 
 // ---------------------------------------------------------------------------
 // Fixture: a mini canon vault, tagged the way the seed vault tags (frontmatter)
@@ -223,7 +227,7 @@ describe("Codex tab: collection pills [PRD/F3, PRD/F7]", () => {
 	});
 
 	it("gives a disabled collection no pill at all [PRD/F7 AC]", async () => {
-		const collections = BUILT_IN_COLLECTIONS.map((c) =>
+		const collections = BUILT_INS.map((c) =>
 			c.id === "location" ? { ...c, enabled: false } : c,
 		);
 
@@ -234,7 +238,7 @@ describe("Codex tab: collection pills [PRD/F3, PRD/F7]", () => {
 	});
 
 	it("selects the first ENABLED collection when the first listed one is disabled", async () => {
-		const collections = BUILT_IN_COLLECTIONS.map((c) =>
+		const collections = BUILT_INS.map((c) =>
 			c.id === "character" ? { ...c, enabled: false } : c,
 		);
 
@@ -294,7 +298,7 @@ describe("Codex tab: a built-in collection's own config (Library, T7.1d1)", () =
 
 	/** The built-in rows exactly as the Library store hands them to the Anvil. */
 	const rows = (builtInCollections: PluginSettings["builtInCollections"], excludedFolders: string[] = ["00 Meta"]): readonly CodexCollection[] =>
-		buildCollections({}, { ...DEFAULT_SETTINGS, builtInCollections, excludedFolders });
+		buildCollections({}, { ...DEFAULT_SETTINGS, builtInCollections, excludedFolders }, DEFAULT_ENTITY_TAGS);
 
 	it("resolves by the row's tag, not the shipped tag", async () => {
 		const retagged = rows({}).map((c) => (c.id === "character" ? { ...c, tag: "canon/location" } : c));
@@ -740,7 +744,7 @@ describe("renderCodexTab: the shared body", () => {
 	function render(compact: boolean, cardId?: string): HTMLElement {
 		const container = document.createElement("div");
 		renderCodexTab(container, {
-			collections: BUILT_IN_COLLECTIONS,
+			collections: BUILT_INS,
 			selection: new CodexSelectionStore(),
 			index: [{ path: "30 Canon/31 Characters/Mara Stoneway.md", tags: ["canon/character"] }],
 			excludedFolders: ["00 Meta"],
@@ -789,7 +793,7 @@ describe("renderCodexTab: the shared body", () => {
 		container.appendChild(stale);
 
 		renderCodexTab(container, {
-			collections: BUILT_IN_COLLECTIONS,
+			collections: BUILT_INS,
 			selection: new CodexSelectionStore(),
 			index: [],
 			excludedFolders: [],
@@ -803,7 +807,7 @@ describe("renderCodexTab: the shared body", () => {
 	it("says so when every collection is disabled, instead of rendering a bare grid", () => {
 		const container = document.createElement("div");
 		renderCodexTab(container, {
-			collections: BUILT_IN_COLLECTIONS.map((c) => ({ ...c, enabled: false })),
+			collections: BUILT_INS.map((c) => ({ ...c, enabled: false })),
 			selection: new CodexSelectionStore(),
 			index: [],
 			excludedFolders: [],
@@ -861,9 +865,9 @@ describe("CodexSelectionStore", () => {
 		const store = new CodexSelectionStore();
 		store.select("location");
 
-		const withLocation = store.resolve(BUILT_IN_COLLECTIONS);
+		const withLocation = store.resolve(BUILT_INS);
 		const withoutLocation = store.resolve(
-			BUILT_IN_COLLECTIONS.map((c) => (c.id === "location" ? { ...c, enabled: false } : c)),
+			BUILT_INS.map((c) => (c.id === "location" ? { ...c, enabled: false } : c)),
 		);
 
 		expect(withLocation?.id).toBe("location");
@@ -874,10 +878,10 @@ describe("CodexSelectionStore", () => {
 		const store = new CodexSelectionStore();
 		store.select("object");
 
-		expect(store.resolve(BUILT_IN_COLLECTIONS.map((c) => ({ ...c, enabled: false })))).toBeNull();
+		expect(store.resolve(BUILT_INS.map((c) => ({ ...c, enabled: false })))).toBeNull();
 
 		store.clear();
-		expect(store.resolve(BUILT_IN_COLLECTIONS)?.id).toBe("character");
+		expect(store.resolve(BUILT_INS)?.id).toBe("character");
 	});
 });
 

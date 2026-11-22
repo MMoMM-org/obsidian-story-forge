@@ -17,6 +17,7 @@ import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { IndexedNote } from "../../src/codex/collectionResolver";
 import { CollectionStore } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
 import { DEFAULT_SETTINGS, LIBRARY_MIGRATED_HINT_ID, type PluginSettings } from "../../src/types/index";
 
@@ -84,6 +85,7 @@ interface WorldOptions {
 	/** Decision the gate returns for a record, by source path; the default is "consented". */
 	decisions?: Record<string, ConsentDecision["status"]>;
 	notes?: IndexedNote[];
+	entityTags?: Readonly<EntityTags>;
 }
 
 function makeWorld(opts: WorldOptions = {}) {
@@ -100,7 +102,7 @@ function makeWorld(opts: WorldOptions = {}) {
 		settings: { ...DEFAULT_SETTINGS, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => opts.entityTags ?? DEFAULT_ENTITY_TAGS);
 	const gate = {
 		evaluate: vi.fn(async (r: ViewRecord): Promise<ConsentDecision> => {
 			const status = opts.decisions?.[r.source] ?? "consented";
@@ -487,6 +489,14 @@ describe("L3a · a built-in", () => {
 		await flush();
 		expect(spy).not.toHaveBeenCalled();
 		expect(w.plugin.settings.builtInCollections).toEqual({});
+	});
+
+	it("shows the kind's entity tag in the Tag field, still read-only (spec 011, ADR-56)", async () => {
+		const w = await open({ entityTags: { ...DEFAULT_ENTITY_TAGS, character: "people" } });
+		const panel = await configure(w.root, "character");
+		const input = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
+		expect(input.value).toBe("people");
+		expect(input.readOnly).toBe(true);
 	});
 
 	it("unchecking 'Same as Scope' reveals a list prefilled with Scope's, saved on change, and the count follows", async () => {

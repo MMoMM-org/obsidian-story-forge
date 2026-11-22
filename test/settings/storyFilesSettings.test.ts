@@ -18,6 +18,7 @@ import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { StoryFilesStatus } from "../../src/artifacts/storyFilesStatus";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -53,6 +54,7 @@ async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | Story
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 	const queue = [...(opts.statuses ?? [NONE])];
 	const dismissed = new Set<"setup" | "updates">(opts.dismissed ? ["setup"] : []);

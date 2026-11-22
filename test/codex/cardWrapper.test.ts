@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { App, TFile, QueryController, BasesEntry, BasesQueryResult } from "../__mocks__/obsidian";
-import { renderCodexTab, CodexSelectionStore, BUILT_IN_COLLECTIONS } from "codex/codexTab";
+import { renderCodexTab, CodexSelectionStore, builtInCollections } from "codex/codexTab";
 import { CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import { nativeTileField } from "codex/cardTileField";
 import { defaultKindOf } from "../helpers/cardKind";
@@ -70,7 +70,7 @@ function renderThroughCodex(): HTMLElement {
 
 	const container = document.createElement("div");
 	renderCodexTab(container, {
-		collections: BUILT_IN_COLLECTIONS,
+		collections: builtInCollections(DEFAULT_ENTITY_TAGS),
 		selection: new CodexSelectionStore(),
 		index: [{ path: PATH, tags: ["canon/character"] }],
 		excludedFolders: [],

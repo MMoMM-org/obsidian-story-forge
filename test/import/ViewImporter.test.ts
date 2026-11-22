@@ -17,6 +17,7 @@ import { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import { CollectionStore } from "library/collectionStore";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "types/index";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -903,7 +904,7 @@ describe("ViewImporter: imports create collections (T7.1d1)", () => {
 			deleteRecord: (id) => store.deleteRecord(id),
 			loadSettings: async () => normalizeSettings(settings),
 			saveSettings: async (patch) => { settings = { ...settings, ...patch }; },
-		});
+		}, () => DEFAULT_ENTITY_TAGS);
 	}
 
 	it.each(["dataview-dql", "dataviewjs"] as const)("a %s import is kind:'collection' with the engine's default surfaces", async (engine) => {

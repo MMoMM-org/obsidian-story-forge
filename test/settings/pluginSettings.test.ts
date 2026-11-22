@@ -36,6 +36,7 @@ import {
 	normalizeSettings,
 } from "../../src/types/index";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 type RemoveCommandCallback = (viewId: string) => void;
 
@@ -95,6 +96,7 @@ function makePlugin(overrides: Partial<{
 		editorDock: "bottom" | "right";
 	};
 	saveSettings: Mock;
+	entityTags: { current(): Readonly<EntityTags> };
 } {
 	return {
 		app: makeApp(),
@@ -107,6 +109,7 @@ function makePlugin(overrides: Partial<{
 			editorDock: overrides.editorDock ?? DEFAULT_SETTINGS.editorDock,
 		},
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -362,6 +365,7 @@ describe("SettingsTab — Scope section", () => {
 			manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.5.7" },
 			settings: { linkClickAction: "drill", curatedBasesFolder: "00 Meta/Bases" },
 			saveSettings: vi.fn(async () => {}),
+			entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 		};
 		const tab = new SettingsTab(
 			app,

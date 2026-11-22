@@ -161,7 +161,7 @@ async function makeWorld(opts: WorldOptions = {}): Promise<World> {
 		settings: normalizeSettings({ cardByCollection: opts.cardByCollection ?? {} }),
 		saveSettings: async (): Promise<void> => {},
 	});
-	const library = await wireLibrary(host, views);
+	const library = await wireLibrary(host, views, () => DEFAULT_ENTITY_TAGS);
 
 	const capability = opts.bases ?? "enabled";
 	const registry = buildEngineRegistry(app, capability === "enabled");

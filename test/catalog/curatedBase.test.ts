@@ -21,6 +21,7 @@ import { createLibraryPort } from "library/settingsPort";
 import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
 import { DEFAULT_SETTINGS, type PluginSettings } from "types/index";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 const FOLDER = "00 Meta/Bases";
 const PATH = `${FOLDER}/characters-by-role.base`;
@@ -105,7 +106,7 @@ describe("(b) nothing regenerates a curated .base", () => {
 		const before = writes();
 
 		const plugin = { settings: { ...DEFAULT_SETTINGS } as PluginSettings, saveSettings: vi.fn(async () => {}) };
-		const library = new CollectionStore(createLibraryPort(store, plugin));
+		const library = new CollectionStore(createLibraryPort(store, plugin), () => DEFAULT_ENTITY_TAGS);
 		expect((await library.setScope(["Archive", "00 Meta"])).ok).toBe(true);
 		expect((await library.configureBuiltIn("character", { excludedFolders: ["Drafts"] })).ok).toBe(true);
 		expect((await library.setSurface(id, "workbench", true)).ok).toBe(true);

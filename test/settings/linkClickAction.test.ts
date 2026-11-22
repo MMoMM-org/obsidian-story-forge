@@ -20,6 +20,7 @@ import type { ViewRecord } from "../../src/store/types";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { RegisterCommandCallback } from "../../src/import/types";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 type RemoveCommandCallback = (viewId: string) => void;
 
@@ -71,6 +72,7 @@ function makePlugin(overrides: Partial<{
 	manifest: { id: string; name: string; version: string; minAppVersion: string };
 	settings: { linkClickAction: "drill" | "open" };
 	saveSettings: Mock;
+	entityTags: { current(): Readonly<EntityTags> };
 } {
 	return {
 		app: makeApp(),
@@ -79,6 +81,7 @@ function makePlugin(overrides: Partial<{
 			linkClickAction: normalizeLinkClickAction(overrides.linkClickAction ?? "drill"),
 		},
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 }
 

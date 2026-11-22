@@ -19,6 +19,7 @@ import { createFileClassCache } from "fileclass/fileClassVault";
 import type { QueryEngine, EngineRegistry } from "engines/QueryEngine";
 import type { ConsentGate } from "consent/ConsentGate";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
 
 const MARA = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/31 Characters/Mara Stoneway.md" });
 
@@ -74,7 +75,11 @@ afterEach(async () => {
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0)); };
 
-async function makeWorld(views: Record<string, ViewRecord> = standardViews(), vault?: Vault): Promise<World> {
+async function makeWorld(
+	views: Record<string, ViewRecord> = standardViews(),
+	vault?: Vault,
+	entityTags: () => Readonly<EntityTags> = (): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS,
+): Promise<World> {
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
 		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [{ tag: "#canon/character" }], frontmatter: {} }));
@@ -87,7 +92,7 @@ async function makeWorld(views: Record<string, ViewRecord> = standardViews(), va
 	};
 	const store = new ViewStore(port);
 	const host: LibraryHost = Object.assign(new Plugin(app), { settings: normalizeSettings({}), saveSettings: async (): Promise<void> => {} });
-	const library = await wireLibrary(host, store);
+	const library = await wireLibrary(host, store, entityTags);
 	const subscribers = { count: 0 };
 	const engineSeen: string[] = [];
 	const engine = (kind: QueryEngine["kind"]): QueryEngine => ({
@@ -114,7 +119,7 @@ async function makeWorld(views: Record<string, ViewRecord> = standardViews(), va
 				},
 			};
 			const fileClasses = vault?.fileClasses ? createFileClassCache(app, () => DEFAULT_FILE_CLASSES_FOLDER, () => {}) : undefined;
-			const view = new SidebarView(leaf, registry, gate, native, store, () => "drill", undefined, fileClasses, undefined, counted);
+			const view = new SidebarView(leaf, registry, gate, native, store, () => "drill", undefined, fileClasses, undefined, counted, undefined, entityTags);
 			opened.push(view);
 			await view.onOpen();
 			await settle();
@@ -469,6 +474,20 @@ describe("the Codex tab's sections", () => {
 		view.toggleEditMode();
 		await settle();
 		expect(builtInSections(view)).toEqual(["Characters", "Locations", "Lore"]);
+	});
+
+	it("follow the built-in's own tag: a note outside it moves out of the section, not out of the panel", async () => {
+		// The Characters built-in's tag is the character entity tag (spec 011, ADR-56): `cast` here.
+		const cast = (): Readonly<EntityTags> => ({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		const vault = maraVault([
+			[MARA, cache("#cast", [["allies.0", "Tobias Ferro"], ["family.0", "Elke Stoneway"]])],
+			[ELKE, cache("#Cast")],
+		]);
+		const view = await (await makeWorld({}, vault, cast)).open();
+
+		const drawn = sections(view);
+		expect(drawn.find((s) => s.label === "Characters")?.rows).toEqual([["Elke Stoneway", "family"]]);
+		expect(drawn.find((s) => s.label === "Relationships")?.rows.map((r) => r[0])).toEqual(["Tobias Ferro"]);
 	});
 
 	it("follow the built-in's own excluded folders", async () => {

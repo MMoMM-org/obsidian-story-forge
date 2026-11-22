@@ -82,7 +82,7 @@ export default class StoryForgePlugin extends Plugin {
 
 		// The Library (T7.1d1): one CollectionStore for the settings tab and both hosts.
 		// `migrate()` runs here, once, after the data is loaded and before any view renders.
-		this.library = await wireLibrary(this, this.store);
+		this.library = await wireLibrary(this, this.store, () => this.entityTags.current());
 
 		// The one FileClass cache (T6.4): every consumer below reads through it, so
 		// a scan is shared and a FileClass change reaches all of them at once.

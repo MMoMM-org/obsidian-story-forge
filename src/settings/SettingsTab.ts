@@ -111,11 +111,11 @@ export class SettingsTab extends PluginSettingTab {
 		this.undo = undo;
 		this.openCapabilities = library.openCapabilities ?? (() => {});
 		this.storyFiles = library.storyFiles;
-		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin));
+		const entityTags = library.entityTags ?? ((): Readonly<EntityTags> => plugin.entityTags.current());
+		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin), entityTags);
 		this.collections = collections;
 		const notes = library.notes ?? this.defaultNotes();
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
-		const entityTags = library.entityTags ?? ((): Readonly<EntityTags> => plugin.entityTags.current());
 		this.cards = new CardsSection({
 			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
 			...(library.fileClasses ? { fileClasses: library.fileClasses } : {}),

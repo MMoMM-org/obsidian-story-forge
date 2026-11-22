@@ -7,12 +7,16 @@
  * weaker test.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 import { ViewStore } from "../../src/store/ViewStore";
 import { defaultSurfaces, type PluginDataPort, type StoryForgeData, type ViewRecord } from "../../src/store/types";
 import {
 	DEFAULT_SETTINGS,
 	LIBRARY_MIGRATED_HINT_ID,
+	type BuiltInCollectionOverride,
 	normalizeSettings,
 	type PluginSettings,
 } from "../../src/types/index";
@@ -42,7 +46,12 @@ function makeRecord(overrides: Partial<ViewRecord> = {}): ViewRecord {
 	};
 }
 
-function makeHarness(init: { views?: Record<string, ViewRecord>; settings?: Partial<PluginSettings>; failSaveSettingsOnce?: boolean } = {}) {
+function makeHarness(init: {
+	views?: Record<string, ViewRecord>;
+	settings?: Partial<PluginSettings>;
+	failSaveSettingsOnce?: boolean;
+	entityTags?: () => Readonly<EntityTags>;
+} = {}) {
 	let failNext = init.failSaveSettingsOnce === true;
 	let data: StoryForgeData = structuredClone({ views: init.views ?? {}, settings: { ...DEFAULT_SETTINGS, ...init.settings } });
 	const port: PluginDataPort = {
@@ -64,7 +73,7 @@ function makeHarness(init: { views?: Record<string, ViewRecord>; settings?: Part
 		},
 	};
 	return {
-		store: new CollectionStore(libraryPort),
+		store: new CollectionStore(libraryPort, init.entityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS)),
 		calls,
 		persistedViews: () => data.views ?? {},
 		persistedSettings: () => normalizeSettings(data.settings),
@@ -210,6 +219,26 @@ describe("built-in configuration", () => {
 		expect((await h.store.collections())[0]).toMatchObject({ tag: "canon/character", surfaces: { anvil: false, workbench: true } });
 		await h.store.configureBuiltIn("character", { excludedFolders: ["Drafts"] });
 		expect(h.rawBuiltIn("character")).toEqual({ anvil: false, excludedFolders: ["Drafts"] });
+	});
+
+	it("shows each built-in's kind's entity tag, from the registry (ADR-56)", async () => {
+		const h = makeHarness({ entityTags: () => ({ ...DEFAULT_ENTITY_TAGS, character: "people", lore: "World/Lore" }) });
+		const tags = (await h.store.collections()).filter((c) => c.provenance === "built-in").map((c) => [c.id, c.tag]);
+		expect(tags).toEqual([["character", "people"], ["location", "canon/location"], ["object", "canon/object"], ["lore", "World/Lore"]]);
+	});
+
+	it("reads the entity tags on every read, so a changed tag shows without a new store", async () => {
+		let current: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
+		const h = makeHarness({ entityTags: () => current });
+		expect((await h.store.collections())[0]?.tag).toBe("canon/character");
+		current = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		expect((await h.store.collections())[0]?.tag).toBe("people");
+	});
+
+	it("a stale stored tag loses to the entity tag, whatever the entity tag is (ADR-56)", async () => {
+		const stale = { builtInCollections: { character: { tag: "story/person" } } } as unknown as Partial<PluginSettings>;
+		const h = makeHarness({ settings: stale, entityTags: () => ({ ...DEFAULT_ENTITY_TAGS, character: "people" }) });
+		expect((await h.store.collections())[0]?.tag).toBe("people");
 	});
 
 	it("an own excluded-folder list replaces Scope's, and null returns to 'same as Scope'", async () => {
@@ -606,5 +635,25 @@ describe("CollectionStore.subscribe", () => {
 		expect(store.writing).toBe(true);
 		await p;
 		expect(store.writing).toBe(false);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// (z) no host reads a per-collection tag (spec 011, ADR-56)
+// ---------------------------------------------------------------------------
+
+describe("a built-in's tag has one source", () => {
+	it("the stored override has no tag to read", () => {
+		expectTypeOf<BuiltInCollectionOverride>().not.toHaveProperty("tag");
+	});
+
+	it("no source file reads a tag off settings.builtInCollections", () => {
+		const root = join(__dirname, "../../src");
+		const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+			e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []);
+		// `builtInCollections[id].tag`, `builtInCollections?.[id]?.tag`, `builtInCollections.character.tag`.
+		const read = /builtInCollections\??\.?(\[[^\]]*\]|\.\w+)\??\.tag\b/;
+		const offenders = files(root).filter((f) => read.test(readFileSync(f, "utf8")));
+		expect(offenders).toEqual([]);
 	});
 });

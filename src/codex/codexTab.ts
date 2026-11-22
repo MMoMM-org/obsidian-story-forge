@@ -82,7 +82,7 @@ export const CODEX_CARD_BODY_ATTR = CARD_BODY_ATTR;
 // Collections
 // ---------------------------------------------------------------------------
 
-export { BUILT_IN_COLLECTIONS, type CodexCollection } from "./builtinCollections";
+export { BUILT_IN_COLLECTIONS, builtInCollections, type CodexCollection } from "./builtinCollections";
 import type { CodexCollection } from "./builtinCollections";
 
 // ---------------------------------------------------------------------------

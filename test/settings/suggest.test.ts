@@ -14,6 +14,7 @@ import { CollectionStore } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
 import { attachTagSuggest } from "../../src/settings/suggesters";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 const NOTES: IndexedNote[] = [
 	{ path: "30 Canon/Characters/Mara.md", tags: ["canon/character", "draft"] },
 	{ path: "30 Canon/Places/Harbor.md", tags: ["canon/location"] },
@@ -32,7 +33,7 @@ async function open() {
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => DEFAULT_ENTITY_TAGS);
 	const none = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(app, plugin as never, views, {} as unknown as ConsentGate, {} as unknown as ViewImporter, () => {}, () => {}, none, {
 		collections, notes: () => NOTES,

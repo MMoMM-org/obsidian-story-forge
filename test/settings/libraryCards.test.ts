@@ -88,7 +88,7 @@ function makeWorld(opts: WorldOptions = {}) {
 		settings: { ...DEFAULT_SETTINGS, cardByCollection: { character: "isekai" }, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => DEFAULT_ENTITY_TAGS);
 	const gate = { evaluate: vi.fn(async () => ({ status: "consented" })), requestConsent: vi.fn(), requestReConsent: vi.fn() };
 	const importFromVault = vi.fn();
 	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, entityTags: () => DEFAULT_ENTITY_TAGS, openCapabilities: vi.fn() };

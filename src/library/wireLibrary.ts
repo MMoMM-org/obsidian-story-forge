@@ -10,6 +10,7 @@
  */
 import type { Plugin } from "obsidian";
 import type { ViewStore } from "store/ViewStore";
+import type { EntityTags } from "tags/entityTags";
 import type { PluginSettings } from "types/index";
 import { CollectionStore, type LibraryCollection } from "./collectionStore";
 import { createLibraryPort, type SettingsHost } from "./settingsPort";
@@ -72,10 +73,15 @@ function createSnapshot(collections: CollectionStore) {
 /**
  * Create the store, migrate, take the first snapshot and subscribe. Resolves once the first
  * snapshot is in, so a view built afterwards already has its collections.
- * Call after the settings are loaded: the port reads `plugin.settings`.
+ * Call after the settings are loaded: the port reads `plugin.settings`. `entityTags` is the
+ * plugin's tag registry getter: a built-in's tag is its kind's entity tag (spec 011, ADR-56).
  */
-export async function wireLibrary(plugin: LibraryHost, views: ViewStore): Promise<LibraryWiring> {
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+export async function wireLibrary(
+	plugin: LibraryHost,
+	views: ViewStore,
+	entityTags: () => Readonly<EntityTags>,
+): Promise<LibraryWiring> {
+	const collections = new CollectionStore(createLibraryPort(views, plugin), entityTags);
 	await collections.migrate().catch(warn("the legacy views could not be migrated"));
 	const snap = createSnapshot(collections);
 	await snap.refresh().catch(warn("the collection list could not be read"));

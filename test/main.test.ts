@@ -1153,6 +1153,14 @@ describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () =
 		expect(view.getEntityTags().scene).toBe("story/scene");
 	});
 
+	// T3.3: a built-in collection's tag is its kind's entity tag (ADR-56), read from the registry.
+	it("hands the Library the registry, so a built-in shows its kind's entity tag", async () => {
+		const { plugin } = await loaded({});
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		const character = (await plugin.library.collections.collections()).find((c) => c.id === "character");
+		expect(character?.tag).toBe("people");
+	});
+
 	// T3.3: the Library's Card preview classifies by the same registry.
 	it("hands the settings tab a live getter on the registry", async () => {
 		settingsTabArgs.calls.length = 0;

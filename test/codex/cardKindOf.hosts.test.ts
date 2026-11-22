@@ -69,6 +69,20 @@ describe("the Anvil's Codex tab", () => {
 	});
 });
 
+describe("the Anvil's own built-in collections", () => {
+	it("take their tag from the entity tags when the host passes no collection list (ADR-56)", async () => {
+		const { app } = vaultWithMara();
+		const leaf = new WorkspaceLeaf();
+		leaf.app = app;
+		const view = new AnvilView(leaf, { settings: { getEntityTags: () => PEOPLE } });
+		await view.onOpen();
+		view.setLayout("codex");
+
+		expect(view.contentEl.querySelector(".sf-cx-card .sf-cx-name")?.textContent).toBe("Mara");
+		await view.onClose();
+	});
+});
+
 describe("a standalone .base", () => {
 	function drawBase(getEntityTags: () => Readonly<EntityTags>): HTMLElement {
 		const { app, file } = vaultWithMara();

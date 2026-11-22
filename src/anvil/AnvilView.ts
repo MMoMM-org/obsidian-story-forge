@@ -89,7 +89,7 @@ import { linkContextMenuHandler } from "navigation/linkContextMenu";
 import { isActivationKey, isHtmlElement } from "navigation/keyboardRouting";
 import { ANVIL_MARKERS, createMarkerKindOf } from "navigation/markerVocabulary";
 import {
-	BUILT_IN_COLLECTIONS,
+	builtInCollections,
 	CODEX_ADD_ATTR,
 	CODEX_CARD_BODY_ATTR,
 	CODEX_COLLECTION_ATTR,
@@ -212,7 +212,7 @@ export interface AnvilViewOpts {
 		/**
 		 * Reads the live Codex collection list (T4.1): the Library's Anvil pills
 		 * (`anvilPills`, T7.1d2); `subscribe` repaints on a change, so no reopen.
-		 * Defaults to `BUILT_IN_COLLECTIONS`.
+		 * Defaults to the built-ins, tagged with the entity tags in use (`builtInCollections`).
 		 */
 		getCollections?: () => readonly CodexCollection[];
 		/**
@@ -419,7 +419,7 @@ export class AnvilView extends ItemView {
 		this._drill = opts?.drill ?? ((): void => {});
 		this.getExcludedFolders = opts?.settings?.getExcludedFolders ?? ((): readonly string[] => DEFAULT_EXCLUDED_FOLDERS);
 		this.getEntityTags = opts?.settings?.getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
-		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => BUILT_IN_COLLECTIONS);
+		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => builtInCollections(this.getEntityTags()));
 		this.getCardByCollection = opts?.codex?.getCardByCollection ?? ((): Readonly<Record<string, string>> => ({}));
 		this.onCardSelect = opts?.codex?.onCardSelect ?? ((): void => {});
 		this.getBasesCapability = opts?.bases?.getCapability ?? ((): BasesCapability => "enabled");

@@ -13,9 +13,10 @@
  * @ref docs/XDD/specs/008-codex-surface/mockups-library.html — P1, P2, P5, P10, P13, P16, P19, L9
  */
 
-import { BUILT_IN_COLLECTIONS, type CodexCollection } from "codex/codexTab";
+import { BUILT_IN_COLLECTIONS, type BuiltInCollectionDef, type CodexCollection } from "codex/builtinCollections";
 import { BUILT_IN_CARD_IDS, CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import { defaultSurfaces, type ViewRecord } from "store/types";
+import type { EntityTags } from "tags/entityTags";
 import {
 	LIBRARY_MIGRATED_HINT_ID,
 	type BuiltInCollectionOverride,
@@ -85,7 +86,13 @@ function effectiveOf(enabled: boolean, surfaces: SurfaceFlags): SurfaceFlags {
 	return { anvil: enabled && surfaces.anvil, workbench: enabled && surfaces.workbench };
 }
 
-function builtInRow(base: CodexCollection, o: BuiltInCollectionOverride, scope: readonly string[]): LibraryCollection {
+/** A built-in's tag is its kind's entity tag (ADR-56); a stale stored tag is never read. */
+function builtInRow(
+	base: BuiltInCollectionDef,
+	o: BuiltInCollectionOverride,
+	scope: readonly string[],
+	entityTags: Readonly<EntityTags>,
+): LibraryCollection {
 	const enabled = o.enabled ?? true;
 	const surfaces = { anvil: o.anvil ?? BUILT_IN_ENABLED.anvil, workbench: o.workbench ?? BUILT_IN_ENABLED.workbench };
 	return {
@@ -95,7 +102,7 @@ function builtInRow(base: CodexCollection, o: BuiltInCollectionOverride, scope: 
 		enabled,
 		surfaces,
 		effective: effectiveOf(enabled, surfaces),
-		tag: base.tag,
+		tag: entityTags[base.id],
 		excludedFolders: o.excludedFolders ?? scope,
 		sameAsScope: o.excludedFolders === undefined,
 	};
@@ -124,9 +131,13 @@ function recordRow(id: string, rec: ViewRecord, scope: readonly string[]): Libra
 }
 
 /** Built-ins first (shipped order), then the collection records in record order. */
-export function buildCollections(views: Record<string, ViewRecord>, settings: PluginSettings): LibraryCollection[] {
+export function buildCollections(
+	views: Record<string, ViewRecord>,
+	settings: PluginSettings,
+	entityTags: Readonly<EntityTags>,
+): LibraryCollection[] {
 	const builtIns = BUILT_IN_COLLECTIONS.map((c) =>
-		builtInRow(c, settings.builtInCollections[c.id] ?? {}, settings.excludedFolders),
+		builtInRow(c, settings.builtInCollections[c.id] ?? {}, settings.excludedFolders, entityTags),
 	);
 	const records = Object.entries(views)
 		.filter(([, rec]) => rec.kind === "collection")
@@ -209,7 +220,15 @@ export class CollectionStore {
 	private droppedSignal = false;
 	private readonly listeners = new Set<() => void>();
 
-	constructor(private readonly port: LibraryPort) {}
+	/**
+	 * @param port        everything the store reads and writes
+	 * @param entityTags  the entity tags in use (the plugin's tag registry, spec 011). Read on
+	 *                    every collection read, so a built-in shows its kind's current tag.
+	 */
+	constructor(
+		private readonly port: LibraryPort,
+		private readonly entityTags: () => Readonly<EntityTags>,
+	) {}
 
 	/**
 	 * The one change signal (T7.1d1): fires after every write that changed something, once the
@@ -250,7 +269,7 @@ export class CollectionStore {
 	// --- reads ---------------------------------------------------------------
 
 	async collections(): Promise<LibraryCollection[]> {
-		return buildCollections(await this.port.getViews(), await this.port.loadSettings());
+		return buildCollections(await this.port.getViews(), await this.port.loadSettings(), this.entityTags());
 	}
 
 	async cards(): Promise<LibraryCard[]> {
@@ -271,7 +290,8 @@ export class CollectionStore {
 
 	async usedBy(cardId: string): Promise<LibraryCollection[]> {
 		const [views, settings] = [await this.port.getViews(), await this.port.loadSettings()];
-		return collectionsUsingCard(cardId, buildCollections(views, settings), buildCards(views, settings), settings.cardByCollection);
+		const collections = buildCollections(views, settings, this.entityTags());
+		return collectionsUsingCard(cardId, collections, buildCards(views, settings), settings.cardByCollection);
 	}
 
 	// --- collection writes ---------------------------------------------------
@@ -286,7 +306,7 @@ export class CollectionStore {
 		return this.patchCollection(id, { [surface]: on }, (rec) => ({ ...rec, surfaces: { ...rec.surfaces, [surface]: on } }));
 	}
 
-	/** P10: a built-in's tag and excluded folders. */
+	/** P10: a built-in's excluded folders (its tag is its kind's entity tag, ADR-56). */
 	private async configureBuiltInNow(id: string, patch: BuiltInConfigPatch): Promise<Outcome> {
 		if (!isBuiltInId(id)) return REFUSE(`"${id}" is not a built-in collection`);
 		const next: BuiltInCollectionOverride = { ...(await this.builtInOverride(id)) };
