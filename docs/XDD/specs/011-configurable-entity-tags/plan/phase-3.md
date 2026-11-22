@@ -39,7 +39,7 @@ Makes every view classify and select by the configured tags, live.
   4. Validate: Full suite green; mutation-check the case-insensitive comparison
   5. Success: `[ref: PRD/F2-AC1]`, `[ref: PRD/F2-AC4]`, `[ref: PRD/F2-AC6]`
 
-- [ ] **T3.2 Scoping and workspace scope** `[activity: backend-api]`
+- [x] **T3.2 Scoping and workspace scope** `[activity: backend-api]`
 
   1. Prime: `src/scoping/ScopingService.ts`, `src/scoping/workspaceScope.ts`, `src/views/SidebarView.ts`
   2. Test: `ScopingService(app, () => tags)` reads the getter on every resolve (change the returned map between calls → new classification); Anvil scene views pick scenes by the configured scene tag
