@@ -33,7 +33,7 @@ phase: 7
 
 Renames one tag in one note safely and reports exactly what changed.
 
-- [ ] **T7.1 `findTagOccurrences`** `[activity: backend-api]` `[parallel: true]`
+- [x] **T7.1 `findTagOccurrences`** `[activity: backend-api]` `[parallel: true]`
 
   1. Prime: Obsidian `getFileCache().tags` / `frontmatter.tags`, `parseFrontMatterTags` (adds `#`)
   2. Test: Finds exact and child tags case-insensitively in body and frontmatter; ignores `canon/characters`; skips non-string `tags` entries; excludes artifact- and catalog-record paths; counts notes, child-tag notes and notes already carrying the new tag (merge count); 2,000-note fixture completes under 1 s
@@ -49,7 +49,7 @@ Renames one tag in one note safely and reports exactly what changed.
   4. Validate: Unit tests pass; mutation-check offset verification and back-to-front order
   5. Success: `[ref: PRD/F3-AC2]`, `[ref: PRD/F3-AC7]`; `[ref: SDD/AC F3, items 2-3]`
 
-- [ ] **T7.3 `frontmatterWriter.renameTags`** `[activity: backend-api]` `[parallel: true]`
+- [x] **T7.3 `frontmatterWriter.renameTags`** `[activity: backend-api]` `[parallel: true]`
 
   1. Prime: `src/inspector/frontmatterWriter.ts` and its journal recorder seam; gotcha "never write `#` into YAML"
   2. Test: Renames exact and child values; merges into an existing new tag without duplicates (case-insensitive dedupe); handles string and list `tags`; leaves non-string entries untouched; returns one `FieldChange` (or `null` when nothing changed); `YAMLParseError` surfaces to the caller
