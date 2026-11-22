@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
-import { App, WorkspaceLeaf, TFile } from "obsidian";
+import { createMockTagCache, App, WorkspaceLeaf, TFile } from "obsidian";
 import { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 
@@ -84,7 +84,7 @@ describe("SidebarView: follow lifecycle", () => {
 		const file = makeMdFile("Mara Stoneway");
 		// Set up scoping to classify as 'character' so we get a resolve call
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -137,7 +137,7 @@ describe("SidebarView: follow lifecycle", () => {
 		const file3 = makeMdFile("Mara Stoneway");
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -164,7 +164,7 @@ describe("SidebarView: follow lifecycle", () => {
 	it("when subject.source === 'pinned', active-note changes are ignored", async () => {
 		const file = makeMdFile("Pinned Note");
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -231,7 +231,7 @@ describe("SidebarView: follow lifecycle", () => {
 	it("onClose cancels the pending debounce — no dangling resolve fires", async () => {
 		const file = makeMdFile("Mara Stoneway");
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -253,7 +253,7 @@ describe("SidebarView: follow lifecycle", () => {
 	it("metadataCache 'changed' event re-resolves the current subject file", async () => {
 		const file = makeMdFile("Mara Stoneway");
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 

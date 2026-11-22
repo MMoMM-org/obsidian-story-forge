@@ -20,6 +20,7 @@
 import { implOf } from "../mockImpl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	Notice,
 	WorkspaceLeaf,
 	createMockCachedMetadata,
@@ -80,10 +81,10 @@ function wireMetadata(app: App, paths: readonly string[]): TFile[] {
 	const book = files.find((f) => f.path === BOOK)!;
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) => {
 		const frontmatter = app.fileManager._getFrontmatter(f.path);
-		if (f.path === BOOK) return createMockCachedMetadata({ tags: [{ tag: "#planning/book" }], frontmatter });
+		if (f.path === BOOK) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")], frontmatter });
 		if (!f.path.startsWith("30 Scenes/")) return createMockCachedMetadata({ frontmatter });
 		return createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter,
 			frontmatterLinks: [createMockFrontmatterLink("book", "Book")],
 		});

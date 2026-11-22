@@ -6,7 +6,7 @@
  * `#Canon/Character` belongs to the Characters built-in just as `#canon/character` does.
  */
 import { describe, expect, it, vi } from "vitest";
-import { App, createMockCachedMetadata, createMockTFile } from "../__mocks__/obsidian";
+import { createMockTagCache, App, createMockCachedMetadata, createMockTFile } from "../__mocks__/obsidian";
 import type { App as ObsidianApp } from "obsidian";
 import { buildPanelCollections } from "panel/collectionSections";
 
@@ -18,7 +18,7 @@ const ROWS = [
 function claimOf(tag: string): string | null {
 	const app = new App();
 	const note = createMockTFile({ path: "30 Canon/Elke.md", basename: "Elke" });
-	vi.mocked(app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({ tags: [{ tag }] }));
+	vi.mocked(app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({ tags: [createMockTagCache(tag)] }));
 	return buildPanelCollections(app as unknown as ObsidianApp, ROWS).collectionOf(note);
 }
 

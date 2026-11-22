@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, Plugin, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -38,7 +39,7 @@ const FILES = [book, ...scenes];
 
 function sceneCache(): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#draft/scene" }],
+		tags: [createMockTagCache("#draft/scene")],
 		frontmatter: { act: 1, order: 1, status: "draft", when: "Night 1" },
 		frontmatterLinks: [createMockFrontmatterLink("book", "Wardens of Moonharbor")],
 	});
@@ -47,7 +48,7 @@ function sceneCache(): CachedMetadata {
 function makeApp(): App {
 	const app = new App();
 	const caches = new Map<TFile, CachedMetadata>([
-		[book, createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] })],
+		[book, createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] })],
 		...scenes.map((s): [TFile, CachedMetadata] => [s, sceneCache()]),
 	]);
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => caches.get(f) ?? null);

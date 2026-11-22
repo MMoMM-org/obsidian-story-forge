@@ -11,6 +11,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
@@ -30,10 +31,10 @@ function makeApp(): App {
 	const app = new App();
 	const caches = new Map<TFile, CachedMetadata>([
 		[active, createMockCachedMetadata({
-			tags: [{ tag: "#Story/Hero" }],
+			tags: [createMockTagCache("#Story/Hero")],
 			frontmatterLinks: [createMockFrontmatterLink("characters.0", "Mara")],
 		})],
-		[hero, createMockCachedMetadata({ tags: [{ tag: "#story/hero" }] })],
+		[hero, createMockCachedMetadata({ tags: [createMockTagCache("#story/hero")] })],
 	]);
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => caches.get(f) ?? null);
 	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l) => (l === "Mara" ? hero : null));
@@ -65,7 +66,7 @@ describe("ScopingService — entity tags getter", () => {
 		const app = makeApp();
 		const legacy = createMockTFile({ path: "30 Canon/Old.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) =>
-			f === legacy ? createMockCachedMetadata({ tags: [{ tag: "#canon/character" }] }) : null);
+			f === legacy ? createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")] }) : null);
 		const service = new ScopingService(app, () => RENAMED);
 		expect(service.classify(legacy)).toBe("unknown");
 	});

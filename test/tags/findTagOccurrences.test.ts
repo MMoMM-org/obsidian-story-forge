@@ -96,13 +96,6 @@ describe("findTagOccurrences — inline tags", () => {
 		const result = findTagOccurrences(files, () => cache, { from: FROM, to: TO, excludedPaths: NONE });
 		expect(result.notes[0]?.inline.map((o) => o.offset)).toEqual([0, 22]);
 	});
-
-	it("skips a cached tag without a position, since it cannot be edited at an offset", () => {
-		const { files } = vault([{ path: "a.md" }]);
-		const cache: CachedMetadata = { tags: [{ tag: "#canon/character" }] };
-		const result = findTagOccurrences(files, () => cache, { from: FROM, to: TO, excludedPaths: NONE });
-		expect(result.notes).toEqual([]);
-	});
 });
 
 describe("findTagOccurrences — frontmatter tags", () => {

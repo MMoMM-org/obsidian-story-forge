@@ -13,6 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -51,9 +52,9 @@ function makeFixture() {
 		if (linkName !== undefined) byLink.set(linkName, file);
 		return file;
 	};
-	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [{ tag: t }] });
+	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 	const plCache = (name: string, status: string): CachedMetadata =>
-		createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }], frontmatter: { type: "plotline", name, status } });
+		createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")], frontmatter: { type: "plotline", name, status } });
 	const beatCache = (name: string): CachedMetadata =>
 		createMockCachedMetadata({ frontmatter: { type: "beat", title: name, aliases: [name] } });
 
@@ -74,7 +75,7 @@ function makeFixture() {
 			createMockFrontmatterLink("beat", o.beat),
 		];
 		reg(file, createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter: { type: "scene", act: o.act, order: o.order, storyDay: o.storyDay, status: o.status, when: o.when },
 			frontmatterLinks: links,
 		}));

@@ -7,7 +7,7 @@
  * stale render is visible.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App, Plugin, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata, type TFile } from "obsidian";
+import { createMockTagCache, App, Plugin, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata, type TFile } from "obsidian";
 import { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 import { workbenchTabs } from "library/collectionStore";
@@ -91,7 +91,7 @@ async function makeWorld(
 	const entityTags = (): Readonly<EntityTags> => tags.current();
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
-		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [{ tag: "#canon/character" }], frontmatter: {} }));
+		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")], frontmatter: {} }));
 	if (vault) wireVault(app, vault);
 	app.workspace.getActiveFile = vi.fn(() => MARA);
 	let data: StoryForgeData = { views: structuredClone(views), settings: { ...DEFAULT_SETTINGS } };
@@ -364,7 +364,7 @@ const FC = note("fc-character", DEFAULT_FILE_CLASSES_FOLDER);
 const FILES = [MARA, TOBIAS, ELKE, HARBOR, SEAL, OATH, SCENE, FC];
 
 const cache = (tag: string, links: Array<[string, string]> = []): CachedMetadata =>
-	createMockCachedMetadata({ tags: [{ tag }], frontmatter: {}, frontmatterLinks: links.map(([k, l]) => createMockFrontmatterLink(k, l)) });
+	createMockCachedMetadata({ tags: [createMockTagCache(tag)], frontmatter: {}, frontmatterLinks: links.map(([k, l]) => createMockFrontmatterLink(k, l)) });
 
 function maraVault(over: Array<[TFile, CachedMetadata]> = []): Vault {
 	const notes = new Map<TFile, CachedMetadata>([
@@ -555,7 +555,7 @@ describe("an entity tag change", () => {
 	/** Mara is a character under both maps; Tobias only under the default one, Elke only under `cast`. */
 	function castVault(): Vault {
 		const mara = createMockCachedMetadata({
-			tags: [{ tag: "#canon/character" }, { tag: "#cast" }],
+			tags: [createMockTagCache("#canon/character"), createMockTagCache("#cast")],
 			frontmatter: {},
 			frontmatterLinks: [createMockFrontmatterLink("allies.0", "Tobias Ferro"), createMockFrontmatterLink("family.0", "Elke Stoneway")],
 		});

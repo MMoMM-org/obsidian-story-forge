@@ -15,7 +15,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
-import { createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
+import { createMockTagCache, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
 
 // --- jsdom shims (PointerEvent + a steerable elementFromPoint) ---------------
 
@@ -62,7 +62,7 @@ function makeFixture(): { app: App; scenes: TFile[] } {
 
 	const book = reg(
 		createMockTFile({ basename: "Wardens of Moonharbor", path: "20 Planning/Wardens of Moonharbor.md" }),
-		createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] }),
+		createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] }),
 	);
 	const resolvedLinks: Record<string, Record<string, number>> = {};
 	const scenes = [
@@ -77,7 +77,7 @@ function makeFixture(): { app: App; scenes: TFile[] } {
 		return reg(
 			createMockTFile({ basename: `Scene ${n}`, path }),
 			createMockCachedMetadata({
-				tags: [{ tag: "#manuscript/scene" }],
+				tags: [createMockTagCache("#manuscript/scene")],
 				frontmatter: fm,
 				frontmatterLinks: [createMockFrontmatterLink("book", "Wardens of Moonharbor")],
 			}),

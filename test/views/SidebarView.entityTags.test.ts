@@ -12,6 +12,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -30,7 +31,7 @@ const s2 = createMockTFile({ basename: "Scene 2", path: "10 Manuscript/WoM/Scene
 
 function sceneCache(): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#DRAFT/scene" }],
+		tags: [createMockTagCache("#DRAFT/scene")],
 		frontmatter: { act: 1, order: 1, status: "draft", when: "Night 1" },
 		frontmatterLinks: [createMockFrontmatterLink("book", "Wardens of Moonharbor")],
 	});
@@ -39,7 +40,7 @@ function sceneCache(): CachedMetadata {
 function makeFixture(): App {
 	const app = new App();
 	const caches = new Map<TFile, CachedMetadata>([
-		[book, createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] })],
+		[book, createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] })],
 		[s1, sceneCache()],
 		[s2, sceneCache()],
 	]);
@@ -90,7 +91,7 @@ describe("SidebarView Codex panel — configured entity tags", () => {
 		const app = makeFixture();
 		const hero = createMockTFile({ basename: "Mara", path: "30 Canon/Mara.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation(
-			(f) => (f === hero ? createMockCachedMetadata({ tags: [{ tag: "#story/hero" }] }) : null));
+			(f) => (f === hero ? createMockCachedMetadata({ tags: [createMockTagCache("#story/hero")] }) : null));
 		const view = makeView(app, getEntityTags);
 		await view.onOpen();
 		const leaf = new WorkspaceLeaf();

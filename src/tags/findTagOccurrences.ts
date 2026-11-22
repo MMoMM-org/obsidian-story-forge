@@ -78,15 +78,14 @@ function frontmatterTags(frontmatter: CachedMetadata["frontmatter"]): string[] {
 	return values;
 }
 
-/** The inline tokens matching `from`; entries without a cached position are skipped. */
+/** The inline tokens matching `from`, at their cached positions. */
 function inlineOccurrences(tags: readonly TagCache[], from: string): InlineTagOccurrence[] {
 	const found: InlineTagOccurrence[] = [];
 	for (const cached of tags) {
-		const position = cached.position;
-		if (!position) continue;
 		const match = tagMatches(cached.tag.replace(/^#/, ""), from);
 		if (match === null) continue;
-		found.push({ offset: position.start.offset, end: position.end.offset, tag: cached.tag, match });
+		const { start, end } = cached.position;
+		found.push({ offset: start.offset, end: end.offset, tag: cached.tag, match });
 	}
 	return found.sort((a, b) => a.offset - b.offset);
 }

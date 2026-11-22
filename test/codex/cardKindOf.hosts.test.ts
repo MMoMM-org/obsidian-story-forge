@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App as ObsidianApp, TFile } from "obsidian";
 import {
+	createMockTagCache,
 	App,
 	BasesEntry,
 	BasesQueryResult,
@@ -38,7 +39,7 @@ function vaultWithMara(): { app: App; file: TFile } {
 	vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p) => (p === MARA_PATH ? file : null));
 	vi.mocked(app.vault.getFileByPath).mockImplementation((p) => (p === MARA_PATH ? file : null));
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) =>
-		f === file ? createMockCachedMetadata({ tags: [{ tag: "#people" }], frontmatter: MARA_FM }) : null);
+		f === file ? createMockCachedMetadata({ tags: [createMockTagCache("#people")], frontmatter: MARA_FM }) : null);
 	app.workspace.getActiveFile = vi.fn(() => null);
 	return { app, file };
 }

@@ -10,6 +10,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -28,11 +29,11 @@ const s2 = createMockTFile({ basename: "Scene 2", path: "10 Manuscript/WoM/Scene
 const s3 = createMockTFile({ basename: "Scene 3", path: "10 Manuscript/WoM/Scene 3.md" });
 
 function tag(t: string): CachedMetadata {
-	return createMockCachedMetadata({ tags: [{ tag: t }] });
+	return createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 }
 function sceneCache(act: number, order: number, status: string, plotline: string): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#manuscript/scene" }],
+		tags: [createMockTagCache("#manuscript/scene")],
 		frontmatter: { type: "scene", act, order, status, when: "Night 1" },
 		frontmatterLinks: [
 			createMockFrontmatterLink("book", "Wardens of Moonharbor"),

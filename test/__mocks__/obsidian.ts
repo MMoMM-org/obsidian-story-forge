@@ -267,14 +267,10 @@ export interface Pos {
 	end: Loc;
 }
 
-/**
- * Matches the real Obsidian TagCache (`tag` includes the `#`). The real
- * `position` is required; it stays optional here so the many fixtures that
- * only need `tag` keep compiling.
- */
+/** Matches the real Obsidian TagCache (`tag` includes the `#`; `position` is required, as on CacheItem). */
 export interface TagCache {
 	tag: string;
-	position?: Pos;
+	position: Pos;
 }
 
 /** Matches the real Obsidian Reference interface. */
@@ -2046,6 +2042,15 @@ export function createMockCachedMetadata(overrides?: Partial<{
 		frontmatter: overrides?.frontmatter ?? {},
 		frontmatterLinks: overrides?.frontmatterLinks,
 	};
+}
+
+/**
+ * Build a TagCache entry (`tag` includes the `#`). The real `position` is
+ * required, so a fixture places the token at `offset` on line 0.
+ */
+export function createMockTagCache(tag: string, offset = 0): TagCache {
+	const end = offset + tag.length;
+	return { tag, position: { start: { line: 0, col: offset, offset }, end: { line: 0, col: end, offset: end } } };
 }
 
 /**

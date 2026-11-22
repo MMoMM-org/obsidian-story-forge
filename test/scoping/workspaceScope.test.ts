@@ -11,6 +11,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
@@ -33,7 +34,7 @@ const character = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/M
 
 function sceneCache(): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#manuscript/scene" }],
+		tags: [createMockTagCache("#manuscript/scene")],
 		frontmatter: { type: "scene" },
 		frontmatterLinks: [
 			createMockFrontmatterLink("book", "Wardens of Moonharbor"),
@@ -43,7 +44,7 @@ function sceneCache(): CachedMetadata {
 }
 
 function tagCache(tag: string): CachedMetadata {
-	return createMockCachedMetadata({ tags: [{ tag }] });
+	return createMockCachedMetadata({ tags: [createMockTagCache(tag)] });
 }
 
 function titlesOf(files: TFile[]): string[] {
@@ -168,9 +169,9 @@ describe("resolvePlotlineScope", () => {
 		const meta = createMockTFile({ basename: "Plotline Template", path: "00 Meta/Plotline Template.md" });
 
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
-			if (f === pl1 || f === pl2) return createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }] });
-			if (f === scene) return createMockCachedMetadata({ tags: [{ tag: "#manuscript/scene" }] });
-			if (f === meta) return createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }] });
+			if (f === pl1 || f === pl2) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")] });
+			if (f === scene) return createMockCachedMetadata({ tags: [createMockTagCache("#manuscript/scene")] });
+			if (f === meta) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")] });
 			return null;
 		});
 		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([pl1, pl2, scene, meta]);
@@ -199,7 +200,7 @@ describe("resolvePlotlineScope", () => {
 
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === pl1 || f === pl2 || f === meta) {
-				return createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }] });
+				return createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")] });
 			}
 			return null;
 		});

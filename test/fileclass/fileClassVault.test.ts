@@ -17,7 +17,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { App, Component, type TFile } from "obsidian";
 import { DEBOUNCE_MS } from "pluginConstants";
-import { createMockCachedMetadata, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
+import { createMockTagCache, createMockCachedMetadata, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
 import { createFileClassCache, type OwnedFileClassCache } from "fileclass/fileClassVault";
 
 const FOLDER = "00 Meta/FileClasses";
@@ -44,7 +44,7 @@ function seed(app: App, notes: readonly Note[]): void {
 			note.file,
 			createMockCachedMetadata({
 				...(note.frontmatter ? { frontmatter: note.frontmatter } : {}),
-				...(note.tags ? { tags: note.tags.map((tag) => ({ tag })) } : {}),
+				...(note.tags ? { tags: note.tags.map((tag) => createMockTagCache(tag)) } : {}),
 			}),
 		);
 	}

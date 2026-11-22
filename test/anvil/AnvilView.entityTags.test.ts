@@ -13,6 +13,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -32,7 +33,7 @@ const s2 = createMockTFile({ basename: "Scene 2", path: "10 Manuscript/WoM/Scene
 
 function sceneCache(): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#Draft/Scene" }],
+		tags: [createMockTagCache("#Draft/Scene")],
 		frontmatter: { act: 1, order: 1, status: "draft", when: "Night 1" },
 		frontmatterLinks: [
 			createMockFrontmatterLink("book", "Wardens of Moonharbor"),
@@ -44,9 +45,9 @@ function sceneCache(): CachedMetadata {
 function makeFixture(): App {
 	const app = new App();
 	const caches = new Map<TFile, CachedMetadata>([
-		[book, createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] })],
-		[arc, createMockCachedMetadata({ tags: [{ tag: "#draft/arc" }] })],
-		[orphan, createMockCachedMetadata({ tags: [{ tag: "#DRAFT/ARC" }] })],
+		[book, createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] })],
+		[arc, createMockCachedMetadata({ tags: [createMockTagCache("#draft/arc")] })],
+		[orphan, createMockCachedMetadata({ tags: [createMockTagCache("#DRAFT/ARC")] })],
 		[s1, sceneCache()],
 		[s2, sceneCache()],
 	]);

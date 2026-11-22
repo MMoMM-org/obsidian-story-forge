@@ -33,6 +33,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	WorkspaceLeaf,
 	TFile,
@@ -109,7 +110,7 @@ function buildFixtureCache(specs: NoteSpec[]): Fixture {
 			([key, target]) => createMockFrontmatterLink(key, target),
 		);
 		cacheBySpec.set(file, {
-			tags: [{ tag: spec.tag }],
+			tags: [createMockTagCache(spec.tag)],
 			frontmatter: spec.frontmatter,
 			frontmatterLinks,
 		});

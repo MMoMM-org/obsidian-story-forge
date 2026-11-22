@@ -22,6 +22,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Notice, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -55,9 +56,9 @@ function makeFixture() {
 		if (linkName !== undefined) byLink.set(linkName, file);
 		return file;
 	};
-	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [{ tag: t }] });
+	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 	const plCache = (name: string): CachedMetadata =>
-		createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }], frontmatter: { type: "plotline", name } });
+		createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")], frontmatter: { type: "plotline", name } });
 
 	const book = reg(mk("Wardens of Moonharbor", "20 Planning/Wardens of Moonharbor.md"), tag("#planning/book"), "Wardens of Moonharbor");
 	reg(mk("The Dying Light", "20 Planning/The Dying Light.md"), plCache("The Dying Light"), "The Dying Light");
@@ -75,7 +76,7 @@ function makeFixture() {
 			...o.plotlines.map((p, i) => createMockFrontmatterLink(`plotlines.${i}`, p)),
 		];
 		reg(file, createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter: { type: "scene", title: `Scene ${n}`, act: o.act, order: o.order, storyDay: o.storyDay, status: o.status, when: `Night ${n}` },
 			frontmatterLinks: links,
 		}));
