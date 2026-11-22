@@ -1,6 +1,6 @@
 ---
 title: "Phase 6: Undo journal v2"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 6
 ---
