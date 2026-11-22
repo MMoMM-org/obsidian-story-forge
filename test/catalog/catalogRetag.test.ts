@@ -244,6 +244,61 @@ describe("CatalogService.retag — rewriting unedited installs", () => {
 		expect(entries).toEqual([]);
 	});
 
+	it("reports a file deleted between the check and the write as missing, without leaving it recreated", async () => {
+		const { app, files, service } = await installed(await basesEntry());
+		const svc = service();
+		const plan = await svc.planRetag(NEW);
+		vi.mocked(app.vault.read).mockImplementationOnce(async (file: TFile) => {
+			const content = files.get(file.path)!;
+			files.delete(file.path);
+			return content;
+		});
+		const { entries, sink } = sinkSpy();
+		expect((await svc.retag(plan, NEW, sink)).skipped).toEqual([{ path: BASE_PATH, reason: "missing" }]);
+		expect(files.has(BASE_PATH)).toBe(false);
+		expect(entries).toEqual([]);
+	});
+
+	it("keeps a finished rewrite as updated when the journal sink throws", async () => {
+		const { files, service, recordOf } = await installed(await basesEntry());
+		const svc = service();
+		const plan = await svc.planRetag(NEW);
+		const throwingSink = (): void => { throw new Error("journal full"); };
+		const result = await svc.retag(plan, NEW, throwingSink);
+		expect(result.updated).toEqual([{ viewId: plan[0]!.viewId, path: BASE_PATH }]);
+		expect(result.skipped).toEqual([]);
+		const written = files.get(BASE_PATH)!;
+		expect(written).toContain('file.hasTag("cast")');
+		const rec = await recordOf("cast");
+		expect(rec.installedSourceChecksum).toBe(await computeChecksum(written));
+		expect(rec.installedParams).toEqual({ tags: NEW });
+	});
+
+	it("writes nothing when the new record cannot be computed", async () => {
+		const { files, service, recordOf } = await installed(await dataviewEntry("dataview-dql"));
+		const svc = service();
+		const plan = await svc.planRetag(NEW);
+		const before = files.get(DQL_PATH)!;
+		const recordBefore = await recordOf("people");
+		const resolvedBody = new TextEncoder().encode("LIST FROM #cast\n");
+		const digest = crypto.subtle.digest.bind(crypto.subtle);
+		const spy = vi.spyOn(crypto.subtle, "digest").mockImplementation(async (alg, data) => {
+			const bytes = new Uint8Array(data as ArrayBuffer);
+			if (bytes.length === resolvedBody.length && bytes.every((b, i) => b === resolvedBody[i])) throw new Error("digest unavailable");
+			return digest(alg, data);
+		});
+		try {
+			const { entries, sink } = sinkSpy();
+			const result = await svc.retag(plan, NEW, sink);
+			expect(result.skipped).toEqual([{ path: DQL_PATH, reason: "digest unavailable" }]);
+			expect(files.get(DQL_PATH)).toBe(before);
+			expect(await recordOf("people")).toEqual(recordBefore);
+			expect(entries).toEqual([]);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it("refuses to write from a damaged bundled source", async () => {
 		const entry = await basesEntry();
 		const { files, service } = await installed(entry);

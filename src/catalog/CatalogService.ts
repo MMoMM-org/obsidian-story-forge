@@ -75,7 +75,7 @@ import type { BasesCatalogEntry, CatalogEntry, CatalogIndex, DataviewCatalogEntr
 import { extractQueryBlocks } from "import/queryBlocks";
 import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
-import { checkOccupied, editedRefusal, readExisting, undo, write, type Written } from "vault/managedFileWriter";
+import { checkOccupied, editedRefusal, messageOf, readExisting, undo, write, type Written } from "vault/managedFileWriter";
 
 // ---------------------------------------------------------------------------
 // Public result type
@@ -417,7 +417,7 @@ export class CatalogService {
 			const check = await this._checkRetag(item, tags);
 			return "reason" in check ? check.reason : await this._applyRetag(item, check, sink);
 		} catch (err) {
-			return err instanceof Error ? err.message : String(err);
+			return messageOf(err);
 		}
 	}
 
@@ -439,27 +439,29 @@ export class CatalogService {
 	}
 
 	/**
-	 * Write the resolved text, update the record, journal the change. A file that changed between
-	 * the check and the write gets its content back and is reported edited; a record that cannot be
-	 * saved has its file restored.
+	 * Write the resolved text, update the record, journal the change. The new record is computed
+	 * before the write, so nothing that can fail runs between the write and the restore. A file that
+	 * changed between the check and the write gets its content back and is reported edited; one
+	 * deleted in between is trashed again and reported missing; a record that cannot be saved has
+	 * its file restored.
 	 */
 	private async _applyRetag(item: CatalogRetagItem, check: RetagCheck, sink: ManagedEntrySink): Promise<string | null> {
+		const after = await this._retaggedRecord(check, item.path);
 		let written: Written;
 		try {
 			written = await this._materialise(check.resolved.text, item.path);
 		} catch (err) {
-			return `${RETAG_SKIP.write}: ${err instanceof Error ? err.message : String(err)}`;
+			return `${RETAG_SKIP.write}: ${messageOf(err)}`;
 		}
 		if (written.previous !== check.content) {
 			await this._undoWrite(written);
-			return RETAG_SKIP.edited;
+			return written.previous === null ? RETAG_SKIP.missing : RETAG_SKIP.edited;
 		}
-		const after = await this._retaggedRecord(check, item.path);
 		try {
 			await this.deps.store.setRecord(item.viewId, after);
 		} catch (err) {
 			await this._undoWrite(written);
-			return `${RAW.persist}: ${err instanceof Error ? err.message : String(err)}`;
+			return `${RAW.persist}: ${messageOf(err)}`;
 		}
 		journal(sink, {
 			kind: "managed", path: written.path, store: "views", id: item.viewId,
@@ -539,7 +541,7 @@ export class CatalogService {
 		try {
 			written = await this._materialise(resolved.text, path);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.materialise}: ${msg}` };
 		}
 		const writtenPath = written.path;
@@ -609,7 +611,7 @@ export class CatalogService {
 		try {
 			written = await this._materialise(resolved.text, path);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.materialise}: ${msg}` };
 		}
 		return this._persist(stale, this._dataviewRecord(entry, path, okayed, resolved), written);
@@ -679,7 +681,7 @@ export class CatalogService {
 		try {
 			text = resolveTagPlaceholders(entry.source, tags);
 		} catch (err) {
-			return { reason: `${RAW.resolve}: ${err instanceof Error ? err.message : String(err)}` };
+			return { reason: `${RAW.resolve}: ${messageOf(err)}` };
 		}
 		if (entry.engine !== "bases" && extractQueryBlocks(text).length !== 1) {
 			return { reason: `${RAW.resolve}: the resolved note has no single query block` };
@@ -708,7 +710,7 @@ export class CatalogService {
 		try {
 			existing = await this.deps.store.getViews();
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { state: "failed", result: { ok: false, reason: `${RAW.storeRead}: ${msg}` } };
 		}
 		for (const [id, rec] of Object.entries(existing)) {
@@ -762,7 +764,7 @@ export class CatalogService {
 			await this.deps.store.setRecord(id, merged);
 		} catch (err) {
 			await this._undoWrite(written);
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.persist}: ${msg}` };
 		}
 		return { ok: true, path: written.path };
