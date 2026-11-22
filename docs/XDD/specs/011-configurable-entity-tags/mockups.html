@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Entity tags mockups (spec 011, E1–E6)</title>
+<style>
+  /* Tokens and scaffolding copied from spec 010 mockups.html (light default, dark behind
+   * [data-theme="dark"] and .th-dark). md- = Obsidian modal shell, set-/lb- = settings tab,
+   * notice = Obsidian notice. New classes use the et- prefix (entity tags). */
+  :root{
+    --bg:#ececec; --panel:#ffffff; --panel-2:#f5f5f6; --header:#fafafa;
+    --border:#e0e0e0; --border-2:#cfcfd4; --hover:#f0f0f2;
+    --text:#222222; --muted:#5c5c5c; --faint:#7d7d7d;
+    --accent:#8a5cf5; --link:#6b45d6;
+    --pill:#efeaff; --pill-text:#5f43b8;
+    --st-draft:#a85f00; --st-written:#1d8a44;
+    --shadow:0 3px 12px rgba(0,0,0,.10);
+    --miss-bg:rgba(200,40,40,.08); --miss-bd:rgba(200,40,40,.40); --miss-tx:#b02a2a;
+    --warn-bg:rgba(168,95,0,.08); --warn-bd:rgba(168,95,0,.35);
+    --mk-proposal:#a85f00;
+    --notice-bg:#2b2b2b; --notice-tx:#f2f2f2;
+    color-scheme:light;
+  }
+  [data-theme="dark"], .th-dark{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    --st-draft:#e0a34a; --st-written:#6ac47a;
+    --shadow:0 4px 14px rgba(0,0,0,.35);
+    --miss-bg:rgba(214,92,92,.15); --miss-bd:rgba(214,92,92,.42); --miss-tx:#e79a9a;
+    --warn-bg:rgba(224,163,74,.12); --warn-bd:rgba(224,163,74,.40);
+    --mk-proposal:#e0a34a;
+    --notice-bg:#3a3a3a; --notice-tx:#e8e8e8;
+    color-scheme:dark;
+  }
+  .th-dark{background:var(--bg);color:var(--text);padding:12px;border-radius:8px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:96ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:110ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  table.inv{border-collapse:collapse;font-size:12px;margin:0 0 8px}
+  table.inv th,table.inv td{border:1px solid var(--border);padding:4px 10px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--faint);font-weight:600}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start;margin-bottom:6px}
+  figure{margin:0;max-width:100%}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:40px;max-width:76ch}
+  figcaption b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--faint);margin-top:7px;max-width:76ch}
+  .note b{color:var(--muted)}
+  .mk-toggle{position:fixed;top:14px;right:18px;display:flex;border:1px solid var(--border-2);
+    border-radius:6px;overflow:hidden;background:var(--panel);z-index:20}
+  .mk-toggle button{border:0;background:transparent;color:var(--muted);padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .mk-toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .mk-open{border:1px solid var(--mk-proposal);border-left:4px solid var(--mk-proposal);background:var(--panel);
+    border-radius:6px;padding:12px 16px;margin:0 0 22px;max-width:110ch}
+  .mk-open h3{margin:0 0 6px;font-size:13px;color:var(--mk-proposal);text-transform:uppercase;letter-spacing:.04em}
+  .mk-open ol{margin:0 0 6px;padding-left:22px}
+  .mk-open li{margin:0 0 9px;color:var(--muted);font-size:12.5px}
+  .mk-open li b{color:var(--text)}
+  .mk-open li .rec{display:block;color:var(--text);margin-top:2px}
+  .mk-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:0 6px;border-radius:9px;vertical-align:middle;margin-left:4px}
+  .mk-tag.prop{color:var(--mk-proposal);border:1px solid var(--mk-proposal)}
+  .mk-tag.sdd{color:var(--st-written);border:1px solid var(--st-written)}
+  .mk-wrap{overflow-x:auto;max-width:100%}
+
+  /* Obsidian modal shell */
+  .md{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--border-2);border-radius:10px;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .md.nar{width:400px}
+  .md-head{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 4px}
+  .md-head .t{font-size:15px;font-weight:600;color:var(--text);margin:0}
+  .md-head .x{margin-left:auto;color:var(--faint);font-size:13px;cursor:pointer}
+  .md-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .btn{font:inherit;font-size:12px;border:1px solid var(--border-2);border-radius:5px;padding:4px 12px;
+    background:var(--panel);color:var(--text);cursor:pointer;white-space:nowrap}
+  .btn.cta{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn[disabled]{opacity:.45;cursor:default}
+
+  /* settings tab */
+  .view{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:var(--shadow)}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border)}
+  .brand{font-weight:700;font-size:13px;color:var(--text);padding-right:6px}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 9px;border-radius:6px;color:var(--muted)}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .set{width:560px;max-width:100%}
+  .set.nar{width:400px}
+  .set-grp{padding:12px 13px 4px;font-size:12.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
+  .set-grp.new, .set-sec.new{box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .set-grp.dim{color:var(--faint);font-weight:600}
+  .set-sec{padding:9px 13px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:2px 12px;align-items:center}
+  .set.nar .set-sec{grid-template-columns:minmax(0,1fr) 150px}
+  .set-sec h4{margin:0;font-size:12px;color:var(--text);font-weight:600}
+  .set-sec .d{font-size:10.5px;color:var(--faint);grid-column:1}
+  .set-sec .ctl{grid-column:2;grid-row:1/span 2}
+  .set-sec .msg{grid-column:1/-1;font-size:11px;margin-top:3px}
+  .lb-f{background:var(--panel);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;min-height:23px;
+    display:flex;align-items:center;gap:6px;color:var(--text);font-size:11.5px;overflow:hidden;white-space:nowrap}
+  .lb-f.ph{color:var(--faint)}
+  .lb-f.foc{outline:2px solid var(--accent);outline-offset:1px}
+  .lb-f.bad{border-color:var(--miss-bd)}
+  .msg.err{color:var(--miss-tx)}
+  .msg.warn{color:var(--st-draft)}
+  .msg .lnk{color:var(--link);text-decoration:underline;cursor:pointer}
+  .lb-panel{margin:6px 13px 10px 34px;padding:9px 11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;display:grid;grid-template-columns:118px 1fr;gap:7px 10px;font-size:11px}
+  .lb-panel label{color:var(--faint);font-size:10.5px;align-self:center}
+  .lb-panel .full{grid-column:1/-1}
+  .lb-panel .lb-desc{color:var(--faint);font-size:10.5px}
+  .lb-panel .lb-desc.new{color:var(--text);background:var(--warn-bg);border-radius:3px;padding:1px 4px}
+  .lb-count{font-size:10.5px;color:var(--muted)}
+  .set-row{display:flex;gap:8px;align-items:center;padding:7px 13px;font-size:12px}
+  .set-row .cb{width:13px;height:13px;border-radius:3px;background:var(--accent);color:#fff;font-size:9px;display:inline-flex;align-items:center;justify-content:center}
+  .set-row .nm{font-weight:600}
+  .set-row .tagx{font-size:9.5px;border:1px solid var(--border-2);border-radius:9px;padding:0 6px;color:var(--muted)}
+  .set-row .sp{flex:1}
+  .set-row .act{font-size:11px;color:var(--link)}
+
+  /* E3 dialog body */
+  .et-body{padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
+  .et-chg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .et-tag{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--pill);color:var(--pill-text);
+    border-radius:10px;padding:1px 8px}
+  .et-tag.old{background:var(--panel-2);color:var(--muted);text-decoration:line-through}
+  .et-sec{border:1px solid var(--border);border-radius:8px;padding:8px 11px;display:flex;flex-direction:column;gap:4px}
+  .et-sec h5{margin:0;font-size:11px;color:var(--faint);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .et-line{color:var(--text)}
+  .et-line .n{font-weight:600}
+  .et-line.sub{color:var(--muted);font-size:11.5px;padding-left:12px}
+  .et-merge{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:6px;padding:6px 10px;font-size:12px}
+  .et-merge b{color:var(--st-draft)}
+  .et-tog{font-size:11px;color:var(--link);cursor:pointer}
+  .et-list{margin:2px 0 0;padding-left:16px;font-size:11.5px;color:var(--muted)}
+  .et-list li{margin:0}
+  .et-list code{font-size:11px}
+  .et-keep{color:var(--st-draft)}
+  .et-fine{font-size:11px;color:var(--faint)}
+  .et-prog{display:flex;flex-direction:column;gap:6px;padding:6px 0}
+  .et-bar{height:6px;border-radius:3px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden}
+  .et-bar i{display:block;height:100%;width:40%;background:var(--accent)}
+  .et-steps{margin:0;padding-left:0;list-style:none;font-size:12px}
+  .et-steps li::before{content:"○ ";color:var(--faint)}
+  .et-steps li.done::before{content:"✓ ";color:var(--st-written)}
+  .et-steps li.now{font-weight:600}
+  .et-steps li.now::before{content:"◐ ";color:var(--accent)}
+
+  /* notice */
+  .notice-stack{display:flex;flex-direction:column;gap:8px;align-items:flex-end;width:380px;max-width:100%}
+  .notice{background:var(--notice-bg);color:var(--notice-tx);border-radius:6px;padding:10px 14px;font-size:12.5px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);width:100%;line-height:1.45}
+  .notice .h{font-weight:600;display:block}
+  .notice .l{display:block;padding-left:10px;text-indent:-10px;font-size:12px;opacity:.92}
+  .notice .l::before{content:"• "}
+  .notice .acts{display:flex;gap:8px;margin-top:8px}
+  .notice .nb{font:inherit;font-size:11.5px;border:1px solid rgba(255,255,255,.35);background:transparent;color:var(--notice-tx);
+    border-radius:4px;padding:2px 10px;cursor:pointer}
+
+  @media (max-width:560px){ body{padding:16px} }
+</style>
+</head>
+<body>
+
+<div class="mk-toggle" role="group" aria-label="Theme">
+  <button type="button" data-theme-btn="light" aria-pressed="true">Light</button>
+  <button type="button" data-theme-btn="dark" aria-pressed="false">Dark</button>
+</div>
+
+<h1>Story Forge — Entity tags <span style="color:var(--faint);font-weight:400;font-size:14px">· E1–E6 · spec 011 T1.1 · draft for sign-off</span></h1>
+
+<p class="sub"><b>Why this page exists.</b> Spec 011 makes one tag per entity type drive everything (issue #43,
+ADR-55). A tag change can rename the tag across the vault (Tag Wrangler style), rewrites unedited story files and
+catalog collections, and is undoable as one step. The SDD (CON-7) puts the UI behind this sign-off. Nothing here is
+coded yet. Once you sign off, Phase 8 builds what is drawn here; any divergence is raised before it is coded.</p>
+
+<div class="banner" style="border-left-color:var(--st-written)">
+<b>How to read this file.</b> Light is the default; the <b>Dark / Light</b> toggle (top right) switches every figure,
+and E1 and E3 also carry one figure in dark permanently. Dialogs and settings are drawn at 560&nbsp;px and at
+400&nbsp;px (narrow pane, phone). Tags: <span class="mk-tag sdd">SDD</span> / <span class="mk-tag sdd">PRD</span> =
+decided in <code>solution.md</code> or <code>requirements.md</code>; <span class="mk-tag prop">proposed</span> or
+<span class="mk-tag prop">D#</span> = invented here, not decided until you sign it off. An amber bar on the left edge
+marks a new settings group or row.
+</div>
+
+<div class="mk-open">
+<h3>Open decisions — please answer or accept</h3>
+<ol>
+  <li><b>D1 — Default shown as placeholder.</b> A type that uses its default shows an empty field with the default
+    greyed in (like the folder fields). Clearing a field is therefore the same as "back to default" (PRD F1-AC4).
+    <span class="rec"><b>Recommended</b> as drawn. Alternative: always show the value, with a reset icon.</span></li>
+  <li><b>D2 — Where the "still carry" line lives.</b> After <i>Only change the setting</i>, the type's row says how
+    many notes still carry the old tag (PRD F3-AC3). Proposed: the line has a <i>Rename them…</i> link that opens
+    the same dialog for old → current tag.
+    <span class="rec"><b>Recommended</b>: the link, because otherwise a writer who chose setting-only has no way back
+    to the rename except typing the old tag again. It is new scope (small): it reuses the dialog with
+    <code>from</code> = the previous tag. If you do not want it, the line stays plain text.</span></li>
+  <li><b>D3 — No Cancel while renaming.</b> During E4 the dialog has no Cancel; stopping halfway would leave a
+    half-renamed vault inside a single undo step. Closing Obsidian mid-run is the accepted interruption (SDD Error
+    Handling). <span class="rec"><b>Recommended</b> as drawn.</span></li>
+  <li><b>D4 — Lists collapsed.</b> Story files, catalog collections and your own collections are collapsed behind
+    <i>Show</i> links; counts are always visible. Edited files and your own collections are <b>expanded</b> by
+    default because they need action from you. <span class="rec"><b>Recommended</b> as drawn.</span></li>
+  <li><b>D5 — Notice stays until dismissed.</b> The completion notice (E5) carries the Undo button, so it does not
+    time out after a few seconds; it stays until you close it or another notice replaces it, with a 30&nbsp;s
+    fallback timeout. <span class="rec"><b>Recommended</b>: 30&nbsp;s. The Story Forge undo command keeps working after
+    that.</span></li>
+  <li><b>D6 — Dialog title and primary button.</b> Title <i>Change the character tag</i>; primary
+    <i>Rename in 30 notes</i>; secondary <i>Only change the setting</i>; with no note carrying the old tag the
+    primary becomes <i>Change the tag</i> and the secondary disappears (PRD F3-AC5).
+    <span class="rec"><b>Recommended</b> as drawn.</span></li>
+  <li><b>D7 — Group position.</b> The SDD says <i>Entity tags</i> goes above <i>Story files</i>. Drawn first in the
+    Scope tab, above <i>Vault folders</i>, because collections, views and story files all depend on it.
+    <span class="rec"><b>Recommended</b>: first. If you agree, the SDD's UI section is updated to match.</span></li>
+  <li><b>D8 — No dialog when nothing follows.</b> If no note carries the old tag and no story file or collection
+    uses it (for example before setup), the change is saved straight away and a short notice with Undo appears;
+    E3c only shows when there is something to update.
+    <span class="rec"><b>Recommended</b>: saves one pointless click. Alternative: always show E3c.</span></li>
+</ol>
+</div>
+
+<h2>Inventory</h2>
+<div class="mk-wrap">
+<table class="inv">
+<tr><th>State</th><th>Where</th><th>Variants</th><th>PRD</th></tr>
+<tr><td><b>E1</b></td><td>Settings › Scope, new group <i>Entity tags</i></td><td>(a) defaults; (b) one overridden + "still carry" line; (c) refusals; (d) focused from <i>Change tag</i>; (e) dark, 400&nbsp;px</td><td>F1-AC1, AC3–AC7, F3-AC3</td></tr>
+<tr><td><b>E2</b></td><td>Settings › Library › Characters › configure</td><td>(a) Tag field = entity tag</td><td>F1-AC2</td></tr>
+<tr><td><b>E3</b></td><td>Dialog <i>Change the {type} tag</i></td><td>(a) rename with child tags; (b) merge; (c) no note carries the tag; (d) edited story file + own collections; (e) dark, 400&nbsp;px</td><td>F3-AC1, AC5, AC6, F4-AC4, F5-AC3, F7</td></tr>
+<tr><td><b>E4</b></td><td>Same dialog while applying</td><td>(a) progress</td><td>F3-AC9</td></tr>
+<tr><td><b>E5</b></td><td>Completion notice</td><td>(a) rename; (b) setting only; (c) Undo blocked by a later change</td><td>F3-AC9, F6</td></tr>
+<tr><td><b>E6</b></td><td>Undo notice</td><td>(a) all restored; (b) some notes skipped</td><td>F6-AC1, AC2</td></tr>
+</table>
+</div>
+
+<!-- ═════════════════════════════ E1 ═════════════════════════════ -->
+<h2>E1 — Settings › Scope <span class="h2s">· the Entity tags group</span></h2>
+<div class="gallery">
+
+<figure>
+<figcaption><b>E1a · Fresh install.</b> New group <i>Entity tags</i> <span class="mk-tag sdd">SDD</span> above
+<i>Vault folders</i> and <i>Story files</i> <span class="mk-tag prop">proposed</span> (the SDD says above Story files;
+first in the tab because every other setting depends on it). Seven rows in PRD order; each field shows its default
+as placeholder <span class="mk-tag prop">D1</span>.</figcaption>
+<div class="view set">
+  <div class="vhead"><span class="brand">Story Forge</span>
+    <div class="tabs"><span>Library</span><span class="sel">Scope</span><span>Behaviour</span></div></div>
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f ph">canon/character</div></div>
+    <div class="d">Fantasy characters use this tag too.</div></div>
+  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f ph">canon/location</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Object</h4><div class="ctl"><div class="lb-f ph">canon/object</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Lore</h4><div class="ctl"><div class="lb-f ph">canon/lore</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Scene</h4><div class="ctl"><div class="lb-f ph">manuscript/scene</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Plotline</h4><div class="ctl"><div class="lb-f ph">planning/plotline</div></div><div class="d"></div></div>
+  <div class="set-sec new"><h4>Book</h4><div class="ctl"><div class="lb-f ph">planning/book</div></div><div class="d"></div></div>
+  <div class="set-grp dim">Vault folders</div>
+  <div class="set-grp dim" style="border-bottom:none">Story files</div>
+</div>
+<p class="note"><b>Group description</b> <span class="mk-tag prop">proposed</span>: SettingGroup has none, so the
+first row could carry it; drawn without one to keep the rows short. The docs page explains the tags.
+<b>Fields</b> commit on blur or Enter, like the folder fields; committing a different tag opens E3. The field shows
+the saved value until the change is confirmed and reverts on Cancel. <code>attachTagSuggest</code> offers the vault's
+existing tags. A leading <code>#</code> is dropped silently (PRD F1-AC5).</p>
+</figure>
+
+<figure>
+<figcaption><b>E1b · Character overridden; setting-only change.</b> The writer pointed Character at
+<code>people</code> with <i>Only change the setting</i>. The row now says how many notes still carry the old tag
+<span class="mk-tag sdd">PRD F3-AC3</span>, with <i>Rename them…</i> <span class="mk-tag prop">D2</span>.</figcaption>
+<div class="view set">
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div></div>
+    <div class="d">Fantasy characters use this tag too. Default: canon/character</div>
+    <div class="msg warn" role="status">12 notes still carry #canon/character and are no longer tracked as characters. <span class="lnk">Rename them…</span></div></div>
+  <div class="set-sec new"><h4>Location</h4><div class="ctl"><div class="lb-f ph">canon/location</div></div><div class="d"></div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Object</h4><div class="ctl"><div class="lb-f ph">canon/object</div></div><div class="d"></div></div>
+</div>
+<p class="note"><b>"Default: …"</b> appears in the description only once a row is overridden. <b>The count</b> is
+read from the metadata cache when the tab is drawn and after each change; it disappears at zero.</p>
+</figure>
+
+<figure>
+<figcaption><b>E1c · Refusals.</b> Shown inline under the field, red, in a polite live region; nothing is saved and
+no dialog opens <span class="mk-tag sdd">PRD F1-AC6, AC7</span>. Every reason names the other type where there is
+one. Strings <span class="mk-tag prop">proposed</span>.</figcaption>
+<div class="view set">
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f bad">canon/location</div></div>
+    <div class="d">Fantasy characters use this tag too.</div>
+    <div class="msg err" role="status">Location already uses canon/location. Each type needs its own tag.</div></div>
+  <div class="set-sec new"><h4>Object</h4><div class="ctl"><div class="lb-f bad">canon</div></div><div class="d"></div>
+    <div class="msg err" role="status">canon is a parent of the Character, Location and Lore tags. Choose a tag that is not a parent or child of another type's tag.</div></div>
+  <div class="set-sec new"><h4>Scene</h4><div class="ctl"><div class="lb-f bad">my scenes</div></div><div class="d"></div>
+    <div class="msg err" role="status">A tag cannot contain spaces. Use - or _ instead, or / for nesting.</div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Book</h4><div class="ctl"><div class="lb-f bad">2026</div></div><div class="d"></div>
+    <div class="msg err" role="status">A tag needs at least one letter; a tag of only digits is not allowed.</div></div>
+</div>
+<p class="note"><b>Other grammar refusals</b>: "A tag cannot contain <i>&lt;char&gt;</i>." for punctuation other
+than <code>- _ /</code>; "A tag cannot start or end with /." <b>The refusal clears</b> as soon as the field holds
+its saved value again (Escape, or a valid commit). The field keeps the refused text so it can be corrected.</p>
+</figure>
+
+<figure>
+<figcaption><b>E1d · Opened from the Codex.</b> <i>Change tag</i> in an empty Characters collection opens Settings
+› Scope with the Character field focused and its text selected <span class="mk-tag sdd">PRD F1-AC3</span>.</figcaption>
+<div class="view set nar">
+  <div class="vhead"><span class="brand">Story Forge</span>
+    <div class="tabs"><span>Library</span><span class="sel">Scope</span><span>Behaviour</span></div></div>
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Character</h4><div class="ctl"><div class="lb-f ph foc">canon/character</div></div>
+    <div class="d">Fantasy characters use this tag too.</div></div>
+</div>
+</figure>
+
+<figure class="th-dark">
+<figcaption><b>E1e · Dark, 400&nbsp;px.</b> E1b at the narrow width: the field column narrows to 150&nbsp;px; the
+message wraps under the row.</figcaption>
+<div class="view set nar">
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f">people</div></div>
+    <div class="d">Fantasy characters use this tag too. Default: canon/character</div>
+    <div class="msg warn">12 notes still carry #canon/character and are no longer tracked as characters. <span class="lnk">Rename them…</span></div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Lore</h4><div class="ctl"><div class="lb-f bad">canon</div></div><div class="d"></div>
+    <div class="msg err">canon is a parent of the Character and Location tags. Choose a tag that is not a parent or child of another type's tag.</div></div>
+</div>
+</figure>
+</div>
+
+<!-- ═════════════════════════════ E2 ═════════════════════════════ -->
+<h2>E2 — Settings › Library › configure <span class="h2s">· the built-in's Tag field</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>E2a · Characters, configure open.</b> Same panel as today (spec 008 L3a). The Tag field shows the
+Character entity tag and commits through the same flow as E1 (opens E3) <span class="mk-tag sdd">PRD F1-AC2</span>.
+One new sentence under it <span class="mk-tag prop">proposed</span>.</figcaption>
+<div class="view set">
+  <div class="set-row"><span class="cb">✓</span><span class="nm">Characters</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">configure ▾</span></div>
+  <div class="lb-panel" role="region" aria-label="Configure Characters">
+    <label>Tag</label><div class="lb-f">people</div>
+    <span></span><div class="lb-desc new">This is the character tag Story Forge uses everywhere. Also in Scope › Entity tags.</div>
+    <label>Excluded folders</label><div>☑ Same as Scope (00 Meta)</div>
+    <span></span><div class="lb-count">3 notes match: tagged people, outside 00 Meta.</div>
+    <div class="full lb-desc">Selection is by tag; folders only ever exclude. A built-in can be disabled but not removed or renamed.</div>
+  </div>
+  <div class="set-row"><span class="cb">✓</span><span class="nm">Locations</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">configure</span></div>
+</div>
+<p class="note"><b>A refusal</b> appears under the Tag field exactly as in E1c. <b>"Scope › Entity tags"</b> is a
+link that opens E1d for that type <span class="mk-tag prop">proposed</span>.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════════════ E3 ═════════════════════════════ -->
+<h2>E3 — Dialog <span class="h2s">· Change the {type} tag</span></h2>
+<div class="gallery">
+
+<figure>
+<figcaption><b>E3a · Rename with child tags.</b> Old and new tag, then the counts, then what else follows
+<span class="mk-tag sdd">PRD F3-AC1</span>. Child tags are counted separately. Lists collapsed
+<span class="mk-tag prop">D4</span>. Buttons <span class="mk-tag prop">D6</span>.</figcaption>
+<div class="md">
+  <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">canon/character</span>→<span class="et-tag">cast</span></div>
+    <div class="et-sec"><h5>Notes</h5>
+      <div class="et-line"><span class="n">30 notes</span> carry #canon/character.</div>
+      <div class="et-line sub">4 of them use a child tag, such as #canon/character/villain → #cast/villain.</div>
+      <div class="et-fine">Renaming changes the <code>tags</code> Property and inline #tags. Tags in code, links and URLs are left alone, and so are tags that only start the same, like #canon/characters.</div>
+    </div>
+    <div class="et-sec"><h5>Also updated, with either choice</h5>
+      <div class="et-line"><span class="n">3 story files</span> <span class="et-tog">Show</span></div>
+      <div class="et-line"><span class="n">1 collection</span> from the repo <span class="et-tog">Show</span></div>
+    </div>
+    <div class="et-fine">You can undo all of this in one step.</div>
+  </div>
+  <div class="md-foot"><button class="btn">Cancel</button><button class="btn">Only change the setting</button><button class="btn cta">Rename in 30 notes</button></div>
+</div>
+<p class="note"><b>Show</b> expands the list in place: story files as their paths
+(<code>00 Meta/FileClasses/fc-character.md</code> …), collections by name. <b>Escape and ✕</b> are Cancel
+<span class="mk-tag sdd">PRD F3-AC4</span>. <b>Enter</b> activates only the focused button; initial focus is on
+<i>Cancel</i> <span class="mk-tag prop">proposed</span> so an accidental Enter writes nothing.</p>
+</figure>
+
+<figure>
+<figcaption><b>E3b · Merge into an existing tag.</b> Some notes already carry the new tag
+<span class="mk-tag sdd">PRD F3-AC6</span>: an amber line says the rename merges.</figcaption>
+<div class="md">
+  <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">canon/character</span>→<span class="et-tag">people</span></div>
+    <div class="et-sec"><h5>Notes</h5>
+      <div class="et-line"><span class="n">30 notes</span> carry #canon/character.</div>
+      <div class="et-merge"><b>6 notes already carry #people.</b> Renaming merges #canon/character into #people; afterwards Story Forge cannot tell the two groups apart.</div>
+    </div>
+    <div class="et-sec"><h5>Also updated, with either choice</h5>
+      <div class="et-line"><span class="n">3 story files</span> <span class="et-tog">Show</span></div>
+    </div>
+    <div class="et-fine">You can undo all of this in one step.</div>
+  </div>
+  <div class="md-foot"><button class="btn">Cancel</button><button class="btn">Only change the setting</button><button class="btn cta">Rename in 30 notes</button></div>
+</div>
+<p class="note"><b>With Only change the setting</b> the 6 notes become characters at once and the 30 stop being
+characters; the "still carry" line (E1b) then shows 30.</p>
+</figure>
+
+<figure>
+<figcaption><b>E3c · No note carries the old tag.</b> Only the story file and catalog consequences; one primary
+button <span class="mk-tag sdd">PRD F3-AC5</span>. If nothing else follows either, the change is saved without a
+dialog <span class="mk-tag prop">proposed</span>.</figcaption>
+<div class="md nar">
+  <div class="md-head"><p class="t">Change the plotline tag</p><span class="x">✕</span></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">planning/plotline</span>→<span class="et-tag">arc</span></div>
+    <div class="et-sec"><h5>Notes</h5>
+      <div class="et-line">No note carries #planning/plotline.</div>
+    </div>
+    <div class="et-sec"><h5>Also updated</h5>
+      <div class="et-line"><span class="n">2 story files</span> <span class="et-tog">Show</span></div>
+    </div>
+  </div>
+  <div class="md-foot"><button class="btn">Cancel</button><button class="btn cta">Change the tag</button></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>E3d · Things that keep the old tag.</b> An edited story file and an edited catalog collection are
+not overwritten <span class="mk-tag sdd">PRD F4-AC4, F5-AC3</span>; your own collections that name the old tag are
+listed <span class="mk-tag sdd">PRD F7-AC1</span>. These lists are open by default <span class="mk-tag prop">D4</span>.</figcaption>
+<div class="md">
+  <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">canon/character</span>→<span class="et-tag">cast</span></div>
+    <div class="et-sec"><h5>Notes</h5>
+      <div class="et-line"><span class="n">30 notes</span> carry #canon/character.</div>
+    </div>
+    <div class="et-sec"><h5>Also updated, with either choice</h5>
+      <div class="et-line"><span class="n">2 story files</span> <span class="et-tog">Show</span></div>
+      <div class="et-line"><span class="n">1 collection</span> from the repo <span class="et-tog">Show</span></div>
+    </div>
+    <div class="et-sec"><h5>Keeps #canon/character</h5>
+      <div class="et-line et-keep">You edited these, so Story Forge leaves them as they are:</div>
+      <ul class="et-list"><li><code>00 Meta/FileClasses/fc-scene.md</code></li><li>Characters by role (from the repo)</li></ul>
+      <div class="et-line et-keep" style="margin-top:4px">Your own collections that still select the old tag; edit them yourself:</div>
+      <ul class="et-list"><li>My villains <span class="et-fine">· Codex/My villains.base</span></li><li>Cast list <span class="et-fine">· Codex/Cast list.md (Dataview)</span></li></ul>
+    </div>
+    <div class="et-fine">You can undo all of this in one step.</div>
+  </div>
+  <div class="md-foot"><button class="btn">Cancel</button><button class="btn">Only change the setting</button><button class="btn cta">Rename in 30 notes</button></div>
+</div>
+<p class="note"><b>Own collections</b> = imported collections whose source text names the old tag
+(case-insensitive). With none, the second paragraph is absent <span class="mk-tag sdd">PRD F7-AC2</span>; with
+neither, the whole <i>Keeps</i> section is absent. Each item opens its file <span class="mk-tag prop">proposed</span>.</p>
+</figure>
+
+<figure class="th-dark">
+<figcaption><b>E3e · Dark, 400&nbsp;px.</b> E3a at the narrow width: the footer wraps; the primary stays last.</figcaption>
+<div class="md nar">
+  <div class="md-head"><p class="t">Change the character tag</p><span class="x">✕</span></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">canon/character</span>→<span class="et-tag">cast</span></div>
+    <div class="et-sec"><h5>Notes</h5>
+      <div class="et-line"><span class="n">30 notes</span> carry #canon/character.</div>
+      <div class="et-line sub">4 of them use a child tag, such as #canon/character/villain → #cast/villain.</div>
+      <div class="et-fine">Renaming changes the <code>tags</code> Property and inline #tags. Tags in code, links and URLs are left alone, and so are tags that only start the same, like #canon/characters.</div>
+    </div>
+    <div class="et-sec"><h5>Also updated, with either choice</h5>
+      <div class="et-line"><span class="n">3 story files</span> <span class="et-tog">Show</span></div>
+      <div class="et-line"><span class="n">1 collection</span> from the repo <span class="et-tog">Show</span></div>
+    </div>
+    <div class="et-fine">You can undo all of this in one step.</div>
+  </div>
+  <div class="md-foot"><button class="btn">Cancel</button><button class="btn">Only change the setting</button><button class="btn cta">Rename in 30 notes</button></div>
+</div>
+</figure>
+</div>
+
+<!-- ═════════════════════════════ E4 ═════════════════════════════ -->
+<h2>E4 — Applying <span class="h2s">· progress inside the dialog</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>E4a · Renaming.</b> The dialog body is replaced by the steps in the order they run
+<span class="mk-tag sdd">ADR-66</span> and a progress bar updated at least every 10 notes
+<span class="mk-tag sdd">SDD Quality</span>. No buttons, no ✕ <span class="mk-tag prop">D3</span>; the dialog closes
+itself when done and E5 appears.</figcaption>
+<div class="md nar">
+  <div class="md-head"><p class="t">Change the character tag</p></div>
+  <div class="et-body">
+    <div class="et-chg"><span class="et-tag old">canon/character</span>→<span class="et-tag">cast</span></div>
+    <ul class="et-steps">
+      <li class="done">Setting saved</li>
+      <li class="done">3 story files and 1 collection updated</li>
+      <li class="now">Renaming notes: 12 of 30</li>
+    </ul>
+    <div class="et-prog" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="12"><div class="et-bar"><i></i></div></div>
+    <div class="et-fine">Keep Obsidian open until this finishes.</div>
+  </div>
+</div>
+<p class="note"><b>Escape</b> does nothing while applying. A small change (no notes to rename) finishes too fast to
+show this state; the dialog then closes straight to E5.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════════════ E5 ═════════════════════════════ -->
+<h2>E5 — Completion notice <span class="h2s">· with Undo</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>E5a · After a rename.</b> Counts, then the skipped notes by name (first five, then "and N more")
+<span class="mk-tag sdd">SDD Quality</span>, and an <b>Undo</b> button bound to this change
+<span class="mk-tag sdd">ADR-65</span>. Stays 30&nbsp;s <span class="mk-tag prop">D5</span>.</figcaption>
+<div class="notice-stack"><div class="notice">
+  <span class="h">Character tag changed to #cast</span>
+  <span class="l">28 notes renamed</span>
+  <span class="l">2 notes left unchanged because they changed while renaming: Chapter 3, Mira</span>
+  <span class="l">3 story files and 1 collection updated; 1 story file kept #canon/character because you edited it</span>
+  <div class="acts"><button class="nb">Undo</button></div>
+</div></div>
+</figure>
+
+<figure>
+<figcaption><b>E5b · After Only change the setting.</b> No note line; the "still carry" count is in the settings row
+(E1b).</figcaption>
+<div class="notice-stack"><div class="notice">
+  <span class="h">Character tag changed to #people</span>
+  <span class="l">No note was changed; 30 notes still carry #canon/character</span>
+  <span class="l">3 story files updated</span>
+  <div class="acts"><button class="nb">Undo</button></div>
+</div></div>
+</figure>
+
+<figure>
+<figcaption><b>E5c · Undo blocked.</b> Something newer is on top of the undo history (for example a field edited in
+the Workbench afterwards). The button changes nothing and says so <span class="mk-tag sdd">ADR-65</span>.</figcaption>
+<div class="notice-stack"><div class="notice">
+  <span class="h">Undo the later change first</span>
+  <span class="l">A newer change is on top of the undo history. Undo it, then undo the tag change.</span>
+</div></div>
+</figure>
+</div>
+
+<!-- ═════════════════════════════ E6 ═════════════════════════════ -->
+<h2>E6 — Undo notice <span class="h2s">· one step, skipped notes named</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>E6a · Everything restored.</b> Same notice shape as spec 009's undo notice, with the step's label
+<span class="mk-tag sdd">PRD F6-AC1</span>. Redo works through the existing command.</figcaption>
+<div class="notice-stack"><div class="notice">
+  <span class="h">Undid: change the character tag to #cast</span>
+  <span class="l">28 notes, the setting, 3 story files and 1 collection restored</span>
+</div></div>
+</figure>
+
+<figure>
+<figcaption><b>E6b · Some notes changed since.</b> They are left as they are and named
+<span class="mk-tag sdd">PRD F6-AC2</span>; the rest is restored.</figcaption>
+<div class="notice-stack"><div class="notice">
+  <span class="h">Undid: change the character tag to #cast</span>
+  <span class="l">25 notes, the setting, 3 story files and 1 collection restored</span>
+  <span class="l">3 notes left as they are because they changed since the rename: Ann, Bob, Chapter 7</span>
+</div></div>
+<p class="note"><b>The setting</b> is restored only if it is still #cast; if the writer has changed the Character
+tag again since, the line reads "The character tag was changed again since, so it stays #people."
+<span class="mk-tag sdd">SDD Error Handling</span>. Skipped items leave the step; a redo applies only what was restored.</p>
+</figure>
+</div>
+
+<h2>Mockup piece → code <span class="h2s">· for Phase 8 and T6.3</span></h2>
+<div class="mk-wrap">
+<table class="inv">
+<tr><th>Mockup piece</th><th>Where in code</th></tr>
+<tr><td>Entity tags group, rows, refusal and "still carry" lines</td><td><code>src/settings/EntityTagsSection.ts</code> (new), hosted first in <code>SettingsTab._renderScopeSection</code>; <code>attachTagSuggest</code>; messages in a <code>role="status"</code> element</td></tr>
+<tr><td>Library Tag field and its sentence</td><td><code>src/settings/libraryPanels.ts</code> <code>renderBuiltIn</code> → <code>TagChangeService.request(kind, v, "configure")</code></td></tr>
+<tr><td>Change tag → focused field</td><td><code>src/anvil/anvilCodexOpts.ts</code> → <code>SettingsTab.openTab("scope", { focus: kind })</code></td></tr>
+<tr><td>Dialog, lists, progress</td><td><code>src/tags/TagChangeModal.ts</code> (new), data from <code>TagChangePlan</code>; classes <code>sf-tag-*</code> (new) in <code>styles.css</code></td></tr>
+<tr><td>Completion notice with Undo</td><td><code>src/undo/undoNotice.ts</code> (step-bound action); counts from <code>TagChangeOutcome</code></td></tr>
+<tr><td>Undo notice</td><td><code>src/undo/undoNotice.ts</code> + <code>stepLabel.ts</code> (<code>retag</code> label)</td></tr>
+</table>
+</div>
+
+<script>
+  (function(){
+    var btns = document.querySelectorAll('[data-theme-btn]');
+    btns.forEach(function(b){
+      b.addEventListener('click', function(){
+        var t = b.getAttribute('data-theme-btn');
+        if (t === 'dark') document.documentElement.setAttribute('data-theme','dark');
+        else document.documentElement.removeAttribute('data-theme');
+        btns.forEach(function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
