@@ -41,7 +41,7 @@ Makes FileClasses, templates and schema notes carry the configured tags and foll
   4. Validate: `npm run schema:gen && npm run schema:check`; generated vault artifacts under `test/StoryForge/00 Meta/` byte-identical with default tags (git diff empty)
   5. Success: `[ref: PRD/F4-AC1]`, `[ref: PRD/F4-AC5]`; drift gate `[ref: SDD/AC Drift and build]`
 
-- [ ] **T4.2 `ArtifactRecord.tags` and setup with current tags** `[activity: backend-api]`
+- [x] **T4.2 `ArtifactRecord.tags` and setup with current tags** `[activity: backend-api]`
 
   1. Prime: `src/artifacts/ArtifactStore.ts`, `storyFilesWiring.ts`
   2. Test: Old records without `tags` parse with `DEFAULT_ENTITY_TAGS`; `parseParams` no longer requires an exact key count; a fresh setup with character = `people` writes FileClasses whose `tagNames` and relation pickers use `people` and records the full tag map
