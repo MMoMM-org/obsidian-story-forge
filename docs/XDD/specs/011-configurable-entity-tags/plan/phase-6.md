@@ -41,7 +41,7 @@ Lets the journal record and reverse token edits, setting changes and managed fil
   4. Validate: Unit tests pass; mutation-check the v1 upgrade
   5. Success: `[ref: SDD/AC F6, item 3]`; `[ref: SDD/ADR-63, ADR-64]`
 
-- [ ] **T6.2 Applying entries with `skip-changed`** `[activity: backend-api]`
+- [x] **T6.2 Applying entries with `skip-changed`** `[activity: backend-api]`
 
   1. Prime: Complex Logic tokens algorithm; Error Handling undo rules
   2. Test: `tokens` undo applies edits back to front and verifies `beforeHash`; current hash ≠ `afterHash` → skipped and named; redo maps offsets to the BEFORE text; per note, undo applies `tokens` before `field`, redo `field` before `tokens`; `field` in a `skip-changed` step skipped if current ≠ `after`; `managed` skipped if file checksum ≠ the record's current `instanceChecksum`, otherwise text and record restored; `setting` restored via `registry.set` only if current = `after`; skipped entries leave the step; `overwrite` steps behave as in spec 009
