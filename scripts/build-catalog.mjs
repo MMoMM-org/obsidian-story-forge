@@ -35,6 +35,7 @@
  * @ref PRD/AC-F4.1
  * @ref SDD/ADR-9
  * @ref SDD/ADR-4 (byte-exact SHA-256)
+ * @ref spec 011 SDD/ADR-62 (no tag placeholders in DataviewJS entries)
  */
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -66,6 +67,9 @@ const { computeChecksum } = jitiRunner(join(SRC, 'consent/checksum.ts'));
 const { validateBasesConfig } = jitiRunner(join(SRC, 'bases/basesConfig.ts'));
 // The same block parser the importer uses (no `obsidian` import, so it loads in Node).
 const { extractQueryBlocks } = jitiRunner(join(SRC, 'import/queryBlocks.ts'));
+// Placeholder parsing and the tag placeholder names (spec 011, ADR-58).
+const { placeholdersIn } = jitiRunner(join(SRC, 'artifacts/resolvePlaceholders.ts'));
+const { TAG_PLACEHOLDERS } = jitiRunner(join(SRC, 'artifacts/artifactTypes.ts'));
 
 // ---------------------------------------------------------------------------
 // parse YAML using the same 'yaml' package used by the rest of the codebase.
@@ -145,6 +149,26 @@ function readFrontmatter(source, fail) {
 }
 
 // ---------------------------------------------------------------------------
+// Placeholder gate (spec 011 T5.1). A catalog install resolves tags only, so the
+// closed list here is the tag placeholders; a folder placeholder is unknown.
+// ---------------------------------------------------------------------------
+
+/** Throws, naming the file, on an unknown placeholder or a tag placeholder in DataviewJS (ADR-62). */
+function checkPlaceholders(file, entry) {
+  const used = placeholdersIn(entry.source);
+  const unknown = used.filter((name) => !TAG_PLACEHOLDERS.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(`build-catalog: unknown placeholder(s) in ${file}: ${unknown.join(', ')} (allowed: ${TAG_PLACEHOLDERS.join(', ')})`);
+  }
+  if (entry.engine === 'dataviewjs' && used.length > 0) {
+    throw new Error(
+      `build-catalog: ${file} is a DataviewJS entry and may not contain a tag placeholder (${used.join(', ')}): ` +
+        'substituting into consented code would bypass consent (spec 011, ADR-62)',
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // buildCatalog — importable core function
 // ---------------------------------------------------------------------------
 
@@ -173,8 +197,9 @@ function readFrontmatter(source, fail) {
  * @param {{ catalogDir: string, outDir: string }} opts
  * @returns {Promise<CatalogIndex>}
  *
- * Throws if any .base file fails YAML parsing or BasesConfigFile validation, or
- * any note is not a valid curated Dataview view.
+ * Throws if any .base file fails YAML parsing or BasesConfigFile validation,
+ * any note is not a valid curated Dataview view, any source names a placeholder
+ * other than `{{sf:tag.<kind>}}`, or a DataviewJS entry names a tag placeholder.
  */
 export async function buildCatalog({ catalogDir, outDir }) {
   // Collect *.base files and curated *.md notes, sorted for deterministic output.
@@ -192,6 +217,7 @@ export async function buildCatalog({ catalogDir, outDir }) {
     const entry = file.endsWith('.base')
       ? await basesEntry(file, source)
       : await dataviewEntry(file, source);
+    checkPlaceholders(file, entry);
     entries.push(entry);
   }
 

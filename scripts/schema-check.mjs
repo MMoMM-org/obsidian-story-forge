@@ -13,10 +13,12 @@
 // notes must equal the rendered artifacts resolved with the default folders and default tags,
 // byte for byte; dist/artifact-index.json (when present) must equal a fresh build; and no
 // shipped source may carry dev-vault-only text (BANNED) or a default entity tag literal
-// (spec 011, ADR-58: tags ship as `{{sf:tag.<kind>}}`).
+// (spec 011, ADR-58: tags ship as `{{sf:tag.<kind>}}`). The catalog sources (catalog/*.base,
+// catalog/*.md) ship too and may not carry a default entity tag literal either (spec 011, AC
+// "Drift and build").
 //
-// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>]
-//   (defaults test/StoryForge, schema, dist)
+// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>]
+//   (defaults test/StoryForge, schema, dist, catalog)
 
 import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -42,6 +44,8 @@ const schemaIdx = args.indexOf('--schema');
 const SCHEMA_DIR = schemaIdx !== -1 ? args[schemaIdx + 1] : 'schema';
 const distIdx = args.indexOf('--dist');
 const DIST_DIR = distIdx !== -1 ? args[distIdx + 1] : 'dist';
+const catalogIdx = args.indexOf('--catalog');
+const CATALOG_DIR = catalogIdx !== -1 ? args[catalogIdx + 1] : 'catalog';
 const schemas = readdirSync(SCHEMA_DIR)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(SCHEMA_DIR, f), 'utf8')))
@@ -356,6 +360,25 @@ try {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+}
+
+// ── catalog sources (spec 011, AC "Drift and build") ────────────────────────
+// A catalog source ships unresolved; a default tag literal would not follow the setting.
+{
+  const files = existsSync(CATALOG_DIR)
+    ? readdirSync(CATALOG_DIR).filter((f) => f.endsWith('.base') || f.endsWith('.md')).sort()
+    : [];
+  let clean = 0;
+  for (const file of files) {
+    const lowered = readFileSync(join(CATALOG_DIR, file), 'utf8').toLowerCase();
+    const hits = BANNED_TAGS.filter((tag) => lowered.includes(tag.toLowerCase()));
+    for (const tag of hits) {
+      log.push(`✗ catalog: ${file} contains the default tag ${JSON.stringify(tag)} (use {{sf:tag.<kind>}})`);
+      errors++;
+    }
+    if (hits.length === 0) clean++;
+  }
+  if (clean) log.push(`✓ catalog: ${clean} source(s) free of tag literals`);
 }
 
 console.log(`schema-check — vault: ${VAULT}\n`);

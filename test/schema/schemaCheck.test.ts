@@ -40,15 +40,19 @@ function gen(vault: string, schemaDir: string = path.join(ROOT, "schema")): void
 	);
 }
 
-/** `dist` defaults to a directory with no index, so a temp schema is not judged against the repo's dist/. */
+/**
+ * `dist` defaults to a directory with no index, so a temp schema is not judged against the repo's dist/.
+ * `catalog` defaults to the repo's catalog/ (the script's own default).
+ */
 function check(
 	vault: string,
 	schemaDir: string,
 	dist: string = path.join(work, "no-dist"),
+	catalog?: string,
 ): { status: number | null; out: string } {
 	const r = spawnSync(
 		"node",
-		["scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist],
+		["scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist, ...(catalog ? ["--catalog", catalog] : [])],
 		{ cwd: ROOT, encoding: "utf8" },
 	);
 	return { status: r.status, out: r.stdout };
@@ -188,6 +192,34 @@ describe("schema-check shipped artifacts", () => {
 		it("passes the repo's own sources", () => {
 			const r = check(genVault(), path.join(ROOT, "schema"));
 			expect(r.out).not.toContain("default tag");
+			expect(r.status).toBe(0);
+		});
+	});
+
+	describe("default tag literal in a catalog source (spec 011, AC Drift and build)", () => {
+		const catalogWith = (text: string): string => {
+			const dir = path.join(work, "catalog");
+			cpSync(path.join(ROOT, "catalog"), dir, { recursive: true });
+			appendFileSync(path.join(dir, "characters-by-role.base"), text);
+			return dir;
+		};
+
+		it.each(Object.values(DEFAULT_ENTITY_TAGS))("fails naming %s", (tag) => {
+			const r = check(genVault(), path.join(ROOT, "schema"), undefined, catalogWith(`# ${tag}\n`));
+			expect(r.out).toContain(`✗ catalog: characters-by-role.base contains the default tag ${JSON.stringify(tag)}`);
+			expect(r.status).toBe(1);
+		});
+
+		it("fails on a literal in another casing", () => {
+			const tag = DEFAULT_ENTITY_TAGS.scene;
+			const r = check(genVault(), path.join(ROOT, "schema"), undefined, catalogWith(`# ${tag.toUpperCase()}\n`));
+			expect(r.out).toContain(`contains the default tag ${JSON.stringify(tag)}`);
+			expect(r.status).toBe(1);
+		});
+
+		it("passes the repo's own catalog/, and says it checked it", () => {
+			const r = check(genVault(), path.join(ROOT, "schema"));
+			expect(r.out).toMatch(/✓ catalog: \d+ source\(s\) free of tag literals/);
 			expect(r.status).toBe(0);
 		});
 	});
