@@ -41,7 +41,7 @@ Renames one tag in one note safely and reports exactly what changed.
   4. Validate: Unit tests pass; mock cache built to the real `CachedMetadata` shape
   5. Success: `[ref: PRD/F3-AC8]`, `[ref: PRD/F3-AC10]`; `[ref: SDD/Quality Requirements]` (planning < 1 s)
 
-- [ ] **T7.2 `bodyTagEditor`** `[activity: backend-api]` `[model: hard]`
+- [x] **T7.2 `bodyTagEditor`** `[activity: backend-api]` `[model: hard]`
 
   1. Prime: `editBody` example; Complex Logic
   2. Test: Corpus: tags in code fences, inline code, link targets, URLs, headings, callouts, tables, adjacent punctuation, CRLF, unicode, several tags per line, child tags (`#canon/character/villain` → `#cast/villain`), mixed case; only cached offsets change; any offset not holding the expected token → `{ mismatch: true }` and no edit; returns `TokenEdit[]` and hashes
