@@ -44,6 +44,7 @@ import {
 import { SidebarView } from "views/SidebarView";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { ScopingService } from "scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 import type { EngineRegistry } from "engines/QueryEngine";
 import type { ConsentGate } from "consent/ConsentGate";
@@ -852,7 +853,7 @@ describe("T5.3 resolver — NoteContext.backlinks carry the ground-truth reverse
 
 	beforeEach(() => {
 		fixture = buildFixtureCache(SEED_NOTES);
-		scoping = new ScopingService(fixture.app);
+		scoping = new ScopingService(fixture.app, () => DEFAULT_ENTITY_TAGS);
 	});
 
 	function resolve(basename: string): NoteContext {

@@ -25,6 +25,7 @@ import {
 	type CachedMetadata,
 } from "../__mocks__/obsidian";
 import { ScopingService } from "../../src/scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import type { EntityKind, ResolvedEntity } from "../../src/scoping/NoteContext";
 
 // ---------------------------------------------------------------------------
@@ -46,7 +47,7 @@ describe("ScopingService.resolve", () => {
 
 	beforeEach(() => {
 		app = new App();
-		service = new ScopingService(app);
+		service = new ScopingService(app, () => DEFAULT_ENTITY_TAGS);
 		// Default: getFileCache returns null; getFirstLinkpathDest returns null
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
 		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockReturnValue(null);

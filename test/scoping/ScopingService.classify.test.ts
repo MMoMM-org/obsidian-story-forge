@@ -15,6 +15,7 @@ import {
 	createMockTFile,
 } from "../__mocks__/obsidian";
 import { ScopingService } from "../../src/scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { isEntityKind, type EntityKind } from "../../src/scoping/NoteContext";
 
 describe("ScopingService.classify", () => {
@@ -23,7 +24,7 @@ describe("ScopingService.classify", () => {
 
 	beforeEach(() => {
 		app = new App();
-		service = new ScopingService(app);
+		service = new ScopingService(app, () => DEFAULT_ENTITY_TAGS);
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
 	});
 

@@ -15,6 +15,8 @@
  * `DEFAULT_EXCLUDED_FOLDERS`) rather than reading `PluginSettings.excludedFolders`
  * directly — this module stays a pure scope helper, testable without a plugin
  * instance; callers (AnvilView, SidebarView) thread the live setting through.
+ * The entity tags arrive the same way (spec 011, T3.2): a getter the callers feed from
+ * the plugin's tag registry, so scenes and plotlines are picked by the configured tags.
  *
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-1, ADR-4
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md — T3.5
@@ -25,6 +27,7 @@ import { TFile, type App } from "obsidian";
 import { ScopingService } from "./ScopingService";
 import type { Link } from "../workspace/workspaceModel";
 import { DEFAULT_EXCLUDED_FOLDERS } from "../types/index";
+import type { EntityTags } from "../tags/entityTags";
 
 export type WorkspaceScope =
 	| { kind: "book"; ref: TFile }
@@ -67,14 +70,16 @@ function uniqueByPath(files: TFile[]): TFile[] {
  * This is the persistent column set: the Plotgrid will never collapse even if no scene
  * references a given plotline, because columns come from this scope-wide list.
  *
+ * @param tags - reads the entity tags in use (spec 011); classifies the plotlines.
  * @param excludedFolders - folders to exclude (T3.5: PluginSettings.excludedFolders);
  *   defaults to DEFAULT_EXCLUDED_FOLDERS so existing callers are unaffected.
  */
 export function resolvePlotlineScope(
 	app: App,
+	tags: () => Readonly<EntityTags>,
 	excludedFolders: readonly string[] = DEFAULT_EXCLUDED_FOLDERS,
 ): Link[] {
-	const scoping = new ScopingService(app);
+	const scoping = new ScopingService(app, tags);
 	return app.vault
 		.getMarkdownFiles()
 		.filter((f) => !isExcluded(f.path, excludedFolders) && scoping.classify(f) === "plotline")
@@ -85,15 +90,17 @@ export function resolvePlotlineScope(
 /**
  * Resolve the active note to a workspace scope + its in-scope scene notes. Never throws.
  *
+ * @param tags - reads the entity tags in use (spec 011); classifies the scenes and scope.
  * @param excludedFolders - folders to exclude (T3.5: PluginSettings.excludedFolders);
  *   defaults to DEFAULT_EXCLUDED_FOLDERS so existing callers are unaffected.
  */
 export function resolveWorkspaceScope(
 	app: App,
 	activeFile: TFile | null,
+	tags: () => Readonly<EntityTags>,
 	excludedFolders: readonly string[] = DEFAULT_EXCLUDED_FOLDERS,
 ): ResolvedScope {
-	const scoping = new ScopingService(app);
+	const scoping = new ScopingService(app, tags);
 	const keep = (scenes: TFile[]): TFile[] =>
 		uniqueByPath(scenes).filter((f) => !isExcluded(f.path, excludedFolders));
 

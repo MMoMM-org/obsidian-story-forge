@@ -180,6 +180,7 @@ export default class StoryForgePlugin extends Plugin {
 				journal,
 				this.library,
 				capabilities.onViewOpened,
+				() => this.entityTags.current(),
 			),
 		);
 
@@ -204,6 +205,7 @@ export default class StoryForgePlugin extends Plugin {
 						getLinkClickAction: () => this.settings.linkClickAction,
 						getCardTitleOpensNote: () => this.settings.cardTitleOpensNote,
 						getExcludedFolders: () => this.settings.excludedFolders,
+						getEntityTags: () => this.entityTags.current(),
 					},
 					editor: {
 						// ADR-33: the dock is a persisted setting, changed only by the

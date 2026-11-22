@@ -45,6 +45,7 @@
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
 import {
 	timelineModel,
@@ -197,6 +198,12 @@ export interface AnvilViewOpts {
 		 * construction sites are unaffected.
 		 */
 		getExcludedFolders?: () => readonly string[];
+		/**
+		 * Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
+		 * into resolveWorkspaceScope and resolvePlotlineScope so the Timeline, Kanban and
+		 * Plotgrid pick scenes and plotlines by the configured tags. Defaults to the shipped tags.
+		 */
+		getEntityTags?: () => Readonly<EntityTags>;
 	};
 
 	/** Codex tab concerns: collection list, Card choice, tag settings (T4.1/T4.4/T4.6). */
@@ -363,6 +370,7 @@ export class AnvilView extends ItemView {
 	private readonly getCardTitleOpensNote: () => boolean;
 	private readonly _drill: (file: TFile) => void;
 	private readonly getExcludedFolders: () => readonly string[];
+	private readonly getEntityTags: () => Readonly<EntityTags>;
 	private readonly getCollections: () => readonly CodexCollection[];
 	private readonly getCardByCollection: () => Readonly<Record<string, string>>;
 	private readonly onCardSelect: (collectionId: string, cardId: string) => void;
@@ -409,6 +417,7 @@ export class AnvilView extends ItemView {
 		// wires it; that is what the seam is for.
 		this._drill = opts?.drill ?? ((): void => {});
 		this.getExcludedFolders = opts?.settings?.getExcludedFolders ?? ((): readonly string[] => DEFAULT_EXCLUDED_FOLDERS);
+		this.getEntityTags = opts?.settings?.getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
 		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => BUILT_IN_COLLECTIONS);
 		this.getCardByCollection = opts?.codex?.getCardByCollection ?? ((): Readonly<Record<string, string>> => ({}));
 		this.onCardSelect = opts?.codex?.onCardSelect ?? ((): void => {});
@@ -1004,7 +1013,7 @@ export class AnvilView extends ItemView {
 
 		const f = this.app.workspace.getActiveFile();
 
-		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getExcludedFolders());
+		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getExcludedFolders());
 		this._scopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 		this._syncToggle();
 
@@ -1056,7 +1065,7 @@ export class AnvilView extends ItemView {
 			case "plotgrid": {
 				// Plotgrid is read-only: columns = all scope plotlines (persistent);
 				// rows = all scenes. No write deps — no app/component/onAfter needed.
-				const allPlotlines = resolvePlotlineScope(this.app, this.getExcludedFolders());
+				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getExcludedFolders());
 				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve));
 				break;
 			}

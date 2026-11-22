@@ -1135,4 +1135,14 @@ describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () =
 		expect(persisted().settings?.fileClassesFolder).toBe("Keep/Me");
 		expect(plugin.settings.entityTags).toEqual({ scene: "story/scene" });
 	});
+
+	// T3.2: both views classify through the registry, read per call (never a captured map).
+	it.each([SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE])("hands the %s view a live getter on the registry", async (type) => {
+		const { plugin } = await loaded({});
+		const factory = plugin.registerView.mock.calls.find((c: unknown[]) => c[0] === type)?.[1] as (l: WorkspaceLeaf) => unknown;
+		const view = factory(new WorkspaceLeaf()) as { getEntityTags: () => Readonly<Record<string, string>> };
+		expect(view.getEntityTags()).toEqual(DEFAULT_ENTITY_TAGS);
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		expect(view.getEntityTags().scene).toBe("story/scene");
+	});
 });
