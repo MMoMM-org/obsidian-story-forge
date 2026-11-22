@@ -77,15 +77,16 @@ function overlapProblem(tag: string, kind: TaggedEntityKind, current: Readonly<E
 
 /**
  * Validates `raw` as the tag for `kind`. Leading `#`s are dropped; an empty
- * value restores the kind's default tag.
+ * value restores the kind's default tag, which must still clear the other
+ * kinds' current tags.
  */
 export function validateEntityTag(
 	raw: string,
 	kind: TaggedEntityKind,
 	current: Readonly<EntityTags>,
 ): EntityTagValidation {
-	const tag = raw.trim().replace(/^#+/, "");
-	if (tag === "") return { ok: true, tag: DEFAULT_ENTITY_TAGS[kind] };
+	const typed = raw.trim().replace(/^#+/, "");
+	const tag = typed === "" ? DEFAULT_ENTITY_TAGS[kind] : typed;
 	const problem = grammarProblem(tag) ?? overlapProblem(tag, kind, current);
 	return problem === null ? { ok: true, tag } : refuse(problem);
 }

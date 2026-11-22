@@ -81,6 +81,7 @@ describe("validateEntityTag — grammar refusals", () => {
 		["[cast]", "["],
 		["cast&crew", "&"],
 		["cast\u2014main", "\u2014"],
+		["cast\u2e2amain", "\u2e2a"],
 	])("refuses %s naming the offending character", (raw, char) => {
 		expect(reasonOf(validateEntityTag(raw, "character", DEFAULTS))).toBe(`A tag cannot contain ${char}.`);
 	});
@@ -148,6 +149,21 @@ describe("validateEntityTag — refusals against other kinds", () => {
 	it("refuses a child of another kind's tag, naming that kind", () => {
 		expect(reasonOf(validateEntityTag("Canon/Lore/magic", "object", DEFAULTS)))
 			.toBe(`Canon/Lore/magic is a child of the Lore tag. ${OVERLAP_HINT}`);
+	});
+
+	it("refuses restoring a default that another kind currently uses, naming that kind", () => {
+		const current = { ...DEFAULTS, lore: "manuscript/scene", scene: "chapters" };
+		expect(reasonOf(validateEntityTag("", "scene", current)))
+			.toBe("Lore already uses manuscript/scene. Each type needs its own tag.");
+	});
+
+	it("refuses restoring a default that is a parent or child of another kind's current tag", () => {
+		const parentCase = { ...DEFAULTS, lore: "manuscript/scene/draft", scene: "chapters" };
+		expect(reasonOf(validateEntityTag("#", "scene", parentCase)))
+			.toBe(`manuscript/scene is a parent of the Lore tag. ${OVERLAP_HINT}`);
+		const childCase = { ...DEFAULTS, lore: "manuscript", scene: "chapters" };
+		expect(reasonOf(validateEntityTag("  ", "scene", childCase)))
+			.toBe(`manuscript/scene is a child of the Lore tag. ${OVERLAP_HINT}`);
 	});
 
 	it("allows a child of the kind's own tag", () => {
