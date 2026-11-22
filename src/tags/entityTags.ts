@@ -1,0 +1,90 @@
+/**
+ * entityTags — the one tag per entity kind (spec 011, ADR-55).
+ *
+ * `EntityTags` is the only tag contract between settings and every consumer.
+ * Tags are stored without a leading `#`. Matching is case-insensitive
+ * everywhere (ADR-57); written tags keep the writer's casing.
+ *
+ * `character-fantasy` has no tag of its own: fantasy characters are tagged
+ * with the character tag, so they follow it when it changes (PRD F1-AC8).
+ */
+
+import type { EntityKind } from "../scoping/NoteContext";
+
+/** The entity kinds that carry a tag — every kind except `unknown`. */
+export type TaggedEntityKind = Exclude<EntityKind, "unknown">;
+
+/** One tag per tag-carrying kind, without a leading `#`. */
+export type EntityTags = Record<TaggedEntityKind, string>;
+
+/** How a note tag relates to an entity tag. */
+export type TagMatch = "exact" | "child";
+
+/**
+ * The tag-carrying kinds in classification order. Order only breaks ties
+ * between kinds sharing a tag, which `validateEntityTag` forbids; it mirrors
+ * the order of the former `TAG_KIND_MAP`.
+ */
+export const KIND_ORDER: readonly TaggedEntityKind[] = Object.freeze([
+	"character",
+	"location",
+	"object",
+	"lore",
+	"scene",
+	"plotline",
+	"book",
+]);
+
+/** The shipped tag for each kind; frozen so no consumer can corrupt it. */
+export const DEFAULT_ENTITY_TAGS: Readonly<EntityTags> = Object.freeze({
+	character: "canon/character",
+	location: "canon/location",
+	object: "canon/object",
+	lore: "canon/lore",
+	scene: "manuscript/scene",
+	plotline: "planning/plotline",
+	book: "planning/book",
+});
+
+/** Trims and strips leading `#`s; returns null when nothing usable remains. */
+function cleanTag(value: unknown): string | null {
+	if (typeof value !== "string") return null;
+	const tag = value.trim().replace(/^#+/, "");
+	return tag === "" ? null : tag;
+}
+
+/**
+ * Normalizer: a full `EntityTags` map from stored (partial) overrides.
+ * Missing, non-string or empty kinds fall back to the default; unknown keys
+ * are dropped; a leading `#` is stripped. Always returns a fresh object.
+ * Tag grammar is not checked here — that is `validateEntityTag`'s job.
+ */
+export function normalizeEntityTags(raw: unknown): EntityTags {
+	const stored = typeof raw === "object" && raw !== null
+		? (raw as Record<string, unknown>)
+		: {};
+	const result = { ...DEFAULT_ENTITY_TAGS };
+	for (const kind of KIND_ORDER) {
+		const tag = cleanTag(stored[kind]);
+		if (tag !== null) result[kind] = tag;
+	}
+	return result;
+}
+
+/** The kind whose entity tag equals `tag` (case-insensitive), or null. Child tags do not classify. */
+export function kindOfTag(tag: string, entityTags: Readonly<EntityTags>): TaggedEntityKind | null {
+	const lowered = tag.toLowerCase();
+	return KIND_ORDER.find((kind) => entityTags[kind].toLowerCase() === lowered) ?? null;
+}
+
+/**
+ * How `noteTag` relates to `entityTag`, case-insensitively: `exact` when
+ * equal, `child` when nested below it (`canon/character/villain`), otherwise
+ * null. A tag that merely shares a prefix (`canon/characters`) never matches.
+ */
+export function tagMatches(noteTag: string, entityTag: string): TagMatch | null {
+	const note = noteTag.toLowerCase();
+	const entity = entityTag.toLowerCase();
+	if (note === entity) return "exact";
+	return note.startsWith(`${entity}/`) ? "child" : null;
+}
