@@ -40,7 +40,7 @@ Establishes the single tag source every later phase reads.
   4. Validate: Unit tests pass; mutation-check each test (flip case handling, prefix without `/`)
   5. Success: Fantasy characters resolve through the character tag `[ref: PRD/F1-AC8]`; prefix-only tags never match `[ref: PRD/F3-AC8]`
 
-- [ ] **T2.2 `validateEntityTag`** `[activity: domain-modeling]`
+- [x] **T2.2 `validateEntityTag`** `[activity: domain-modeling]`
 
   1. Prime: Regex and rules in `[ref: SDD/Implementation Examples]`; Obsidian tag grammar notes in the README Decisions Log
   2. Test: Leading `#` stripped; empty after trim → default restored (returns the default tag); spaces/punctuation refused; only digits refused; same tag as another kind refused naming that kind (case-insensitive); ancestor (`canon` while Lore is `canon/lore`) and descendant refused naming the other kind; unchanged value returns ok with the same tag
