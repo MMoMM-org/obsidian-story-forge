@@ -1349,6 +1349,8 @@ export class SidebarView extends ItemView {
 	/** T7.1d3: the Library changed (a switch, a checkbox, an import, a removal): rebuild the tabs live. */
 	private _onLibraryChange(): void {
 		const retagged = this._takeEntityTags();
+		// A tag change re-classifies the subject: resolve it again first, as a fallback below draws it.
+		if (retagged && this.subject.file) this._refreshContext(this.subject.file);
 		// A fallback has just redrawn the body from the new snapshot: its sections are already current.
 		if (this._refreshTabs(this.currentRecord)) this._sectionsKey = this._sectionsSignature();
 		else if (retagged) this._redrawRetagged();

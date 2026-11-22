@@ -67,6 +67,8 @@ interface World {
 	readonly engineSeen: string[];
 	/** The plugin's tag registry: the one source the Library and the view read. */
 	readonly tags: EntityTagRegistry;
+	/** While `hold` is pending a tag save has written the overrides but not yet notified. */
+	readonly tagSave: { hold: Promise<void> | null };
 	open(): Promise<SidebarView>;
 }
 
@@ -84,7 +86,8 @@ async function makeWorld(
 	initialTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS,
 ): Promise<World> {
 	let storedTags: unknown = { ...initialTags };
-	const tags = new EntityTagRegistry({ read: () => storedTags, save: async (o) => { storedTags = o; } });
+	const tagSave: { hold: Promise<void> | null } = { hold: null };
+	const tags = new EntityTagRegistry({ read: () => storedTags, save: async (o) => { storedTags = o; await tagSave.hold; } });
 	const entityTags = (): Readonly<EntityTags> => tags.current();
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
@@ -111,7 +114,7 @@ async function makeWorld(
 	const stub = { kind: "native", teardown: vi.fn(), render: vi.fn(async (_v: unknown, _c: unknown, el: HTMLElement) => { el.textContent = "native"; }) } as unknown as NativeScopingEngine;
 	const native = vault ? new NativeScopingEngine(app, undefined, () => library.snapshot()) : stub;
 	return {
-		app, views: store, library, subscribers, engineSeen, tags,
+		app, views: store, library, subscribers, engineSeen, tags, tagSave,
 		open: async () => {
 			const leaf = new WorkspaceLeaf();
 			leaf.app = app;
@@ -617,6 +620,31 @@ describe("an entity tag change", () => {
 		view.toggleEditMode();
 		await settle();
 		expect(characters(view)).toEqual(["Elke Stoneway"]);
+	});
+
+	it("re-classifies the Codex it falls back to when the same change removes the shown tab", async () => {
+		// Mara is a character only under `cast`: the Codex drawn after the change must know it.
+		const links: Array<[string, string]> = [["allies.0", "Tobias Ferro"], ["family.0", "Elke Stoneway"]];
+		const w = await makeWorld(standardViews(), maraVault([[MARA, cache("#cast", links)], [ELKE, cache("#cast")]]));
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		const redraws = countRedraws(view);
+
+		// The tags are saved but not yet signalled when the Library write lands: one signal carries both.
+		let release = (): void => {};
+		w.tagSave.hold = new Promise<void>((r) => { release = r; });
+		const tagged = w.tags.set(CAST);
+		await w.library.collections.setSurface("skills", "workbench", false);
+		await settle();
+		release();
+		await tagged;
+		await settle();
+
+		expect(labels(view)).not.toContain("Skills");
+		expect(view.contentEl.querySelector(".sf-badge")?.textContent).toBe("character");
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+		expect(redraws.count).toBe(1);
 	});
 
 	it("reaches a closed view no more", async () => {
