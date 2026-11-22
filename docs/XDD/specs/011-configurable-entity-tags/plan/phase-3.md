@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Classification and membership"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -31,7 +31,7 @@ phase: 3
 
 Makes every view classify and select by the configured tags, live.
 
-- [ ] **T3.1 `classifyEntityKind` with injected tags** `[activity: domain-modeling]`
+- [x] **T3.1 `classifyEntityKind` with injected tags** `[activity: domain-modeling]`
 
   1. Prime: `src/scoping/NoteContext.ts` (`TAG_KIND_MAP`, current classifier and callers)
   2. Test: With character = `people`, a note tagged `People` is a character; a note tagged with the old default is `unknown` unless its `type` names a kind; `type` fallback unchanged; KIND_ORDER precedence unchanged; fantasy notes classify as today via `type`
