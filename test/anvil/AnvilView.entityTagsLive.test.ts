@@ -26,6 +26,9 @@ import type { PluginDataPort, StoryForgeData } from "store/types";
 import { DEFAULT_SETTINGS, normalizeSettings } from "types/index";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { createFileClassCache } from "fileclass/fileClassVault";
+import { DEFAULT_FILE_CLASSES_FOLDER } from "types/index";
+import { draftInto, inputIn, mara, seedVault } from "../helpers/paneFixture";
 
 const RENAMED: EntityTags = { ...DEFAULT_ENTITY_TAGS, scene: "draft/scene" };
 
@@ -62,18 +65,23 @@ interface World {
 	/** Library listeners the open Anvils hold right now. */
 	readonly subscribers: { count: number };
 	open(): Promise<AnvilView>;
+	/** An Anvil in the document with the editor pane open on Mara (the pane fixture's vault). */
+	openPane(): Promise<AnvilView>;
 }
 
 const opened: AnvilView[] = [];
 afterEach(async () => {
-	while (opened.length > 0) await opened.pop()?.onClose();
+	while (opened.length > 0) {
+		const view = opened.pop();
+		view?.contentEl.remove();
+		await view?.onClose();
+	}
 	vi.restoreAllMocks();
 });
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0)); };
 
-async function makeWorld(): Promise<World> {
-	const app = makeApp();
+async function makeWorld(app: App = makeApp()): Promise<World> {
 	let storedTags: unknown = {};
 	const tags = new EntityTagRegistry({ read: () => storedTags, save: async (o) => { storedTags = o; } });
 	let data: StoryForgeData = { views: {}, settings: { ...DEFAULT_SETTINGS } };
@@ -98,18 +106,29 @@ async function makeWorld(): Promise<World> {
 		onCardSelect: () => {},
 		openLibrary: () => {},
 	});
+	const build = async (withPane: boolean): Promise<AnvilView> => {
+		const leaf = new WorkspaceLeaf();
+		(leaf as unknown as { app: App }).app = app;
+		const editor = withPane
+			? { getDock: () => "bottom" as const, fileClasses: createFileClassCache(app, () => DEFAULT_FILE_CLASSES_FOLDER, () => {}) }
+			: undefined;
+		const view = new AnvilView(leaf, {
+			drill: vi.fn(),
+			codex,
+			editor,
+			settings: { getLinkClickAction: () => "drill", getEntityTags: () => tags.current() },
+		});
+		opened.push(view);
+		await view.onOpen();
+		return view;
+	};
 	return {
 		tags, library, subscribers,
-		open: async () => {
-			const leaf = new WorkspaceLeaf();
-			(leaf as unknown as { app: App }).app = app;
-			const view = new AnvilView(leaf, {
-				drill: vi.fn(),
-				codex,
-				settings: { getLinkClickAction: () => "drill", getEntityTags: () => tags.current() },
-			});
-			opened.push(view);
-			await view.onOpen();
+		open: async () => build(false),
+		openPane: async () => {
+			const view = await build(true);
+			document.body.appendChild(view.contentEl);
+			view.inspect(mara);
 			return view;
 		},
 	};
@@ -176,5 +195,46 @@ describe("AnvilView — an entity tag change", () => {
 		expect(w.subscribers.count).toBe(0);
 		await expect(w.tags.set(RENAMED)).resolves.toBeUndefined();
 		await settle();
+	});
+});
+
+describe("AnvilView — an entity tag change while the editor pane holds an edit", () => {
+	async function paneWorld(): Promise<{ readonly w: World; readonly view: AnvilView }> {
+		const app = new App();
+		seedVault(app);
+		const w = await makeWorld(app);
+		return { w, view: await w.openPane() };
+	}
+
+	it("keeps the draft box, its text and its focus: the redraw is owed, not run", async () => {
+		const { w, view } = await paneWorld();
+		const levelBox = draftInto(view.contentEl, "level", "5");
+		const renders = countRenders(view);
+
+		await w.tags.set(RENAMED);
+		await settle();
+
+		expect(inputIn(view.contentEl, "level")).toBe(levelBox);
+		expect(levelBox.value).toBe("5");
+		expect(document.activeElement).toBe(levelBox);
+		expect(renders.count).toBe(0);
+	});
+
+	it("runs the owed redraw exactly once when focus leaves the field", async () => {
+		const { w, view } = await paneWorld();
+		const nameBox = inputIn(view.contentEl, "name");
+		nameBox.focus();
+		const renders = countRenders(view);
+
+		await w.tags.set(RENAMED);
+		await settle();
+		expect(inputIn(view.contentEl, "name")).toBe(nameBox);
+		expect(renders.count).toBe(0);
+
+		nameBox.blur();
+		await settle();
+
+		expect(inputIn(view.contentEl, "name")).not.toBe(nameBox);
+		expect(renders.count).toBe(1);
 	});
 });

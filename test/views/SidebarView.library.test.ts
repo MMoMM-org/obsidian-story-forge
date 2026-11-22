@@ -588,6 +588,37 @@ describe("an entity tag change", () => {
 		expect(w.engineSeen.slice(drawn)).toEqual(["90 Views/Skills.md"]);
 	});
 
+	it("waits while a field holds a draft, then redraws once with the new tags when it is saved", async () => {
+		const vault: Vault = { ...castVault(), notes: new Map([...castVault().notes, [FC, editableVault().notes.get(FC)!]]), fileClasses: true };
+		const w = await makeWorld({}, vault);
+		const view = await w.open();
+		view.toggleEditMode();
+		await settle();
+		const age = (): HTMLInputElement => {
+			const input = view.contentEl.querySelector<HTMLInputElement>('[data-sf-inspector-input="age"]');
+			if (!input) throw new Error("no age field");
+			return input;
+		};
+		const typed = age();
+		typed.value = "41";
+		typed.dispatchEvent(new Event("input", { bubbles: true }));
+		const redraws = countRedraws(view);
+
+		await w.tags.set(CAST);
+		await settle();
+		expect(age()).toBe(typed);
+		expect(age().value).toBe("41");
+		expect(redraws.count).toBe(0);
+
+		view.contentEl.querySelector<HTMLElement>('[data-sf-inspector-commit="age"]')?.click();
+		await settle();
+		expect(redraws.count).toBe(1);
+
+		view.toggleEditMode();
+		await settle();
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+	});
+
 	it("reaches a closed view no more", async () => {
 		const w = await makeWorld();
 		const view = await w.open();
