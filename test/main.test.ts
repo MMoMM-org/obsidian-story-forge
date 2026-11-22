@@ -1161,6 +1161,16 @@ describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () =
 		expect(character?.tag).toBe("people");
 	});
 
+	// T3.4: the Library follows the registry, so a change fires the one signal the views repaint on.
+	it("signals a Library change once per registry change, with the built-ins re-derived", async () => {
+		const { plugin } = await loaded({});
+		const seen: Array<string | undefined> = [];
+		plugin.library.onChange(() => { seen.push(plugin.library.builtIns().find((c) => c.id === "character")?.tag); });
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0));
+		expect(seen).toEqual(["people"]);
+	});
+
 	// T3.3: the Library's Card preview classifies by the same registry.
 	it("hands the settings tab a live getter on the registry", async () => {
 		settingsTabArgs.calls.length = 0;

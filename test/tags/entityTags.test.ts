@@ -9,6 +9,7 @@ import {
 	KIND_ORDER,
 	kindOfTag,
 	normalizeEntityTags,
+	sameEntityTags,
 	tagMatches,
 	type EntityTags,
 } from "../../src/tags/entityTags";
@@ -121,5 +122,15 @@ describe("tagMatches", () => {
 	it("returns null for a parent or unrelated tag", () => {
 		expect(tagMatches("canon", "canon/character")).toBeNull();
 		expect(tagMatches("canon/location", "canon/character")).toBeNull();
+	});
+});
+
+describe("sameEntityTags", () => {
+	it("is true for two maps giving every kind the same tag", () => {
+		expect(sameEntityTags(DEFAULT_ENTITY_TAGS, { ...PRD_DEFAULTS })).toBe(true);
+	});
+
+	it.each(KIND_ORDER)("is false when only %s differs", (kind) => {
+		expect(sameEntityTags(DEFAULT_ENTITY_TAGS, { ...DEFAULT_ENTITY_TAGS, [kind]: "other" })).toBe(false);
 	});
 });

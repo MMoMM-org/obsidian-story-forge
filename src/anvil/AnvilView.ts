@@ -45,7 +45,7 @@
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
-import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
 import {
 	timelineModel,
@@ -386,6 +386,8 @@ export class AnvilView extends ItemView {
 	/** Draws the shown collection when a query engine owns it (T7.1d2). */
 	private readonly _embed: CollectionEmbed | null;
 	private _offLibrary: (() => void) | null = null;
+	/** The entity tags as last drawn (spec 011, T3.4): a change re-renders whatever layout is shown. */
+	private _drawnTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
 	/** The collection the last Codex render showed, to tell when a Library write moved the selection. */
 	private _shownCollectionId: string | null = null;
 	private readonly getEditorDock: () => EditorDock;
@@ -606,6 +608,7 @@ export class AnvilView extends ItemView {
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => { this._onRenamed(file, oldPath); }));
 
 		this._syncToggle();
+		this._drawnTags = this.getEntityTags();
 		this._render();
 		// A Library write (enable, remove, a switch, an import) repaints the pills in place (T7.1d2).
 		this._offLibrary = this.subscribeToLibrary(() => { this._onLibraryChange(); });
@@ -624,9 +627,23 @@ export class AnvilView extends ItemView {
 	 * the shown one closes, as it does when the user switches pill.
 	 */
 	private _onLibraryChange(): void {
-		if (this._closed || this._layout !== "codex") return;
+		if (this._closed) return;
+		// A tag change is signalled here too: every layout re-classifies, through the path that keeps a draft.
+		if (this._takeEntityTags()) {
+			this._reconcile();
+			return;
+		}
+		if (this._layout !== "codex") return;
 		if (this._codexSelection.resolve(this.getCollections())?.id !== this._shownCollectionId) this._editor.close();
 		this._render();
+	}
+
+	/** True once when the entity tags moved since the last draw. */
+	private _takeEntityTags(): boolean {
+		const tags = this.getEntityTags();
+		if (sameEntityTags(tags, this._drawnTags)) return false;
+		this._drawnTags = tags;
+		return true;
 	}
 
 	async onClose(): Promise<void> {

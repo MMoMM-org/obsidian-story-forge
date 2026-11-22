@@ -20,6 +20,7 @@ import type { QueryEngine, EngineRegistry } from "engines/QueryEngine";
 import type { ConsentGate } from "consent/ConsentGate";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { EntityTagRegistry } from "tags/EntityTagRegistry";
 
 const MARA = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/31 Characters/Mara Stoneway.md" });
 
@@ -64,6 +65,8 @@ interface World {
 	readonly library: LibraryWiring;
 	readonly subscribers: { count: number };
 	readonly engineSeen: string[];
+	/** The plugin's tag registry: the one source the Library and the view read. */
+	readonly tags: EntityTagRegistry;
 	open(): Promise<SidebarView>;
 }
 
@@ -78,8 +81,11 @@ const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await n
 async function makeWorld(
 	views: Record<string, ViewRecord> = standardViews(),
 	vault?: Vault,
-	entityTags: () => Readonly<EntityTags> = (): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS,
+	initialTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS,
 ): Promise<World> {
+	let storedTags: unknown = { ...initialTags };
+	const tags = new EntityTagRegistry({ read: () => storedTags, save: async (o) => { storedTags = o; } });
+	const entityTags = (): Readonly<EntityTags> => tags.current();
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
 		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [{ tag: "#canon/character" }], frontmatter: {} }));
@@ -92,7 +98,7 @@ async function makeWorld(
 	};
 	const store = new ViewStore(port);
 	const host: LibraryHost = Object.assign(new Plugin(app), { settings: normalizeSettings({}), saveSettings: async (): Promise<void> => {} });
-	const library = await wireLibrary(host, store, entityTags);
+	const library = await wireLibrary(host, store, tags);
 	const subscribers = { count: 0 };
 	const engineSeen: string[] = [];
 	const engine = (kind: QueryEngine["kind"]): QueryEngine => ({
@@ -105,7 +111,7 @@ async function makeWorld(
 	const stub = { kind: "native", teardown: vi.fn(), render: vi.fn(async (_v: unknown, _c: unknown, el: HTMLElement) => { el.textContent = "native"; }) } as unknown as NativeScopingEngine;
 	const native = vault ? new NativeScopingEngine(app, undefined, () => library.snapshot()) : stub;
 	return {
-		app, views: store, library, subscribers, engineSeen,
+		app, views: store, library, subscribers, engineSeen, tags,
 		open: async () => {
 			const leaf = new WorkspaceLeaf();
 			leaf.app = app;
@@ -478,7 +484,7 @@ describe("the Codex tab's sections", () => {
 
 	it("follow the built-in's own tag: a note outside it moves out of the section, not out of the panel", async () => {
 		// The Characters built-in's tag is the character entity tag (spec 011, ADR-56): `cast` here.
-		const cast = (): Readonly<EntityTags> => ({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		const cast: Readonly<EntityTags> = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
 		const vault = maraVault([
 			[MARA, cache("#cast", [["allies.0", "Tobias Ferro"], ["family.0", "Elke Stoneway"]])],
 			[ELKE, cache("#Cast")],
@@ -525,6 +531,76 @@ describe("the Codex tab's sections", () => {
 		const relationships = [...view.contentEl.querySelectorAll<HTMLElement>(".sf-section")].find((e) => e.querySelector(".sf-sec-label")?.textContent === "Relationships");
 		expect(relationships?.querySelectorAll(".sf-unres")).toHaveLength(1);
 		expect(sections(view).find((s) => s.label === "Characters")?.rows).toEqual([["Tobias Ferro", "allies"]]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 4b · an entity tag change re-classifies live, once (spec 011 T3.4, PRD F2-AC5)
+// ---------------------------------------------------------------------------
+
+/** The `.sf-body` redraws: every draw of the subject empties it first. */
+function countRedraws(view: SidebarView): { readonly count: number } {
+	const bodyEl = view.contentEl.querySelector<HTMLElement>(".sf-body");
+	if (!bodyEl) throw new Error("no .sf-body");
+	const spy = vi.spyOn(bodyEl, "empty");
+	return { get count() { return spy.mock.calls.length; } };
+}
+
+const CAST: Readonly<EntityTags> = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+
+describe("an entity tag change", () => {
+	/** Mara is a character under both maps; Tobias only under the default one, Elke only under `cast`. */
+	function castVault(): Vault {
+		const mara = createMockCachedMetadata({
+			tags: [{ tag: "#canon/character" }, { tag: "#cast" }],
+			frontmatter: {},
+			frontmatterLinks: [createMockFrontmatterLink("allies.0", "Tobias Ferro"), createMockFrontmatterLink("family.0", "Elke Stoneway")],
+		});
+		return maraVault([[MARA, mara], [ELKE, cache("#cast")]]);
+	}
+	const characters = (v: SidebarView): string[] | undefined =>
+		sections(v).find((s) => s.label === "Characters")?.rows.map((r) => r[0]);
+
+	it("re-classifies the Codex sections without a reopen, in one redraw", async () => {
+		const w = await makeWorld({}, castVault());
+		const view = await w.open();
+		expect(characters(view)).toEqual(["Tobias Ferro"]);
+		const redraws = countRedraws(view);
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+		expect(sections(view).find((s) => s.label === "Relationships")?.rows.map((r) => r[0])).toEqual(["Tobias Ferro"]);
+		expect(redraws.count).toBe(1);
+	});
+
+	it("redraws a collection tab too, once, though no section changed", async () => {
+		const w = await makeWorld();
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		const drawn = w.engineSeen.length;
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(w.engineSeen.slice(drawn)).toEqual(["90 Views/Skills.md"]);
+	});
+
+	it("reaches a closed view no more", async () => {
+		const w = await makeWorld();
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		await view.onClose();
+		const drawn = w.engineSeen.length;
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(w.subscribers.count).toBe(0);
+		expect(w.engineSeen).toHaveLength(drawn);
 	});
 });
 

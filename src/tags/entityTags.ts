@@ -71,6 +71,11 @@ export function normalizeEntityTags(raw: unknown): EntityTags {
 	return result;
 }
 
+/** True when both maps give every kind the same tag. */
+export function sameEntityTags(a: Readonly<EntityTags>, b: Readonly<EntityTags>): boolean {
+	return KIND_ORDER.every((kind) => a[kind] === b[kind]);
+}
+
 /** The kind whose entity tag equals `tag` (case-insensitive), or null. Child tags do not classify. */
 export function kindOfTag(tag: string, entityTags: Readonly<EntityTags>): TaggedEntityKind | null {
 	const lowered = tag.toLowerCase();

@@ -6,7 +6,7 @@
  * writer: it persists overrides only and tells listeners what changed.
  */
 
-import { normalizeEntityTags, KIND_ORDER, type EntityTags } from "./entityTags";
+import { normalizeEntityTags, sameEntityTags, type EntityTags } from "./entityTags";
 import { toEntityTagOverrides, type EntityTagOverrides } from "./entityTagOverrides";
 
 /** Where the overrides live; the plugin backs it with `settings.entityTags`. */
@@ -19,9 +19,8 @@ export interface EntityTagStore {
 
 export type EntityTagListener = (next: EntityTags, prev: EntityTags) => void;
 
-function sameTags(a: EntityTags, b: EntityTags): boolean {
-	return KIND_ORDER.every((kind) => a[kind] === b[kind]);
-}
+/** The read side of the registry: what a consumer that follows the tags depends on. */
+export type EntityTagSource = Pick<EntityTagRegistry, "current" | "onChange">;
 
 export class EntityTagRegistry {
 	private readonly listeners = new Set<EntityTagListener>();
@@ -46,7 +45,7 @@ export class EntityTagRegistry {
 	async set(next: EntityTags): Promise<void> {
 		const prev = this.current();
 		const normalized = normalizeEntityTags(next);
-		if (sameTags(normalized, prev)) return;
+		if (sameEntityTags(normalized, prev)) return;
 		await this.store.save(toEntityTagOverrides(normalized));
 		this.notify(normalized, prev);
 	}
