@@ -26,7 +26,9 @@ placeholders (one per entity kind, spec 011 ADR-58), and resolved with the defau
 folders and the default tags (`src/tags/entityTags.ts`) for the dev vault. The generator emits the
 tag placeholder for FileClass `tagNames`, template `tags` and relation queries; in a description,
 query or template body write `{{sf:tag.<kind>}}`, never a default tag such as the character tag. A
-type's `tag` must equal its kind's default tag; a type outside the entity kinds keeps its literal tag. Keep their text folder-free: no `00 Meta/`, `30 Canon`,
+type's `tag` must equal its kind's default tag; a type outside the entity kinds keeps its literal tag.
+
+Keep the artifact text folder-free: no `00 Meta/`, `30 Canon`,
 `10 Manuscript`, `20 Planning` or `95 Assets` in a description or note, no dev-vault defaults
 (`series`), and `{{title}}` (core Templates) for the heading. A `valuesFrom` path must start with
 `{{sf:fileClassesFolder}}/`; the named value-list note is generated empty into the FileClass set.

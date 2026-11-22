@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Story files follow the tag"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
@@ -33,7 +33,7 @@ phase: 4
 
 Makes FileClasses, templates and schema notes carry the configured tags and follow a change.
 
-- [ ] **T4.1 Tag placeholders in the resolver and build scripts** `[activity: build-tooling]` `[parallel: true]`
+- [x] **T4.1 Tag placeholders in the resolver and build scripts** `[activity: build-tooling]` `[parallel: true]`
 
   1. Prime: `src/artifacts/resolvePlaceholders.ts`, `artifactTypes.ts`, `scripts/schema-artifacts.mjs`, `schema-gen.mjs`, `schema-check.mjs`, `build-artifacts.mjs`
   2. Test: `resolvePlaceholders(text, { folders, tags })` resolves `{{sf:tag.character}}` and folder placeholders with their own normalisers; unknown `tag.*` names fail the build; `schema:check` fails when a shipped source contains a default tag literal
