@@ -94,12 +94,14 @@ export type ArtifactRecords = Record<string, ArtifactRecord>;
 
 /**
  * Planned action for one artifact. "refused" is an addition to the SDD union:
- * an index entry whose checksum does not match its source (fail closed).
+ * an index entry whose checksum does not match its source (fail closed). "retag" (spec 011,
+ * ADR-59): source and file unchanged, but a tag the source uses differs from the record's.
  */
 export type PlanAction =
 	| "create"
 	| "up-to-date"
 	| "update"
+	| "retag"
 	| "skip-exists"
 	| "skip-edited"
 	| "missing"
@@ -112,7 +114,10 @@ export interface PlanItem {
 	/** Target vault path (the record's path when a record exists). */
 	path: string;
 	action: PlanAction;
-	/** e.g. "setting now points to <folder>", a read failure, "checksum mismatch". */
+	/**
+	 * e.g. "setting now points to <folder>", a read failure, "checksum mismatch", or on a
+	 * skip-edited item kept by a tag change "still uses #<old tag>".
+	 */
 	note?: string;
 	/**
 	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders and tags.

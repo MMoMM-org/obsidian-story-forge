@@ -404,3 +404,41 @@ describe("story files end to end — a plugin update", () => {
 		]);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// 4. A tag change → retag (spec 011, ADR-59)
+// ---------------------------------------------------------------------------
+
+describe("story files end to end — a tag change", () => {
+	const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	const KEPT_ID = "fileclass/fc-scene";
+	const usesCharacter = (e: ArtifactEntry): boolean => e.placeholders.includes("tag.character");
+
+	it("rewrites the unedited files that use the changed tag, keeps the edited one, and records the new tags", async () => {
+		await setUpAll();
+		const editedBytes = `${mem.files.get(pathOf(KEPT_ID))!}\nmy own note\n`;
+		mem.files.set(pathOf(KEPT_ID), editedBytes);
+		const before = new Map(mem.files);
+		const retagged = artifactIndex.entries.filter((e) => usesCharacter(e) && e.id !== KEPT_ID);
+		expect(retagged.length).toBeGreaterThan(1);
+		vi.mocked(app.vault.create).mockClear();
+		vi.mocked(app.vault.process).mockClear();
+
+		const store = await openDialog(artifactIndex, CAST);
+		for (const e of retagged) expect($<HTMLInputElement>(".sf-story-row-cb", rowEl(pathOf(e.id))).checked, e.id).toBe(true);
+		expect(primary().textContent).toBe(`Update ${retagged.length} files`);
+		await confirm();
+
+		expect(writtenPaths().files.sort()).toEqual(retagged.map((e) => pathOf(e.id)).sort());
+		await store.load();
+		for (const e of retagged) {
+			expect(mem.files.get(pathOf(e.id)), e.id).toBe(resolvePlaceholders(e.source, { folders: DEFAULTS, tags: CAST }));
+			expect(store.get(e.id)?.tags, e.id).toEqual(CAST);
+		}
+		expect(mem.files.get(pathOf(KEPT_ID))).toBe(editedBytes);
+		expect(store.get(KEPT_ID)?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+		for (const e of artifactIndex.entries.filter((x) => !usesCharacter(x))) {
+			expect(mem.files.get(pathOf(e.id)), e.id).toBe(before.get(pathOf(e.id)));
+		}
+	});
+});

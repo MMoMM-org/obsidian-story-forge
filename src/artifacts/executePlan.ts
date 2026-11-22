@@ -1,16 +1,16 @@
 /**
  * executePlan.ts — run a setup plan (planSetup) through the managed writer, recording each write.
  *
- * Writes `create`, `update` and `missing` items in plan order; every other action is skipped with
+ * Writes `create`, `update`, `retag` and `missing` items in plan order; every other action is skipped with
  * its reason. Each write is followed by its record save; when that save fails the write is undone
  * (a new file trashed, a replaced file restored), so a failure never claims a write (PRD Rule 5).
  * Folder placeholders resolve with the `folders` the plan was computed with (an update or missing
- * item: its record's), and the record keeps them as `params`. Tag placeholders resolve with the
+ * item: its record's; a retag is written as an update), and the record keeps them as `params`. Tag placeholders resolve with the
  * `tags` given, the tags in force at confirm, for every write; the record keeps the full map as
  * `tags` (spec 011, ADR-59).
  *
  * Planning and writing are apart in time, so each write is re-checked first: a create (or
- * missing) target must still be free, an update target must still hold the bytes Story Forge
+ * missing) target must still be free, an update or retag target must still hold the bytes Story Forge
  * wrote. A create or missing item is written create-only (`createNew`), so a file that slips in
  * after the check makes the create fail and is never overwritten. An update that finds other
  * bytes inside its atomic write is restored; a failed restore is reported. A file Story Forge
@@ -72,8 +72,10 @@ function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-const writes = (item: PlanItem): boolean =>
-	item.action === "create" || item.action === "update" || item.action === "missing";
+/** An update or a retag: rewrites a file Story Forge wrote, at its record path. */
+const rewrites = (item: PlanItem): boolean => item.action === "update" || item.action === "retag";
+
+const writes = (item: PlanItem): boolean => rewrites(item) || item.action === "create" || item.action === "missing";
 
 /** Why a non-writing item is skipped. */
 function skipReason(item: PlanItem): string {
@@ -94,7 +96,7 @@ class Skip extends Error {}
 
 const creates = (item: PlanItem): boolean => item.action === "create" || item.action === "missing";
 
-const prefixOf = (item: PlanItem): string => (item.action === "update" ? UPDATED : INSTALLED);
+const prefixOf = (item: PlanItem): string => (rewrites(item) ? UPDATED : INSTALLED);
 
 // Kept although createNew ensures parents too: dedupes per parent and gives the "could not create folder" reason.
 /**
@@ -137,7 +139,7 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 	if ((await computeChecksum(entry.source)) !== entry.checksum) {
 		throw new Error(`${prefix}: ${path} — the shipped source no longer matches its checksum`);
 	}
-	// An update or missing item stays at its record path, so its content keeps naming the folders its
+	// An update, retag or missing item stays at its record path, so its content keeps naming the folders its
 	// siblings were written to; only a create uses the folders currently configured.
 	const record = item.action === "create" ? undefined : store.get(entry.id);
 	const params = record?.params ?? values.folders;
@@ -150,7 +152,7 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 	}
 
 	let expectedPrevious: string | null = null;
-	if (item.action === "update") {
+	if (rewrites(item)) {
 		if (record === undefined) throw new Error(`${prefix}: no install record for ${path}`);
 		const existing = await readExisting(app, path, prefix);
 		if ("refusal" in existing) throw new Skip(existing.refusal);
@@ -166,12 +168,12 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 
 	let written: Written;
 	try {
-		written = item.action === "update" ? await write(app, path, content) : await createNew(app, path, content);
+		written = rewrites(item) ? await write(app, path, content) : await createNew(app, path, content);
 	} catch (err) {
 		throw new Error(`${prefix}: could not write ${path}: ${messageOf(err)}`);
 	}
 	if (written.previous !== expectedPrevious) {
-		// Only an update gets here: its file held other bytes inside the atomic write (or was gone).
+		// Only an update or retag gets here: its file held other bytes inside the atomic write (or was gone).
 		throw new Error(`${prefix}: ${path} changed while updating${await undoNote(app, written, "; it was left as it was.")}`);
 	}
 

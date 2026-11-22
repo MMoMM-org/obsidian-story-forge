@@ -8,8 +8,13 @@
  * (fail closed, as the catalog). A skip-exists item says whether the file already holds
  * the shipped bytes (`sameContent`), for the dialog's reason line only (R1).
  *
+ * Tags (spec 011, ADR-59): with source and file unchanged, a tag the source uses that differs
+ * from the record's (case-sensitive) makes a `retag`; an edited file is kept as `skip-edited`
+ * with a "still uses #<old tag>" note.
+ *
  * @ref SDD/Application Data Models — planSetup decision table
  * @ref PRD/F4.1, F4.3, F4.4, F4.5, F4.6, F3.4
+ * @ref spec 011 SDD/Complex Logic — Planner decision for story files; PRD/F4-AC2, F4-AC4
  */
 
 import { computeChecksum } from "../consent/checksum";
@@ -24,6 +29,7 @@ import type {
 	PlanItem,
 } from "./artifactTypes";
 import { normalizeFolder, resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
+import { KIND_ORDER, normalizeEntityTags, type EntityTags, type TaggedEntityKind } from "../tags/entityTags";
 
 const FOLDER_OF: Record<ArtifactSet, FolderPlaceholder> = {
 	fileclasses: "fileClassesFolder",
@@ -46,6 +52,21 @@ function sameAsShipped(entry: ArtifactEntry, text: string, values: PlaceholderVa
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * The old tags of the kinds `entry` uses whose record tag differs from the current one. Compared
+ * case-sensitively: a case-only change rewrites the file too.
+ */
+function changedTagsOf(entry: ArtifactEntry, recorded: EntityTags, current: EntityTags): string[] {
+	const used = (kind: TaggedEntityKind): boolean => entry.placeholders.includes(`tag.${kind}`);
+	return KIND_ORDER.filter((k) => used(k) && recorded[k] !== current[k]).map((k) => recorded[k]);
+}
+
+function stillUses(oldTags: readonly string[]): string {
+	const named = oldTags.map((t) => `#${t}`);
+	const list = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}` : named[0];
+	return `still uses ${list}`;
 }
 
 async function planEntry(
@@ -81,9 +102,11 @@ async function planEntry(
 		return { ...item("skip-exists"), sameContent: sameAsShipped(entry, file.text, values) };
 	}
 	if (file.kind === "absent") return item("missing");
-	if (entry.checksum === record.sourceChecksum) return item("up-to-date");
-	if ((await computeChecksum(file.text)) === record.instanceChecksum) return item("update");
-	return item("skip-edited");
+	const unedited = (await computeChecksum(file.text)) === record.instanceChecksum;
+	if (entry.checksum !== record.sourceChecksum) return item(unedited ? "update" : "skip-edited");
+	const changed = changedTagsOf(entry, normalizeEntityTags(record.tags), normalizeEntityTags(values.tags));
+	if (changed.length === 0) return item("up-to-date");
+	return unedited ? item("retag") : item("skip-edited", stillUses(changed));
 }
 
 /**

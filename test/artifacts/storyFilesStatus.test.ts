@@ -52,6 +52,12 @@ describe("summarizeStoryFiles", () => {
 		expect(both.line).toBe("2 updates available · 1 missing.");
 	});
 
+	it("a pending retag counts as an update (spec 011, ADR-59)", () => {
+		const plan = [item("a", "fileclasses", "up-to-date"), item("b", "fileclasses", "retag"), item("c", "templates", "update")];
+		const s = summarizeStoryFiles(plan, rec(["a", "b", "c"]));
+		expect(s).toMatchObject({ kind: "actions", short: "2 updates available", updates: 2 });
+	});
+
 	it("skip-exists (a file you own) does not count as set up", () => {
 		const s = summarizeStoryFiles([item("a", "fileclasses", "skip-exists")], {});
 		expect(s.kind).toBe("none");

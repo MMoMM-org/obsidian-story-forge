@@ -6,7 +6,7 @@
  * computes the plan read-only (`planSetup` over `readExisting`) and summarizes it. Nothing here
  * writes. Reused by the capability screen (T3.4), the Scope tab line and the Library hint (T3.3).
  *
- * Counting (S1b): updates = action `update`; missing = `missing`; "set up" = files with a record;
+ * Counting (S1b): updates = actions `update` and `retag` (spec 011, ADR-59); missing = `missing`; "set up" = files with a record;
  * `skip-edited` only shows as an aside; `skip-exists`, `unreadable` and `refused` count for nothing.
  *
  * @ref SDD/ADR-42
@@ -58,7 +58,7 @@ export function summarizeStoryFiles(plan: readonly PlanItem[], records: Artifact
 	const total = plan.length;
 	const hasRecord = (i: PlanItem): boolean => records[i.entry.id] !== undefined;
 	const setUp = plan.filter(hasRecord).length;
-	const updates = plan.filter((i) => i.action === "update").length;
+	const updates = plan.filter((i) => i.action === "update" || i.action === "retag").length;
 	const missing = plan.filter((i) => i.action === "missing").length;
 	const edited = plan.filter((i) => i.action === "skip-edited").length;
 	const upToDate = plan.filter((i) => i.action === "up-to-date").length;

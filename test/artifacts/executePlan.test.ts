@@ -262,6 +262,58 @@ describe("executePlan — tags named in content (spec 011, ADR-59)", () => {
 	});
 });
 
+describe("executePlan — retag (spec 011, ADR-59)", () => {
+	const TAGGED = "---\ntagNames: [{{sf:tag.character}}]\n---\nsee {{sf:schemaFolder}}\n";
+	const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema" };
+	const PATH = "Old/Classes/fc-a.md";
+	const OLD_TAG = "---\ntagNames: [canon/character]\n---\nsee Old/Schema\n";
+	const NEW_TAG = "---\ntagNames: [cast]\n---\nsee Old/Schema\n";
+
+	async function recorded(): Promise<ArtifactEntry> {
+		const e = await entry("fc-a.md", "fileclasses", TAGGED);
+		addFolders("Old/Classes");
+		mem.files.set(PATH, OLD_TAG);
+		await store.setRecord(e.id, { path: PATH, sourceChecksum: e.checksum, instanceChecksum: await computeChecksum(OLD_TAG), params: OTHER, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
+		return e;
+	}
+
+	it("rewrites a retag item at its record path with the record's folders and the current tags", async () => {
+		const e = await recorded();
+
+		const result = await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect(result).toEqual({ written: [PATH], skipped: [], failed: [] });
+		expect(mem.files.get(PATH)).toBe(NEW_TAG);
+	});
+
+	it("records the new tags, the record's folders and the new instance checksum", async () => {
+		const e = await recorded();
+
+		await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect((await persisted())[e.id]).toEqual({
+			path: PATH,
+			sourceChecksum: e.checksum,
+			instanceChecksum: await computeChecksum(NEW_TAG),
+			params: OTHER,
+			pluginVersion: VERSION,
+			tags: CAST,
+		});
+	});
+
+	it("does not replace a file edited since planning (retag re-verified)", async () => {
+		const e = await recorded();
+		mem.files.set(PATH, "my own edit\n");
+
+		const result = await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect(result).toEqual({ written: [], failed: [], skipped: [{ path: PATH, reason: editedRefusal(PATH, "Not updated") }] });
+		expect(mem.files.get(PATH)).toBe("my own edit\n");
+		expect((await persisted())[e.id]?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+	});
+});
+
 describe("executePlan — skipped items", () => {
 	it("skips every non-writing action with its reason and writes nothing", async () => {
 		const up = await entry("up.md");
