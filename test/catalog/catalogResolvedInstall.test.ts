@@ -32,6 +32,10 @@ const BASE_PATH = "00 Meta/Bases/cast.base";
 const DQL_BODY = "LIST FROM #{{sf:tag.scene}}\n";
 const DQL_SRC = `---\nsf-version: 1\nsf-name: Scenes\n---\n\n\`\`\`dataview\n${DQL_BODY}\`\`\`\n`;
 const DQL_PATH = "00 Meta/Bases/scenes.md";
+// Shipped DataviewJS entries cannot carry placeholders (build-catalog refuses them, ADR-62);
+// this hand-built entry checks that the consent gate still sees what the install writes.
+const JS_BODY = 'dv.list(dv.pages("#{{sf:tag.character}}").file.name)\n';
+const JS_SRC = `---\nsf-version: 2\nsf-name: Cast list\n---\n\n\`\`\`dataviewjs\n${JS_BODY}\`\`\`\n`;
 
 async function basesEntry(source = BASE_SRC): Promise<BasesCatalogEntry> {
 	return { id: "cast", name: "Cast", engine: "bases", source, checksum: await computeChecksum(source) };
@@ -44,6 +48,19 @@ async function dqlEntry(): Promise<DataviewCatalogEntry> {
 	};
 }
 
+async function jsEntry(): Promise<DataviewCatalogEntry> {
+	return {
+		id: "cast-list", name: "Cast list", engine: "dataviewjs", source: JS_SRC,
+		checksum: await computeChecksum(JS_SRC), version: 2, queryChecksum: await computeChecksum(JS_BODY),
+	};
+}
+
+/** A gate that grants, returning what ConsentGate returns on Enable: the version and the checksum of the body shown. */
+function grantingGate() {
+	const requestConsentForQuery = vi.fn(async (q: { body: string; version: number }) => ({ version: q.version, checksum: await computeChecksum(q.body) }));
+	return { gate: { requestConsentForQuery } as unknown as ConsentGate, requestConsentForQuery };
+}
+
 function makeStore(initial: Record<string, ViewRecord> = {}): ViewStore {
 	const data = { views: { ...initial } };
 	return new ViewStore({
@@ -54,13 +71,13 @@ function makeStore(initial: Record<string, ViewRecord> = {}): ViewStore {
 
 const gate = {} as unknown as ConsentGate;
 
-function setup(tags: EntityTags = TAGS) {
+function setup(tags: EntityTags = TAGS, consentGate: ConsentGate = gate) {
 	const app = new App();
 	const mem = wireMemoryVault(app);
 	const store = makeStore();
 	const service = (...entries: CatalogEntry[]): CatalogService => new CatalogService(
 		{ version: "1", entries },
-		{ app, gate, store, curatedBasesFolder: "00 Meta/Bases", tags: () => tags },
+		{ app, gate: consentGate, store, curatedBasesFolder: "00 Meta/Bases", tags: () => tags },
 	);
 	const only = async (): Promise<ViewRecord> => Object.values(await store.getViews())[0]!;
 	return { app, files: mem.files, store, service, only };
@@ -154,6 +171,34 @@ describe("CatalogService — a Dataview install is resolved with the tags in for
 		const entry = await dqlEntry();
 		await service(entry).install(entry.id);
 		expect(await service(entry).install(entry.id)).toEqual({ ok: false, reason: "up-to-date: already installed" });
+	});
+});
+
+describe("CatalogService — a DataviewJS install asks consent for the resolved block", () => {
+	it("shows the consent modal the resolved body and records its checksum as okayed", async () => {
+		const consent = grantingGate();
+		const { files, service, only } = setup(TAGS, consent.gate);
+		const entry = await jsEntry();
+		expect((await service(entry).install(entry.id)).ok).toBe(true);
+		const resolvedBody = 'dv.list(dv.pages("#people").file.name)\n';
+		const shown = consent.requestConsentForQuery.mock.calls[0]![0].body;
+		expect(shown).toBe(resolvedBody);
+		expect(shown).not.toContain("{{sf:");
+		expect(extractQueryBlocks(files.get("00 Meta/Bases/cast-list.md")!)[0]!.body).toBe(resolvedBody);
+		expect((await only()).okayed).toEqual({ version: 2, checksum: await computeChecksum(resolvedBody) });
+	});
+});
+
+describe("CatalogService — an empty tag in force refuses the install", () => {
+	// The registry's normalizeEntityTags turns an empty stored tag into the default, so production
+	// cannot reach this; the tag source is a plain getter, and CatalogService must still fail closed.
+	it("returns a resolve failure naming the empty tag and writes nothing", async () => {
+		const { files, store, service } = setup({ ...TAGS, character: "" });
+		const entry = await basesEntry();
+		const result = await service(entry).install(entry.id);
+		expect(result).toEqual({ ok: false, reason: 'resolve failed: Artifact placeholder "tag.character" resolves to an empty tag' });
+		expect(files.size).toBe(0);
+		expect(await store.getViews()).toEqual({});
 	});
 });
 
