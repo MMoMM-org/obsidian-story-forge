@@ -132,4 +132,31 @@ describe("EntityTagRegistry.onChange", () => {
 		expect(error).toHaveBeenCalled();
 		error.mockRestore();
 	});
+
+	it("gives each listener its own copies, so one listener cannot corrupt another's (next, prev)", async () => {
+		const h = makeHarness({ lore: "world" });
+		h.registry.onChange((next, prev) => { next.character = "broken"; prev.lore = "broken"; });
+		const after = vi.fn();
+		h.registry.onChange(after);
+		await h.registry.set(withTag("character", "people"));
+		expect(after).toHaveBeenCalledWith(withTag("character", "people"), withTag("lore", "world"));
+		expect(h.registry.current()).toEqual(withTag("character", "people"));
+	});
+
+	it("a listener changing the subscriptions mid-notify affects only the next change", async () => {
+		const h = makeHarness();
+		const late = vi.fn();
+		const first = vi.fn(() => { off(); h.registry.onChange(late); });
+		const off = h.registry.onChange(first);
+		const second = vi.fn();
+		h.registry.onChange(second);
+		await h.registry.set(withTag("character", "people"));
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).toHaveBeenCalledTimes(1);
+		expect(late).not.toHaveBeenCalled();
+		await h.registry.set(withTag("character", "cast"));
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).toHaveBeenCalledTimes(2);
+		expect(late).toHaveBeenCalledTimes(1);
+	});
 });
