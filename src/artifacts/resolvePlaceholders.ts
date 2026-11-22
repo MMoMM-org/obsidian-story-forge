@@ -1,6 +1,9 @@
 /**
  * resolvePlaceholders.ts — resolve `{{sf:<name>}}` placeholders in artifact
- * source text against the user's configured folders.
+ * source text against the user's configured folders and entity tags.
+ *
+ * `{{sf:<folder>}}` resolves through `normalizeFolder`; `{{sf:tag.<kind>}}`
+ * resolves to the tag as stored (EntityTags are normalised already).
  *
  * Only `{{sf:<name>}}` is ours; every other `{{…}}` (notably core Templates'
  * `{{title}}`) passes through untouched. Unknown names throw. No runtime
@@ -10,13 +13,24 @@
  * @ref SDD/Implementation Examples — placeholder resolution
  * @ref SDD/Implementation Gotchas — `{{title}}` is not ours
  * @ref SDD/ADR-38
+ * @ref spec 011 SDD/ADR-58
  */
 
+import type { EntityTags, TaggedEntityKind } from "../tags/entityTags";
 import {
 	ARTIFACT_PLACEHOLDERS,
 	type ArtifactFolders,
 	type ArtifactPlaceholder,
+	type FolderPlaceholder,
 } from "./artifactTypes";
+
+/** What placeholders resolve against. */
+export interface PlaceholderValues {
+	folders: ArtifactFolders;
+	tags: Readonly<EntityTags>;
+}
+
+const TAG_PREFIX = "tag.";
 
 const PLACEHOLDER_RE = /\{\{sf:([^{}]*)\}\}/g;
 
@@ -43,17 +57,23 @@ export function placeholdersIn(text: string): string[] {
 	return seen;
 }
 
-/** Replace every `{{sf:<name>}}`; throws listing all unknown names, or on an empty folder value. */
-export function resolvePlaceholders(text: string, folders: ArtifactFolders): string {
+/** The value of one known placeholder; throws when it would be empty. */
+function valueOf(name: ArtifactPlaceholder, values: PlaceholderValues): string {
+	if (name.startsWith(TAG_PREFIX)) {
+		const tag = values.tags[name.slice(TAG_PREFIX.length) as TaggedEntityKind];
+		if (tag.trim() === "") throw new Error(`Artifact placeholder "${name}" resolves to an empty tag`);
+		return tag;
+	}
+	const folder = normalizeFolder(values.folders[name as FolderPlaceholder]);
+	if (folder === "") throw new Error(`Artifact placeholder "${name}" resolves to an empty folder`);
+	return folder;
+}
+
+/** Replace every `{{sf:<name>}}`; throws listing all unknown names, or on an empty folder or tag value. */
+export function resolvePlaceholders(text: string, values: PlaceholderValues): string {
 	const unknown = placeholdersIn(text).filter((n) => !isKnown(n));
 	if (unknown.length > 0) {
 		throw new Error(`Unknown artifact placeholder(s): ${unknown.join(", ")}`);
 	}
-	return text.replace(PLACEHOLDER_RE, (_m, name: string) => {
-		const folder = normalizeFolder(folders[name as ArtifactPlaceholder]);
-		if (folder === "") {
-			throw new Error(`Artifact placeholder "${name}" resolves to an empty folder`);
-		}
-		return folder;
-	});
+	return text.replace(PLACEHOLDER_RE, (_m, name: ArtifactPlaceholder) => valueOf(name, values));
 }

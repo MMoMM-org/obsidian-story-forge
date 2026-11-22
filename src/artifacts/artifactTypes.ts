@@ -2,24 +2,42 @@
  * artifactTypes.ts — types and the closed placeholder list for shipped vault
  * artifacts (FileClasses, Templates, Schema reference).
  *
- * Imports nothing at runtime: Node scripts load this file through jiti, where
- * the tsconfig `baseUrl` imports (e.g. "types") do not resolve.
+ * Only relative imports: Node scripts load this file through jiti, where the
+ * tsconfig `baseUrl` imports (e.g. "types") do not resolve.
  *
  * @ref SDD/Data model — ArtifactIndex
  * @ref SDD/ADR-38 (closed placeholder list)
+ * @ref spec 011 SDD/ADR-58 (tag placeholders)
  */
 
-/** The closed list of placeholder names usable as `{{sf:<name>}}`. */
-export const ARTIFACT_PLACEHOLDERS = [
+import { KIND_ORDER, type TaggedEntityKind } from "../tags/entityTags";
+
+/** Folder placeholders: `{{sf:<folder>}}`, one per artifact set. */
+export const FOLDER_PLACEHOLDERS = [
 	"fileClassesFolder",
 	"templatesFolder",
 	"schemaFolder",
 ] as const;
 
-export type ArtifactPlaceholder = (typeof ARTIFACT_PLACEHOLDERS)[number];
+export type FolderPlaceholder = (typeof FOLDER_PLACEHOLDERS)[number];
 
-/** Folder value for each placeholder. */
-export type ArtifactFolders = Record<ArtifactPlaceholder, string>;
+/** Tag placeholders: `{{sf:tag.<kind>}}`, one per tag-carrying entity kind. */
+export type TagPlaceholder = `tag.${TaggedEntityKind}`;
+
+export const TAG_PLACEHOLDERS: readonly TagPlaceholder[] = Object.freeze(
+	KIND_ORDER.map((kind): TagPlaceholder => `tag.${kind}`),
+);
+
+export type ArtifactPlaceholder = FolderPlaceholder | TagPlaceholder;
+
+/** The closed list of placeholder names usable as `{{sf:<name>}}`. */
+export const ARTIFACT_PLACEHOLDERS: readonly ArtifactPlaceholder[] = Object.freeze([
+	...FOLDER_PLACEHOLDERS,
+	...TAG_PLACEHOLDERS,
+]);
+
+/** Folder value for each folder placeholder. */
+export type ArtifactFolders = Record<FolderPlaceholder, string>;
 
 /**
  * Dev-vault defaults. `fileClassesFolder` equals DEFAULT_FILE_CLASSES_FOLDER in

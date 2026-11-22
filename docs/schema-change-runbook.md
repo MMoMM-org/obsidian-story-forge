@@ -21,8 +21,12 @@ three-artifact contract — what the generator produces. (A template's note **bo
 vault template. A type without a body file gets a minimal `# {{title}}` body.)
 
 The shipped artifacts are rendered by `scripts/schema-artifacts.mjs` with `{{sf:<folder>}}`
-placeholders (`fileClassesFolder`, `templatesFolder`, `schemaFolder`) and resolved with the default
-`00 Meta/…` folders for the dev vault. Keep their text folder-free: no `00 Meta/`, `30 Canon`,
+placeholders (`fileClassesFolder`, `templatesFolder`, `schemaFolder`) and `{{sf:tag.<kind>}}` tag
+placeholders (one per entity kind, spec 011 ADR-58), and resolved with the default `00 Meta/…`
+folders and the default tags (`src/tags/entityTags.ts`) for the dev vault. The generator emits the
+tag placeholder for FileClass `tagNames`, template `tags` and relation queries; in a description,
+query or template body write `{{sf:tag.<kind>}}`, never a default tag such as the character tag. A
+type's `tag` must equal its kind's default tag; a type outside the entity kinds keeps its literal tag. Keep their text folder-free: no `00 Meta/`, `30 Canon`,
 `10 Manuscript`, `20 Planning` or `95 Assets` in a description or note, no dev-vault defaults
 (`series`), and `{{title}}` (core Templates) for the heading. A `valuesFrom` path must start with
 `{{sf:fileClassesFolder}}/`; the named value-list note is generated empty into the FileClass set.
@@ -76,7 +80,7 @@ FileClass in the same folder is not ours: `schema:gen` leaves it alone
   fails too; unrelated files in those folders are ignored). When `dist/artifact-index.json`
   exists it must equal a fresh build (stale → run `npm run artifacts:build`). No shipped source
   may contain dev-vault-only text (`00 Meta/`, `30 Canon`, `10 Manuscript`, `20 Planning`,
-  `95 Assets`, `%title%`, `%name%`, `"Forge"`).
+  `95 Assets`, `%title%`, `%name%`, `"Forge"`), nor a default entity tag in any casing.
 
 The gate runs in CI (`.github/workflows/lint.yml`) and reads its type list from `schema/*.json`, so a new type joins it with no script change.
 

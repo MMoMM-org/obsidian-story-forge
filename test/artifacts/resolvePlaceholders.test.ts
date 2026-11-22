@@ -2,6 +2,7 @@
  * Tests for resolvePlaceholders (src/artifacts/resolvePlaceholders.ts).
  *
  * @ref SDD/ADR-38 (closed placeholder list, explicit and total)
+ * @ref spec 011 SDD/ADR-58 (tag placeholders)
  */
 
 import { describe, it, expect } from "vitest";
@@ -11,10 +12,13 @@ import {
 	normalizeFolder,
 } from "../../src/artifacts/resolvePlaceholders";
 import {
+	ARTIFACT_PLACEHOLDERS,
 	DEFAULT_ARTIFACT_FOLDERS,
+	FOLDER_PLACEHOLDERS,
 	type ArtifactFolders,
 } from "../../src/artifacts/artifactTypes";
 import { DEFAULT_FILE_CLASSES_FOLDER } from "../../src/types";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags } from "../../src/tags/entityTags";
 
 const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
@@ -22,55 +26,58 @@ const folders: ArtifactFolders = {
 	schemaFolder: "Story/Schema",
 };
 
+/** Resolution values with the given folders and the default tags. */
+const at = (f: ArtifactFolders, tags: EntityTags = { ...DEFAULT_ENTITY_TAGS }) => ({ folders: f, tags });
+
 describe("resolvePlaceholders", () => {
 	it("resolves each of the three placeholders", () => {
-		expect(resolvePlaceholders("{{sf:fileClassesFolder}}/fc-armor.md", folders)).toBe(
+		expect(resolvePlaceholders("{{sf:fileClassesFolder}}/fc-armor.md", at(folders))).toBe(
 			"Story/Classes/fc-armor.md",
 		);
-		expect(resolvePlaceholders("{{sf:templatesFolder}}/t.md", folders)).toBe(
+		expect(resolvePlaceholders("{{sf:templatesFolder}}/t.md", at(folders))).toBe(
 			"Story/Templates/t.md",
 		);
-		expect(resolvePlaceholders("{{sf:schemaFolder}}/s.md", folders)).toBe(
+		expect(resolvePlaceholders("{{sf:schemaFolder}}/s.md", at(folders))).toBe(
 			"Story/Schema/s.md",
 		);
 	});
 
 	it("resolves repeated and mixed placeholders", () => {
 		expect(
-			resolvePlaceholders("{{sf:schemaFolder}} {{sf:schemaFolder}} {{sf:templatesFolder}}", folders),
+			resolvePlaceholders("{{sf:schemaFolder}} {{sf:schemaFolder}} {{sf:templatesFolder}}", at(folders)),
 		).toBe("Story/Schema Story/Schema Story/Templates");
 	});
 
 	it("passes {{title}}, {{date}} and non-matching braces through", () => {
 		const text = "# {{title}} {{date}} {{ sf:fileClassesFolder }} {sf:schemaFolder}";
-		expect(resolvePlaceholders(text, folders)).toBe(text);
+		expect(resolvePlaceholders(text, at(folders))).toBe(text);
 	});
 
 	it("throws on unknown names, listing every one", () => {
-		expect(() => resolvePlaceholders("{{sf:nope}} {{sf:other}} {{sf:nope}}", folders)).toThrow(
+		expect(() => resolvePlaceholders("{{sf:nope}} {{sf:other}} {{sf:nope}}", at(folders))).toThrow(
 			/nope.*other/,
 		);
 	});
 
 	it("treats any {{sf:…}} as ours, including malformed names", () => {
-		expect(() => resolvePlaceholders("{{sf:foo-bar}}", folders)).toThrow(/foo-bar/);
-		expect(() => resolvePlaceholders("{{sf:}}", folders)).toThrow(/Unknown/);
+		expect(() => resolvePlaceholders("{{sf:foo-bar}}", at(folders))).toThrow(/foo-bar/);
+		expect(() => resolvePlaceholders("{{sf:}}", at(folders))).toThrow(/Unknown/);
 	});
 
 	it("normalises folder values without trailing slash", () => {
 		const f = { ...folders, schemaFolder: "a/b/" };
-		expect(resolvePlaceholders("{{sf:schemaFolder}}", f)).toBe("a/b");
-		expect(resolvePlaceholders("{{sf:schemaFolder}}", { ...f, schemaFolder: "/a//b" })).toBe("a/b");
+		expect(resolvePlaceholders("{{sf:schemaFolder}}", at(f))).toBe("a/b");
+		expect(resolvePlaceholders("{{sf:schemaFolder}}", at({ ...f, schemaFolder: "/a//b" }))).toBe("a/b");
 	});
 
 	it("is the identity on text without placeholders", () => {
 		const text = "---\nname: x\n---\nplain {{title}}\n";
-		expect(resolvePlaceholders(text, folders)).toBe(text);
+		expect(resolvePlaceholders(text, at(folders))).toBe(text);
 	});
 
 	it("defaults resolve to the dev-vault layout", () => {
 		expect(
-			resolvePlaceholders("{{sf:fileClassesFolder}}/fc-armor.md", DEFAULT_ARTIFACT_FOLDERS),
+			resolvePlaceholders("{{sf:fileClassesFolder}}/fc-armor.md", at(DEFAULT_ARTIFACT_FOLDERS)),
 		).toBe("00 Meta/FileClasses/fc-armor.md");
 		expect(DEFAULT_ARTIFACT_FOLDERS.fileClassesFolder).toBe(DEFAULT_FILE_CLASSES_FOLDER);
 	});
@@ -98,18 +105,64 @@ describe("normalizeFolder", () => {
 describe("resolvePlaceholders follow-ups", () => {
 	it("normalises backslashes to forward slashes", () => {
 		expect(normalizeFolder("a\\b")).toBe("a/b");
-		expect(resolvePlaceholders("{{sf:schemaFolder}}", { ...folders, schemaFolder: "a\\b\\" })).toBe("a/b");
+		expect(resolvePlaceholders("{{sf:schemaFolder}}", at({ ...folders, schemaFolder: "a\\b\\" }))).toBe("a/b");
 	});
 
 	it.each(["", "   ", "/", "\\", " "])("throws, naming the placeholder, for empty folder %j", (v) => {
 		expect(() =>
-			resolvePlaceholders("{{sf:schemaFolder}}/x.md", { ...folders, schemaFolder: v }),
+			resolvePlaceholders("{{sf:schemaFolder}}/x.md", at({ ...folders, schemaFolder: v })),
 		).toThrow(/schemaFolder/);
 	});
 
 	it("only checks folders that are used", () => {
 		expect(
-			resolvePlaceholders("{{sf:templatesFolder}}", { ...folders, schemaFolder: "" }),
+			resolvePlaceholders("{{sf:templatesFolder}}", at({ ...folders, schemaFolder: "" })),
 		).toBe("Story/Templates");
+	});
+});
+
+describe("tag placeholders (spec 011, ADR-58)", () => {
+	const tags: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast", lore: "World/Lore" };
+
+	it("closes the list over the three folders and one tag per kind", () => {
+		expect([...ARTIFACT_PLACEHOLDERS]).toEqual([
+			...FOLDER_PLACEHOLDERS,
+			...KIND_ORDER.map((kind) => `tag.${kind}`),
+		]);
+	});
+
+	it("resolves {{sf:tag.<kind>}} to the given tag next to a folder placeholder", () => {
+		expect(
+			resolvePlaceholders("{{sf:fileClassesFolder}}/x #{{sf:tag.character}} #{{sf:tag.lore}}", at(folders, tags)),
+		).toBe("Story/Classes/x #cast #World/Lore");
+	});
+
+	it("writes the tag as stored, without folder normalisation", () => {
+		expect(resolvePlaceholders("{{sf:tag.character}}", at(folders, { ...tags, character: "cast//x/" }))).toBe(
+			"cast//x/",
+		);
+	});
+
+	it("resolves every tag placeholder to its default", () => {
+		for (const kind of KIND_ORDER) {
+			expect(resolvePlaceholders(`{{sf:tag.${kind}}}`, at(folders))).toBe(DEFAULT_ENTITY_TAGS[kind]);
+		}
+	});
+
+	it.each(["tag.zine", "tag.", "tag.unknown", "tag.Character", "tag.character-fantasy"])(
+		"throws on the unknown tag name %s",
+		(name) => {
+			expect(() => resolvePlaceholders(`{{sf:${name}}}`, at(folders))).toThrow(/Unknown artifact placeholder/);
+		},
+	);
+
+	it("throws, naming the placeholder, for an empty tag", () => {
+		expect(() => resolvePlaceholders("{{sf:tag.scene}}", at(folders, { ...tags, scene: "" }))).toThrow(
+			/tag\.scene/,
+		);
+	});
+
+	it("only checks tags that are used", () => {
+		expect(resolvePlaceholders("{{sf:tag.scene}}", at(folders, { ...tags, book: "" }))).toBe(DEFAULT_ENTITY_TAGS.scene);
 	});
 });

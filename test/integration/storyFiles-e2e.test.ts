@@ -30,6 +30,7 @@ import { ArtifactStore } from "../../src/artifacts/ArtifactStore";
 import type { ArtifactEntry, ArtifactFileRead, ArtifactFolders, ArtifactIndex, PlanAction } from "../../src/artifacts/artifactTypes";
 import { planSetup, targetPathOf } from "../../src/artifacts/planSetup";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { openStoryFiles, type StoryFilesModal } from "../../src/artifacts/StoryFilesModal";
 import { computeChecksum } from "../../src/consent/checksum";
 import { buildFieldModel } from "../../src/editor/fieldModel";
@@ -227,7 +228,7 @@ describe("story files end to end — set up all in a fresh vault", () => {
 
 		for (const entry of artifactIndex.entries) {
 			const path = targetPathOf(entry, DEFAULTS);
-			const expected = resolvePlaceholders(entry.source, DEFAULTS);
+			const expected = resolvePlaceholders(entry.source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS });
 			expect(mem.files.get(path), path).toBe(expected);
 			expect(expected).not.toContain("{{sf:");
 			const record = records.get(entry.id)!;
@@ -357,8 +358,8 @@ describe("story files end to end — a plugin update", () => {
 		// Exactly the update and the set-up-again file were written.
 		const { files } = writtenPaths();
 		expect(files.sort()).toEqual([pathOf(CHANGED_ID), pathOf(DELETED_ID)].sort());
-		expect(mem.files.get(pathOf(CHANGED_ID))).toBe(resolvePlaceholders(next.entries.find((e) => e.id === CHANGED_ID)!.source, DEFAULTS));
-		expect(mem.files.get(pathOf(DELETED_ID))).toBe(resolvePlaceholders(entryOf(DELETED_ID).source, DEFAULTS));
+		expect(mem.files.get(pathOf(CHANGED_ID))).toBe(resolvePlaceholders(next.entries.find((e) => e.id === CHANGED_ID)!.source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }));
+		expect(mem.files.get(pathOf(DELETED_ID))).toBe(resolvePlaceholders(entryOf(DELETED_ID).source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }));
 		expect(mem.files.get(pathOf(EDITED_ID))).toBe(editedBytes);
 		for (const [path, text] of before) {
 			if (path !== pathOf(CHANGED_ID)) expect(mem.files.get(path), path).toBe(text);

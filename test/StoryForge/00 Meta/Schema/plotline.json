@@ -20,6 +20,6 @@
     { "name": "series", "type": "text",
       "description": "Text. The series this plotline belongs to." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `planning/plotline` — how views and Bases select plotline notes." }
+      "description": "List. Always includes `{{sf:tag.plotline}}` — how views and Bases select plotline notes." }
   ]
 }

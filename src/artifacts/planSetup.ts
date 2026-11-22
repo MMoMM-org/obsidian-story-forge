@@ -18,14 +18,15 @@ import type {
 	ArtifactFileRead,
 	ArtifactFolders,
 	ArtifactIndex,
-	ArtifactPlaceholder,
+	FolderPlaceholder,
 	ArtifactRecords,
 	ArtifactSet,
 	PlanItem,
 } from "./artifactTypes";
 import { normalizeFolder, resolvePlaceholders } from "./resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS } from "../tags/entityTags";
 
-const FOLDER_OF: Record<ArtifactSet, ArtifactPlaceholder> = {
+const FOLDER_OF: Record<ArtifactSet, FolderPlaceholder> = {
 	fileclasses: "fileClassesFolder",
 	templates: "templatesFolder",
 	schema: "schemaFolder",
@@ -39,7 +40,8 @@ export function targetPathOf(entry: ArtifactEntry, folders: ArtifactFolders): st
 /** Whether `text` equals `entry`'s shipped copy resolved with `folders`; an unresolvable copy never does. */
 function sameAsShipped(entry: ArtifactEntry, text: string, folders: ArtifactFolders): boolean {
 	try {
-		return text === resolvePlaceholders(entry.source, folders);
+		// Tags: defaults until T4.2/T4.3 pass the current tags (spec 011).
+		return text === resolvePlaceholders(entry.source, { folders, tags: DEFAULT_ENTITY_TAGS });
 	} catch {
 		return false;
 	}

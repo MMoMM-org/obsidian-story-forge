@@ -15,13 +15,13 @@
     { "name": "scope", "type": "select",
       "values": ["world rule", "concept", "faction", "custom"],
       "description": "Select — e.g. `world rule | concept | faction | custom`. What kind of lore this is." },
-    { "name": "related", "type": "list", "query": "dv.pages(\"#canon\")",
-      "description": "List of `[[wikilinks]]` to any related canon notes (characters, locations, objects, or other lore) — notes tagged `canon/…`. A loose typed relation — always wikilinks — for cross-referencing." },
+    { "name": "related", "type": "list", "query": "dv.pages(\"#{{sf:tag.character}} or #{{sf:tag.location}} or #{{sf:tag.object}} or #{{sf:tag.lore}}\")",
+      "description": "List of `[[wikilinks]]` to any related canon notes (characters, locations, objects, or other lore) — notes tagged `{{sf:tag.character}}`, `{{sf:tag.location}}`, `{{sf:tag.object}}` or `{{sf:tag.lore}}`. A loose typed relation — always wikilinks — for cross-referencing." },
     { "name": "first_appearance", "type": "text",
       "description": "Text — a `[[scene note]]` link. The scene where the lore first surfaces." },
     { "name": "series", "type": "text",
       "description": "Text. The series this canon belongs to." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `canon/lore` — how views and Bases select lore notes." }
+      "description": "List. Always includes `{{sf:tag.lore}}` — how views and Bases select lore notes." }
   ]
 }

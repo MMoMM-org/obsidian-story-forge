@@ -40,11 +40,14 @@ const OUT = {
 
 // The shipped artifacts (FileClasses, Templates, Schema reference + index) are
 // rendered unresolved by schema-artifacts.mjs; the dev vault gets the same sources
-// resolved with the default folders (ADR-38), through the plugin's own resolver.
+// resolved with the default folders and default tags (ADR-38, spec 011 ADR-58),
+// through the plugin's own resolver.
 const jitiMod = await import('jiti');
 const jiti = (jitiMod.default ?? jitiMod.createJiti)(ROOT, { interopDefault: true });
 const { resolvePlaceholders } = jiti(join(ROOT, 'src/artifacts/resolvePlaceholders.ts'));
 const { DEFAULT_ARTIFACT_FOLDERS } = jiti(join(ROOT, 'src/artifacts/artifactTypes.ts'));
+const { DEFAULT_ENTITY_TAGS } = jiti(join(ROOT, 'src/tags/entityTags.ts'));
+const DEFAULTS = { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS };
 
 const SET = {
   fileclasses: { dir: OUT.fileclasses, label: 'FileClasses' },
@@ -68,7 +71,7 @@ Object.values(OUT).forEach(ensure);
 const written = [];
 const allSchemas = loaded.map((e) => e.schema);
 for (const { set, relPath, source } of renderArtifacts(SCHEMA_DIR)) {
-  writeFileSync(join(SET[set].dir, relPath), resolvePlaceholders(source, DEFAULT_ARTIFACT_FOLDERS));
+  writeFileSync(join(SET[set].dir, relPath), resolvePlaceholders(source, DEFAULTS));
   written.push(`${SET[set].label}/${relPath}`);
 }
 

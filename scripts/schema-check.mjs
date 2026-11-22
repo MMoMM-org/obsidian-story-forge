@@ -10,9 +10,10 @@
 // properties, one `### \`prop\`` subsection each. Drift → non-zero exit.
 //
 // Shipped artifacts (spec 010, ADR-39): the dev vault's FileClasses / Templates / Schema
-// notes must equal the rendered artifacts resolved with the default folders, byte for byte;
-// dist/artifact-index.json (when present) must equal a fresh build; and no shipped source
-// may carry dev-vault-only text (BANNED).
+// notes must equal the rendered artifacts resolved with the default folders and default tags,
+// byte for byte; dist/artifact-index.json (when present) must equal a fresh build; and no
+// shipped source may carry dev-vault-only text (BANNED) or a default entity tag literal
+// (spec 011, ADR-58: tags ship as `{{sf:tag.<kind>}}`).
 //
 // Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>]
 //   (defaults test/StoryForge, schema, dist)
@@ -276,12 +277,22 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const jiti = (jitiMod.default ?? jitiMod.createJiti)(ROOT, { interopDefault: true });
 const { resolvePlaceholders } = jiti(join(ROOT, 'src/artifacts/resolvePlaceholders.ts'));
 const { DEFAULT_ARTIFACT_FOLDERS } = jiti(join(ROOT, 'src/artifacts/artifactTypes.ts'));
+const { DEFAULT_ENTITY_TAGS } = jiti(join(ROOT, 'src/tags/entityTags.ts'));
+const DEFAULTS = { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS };
 const SET_FOLDER = { fileclasses: 'fileClassesFolder', templates: 'templatesFolder', schema: 'schemaFolder' };
 
 // Text that belongs to the dev vault only; a shipped (unresolved) source must not carry it.
 const BANNED = ['00 Meta/', '30 Canon', '10 Manuscript', '20 Planning', '95 Assets', '%title%', '%name%', '"Forge"'];
+// A default entity tag, in any casing (tags match case-insensitively): it would not follow the setting.
+const BANNED_TAGS = Object.values(DEFAULT_ENTITY_TAGS);
 
-const rendered = renderArtifacts(SCHEMA_DIR);
+let rendered = [];
+try {
+  rendered = renderArtifacts(SCHEMA_DIR);
+} catch (e) {
+  log.push(`✗ artifacts: cannot render the shipped set — ${e.message}`);
+  errors++;
+}
 {
   let ok = 0;
   for (const { set, relPath, source } of rendered) {
@@ -293,6 +304,13 @@ const rendered = renderArtifacts(SCHEMA_DIR);
         errors++;
       }
     }
+    const lowered = source.toLowerCase();
+    for (const tag of BANNED_TAGS) {
+      if (lowered.includes(tag.toLowerCase())) {
+        log.push(`✗ artifacts: shipped source ${set}/${relPath} contains the default tag ${JSON.stringify(tag)} (use {{sf:tag.<kind>}})`);
+        errors++;
+      }
+    }
     const have = read(join(VAULT, folder, relPath));
     if (have === null) {
       log.push(`✗ artifacts: missing ${label} (run schema:gen)`);
@@ -300,7 +318,7 @@ const rendered = renderArtifacts(SCHEMA_DIR);
     } else {
       let resolved = null;
       try {
-        resolved = resolvePlaceholders(source, DEFAULT_ARTIFACT_FOLDERS);
+        resolved = resolvePlaceholders(source, DEFAULTS);
       } catch (e) {
         log.push(`✗ artifacts: ${label} cannot be resolved — ${e.message}`);
         errors++;
@@ -308,7 +326,7 @@ const rendered = renderArtifacts(SCHEMA_DIR);
       if (resolved === null) {
         // already reported
       } else if (have !== resolved) {
-        log.push(`✗ artifacts: ${label} differs from the shipped artifact resolved with defaults (run schema:gen)`);
+        log.push(`✗ artifacts: ${label} differs from the shipped artifact resolved with default folders and tags (run schema:gen)`);
         errors++;
       } else {
         ok++;

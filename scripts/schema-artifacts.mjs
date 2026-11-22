@@ -2,9 +2,15 @@
 //
 // Every artifact Story Forge can set up in a user's vault is rendered here, from
 // schema/*.json and the template bodies in schema/templates/, as an UNRESOLVED
-// source: folders appear only as `{{sf:<folder>}}` placeholders (closed list in
-// src/artifacts/artifactTypes.ts). schema-gen.mjs resolves these sources with the
-// default folders to write the dev vault; the artifact index build reuses them.
+// source: folders appear only as `{{sf:<folder>}}` placeholders and entity tags only as
+// `{{sf:tag.<kind>}}` placeholders (closed list in src/artifacts/artifactTypes.ts).
+// schema-gen.mjs resolves these sources with the default folders and default tags to
+// write the dev vault; the artifact index build reuses them.
+//
+// Tags: a type whose entity is a tagged kind (src/tags/entityTags.ts KIND_ORDER) gets
+// its kind's placeholder in FileClass `tagNames`, template `tags` and every relation
+// query naming it; its schema `tag` must equal the kind's default. A type outside the
+// kinds keeps its literal tag, so a new schema type still needs no code change.
 //
 // Sets (one per configured folder):
 //   fileclasses  fc-<type>.md, plus the empty value-list notes a FileClass points at
@@ -14,26 +20,50 @@
 // No file is written and nothing outside schemaDir is read.
 //
 // @ref docs/XDD/specs/010-ship-vault-artifacts/solution.md — ADR-38, ADR-43
+// @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-58
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Relation target entity → the tag its notes carry (drives the dvQueryString).
-const RELATION_TAG = {
-  character: 'canon/character',
-  location: 'canon/location',
-  object: 'canon/object',
-  lore: 'canon/lore',
-  book: 'planning/book',
-  scene: 'manuscript/scene',
-  plotline: 'planning/plotline',
-};
+// The entity kinds and their default tags come from the plugin's own module (one source).
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const jitiMod = await import('jiti');
+const jiti = (jitiMod.default ?? jitiMod.createJiti)(ROOT, { interopDefault: true });
+const { DEFAULT_ENTITY_TAGS, KIND_ORDER } = jiti(join(ROOT, 'src/tags/entityTags.ts'));
 
 /** The placeholder a value-list note path must start with to ship in the FileClass set. */
 const FILECLASSES_PREFIX = '{{sf:fileClassesFolder}}/';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const query = (rel) => `dv.pages("#${RELATION_TAG[rel] ?? `canon/${rel}`}")`;
+
+/** A type's tag as shipped: its kind's placeholder, or the literal tag of a type outside the kinds. */
+function tagTextOf(s) {
+  if (!KIND_ORDER.includes(s.entity)) return s.tag ?? '';
+  const fallback = DEFAULT_ENTITY_TAGS[s.entity];
+  if (s.tag !== fallback) {
+    throw new Error(`${s.entity}: schema tag "${s.tag}" differs from the default entity tag "${fallback}" (src/tags/entityTags.ts)`);
+  }
+  return `{{sf:tag.${s.entity}}}`;
+}
+
+/** Entity → shipped tag text, for every schema type that has a tag. */
+function tagTexts(schemas) {
+  const out = new Map();
+  for (const s of schemas) {
+    const text = tagTextOf(s);
+    if (text) out.set(s.entity, text);
+  }
+  return out;
+}
+
+/** The dvQueryString of a relation field: an explicit `query`, else the target type's tag. */
+function queryOf(owner, f, tags) {
+  if (f.query) return f.query;
+  const tag = tags.get(f.relation);
+  if (!tag) throw new Error(`${owner}.${f.name}: relation "${f.relation}" names no schema type with a tag`);
+  return `dv.pages("#${tag}")`;
+}
 
 /** The template file name of a schema type. */
 export const templateNameOf = (s) =>
@@ -51,7 +81,7 @@ export function loadSchemas(schemaDir) {
 }
 
 // ── metadata-menu FileClass field (skips `tags`, a classifier) ──────────────
-function fcField(f, prefix) {
+function fcField(f, prefix, query) {
   const id = `${prefix}-${f.name.toLowerCase()}`;
   let type;
   let optionsBlock;
@@ -76,12 +106,12 @@ function fcField(f, prefix) {
       break;
     case 'relation':
       type = 'File';
-      optionsBlock = `    options:\n      dvQueryString: ${f.query ?? query(f.relation)}`;
+      optionsBlock = `    options:\n      dvQueryString: ${query(f)}`;
       break;
     case 'list':
       if (f.relation || f.query) {
         type = 'MultiFile';
-        optionsBlock = `    options:\n      dvQueryString: ${f.query ?? query(f.relation)}`;
+        optionsBlock = `    options:\n      dvQueryString: ${query(f)}`;
       } else if (f.valuesFrom) {
         type = 'Multi';
         optionsBlock = `    options:\n      sourceType: ValuesListNotePath\n      valuesList: {}\n      valuesListNotePath: ${f.valuesFrom}`;
@@ -106,12 +136,13 @@ function fcField(f, prefix) {
 
 // FileClasses match notes by tag only: no `filesPaths`, so they work in any layout.
 // A type without a tag (character-fantasy, applied via `fileClass:`) has no tagNames.
-function genFileClass(s, prefix) {
+function genFileClass(s, prefix, tags) {
   const fields = s.fields.filter((f) => f.type !== 'tags');
-  const built = fields.map((f) => fcField(f, prefix));
+  const built = fields.map((f) => fcField(f, prefix, (field) => queryOf(s.entity, field, tags)));
   const order = built.map((b) => `  - ${b.id}`).join('\n');
   const body = built.map((b) => b.text).join('\n');
-  const tagNames = s.tag ? `tagNames:\n  - ${s.tag}` : 'tagNames:';
+  const tag = tags.get(s.entity);
+  const tagNames = tag ? `tagNames:\n  - ${tag}` : 'tagNames:';
   return `---
 limit: 20
 mapWithTag: false
@@ -184,8 +215,8 @@ const DEFAULT_BODY = `# {{title}}
      Link entities with [[wikilinks]] so the reference panel and continuity checks resolve them. -->
 `;
 
-function genTemplate(s, body) {
-  const fm = s.fields.map((f) => tplLine(f, s.tag)).join('\n');
+function genTemplate(s, body, tags) {
+  const fm = s.fields.map((f) => tplLine(f, tags.get(s.entity) ?? '')).join('\n');
   return `---\n${fm}\n---\n\n${body ?? DEFAULT_BODY}`;
 }
 
@@ -260,13 +291,14 @@ function loadTemplateBodies(schemaDir) {
 export function renderArtifacts(schemaDir) {
   const schemas = loadSchemas(schemaDir).map((e) => e.schema);
   const bodies = loadTemplateBodies(schemaDir);
+  const tags = tagTexts(schemas);
   const out = [];
   for (const s of schemas) {
     const prefix = s.idPrefix ?? s.entity[0];
-    out.push({ set: 'fileclasses', relPath: `fc-${s.entity}.md`, source: genFileClass(s, prefix) });
+    out.push({ set: 'fileclasses', relPath: `fc-${s.entity}.md`, source: genFileClass(s, prefix, tags) });
     if (s.hasTemplate !== false) {
       const name = templateNameOf(s);
-      out.push({ set: 'templates', relPath: name, source: genTemplate(s, bodies.get(name)) });
+      out.push({ set: 'templates', relPath: name, source: genTemplate(s, bodies.get(name), tags) });
     }
     out.push({ set: 'schema', relPath: `${s.entity}.md`, source: genDoc(s) });
   }

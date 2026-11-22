@@ -49,6 +49,6 @@
     { "name": "series", "type": "text",
       "description": "Text. The series this scene belongs to." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `manuscript/scene` — how views and Bases select scene notes." }
+      "description": "List. Always includes `{{sf:tag.scene}}` — how views and Bases select scene notes." }
   ]
 }

@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 const ROOT = path.resolve(__dirname, "../..");
 const NEW_TYPE = {
@@ -160,6 +161,34 @@ describe("schema-check shipped artifacts", () => {
 			const r = check(vault, schemaDir);
 			expect(r.out).toContain(`banned text ${JSON.stringify(banned)}`);
 			expect(r.status).toBe(1);
+		});
+	});
+
+	describe("default tag literal in a shipped source (spec 011, ADR-58)", () => {
+		const leak = (text: string): { status: number | null; out: string } => {
+			const schemaDir = path.join(work, "schema");
+			cpSync(path.join(ROOT, "schema"), schemaDir, { recursive: true });
+			appendFileSync(path.join(schemaDir, "templates/entity-character.md"), `\nleak: #${text}\n`);
+			const vault = genVault(schemaDir);
+			return check(vault, schemaDir);
+		};
+
+		it.each(Object.values(DEFAULT_ENTITY_TAGS))("fails naming %s", (tag) => {
+			const r = leak(tag);
+			expect(r.out).toContain(`templates/entity-character.md contains the default tag ${JSON.stringify(tag)}`);
+			expect(r.status).toBe(1);
+		});
+
+		it("fails on a literal in another casing", () => {
+			const r = leak(DEFAULT_ENTITY_TAGS.lore.toUpperCase());
+			expect(r.out).toContain(`contains the default tag ${JSON.stringify(DEFAULT_ENTITY_TAGS.lore)}`);
+			expect(r.status).toBe(1);
+		});
+
+		it("passes the repo's own sources", () => {
+			const r = check(genVault(), path.join(ROOT, "schema"));
+			expect(r.out).not.toContain("default tag");
+			expect(r.status).toBe(0);
 		});
 	});
 

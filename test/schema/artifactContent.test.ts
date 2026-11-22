@@ -12,6 +12,7 @@
  *
  * @ref docs/XDD/specs/010-ship-vault-artifacts/solution.md — ADR-38, ADR-43
  * @ref docs/XDD/specs/010-ship-vault-artifacts/requirements.md — F5
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-58 (tag placeholders)
  */
 
 import { execFileSync } from "node:child_process";
@@ -21,6 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER } from "../../src/tags/entityTags";
 
 interface RenderedArtifact {
 	set: "fileclasses" | "templates" | "schema";
@@ -103,10 +105,15 @@ describe("FileClasses match by tag only (T1.1, PRD F5.5)", () => {
 		}
 	});
 
-	it("query fc-lore's related notes by tag, not by folder", () => {
+	it("query fc-lore's related notes by the four canon kinds' tag placeholders (PRD F4-AC5)", () => {
 		const lore = source("fileclasses", "fc-lore.md");
 		const line = lore.split("\n").find((l) => l.includes("dvQueryString")) ?? "";
-		expect(line).toMatch(/dv\.pages\("#canon"\)/);
+		const any = '#{{sf:tag.character}} or #{{sf:tag.location}} or #{{sf:tag.object}} or #{{sf:tag.lore}}';
+		expect(line.trim()).toBe(`dvQueryString: dv.pages("${any}")`);
+		const d = DEFAULT_ENTITY_TAGS;
+		expect(meta("FileClasses/fc-lore.md")).toContain(
+			`dvQueryString: dv.pages("#${d.character} or #${d.location} or #${d.object} or #${d.lore}")`,
+		);
 	});
 
 	it("point character-fantasy's value lists at the FileClasses folder placeholder", () => {
@@ -151,6 +158,86 @@ describe("Shipped sources name no dev-vault folder or default (T1.1, PRD F5.5)",
 		for (const a of sources) {
 			for (const banned of BANNED) expect(a.source, `${a.set}/${a.relPath}: ${banned}`).not.toContain(banned);
 		}
+	});
+});
+
+describe("Story files carry tag placeholders (spec 011 T4.1, ADR-58)", () => {
+	const tagged = (): Array<{ entity: string; tag: string; hasTemplate?: boolean }> =>
+		(schemaTypes() as Array<{ entity: string; tag: string; hasTemplate?: boolean }>).filter((s) => s.tag);
+
+	it("give every tagged FileClass its kind's tag placeholder as tagNames", () => {
+		expect(tagged().map((s) => s.entity).sort()).toEqual([...KIND_ORDER].sort());
+		for (const s of tagged()) {
+			expect(source("fileclasses", `fc-${s.entity}.md`)).toContain(`tagNames:\n  - {{sf:tag.${s.entity}}}\n`);
+			expect(meta(`FileClasses/fc-${s.entity}.md`)).toContain(`tagNames:\n  - ${DEFAULT_ENTITY_TAGS[s.entity as keyof typeof DEFAULT_ENTITY_TAGS]}\n`);
+		}
+	});
+
+	it("give every tagged template its kind's tag placeholder", () => {
+		for (const s of tagged().filter((t) => t.hasTemplate !== false)) {
+			const name = templateNameOf(s);
+			expect(frontmatter(source("templates", name)), name).toContain(`tags: [{{sf:tag.${s.entity}}}]`);
+		}
+	});
+
+	it("query every relation picker by tag placeholders only", () => {
+		const queries = sources
+			.filter((a) => a.set === "fileclasses")
+			.flatMap((a) => a.source.split("\n").filter((l) => l.includes("dvQueryString")));
+		expect(queries.length).toBeGreaterThan(0);
+		for (const q of queries) {
+			expect(q).toMatch(/dvQueryString: dv\.pages\("#\{\{sf:tag\.[a-z]+\}\}( or #\{\{sf:tag\.[a-z]+\}\})*"\)$/);
+		}
+		expect(source("fileclasses", "fc-scene.md")).toContain('dvQueryString: dv.pages("#{{sf:tag.character}}")');
+	});
+
+	it("name the tag in the property reference only through its placeholder", () => {
+		expect(source("schema", "character.md")).toContain("`{{sf:tag.character}}`");
+		expect(meta("Schema/character.md")).toContain(`\`${DEFAULT_ENTITY_TAGS.character}\``);
+	});
+
+	it("carry no default tag literal, in any casing", () => {
+		for (const a of sources) {
+			for (const tag of Object.values(DEFAULT_ENTITY_TAGS)) {
+				expect(a.source.toLowerCase(), `${a.set}/${a.relPath}: ${tag}`).not.toContain(tag.toLowerCase());
+			}
+		}
+	});
+
+	it("refuse a tagged kind whose schema tag differs from its default", () => {
+		const dir = path.join(work, "schema-bad-tag");
+		cpSync(SCHEMA_DIR, dir, { recursive: true });
+		const file = path.join(dir, "scene.json");
+		writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), tag: "story/scene" }));
+		expect(() => renderArtifacts(dir)).toThrow(/scene.*story\/scene/);
+	});
+
+	it("keep the literal tag of a type outside the entity kinds", () => {
+		const dir = path.join(work, "schema-zine");
+		cpSync(SCHEMA_DIR, dir, { recursive: true });
+		writeFileSync(path.join(dir, "zine.json"), JSON.stringify({
+			entity: "zine", icon: "book", folder: "", tag: "zines/zine", note: "A test-only type.", idPrefix: "z",
+			fields: [
+				{ name: "type", type: "fixed", value: "zine", description: "Fixed classifier." },
+				{ name: "issues", type: "list", relation: "zine", description: "Other zines." },
+				{ name: "tags", type: "tags", description: "Tags." },
+			],
+		}));
+		const out = renderArtifacts(dir);
+		const fc = out.find((a) => a.relPath === "fc-zine.md")?.source ?? "";
+		expect(fc).toContain("tagNames:\n  - zines/zine\n");
+		expect(fc).toContain('dvQueryString: dv.pages("#zines/zine")');
+		expect(out.find((a) => a.relPath === "entity-zine.md")?.source).toContain("tags: [zines/zine]");
+	});
+
+	it("refuse a relation to a type that does not exist", () => {
+		const dir = path.join(work, "schema-bad-relation");
+		cpSync(SCHEMA_DIR, dir, { recursive: true });
+		writeFileSync(path.join(dir, "zine.json"), JSON.stringify({
+			entity: "zine", icon: "book", folder: "", tag: "zines/zine", note: "A test-only type.", idPrefix: "z",
+			fields: [{ name: "pals", type: "list", relation: "nobody", description: "Bad." }],
+		}));
+		expect(() => renderArtifacts(dir)).toThrow(/zine\.pals.*nobody/);
 	});
 });
 

@@ -35,7 +35,7 @@ import type {
 	ArtifactFileRead,
 	ArtifactFolders,
 	ArtifactIndex,
-	ArtifactPlaceholder,
+	FolderPlaceholder,
 	ArtifactSet,
 	PlanAction,
 	PlanItem,
@@ -46,7 +46,7 @@ import { normalizeFolder } from "./resolvePlaceholders";
 import { composeNotice, damagedRefusal, type PlannedWrite } from "./storyFilesNotice";
 
 /** The settings the dialog reads. */
-export type StoryFilesSettings = Pick<PluginSettings, ArtifactPlaceholder | "excludedFolders">;
+export type StoryFilesSettings = Pick<PluginSettings, FolderPlaceholder | "excludedFolders">;
 
 export interface StoryFilesDeps {
 	app: App;
@@ -61,7 +61,7 @@ export interface StoryFilesDeps {
 	pluginVersion: string;
 }
 
-const SETS: readonly { set: ArtifactSet; name: string; key: ArtifactPlaceholder }[] = [
+const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder }[] = [
 	{ set: "fileclasses", name: "FileClasses", key: "fileClassesFolder" },
 	{ set: "templates", name: "Templates", key: "templatesFolder" },
 	{ set: "schema", name: "Schema reference", key: "schemaFolder" },
@@ -70,7 +70,7 @@ const SETS: readonly { set: ArtifactSet; name: string; key: ArtifactPlaceholder 
 const INSTALLED = "Not installed";
 
 /** The settings fields' normalisers: an emptied or malformed field falls back to the default folder. */
-const NORMALIZE: Record<ArtifactPlaceholder, (v: unknown) => string> = {
+const NORMALIZE: Record<FolderPlaceholder, (v: unknown) => string> = {
 	fileClassesFolder: normalizeFileClassesFolder,
 	templatesFolder: normalizeTemplatesFolder,
 	schemaFolder: normalizeSchemaFolder,
@@ -282,7 +282,7 @@ export class StoryFilesModal extends Modal {
 		this._refresh();
 	}
 
-	private _keyOf(set: ArtifactSet): ArtifactPlaceholder {
+	private _keyOf(set: ArtifactSet): FolderPlaceholder {
 		return SETS.find((s) => s.set === set)!.key;
 	}
 

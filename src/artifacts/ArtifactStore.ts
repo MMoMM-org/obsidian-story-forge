@@ -11,7 +11,7 @@
  */
 
 import type { DataFile } from "store/dataFileQueue";
-import { ARTIFACT_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords } from "./artifactTypes";
+import { FOLDER_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords } from "./artifactTypes";
 
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 
@@ -22,9 +22,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function parseParams(raw: unknown): ArtifactRecord["params"] | undefined {
 	if (!isPlainObject(raw)) return undefined;
 	const keys = Object.keys(raw);
-	if (keys.length !== ARTIFACT_PLACEHOLDERS.length) return undefined;
+	if (keys.length !== FOLDER_PLACEHOLDERS.length) return undefined;
 	const out: Partial<ArtifactRecord["params"]> = {};
-	for (const name of ARTIFACT_PLACEHOLDERS) {
+	for (const name of FOLDER_PLACEHOLDERS) {
 		const value = raw[name];
 		if (typeof value !== "string") return undefined;
 		out[name] = value;

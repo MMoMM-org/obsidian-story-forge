@@ -42,6 +42,7 @@ import {
 import type { ArtifactStore } from "./ArtifactStore";
 import type { ArtifactFolders, PlanItem } from "./artifactTypes";
 import { resolvePlaceholders } from "./resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS } from "../tags/entityTags";
 
 export interface ExecutePlanDeps {
 	app: App;
@@ -140,7 +141,8 @@ async function writeItem(item: PlanItem, folders: ArtifactFolders, deps: Execute
 	const params = record?.params ?? folders;
 	let content: string;
 	try {
-		content = resolvePlaceholders(entry.source, params);
+		// Tags: defaults until T4.2/T4.3 pass the current tags and record them (spec 011).
+		content = resolvePlaceholders(entry.source, { folders: params, tags: DEFAULT_ENTITY_TAGS });
 	} catch (err) {
 		throw new Error(`${prefix}: ${messageOf(err)}`);
 	}

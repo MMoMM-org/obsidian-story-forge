@@ -42,7 +42,7 @@ Base column/view *designs* are authored, not field-derived — that belongs to M
   "entity": "scene",
   "icon": "clapperboard",          // metadata-menu icon
   "folder": "10 Manuscript",       // dev-vault folder of this type (not emitted into any artifact)
-  "tag": "manuscript/scene",       // the classifier tag
+  "tag": "manuscript/scene",       // the default classifier tag (equals src/tags/entityTags.ts; artifacts ship {{sf:tag.scene}})
   "note": "One-line description of the entity.",
   "fields": [
     { "name": "storyDay", "type": "number", "description": "..." },
@@ -99,7 +99,9 @@ All entity types are generated from here:
 The generator owns the whole template: the frontmatter comes from the JSON, the note **body**
 (prose scaffolding, meta-bind display lines) from `schema/templates/<template>.md`. A type
 without a body file gets a minimal `# {{title}}` body. The rendered artifacts use
-`{{sf:<folder>}}` placeholders and stay folder-free (see `docs/schema-change-runbook.md`).
+`{{sf:<folder>}}` placeholders and stay folder-free, and name entity tags only as
+`{{sf:tag.<kind>}}`, which also works in a `description` or `query` (see
+`docs/schema-change-runbook.md`).
 
 ## Cross-repo flow
 

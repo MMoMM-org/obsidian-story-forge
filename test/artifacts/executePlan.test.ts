@@ -23,6 +23,7 @@ import type {
 	PlanItem,
 } from "../../src/artifacts/artifactTypes";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { computeChecksum } from "../../src/consent/checksum";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
@@ -118,7 +119,7 @@ describe("executePlan — writes and records", () => {
 		expect(result).toEqual({ written: ["Story/Classes/fc-a.md"], skipped: [], failed: [] });
 		expect(mem.folders.has("Story")).toBe(true);
 		expect(mem.folders.has("Story/Classes")).toBe(true);
-		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(resolvePlaceholders(SOURCE, folders));
+		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(resolvePlaceholders(SOURCE, { folders, tags: DEFAULT_ENTITY_TAGS }));
 		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(RESOLVED);
 	});
 
