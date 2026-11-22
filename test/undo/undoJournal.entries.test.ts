@@ -5,7 +5,8 @@
  * The vault is the in-memory one, and the note text holds its frontmatter, so a `field` write moves
  * the body offsets the way it does in Obsidian: `processFrontMatter` is backed by that text (a JSON
  * frontmatter line stands in for YAML; it round-trips byte for byte). Undo and redo go through the
- * real `restore` of `installWriteRecorder`.
+ * real `restore` of `installWriteRecorder`. `metadataCache.getFileCache` parses the same text, as
+ * Obsidian's index does once it caught up; a test that needs a lagging cache stubs it.
  *
  * `beforeHash` is the hash of the INTERMEDIATE text: the new frontmatter with the body as it was
  * before the rename. Undo reaches it after the `tokens` entry; redo starts from it after `field`.
@@ -13,7 +14,7 @@
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64, AC F6
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App, wireMemoryVault, type MemoryVault, type TFile } from "../__mocks__/obsidian";
+import { App, createMockCachedMetadata, wireMemoryVault, type MemoryVault, type TFile } from "../__mocks__/obsidian";
 import { computeChecksum } from "consent/checksum";
 import { installWriteRecorder } from "inspector/frontmatterWriter";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
@@ -56,6 +57,15 @@ function frontmatterInText(app: App, vault: MemoryVault): void {
 		const { fm, body } = split(text);
 		fn(fm);
 		vault.files.set(file.path, note(fm, body));
+	});
+}
+
+/** `getFileCache` as Obsidian's index answers it: the note's parsed frontmatter, none without a header, null for no file. */
+function cacheFromText(app: App, vault: MemoryVault): void {
+	vi.mocked(app.metadataCache.getFileCache).mockImplementation((file: TFile) => {
+		const text = vault.files.get(file.path);
+		if (text === undefined) return null;
+		return /^---\n/.test(text) ? createMockCachedMetadata({ frontmatter: split(text).fm }) : createMockCachedMetadata();
 	});
 }
 
@@ -129,6 +139,7 @@ function rig(opts: { targets?: false } = {}): Rig {
 	const app = new App();
 	const vault = wireMemoryVault(app);
 	frontmatterInText(app, vault);
+	cacheFromText(app, vault);
 	const tags = { value: { ...CAST }, set: vi.fn(async (t: EntityTags) => void (tags.value = { ...t })) };
 	const artifacts = records();
 	const targets: UndoTargets = {
@@ -262,8 +273,126 @@ describe("UndoJournal — rename then undo", () => {
 		expect(await sha256Hex(h.text(A)!)).toBe(await sha256Hex(renamed[0]!.original));
 		expect(await sha256Hex(h.text(C)!)).toBe(await sha256Hex(renamed[2]!.original));
 		expect(await sha256Hex(h.text(D)!)).toBe(await sha256Hex(bystander));
-		expect(split(h.text(B)!).body).toBe(split(editedB).body);
+		expect(h.text(B)).toBe(editedB);
 		expect(h.tags.value).toEqual(DEFAULT_ENTITY_TAGS);
+	});
+});
+
+// --- one note is all-or-nothing (ADR-61) ---------------------------------------
+
+/** Three renamed notes in one step, with their final text in the vault. */
+async function renamedThree(h: Rig): Promise<Renamed[]> {
+	const renamed = await Promise.all([rename(A, BODY), rename(B, "Ivo: #canon/character.\n"), rename(C, "#canon/character/villain here\n")]);
+	for (const r of renamed) h.vault.files.set(r.tokens.path, r.final);
+	h.step(renamed.flatMap((r) => [r.field, r.tokens]));
+	return renamed;
+}
+
+describe("UndoJournal — a note is undone and redone all-or-nothing in a skip-changed step", () => {
+	it("undo leaves a note whose body was edited after the rename byte-identical, names it once, and restores the others", async () => {
+		const h = rig();
+		const [a, b, c] = await renamedThree(h);
+		const editedA = a!.final.replace("Mara", "Mara Stoneway");
+		h.vault.files.set(A, editedA);
+		const o = await h.journal.undo();
+		expect(skippedOf(o)).toEqual([{ kind: "tokens", name: A, reason: "changed" }]);
+		expect(h.text(A)).toBe(editedA);
+		expect(h.text(B)).toBe(b!.original);
+		expect(h.text(C)).toBe(c!.original);
+		expect(h.store.saves.at(-1)!.redo[0]!.entries.map((e) => "path" in e && e.path)).not.toContain(A);
+	});
+
+	it("redo leaves a note whose body was edited after the undo byte-identical, names it once, and redoes the others", async () => {
+		const h = rig();
+		const [, b, c] = await renamedThree(h);
+		await h.journal.undo();
+		const editedA = `${h.text(A)!}A line typed after the undo.\n`;
+		h.vault.files.set(A, editedA);
+		const o = await h.journal.redo();
+		expect(skippedOf(o)).toEqual([{ kind: "tokens", name: A, reason: "changed" }]);
+		expect(h.text(A)).toBe(editedA);
+		expect(h.text(B)).toBe(b!.final);
+		expect(h.text(C)).toBe(c!.final);
+	});
+
+	it("a field write that fails after the tokens write puts the note back; the note fails once and stays on the stack", async () => {
+		const h = rig();
+		const [a, b, c] = await renamedThree(h);
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		vi.mocked(h.app.fileManager.processFrontMatter).mockRejectedValueOnce(new Error("disk full")); // A's field: A comes first
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "applied", failedPaths: [A] });
+		expect(h.text(A)).toBe(a!.final);
+		expect(h.text(B)).toBe(b!.original);
+		expect(h.text(C)).toBe(c!.original);
+		expect(h.store.saves.at(-1)!.undo).toEqual([expect.objectContaining({ entries: [a!.tokens, a!.field] })]);
+	});
+
+	it("a gone note is vanished once, not once per entry", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.step([r.tokens, r.field]);
+		expect(await h.journal.undo()).toMatchObject({ kind: "vanished", paths: [A] });
+	});
+
+	it("a field the write finds changed after the tokens write puts the note back, and the note is skipped and named once", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.vault.files.set(A, r.final);
+		h.step([r.tokens, r.field]);
+		// The write sees other values than the cache did (it lagged), and leaves the text alone.
+		vi.mocked(h.app.fileManager.processFrontMatter).mockImplementationOnce(async (_f: TFile, fn: (fm: Fm) => void) => fn({ tags: ["mine"] }));
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.text(A)).toBe(r.final);
+		expect(h.store.saves.at(-1)).toEqual({ undo: [], redo: [] });
+	});
+
+	it("a note that cannot be put back (typed into meanwhile) fails and stays on the stack, with a warning", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.vault.files.set(A, r.final);
+		const id = h.step([r.tokens, r.field]);
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		vi.mocked(h.app.fileManager.processFrontMatter).mockImplementationOnce(async (_f: TFile, fn: (fm: Fm) => void) => {
+			h.vault.files.set(A, `${h.text(A)!}typed`);
+			fn({ tags: ["mine"] });
+		});
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "failed" });
+		expect(h.text(A)).toBe(`${note({ aliases: ["keep"], tags: [NEW] }, BODY)}typed`);
+		expect(h.store.saves.at(-1)!.undo).toEqual([expect.objectContaining({ id, entries: [r.tokens, r.field] })]);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("half-applied"));
+	});
+
+	it("a field the cache shows changed is checked before the tokens write: nothing is written to the note", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.vault.files.set(A, r.final);
+		h.step([r.tokens, r.field]);
+		vi.mocked(h.app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({ frontmatter: { tags: ["mine"] } }));
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.app.vault.process).not.toHaveBeenCalled();
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+		expect(h.text(A)).toBe(r.final);
+	});
+
+	it("redo skips a note whose tags were changed after the undo before writing either entry", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.vault.files.set(A, r.final);
+		h.step([r.tokens, r.field]);
+		await h.journal.undo();
+		const mine = note({ aliases: ["keep"], tags: ["mine"] }, BODY);
+		h.vault.files.set(A, mine);
+		vi.mocked(h.app.fileManager.processFrontMatter).mockClear();
+		vi.mocked(h.app.vault.process).mockClear();
+		const o = await h.journal.redo();
+		expect(o).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+		expect(h.app.vault.process).not.toHaveBeenCalled();
+		expect(h.text(A)).toBe(mine);
 	});
 });
 
@@ -281,6 +410,35 @@ describe("UndoJournal — field entries in a skip-changed step", () => {
 		expect(h.text(A)).toBe(note({ tags: ["mine"] }, "a\n"));
 		expect(h.text(B)).toBe(note({ tags: [OLD] }, "b\n"));
 		expect(h.store.saves.at(-1)!.redo[0]!.entries).toEqual([field(B)]);
+	});
+
+	it("a field the metadata cache shows changed is skipped without calling processFrontMatter", async () => {
+		const h = rig();
+		h.vault.files.set(A, note({ tags: ["mine"] }, "a\n"));
+		h.step([{ kind: "field", path: A, changes: [{ key: "tags", before: present([OLD]), after: present([NEW]) }] }]);
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("a cache that lags (it still shows `after`) lets the write's own check skip and name the field", async () => {
+		const h = rig();
+		h.vault.files.set(A, note({ tags: ["mine"] }, "a\n"));
+		vi.mocked(h.app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({ frontmatter: { tags: [NEW] } }));
+		h.step([{ kind: "field", path: A, changes: [{ key: "tags", before: present([OLD]), after: present([NEW]) }] }]);
+		const o = await h.journal.undo();
+		expect(o).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
+		expect(h.text(A)).toBe(note({ tags: ["mine"] }, "a\n"));
+	});
+
+	it("a note not indexed yet (no cache) is decided by the write's own check", async () => {
+		const h = rig();
+		h.vault.files.set(A, note({ tags: [NEW] }, "a\n"));
+		vi.mocked(h.app.metadataCache.getFileCache).mockReturnValue(null);
+		h.step([{ kind: "field", path: A, changes: [{ key: "tags", before: present([OLD]), after: present([NEW]) }] }]);
+		expect(await h.journal.undo()).toMatchObject({ kind: "applied" });
+		expect(h.text(A)).toBe(note({ tags: [OLD] }, "a\n"));
 	});
 
 	it("in an overwrite step the same field is written anyway, with a conflict (spec 009)", async () => {
