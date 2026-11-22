@@ -20,7 +20,7 @@
 import type { App, TFile } from "obsidian";
 import type { FieldChange, JournalGroup, Slot } from "../undo/journalTypes";
 import { slotOf, slotsEqual } from "../undo/yamlValue";
-import { tagMatches } from "../tags/entityTags";
+import { isFrontmatterTagKey, tagMatches } from "../tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -292,9 +292,6 @@ export function commit(
 // Tag rename (spec 011, ADR-61)
 // ---------------------------------------------------------------------------
 
-/** The frontmatter keys Obsidian reads tags from: the property and its legacy singular. */
-const TAG_KEYS = ["tags", "tag"] as const;
-
 /** A tag without its leading `#`s and surrounding space. */
 function bareTag(value: string): string {
 	return value.trim().replace(/^#+/, "");
@@ -361,21 +358,43 @@ function requireTag(raw: string, role: string): string {
 	return tag;
 }
 
+/** The keys of `fm` Obsidian reads tags from (`tags` / `tag` in any case), spelled as in the note. */
+function tagKeysOf(fm: Readonly<Record<string, unknown>>): string[] {
+	return Object.keys(fm).filter(isFrontmatterTagKey);
+}
+
+/** True when some tag key of `fm` holds `from` or a child of it (same rules as the rename). */
+function holdsTag(fm: Readonly<Record<string, unknown>>, from: string): boolean {
+	const matches = (v: unknown): boolean => typeof v === "string" && tagMatches(bareTag(v), from) !== null;
+	return tagKeysOf(fm).some((key) => tagList(fm[key])?.some(matches) ?? false);
+}
+
+/** False only when a metadata cache exists and shows no match; no cache means "maybe" (the file decides). */
+function mayHoldTag(app: App, file: TFile, from: string): boolean {
+	const cache = app.metadataCache.getFileCache(file);
+	if (cache === null) return true;
+	return holdsTag(cache.frontmatter ?? {}, from);
+}
+
 /**
- * Rename the entity tag `from` to `to` in `file`'s `tags` (and legacy `tag`) in one processFrontMatter:
- * exact and child values, the child suffix as written, a case-insensitive dedupe where the rename merged
- * into an existing tag, non-string entries left in place, never a `#` written. A changed legacy string
- * is written back as a list. Returns one change per changed key, or null when nothing matched (the
- * frontmatter is not modified). NOT recorded: the caller puts the changes into its explicit
- * `skip-changed` step (ADR-64). A processFrontMatter rejection (e.g. YAMLParseError) reaches the caller.
+ * Rename the entity tag `from` to `to` in `file`'s tag keys (`tags` / legacy `tag`, any casing) in one
+ * processFrontMatter: exact and child values, the child suffix as written, a case-insensitive dedupe
+ * where the rename merged into an existing tag, non-string entries left in place, never a `#` written.
+ * A changed legacy string is written back as a list. Returns one change per changed key, spelled as in
+ * the note, or null when nothing matched. When the metadata cache shows no match, processFrontMatter is
+ * not called at all; the callback stays the authority, so when the cache lags (shows a match the file no
+ * longer has) the result is still null and no value changes, but Obsidian may still write the file back.
+ * NOT recorded: the caller puts the changes into its explicit `skip-changed` step (ADR-64). A
+ * processFrontMatter rejection (e.g. YAMLParseError) reaches the caller.
  */
 export async function renameTags(app: App, file: TFile, from: string, to: string): Promise<readonly FieldChange[] | null> {
 	const oldTag = requireTag(from, "old");
 	const newTag = requireTag(to, "new");
+	if (!mayHoldTag(app, file, oldTag)) return null;
 	const changes: FieldChange[] = [];
 	await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 		changes.length = 0; // a repeated callback must not duplicate changes
-		for (const key of TAG_KEYS) {
+		for (const key of tagKeysOf(fm)) {
 			const change = renameInKey(fm, key, oldTag, newTag);
 			if (change !== null) changes.push(change);
 		}

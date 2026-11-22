@@ -127,6 +127,75 @@ describe("value shapes", () => {
 	});
 });
 
+describe("tag key casing", () => {
+	it("renames under a capitalised Tags key and reports it as spelled", async () => {
+		const { app, file, read } = setup({ Tags: ["canon/character", "beat"] });
+		const changes = await renameTags(app, file, FROM, TO);
+		expect(read()).toEqual({ Tags: ["cast", "beat"] });
+		expect(changes).toEqual([
+			{ key: "Tags", before: present(["canon/character", "beat"]), after: present(["cast", "beat"]) },
+		]);
+	});
+
+	it("renames under both Tags and tag, one change per key as spelled", async () => {
+		const { app, file, read } = setup({ Tags: ["canon/character"], tag: "canon/character/villain" });
+		const changes = await renameTags(app, file, FROM, TO);
+		expect(read()).toEqual({ Tags: ["cast"], tag: ["cast/villain"] });
+		expect(changes).toEqual([
+			{ key: "Tags", before: present(["canon/character"]), after: present(["cast"]) },
+			{ key: "tag", before: present("canon/character/villain"), after: present(["cast/villain"]) },
+		]);
+	});
+
+	it("leaves a key that only starts like tags", async () => {
+		const { app, file, read } = setup({ tagline: ["canon/character"], tags: ["beat"] });
+		expect(await renameTags(app, file, FROM, TO)).toBeNull();
+		expect(read()).toEqual({ tagline: ["canon/character"], tags: ["beat"] });
+	});
+});
+
+describe("the metadata-cache pre-check", () => {
+	const cacheWith = (app: InstanceType<typeof App>, frontmatter: Record<string, unknown> | undefined) =>
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(frontmatter === undefined ? {} : { frontmatter });
+
+	it("does not call processFrontMatter when the cache shows no match", async () => {
+		const { app, file } = setup({ tags: ["planning/beat"] });
+		cacheWith(app, { tags: ["planning/beat", "canon/characters"], status: "canon/character" });
+		expect(await renameTags(app, file, FROM, TO)).toBeNull();
+		expect(app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("does not call processFrontMatter when the cached note has no frontmatter", async () => {
+		const { app, file } = setup({});
+		cacheWith(app, undefined);
+		expect(await renameTags(app, file, FROM, TO)).toBeNull();
+		expect(app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("writes when the cache shows a child match under any casing of the tag key", async () => {
+		const { app, file, read } = setup({ TAG: "#Canon/Character/villain" });
+		cacheWith(app, { TAG: "#Canon/Character/villain" });
+		const changes = await renameTags(app, file, FROM, TO);
+		expect(changes?.map((c) => c.key)).toEqual(["TAG"]);
+		expect(read()).toEqual({ TAG: ["cast/villain"] });
+	});
+
+	it("keeps the callback as the authority when the cache lags behind the file", async () => {
+		const { app, file, read } = setup({ tags: ["planning/beat"] });
+		cacheWith(app, { tags: ["canon/character"] });
+		expect(await renameTags(app, file, FROM, TO)).toBeNull();
+		expect(app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1);
+		expect(read()).toEqual({ tags: ["planning/beat"] });
+	});
+
+	it("falls through to processFrontMatter when there is no cache", async () => {
+		const { app, file, read } = setup({ tags: ["canon/character"] });
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
+		await renameTags(app, file, FROM, TO);
+		expect(read()).toEqual({ tags: ["cast"] });
+	});
+});
+
 describe("the returned change", () => {
 	it("returns one change with before and after of the tags key", async () => {
 		const { app, file } = setup({ tags: ["canon/character", "beat"] });

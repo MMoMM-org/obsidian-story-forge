@@ -10,6 +10,7 @@ import {
 	kindOfTag,
 	normalizeEntityTags,
 	sameEntityTags,
+	isFrontmatterTagKey,
 	tagMatches,
 	type EntityTags,
 } from "../../src/tags/entityTags";
@@ -132,5 +133,15 @@ describe("sameEntityTags", () => {
 
 	it.each(KIND_ORDER)("is false when only %s differs", (kind) => {
 		expect(sameEntityTags(DEFAULT_ENTITY_TAGS, { ...DEFAULT_ENTITY_TAGS, [kind]: "other" })).toBe(false);
+	});
+});
+
+describe("isFrontmatterTagKey", () => {
+	it("accepts tags and the legacy tag key in any casing", () => {
+		for (const key of ["tags", "tag", "Tags", "TAG", "tAgS"]) expect(isFrontmatterTagKey(key)).toBe(true);
+	});
+
+	it("rejects keys that only contain or extend tags", () => {
+		for (const key of ["tagline", "mytags", "tags2", " tags", "ta", ""]) expect(isFrontmatterTagKey(key)).toBe(false);
 	});
 });

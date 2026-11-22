@@ -16,7 +16,7 @@
  */
 
 import type { CachedMetadata, TagCache, TFile } from "obsidian";
-import { tagMatches, type TagMatch } from "./entityTags";
+import { isFrontmatterTagKey, tagMatches, type TagMatch } from "./entityTags";
 
 /** One inline tag token at its cached position in the note text. */
 export interface InlineTagOccurrence {
@@ -60,14 +60,12 @@ export interface TagOccurrenceQuery {
 	readonly excludedPaths: ReadonlySet<string>;
 }
 
-const FRONTMATTER_TAG_KEY = /^tags?$/i;
-
 /** The frontmatter tag values without `#`; non-string entries are skipped. */
 function frontmatterTags(frontmatter: CachedMetadata["frontmatter"]): string[] {
 	if (!frontmatter) return [];
 	const values: string[] = [];
 	for (const [key, raw] of Object.entries(frontmatter)) {
-		if (!FRONTMATTER_TAG_KEY.test(key)) continue;
+		if (!isFrontmatterTagKey(key)) continue;
 		const entries: unknown[] = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[,\s]+/) : [];
 		for (const entry of entries) {
 			if (typeof entry !== "string") continue;

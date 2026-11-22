@@ -93,3 +93,14 @@ export function tagMatches(noteTag: string, entityTag: string): TagMatch | null 
 	if (note === entity) return "exact";
 	return note.startsWith(`${entity}/`) ? "child" : null;
 }
+
+/** Obsidian's rule for the frontmatter keys holding tags: `tags` or legacy `tag`, in any case. */
+const FRONTMATTER_TAG_KEY = /^tags?$/i;
+
+/**
+ * True when `key` is a frontmatter key Obsidian reads tags from. The one rule
+ * shared by the occurrence scan and the rename write, so both see the same keys.
+ */
+export function isFrontmatterTagKey(key: string): boolean {
+	return FRONTMATTER_TAG_KEY.test(key);
+}
