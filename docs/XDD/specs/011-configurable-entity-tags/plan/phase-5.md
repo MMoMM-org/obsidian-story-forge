@@ -29,7 +29,7 @@ phase: 5
 
 Makes catalog collections install with the configured tags and follow a change.
 
-- [ ] **T5.1 Catalog sources and build gate** `[activity: build-tooling]`
+- [x] **T5.1 Catalog sources and build gate** `[activity: build-tooling]`
 
   1. Prime: `scripts/build-catalog.mjs`, `catalog/characters-by-role.base`, `catalog/scenes-with-this-note.md`
   2. Test: `build-catalog` validates placeholder names, refuses a tag placeholder in a DataviewJS entry (fixture), and accepts Bases/DQL entries with placeholders; no catalog source contains a default tag literal
