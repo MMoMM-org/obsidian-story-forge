@@ -314,6 +314,19 @@ describe("executePlan — retag (spec 011, ADR-59)", () => {
 	});
 });
 
+describe("executePlan — an edited file kept by a tag change (spec 011, T4.4)", () => {
+	it("skips it and says it keeps the old tag", async () => {
+		const e = await entry("edited.md");
+		const kept: PlanItem = { ...item(e, "skip-edited"), tagChanges: [{ kind: "character", from: "canon/character", to: "cast" }] };
+
+		const result = await run([kept]);
+
+		expect(result.skipped).toEqual([
+			{ path: "Story/Classes/edited.md", reason: `${editedRefusal("Story/Classes/edited.md", "Not updated")} It keeps #canon/character.` },
+		]);
+	});
+});
+
 describe("executePlan — skipped items", () => {
 	it("skips every non-writing action with its reason and writes nothing", async () => {
 		const up = await entry("up.md");

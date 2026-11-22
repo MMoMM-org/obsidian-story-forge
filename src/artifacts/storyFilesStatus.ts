@@ -17,12 +17,13 @@ import type { App } from "obsidian";
 import { readExisting } from "../vault/managedFileWriter";
 import { planSetup } from "./planSetup";
 import type { PlaceholderValues } from "./resolvePlaceholders";
-import type {
-	ArtifactFileRead,
-	ArtifactIndex,
-	ArtifactRecords,
-	ArtifactSet,
-	PlanItem,
+import {
+	rewritesFile,
+	type ArtifactFileRead,
+	type ArtifactIndex,
+	type ArtifactRecords,
+	type ArtifactSet,
+	type PlanItem,
 } from "./artifactTypes";
 
 export interface StoryFilesStatus {
@@ -34,6 +35,8 @@ export interface StoryFilesStatus {
 	line: string;
 	tone: "on" | "off" | "neutral";
 	updates: number;
+	/** The `retag` items among `updates`: files that only miss a tag change (spec 011, ADR-59). */
+	retags: number;
 	missing: number;
 	/** Files with an install record. */
 	setUp: number;
@@ -58,14 +61,15 @@ export function summarizeStoryFiles(plan: readonly PlanItem[], records: Artifact
 	const total = plan.length;
 	const hasRecord = (i: PlanItem): boolean => records[i.entry.id] !== undefined;
 	const setUp = plan.filter(hasRecord).length;
-	const updates = plan.filter((i) => i.action === "update" || i.action === "retag").length;
+	const updates = plan.filter((i) => rewritesFile(i.action)).length;
+	const retags = plan.filter((i) => i.action === "retag").length;
 	const missing = plan.filter((i) => i.action === "missing").length;
 	const edited = plan.filter((i) => i.action === "skip-edited").length;
 	const upToDate = plan.filter((i) => i.action === "up-to-date").length;
 	const editedAside = edited > 0
 		? ` (${edited === 1 ? "1 edited file left as it is" : `${edited} edited files left as they are`})`
 		: "";
-	const counts = { updates, missing, setUp, total };
+	const counts = { updates, retags, missing, setUp, total };
 
 	if (setUp === 0) {
 		return {

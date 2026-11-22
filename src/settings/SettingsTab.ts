@@ -558,9 +558,11 @@ export class SettingsTab extends PluginSettingTab {
 		} else if (status.updates >= 1) {
 			if (deps.isHintDismissed("updates")) return;
 			const n = status.updates;
+			const why = status.retags === n
+				? " Your entity tags changed, and these files still use the old tags."
+				: " This version of Story Forge ships newer FileClasses, templates or schema notes.";
 			this.drawStoryHint(slot, "updates", `${n} story file ${n === 1 ? "update" : "updates"} available.`,
-				" This version of Story Forge ships newer FileClasses, templates or schema notes. Files you edited are left as they are.",
-				"Review updates…", "Not now");
+				`${why} Files you edited are left as they are.`, "Review updates…", "Not now");
 		}
 	}
 

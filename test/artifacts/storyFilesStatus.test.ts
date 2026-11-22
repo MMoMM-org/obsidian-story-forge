@@ -58,6 +58,13 @@ describe("summarizeStoryFiles", () => {
 		expect(s).toMatchObject({ kind: "actions", short: "2 updates available", updates: 2 });
 	});
 
+	it("counts the retags among the updates apart, for the Library hint's wording (spec 011, T4.4)", () => {
+		const plan = [item("a", "fileclasses", "retag"), item("b", "fileclasses", "retag"), item("c", "templates", "update")];
+		const s = summarizeStoryFiles(plan, rec(["a", "b", "c"]));
+		expect(s).toMatchObject({ updates: 3, retags: 2 });
+		expect(summarizeStoryFiles([item("c", "templates", "update")], rec(["c"])).retags).toBe(0);
+	});
+
 	it("skip-exists (a file you own) does not count as set up", () => {
 		const s = summarizeStoryFiles([item("a", "fileclasses", "skip-exists")], {});
 		expect(s.kind).toBe("none");

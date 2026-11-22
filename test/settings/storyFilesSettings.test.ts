@@ -25,7 +25,7 @@ afterEach(() => { document.body.innerHTML = ""; });
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function status(kind: StoryFilesStatus["kind"], line: string): StoryFilesStatus {
-	return { kind, line, short: line, tone: "neutral", updates: 0, missing: 0, setUp: 0, total: 27 };
+	return { kind, line, short: line, tone: "neutral", updates: 0, retags: 0, missing: 0, setUp: 0, total: 27 };
 }
 const NONE = status("none", "Not set up. Writes FileClasses, templates and a schema reference into the folders above, after you confirm.");
 const UP = status("up-to-date", "27 story files set up and up to date.");
@@ -335,6 +335,22 @@ describe("R3 · the Library tab hint for updates", () => {
 		);
 		const collections = row(panel(root, "library"), "Collections");
 		expect(h.compareDocumentPosition(collections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it("says the entity tags changed when every update is a retag (spec 011, T4.4)", async () => {
+		const { root } = await render({ statuses: [{ ...updates(2), retags: 2 }] });
+		await flush();
+		expect(hint(root)!.querySelector(".sf-story-nudge-text")?.textContent).toBe(
+			"2 story file updates available. Your entity tags changed, and these files still use the old tags. Files you edited are left as they are.",
+		);
+	});
+
+	it("keeps the newer-version wording when only some updates are retags", async () => {
+		const { root } = await render({ statuses: [{ ...updates(3), retags: 1 }] });
+		await flush();
+		expect(hint(root)!.querySelector(".sf-story-nudge-text")?.textContent).toBe(
+			"3 story file updates available. This version of Story Forge ships newer FileClasses, templates or schema notes. Files you edited are left as they are.",
+		);
 	});
 
 	it("uses the singular for one update", async () => {

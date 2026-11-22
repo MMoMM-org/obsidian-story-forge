@@ -678,6 +678,60 @@ describe("StoryFilesModal — setting now points elsewhere (S3, D8)", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Tag change (spec 011, ADR-59, T4.4): retag rows and edited files kept by a tag change
+// ---------------------------------------------------------------------------
+
+describe("StoryFilesModal — tag change (spec 011)", () => {
+	const TAGGED = "---\ntags: {{sf:tag.character}}\n---\n";
+	const WRITTEN = "---\ntags: canon/character\n---\n";
+	const FC_A = "00 Meta/FileClasses/fc-a.md";
+	const FC_B = "00 Meta/FileClasses/fc-b.md";
+	const KEPT =
+		"Not updated: 00 Meta/FileClasses/fc-b.md was edited after it was installed, and updating would overwrite those edits. It keeps #canon/character.";
+
+	/** fc-a and fc-b use the character tag, written with the default; fc-b was edited since. */
+	beforeEach(async () => {
+		const tagged = async (relPath: string): Promise<ArtifactEntry> =>
+			({ ...(await entry("fileclasses", relPath, TAGGED)), placeholders: ["tag.character"] });
+		index = { ...index, entries: [await tagged("fc-a.md"), await tagged("fc-b.md"), ...index.entries.slice(2)] };
+		const [fcA, fcB] = index.entries as [ArtifactEntry, ArtifactEntry];
+		mem.files.set(FC_A, WRITTEN);
+		mem.files.set(FC_B, "my edits");
+		port = fakePort({
+			artifacts: {
+				[fcA.id]: await record(FC_A, TAGGED, WRITTEN),
+				[fcB.id]: await record(FC_B, TAGGED, WRITTEN),
+			},
+		});
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	});
+
+	it("lists a retag as a ticked update whose reason line names the tag change", async () => {
+		await open();
+		expect(actOf(FC_A)).toBe("Update");
+		expect(rowBox(FC_A)?.checked).toBe(true);
+		expect(whyOf(FC_A)).toBe("The character tag changed to #cast.");
+		expect(chips("fileclasses")).toContain("1 tag update");
+	});
+
+	it("lists an edited file as keeping the old tag", async () => {
+		await open();
+		expect(actOf(FC_B)).toBe("Not updated");
+		expect(rowBox(FC_B)).toBeNull();
+		expect(whyOf(FC_B)).toBe(KEPT);
+	});
+
+	it("rewrites the retag with the current tag and names the kept file in the notice", async () => {
+		await open();
+		await confirm();
+		expect(mem.files.get(FC_A)).toBe("---\ntags: cast\n---\n");
+		expect(mem.files.get(FC_B)).toBe("my edits");
+		const lines = [...Notice._instances[0]!.messageEl.querySelectorAll(".sf-story-notice-line")].map((e) => e.textContent);
+		expect(lines).toContain(KEPT);
+	});
+});
+
+// ---------------------------------------------------------------------------
 // R1 — files already there, not written by Story Forge
 // ---------------------------------------------------------------------------
 

@@ -196,6 +196,40 @@ describe("wireStoryFiles — the Library hint preference (S7)", () => {
 		expect(wiring.isHintDismissed("updates")).toBe(false);
 	});
 
+	it("R3: with the default tags the updates id stays the per-version id (spec 011, T4.4)", () => {
+		expect(storyFilesUpdatesHintId("0.2.0", DEFAULT_ENTITY_TAGS)).toBe("story-files-updates-0.2.0");
+		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS })).toBe("story-files-updates-0.2.0");
+	});
+
+	it("R3: with changed tags the updates id adds a fingerprint of the tags", () => {
+		const cast = storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		expect(cast).toMatch(/^story-files-updates-0\.2\.0-[0-9a-z]+$/);
+		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "cast" })).toBe(cast);
+		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character: "Cast" })).not.toBe(cast);
+		expect(storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, location: "cast" })).not.toBe(cast);
+		const swapped = (character: string, location: string): string =>
+			storyFilesUpdatesHintId("0.2.0", { ...DEFAULT_ENTITY_TAGS, character, location });
+		expect(swapped("cast", "places")).not.toBe(swapped("places", "cast"));
+	});
+
+	it("R3: dismissed under one set of tags, the updates hint shows again after a tag change", () => {
+		const { wiring, set, setTags, dismissHint } = setup();
+		setTags({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		wiring.dismissHint("updates");
+		const dismissedId = dismissHint.mock.calls[0]![0];
+		set({ dismissedHints: [dismissedId] });
+		expect(wiring.isHintDismissed("updates")).toBe(true);
+		setTags({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		expect(wiring.isHintDismissed("updates")).toBe(false);
+	});
+
+	it("R3: a dismissal under the default tags does not hide the hint after a tag change", () => {
+		const { wiring, setTags } = setup({ dismissedHints: ["story-files-updates-0.2.0"] });
+		expect(wiring.isHintDismissed("updates")).toBe(true);
+		setTags({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		expect(wiring.isHintDismissed("updates")).toBe(false);
+	});
+
 	it("R3: the two hints are dismissed independently", () => {
 		const a = setup({ dismissedHints: [STORY_FILES_HINT_ID] });
 		expect(a.wiring.isHintDismissed("updates")).toBe(false);

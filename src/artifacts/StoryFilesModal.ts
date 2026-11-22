@@ -29,22 +29,24 @@ import { isExcluded } from "scoping/workspaceScope";
 import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeTemplatesFolder } from "types/index";
 import type { PluginSettings } from "types/index";
 import { normalizeEntityTags, type EntityTags } from "../tags/entityTags";
-import { editedRefusal, parentFolderOf, readExisting } from "../vault/managedFileWriter";
+import { parentFolderOf, readExisting } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
-import type {
-	ArtifactEntry,
-	ArtifactFileRead,
-	ArtifactFolders,
-	ArtifactIndex,
-	FolderPlaceholder,
-	ArtifactSet,
-	PlanAction,
-	PlanItem,
+import {
+	rewritesFile,
+	type ArtifactEntry,
+	type ArtifactFileRead,
+	type ArtifactFolders,
+	type ArtifactIndex,
+	type FolderPlaceholder,
+	type ArtifactSet,
+	type PlanAction,
+	type PlanItem,
 } from "./artifactTypes";
 import { executePlan, type ExecutePlanResult, type PlanOutcome } from "./executePlan";
 import { planSetup, targetPathOf } from "./planSetup";
 import { normalizeFolder } from "./resolvePlaceholders";
 import { composeNotice, damagedRefusal, type PlannedWrite } from "./storyFilesNotice";
+import { editedItemRefusal, retagReason } from "./storyFilesReasons";
 
 /** The settings the dialog reads. */
 export type StoryFilesSettings = Pick<PluginSettings, FolderPlaceholder | "excludedFolders">;
@@ -102,10 +104,8 @@ const ACTION: Record<PlanAction, { label: string; chip: string; kind: Kind }> = 
 /** Chip order: what is written, then what stays, then what needs you. */
 const CHIP_ORDER: readonly PlanAction[] = ["create", "update", "retag", "up-to-date", "skip-exists", "skip-edited", "missing", "unreadable", "refused"];
 
-/** An update or a retag: rewrites a file Story Forge wrote, at its record path. */
-const rewrites = (a: PlanAction): boolean => a === "update" || a === "retag";
-const writes = (a: PlanAction): boolean => rewrites(a) || a === "create" || a === "missing";
-const opensSet = (a: PlanAction): boolean => !rewrites(a) && a !== "create" && a !== "up-to-date";
+const writes = (a: PlanAction): boolean => rewritesFile(a) || a === "create" || a === "missing";
+const opensSet = (a: PlanAction): boolean => !rewritesFile(a) && a !== "create" && a !== "up-to-date";
 
 /** Dimmed rows: nothing to write and nothing that needs you (Up to date, Already there, R1). */
 const dims = (a: PlanAction): boolean => a === "up-to-date" || a === "skip-exists";
@@ -217,7 +217,7 @@ export class StoryFilesModal extends Modal {
 	/** Default ticks for a set's items: create, update and retag ticked, missing unticked (F4.5). */
 	private _tickDefaults(items: readonly PlanItem[]): void {
 		for (const item of items) {
-			if (item.action === "create" || rewrites(item.action)) this.ticked.add(item.entry.id);
+			if (item.action === "create" || rewritesFile(item.action)) this.ticked.add(item.entry.id);
 			else this.ticked.delete(item.entry.id);
 		}
 	}
@@ -516,8 +516,13 @@ export class StoryFilesModal extends Modal {
 						: "Your own file, different from Story Forge's copy. Story Forge never overwrites it.",
 				});
 				return;
+			case "retag":
+				if (item.tagChanges !== undefined && item.tagChanges.length > 0) {
+					row.createDiv({ cls: "sf-story-why", text: retagReason(item.tagChanges) });
+				}
+				return;
 			case "skip-edited":
-				row.createDiv({ cls: "sf-story-why", text: editedRefusal(item.path, "Not updated") });
+				row.createDiv({ cls: "sf-story-why", text: editedItemRefusal(item, "Not updated") });
 				return;
 			case "missing": {
 				const why = row.createDiv({ cls: "sf-story-why" });
@@ -599,7 +604,7 @@ export class StoryFilesModal extends Modal {
 		const btn = this.primaryBtn;
 		if (!btn) return;
 		const items = this._tickedItems();
-		const updates = items.filter((i) => rewrites(i.action)).length;
+		const updates = items.filter((i) => rewritesFile(i.action)).length;
 		const creates = items.length - updates;
 		if (items.length === 0) btn.textContent = "Nothing to set up";
 		else if (updates === 0) btn.textContent = `Set up ${plural(creates, "file", "files")}`;
@@ -607,7 +612,7 @@ export class StoryFilesModal extends Modal {
 		else btn.textContent = `Set up and update ${plural(items.length, "file", "files")}`;
 		btn.disabled = items.length === 0 || this.pending > 0 || this.busy;
 		if (this.cancelBtn) this.cancelBtn.disabled = this.busy;
-		const needsFolder = items.some((i) => !rewrites(i.action) && !this._folderExists(parentFolderOf(i.path)));
+		const needsFolder = items.some((i) => !rewritesFile(i.action) && !this._folderExists(parentFolderOf(i.path)));
 		this.asideEl?.toggle(needsFolder);
 	}
 
@@ -667,7 +672,7 @@ export class StoryFilesModal extends Modal {
 	private _noticeReason(item: PlanItem): string | undefined {
 		switch (item.action) {
 			case "skip-edited":
-				return editedRefusal(item.path, "Not updated");
+				return editedItemRefusal(item, "Not updated");
 			case "unreadable":
 				return this._readRefusal(item);
 			case "refused":
@@ -684,7 +689,7 @@ export class StoryFilesModal extends Modal {
 
 function showResult(result: ExecutePlanResult, items: readonly PlanItem[], planSkips: readonly PlanOutcome[]): void {
 	const planned = new Map<string, PlannedWrite>(
-		items.map((i) => [i.path, { set: i.entry.set, update: rewrites(i.action), folder: folderOfRecord(i) }]),
+		items.map((i) => [i.path, { set: i.entry.set, update: rewritesFile(i.action), folder: folderOfRecord(i) }]),
 	);
 	const notice = composeNotice(result, planned, planSkips);
 	for (const line of notice.debug) console.debug(line);

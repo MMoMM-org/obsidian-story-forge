@@ -10,7 +10,7 @@
  *
  * Tags (spec 011, ADR-59): with source and file unchanged, a tag the source uses that differs
  * from the record's (case-sensitive) makes a `retag`; an edited file is kept as `skip-edited`
- * with a "still uses #<old tag>" note.
+ * with a "still uses #<old tag>" note. Both carry `tagChanges` for the dialog's reason lines.
  *
  * @ref SDD/Application Data Models — planSetup decision table
  * @ref PRD/F4.1, F4.3, F4.4, F4.5, F4.6, F3.4
@@ -27,6 +27,7 @@ import type {
 	ArtifactRecords,
 	ArtifactSet,
 	PlanItem,
+	TagChange,
 } from "./artifactTypes";
 import { normalizeFolder, resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
 import { KIND_ORDER, normalizeEntityTags, type EntityTags, type TaggedEntityKind } from "../tags/entityTags";
@@ -55,16 +56,17 @@ function sameAsShipped(entry: ArtifactEntry, text: string, values: PlaceholderVa
 }
 
 /**
- * The old tags of the kinds `entry` uses whose record tag differs from the current one. Compared
+ * The kinds `entry` uses whose record tag differs from the current one, with both tags. Compared
  * case-sensitively: a case-only change rewrites the file too.
  */
-function changedTagsOf(entry: ArtifactEntry, recorded: EntityTags, current: EntityTags): string[] {
+function changedTagsOf(entry: ArtifactEntry, recorded: EntityTags, current: EntityTags): TagChange[] {
 	const used = (kind: TaggedEntityKind): boolean => entry.placeholders.includes(`tag.${kind}`);
-	return KIND_ORDER.filter((k) => used(k) && recorded[k] !== current[k]).map((k) => recorded[k]);
+	return KIND_ORDER.filter((k) => used(k) && recorded[k] !== current[k])
+		.map((kind) => ({ kind, from: recorded[kind], to: current[kind] }));
 }
 
-function stillUses(oldTags: readonly string[]): string {
-	const named = oldTags.map((t) => `#${t}`);
+function stillUses(changes: readonly TagChange[]): string {
+	const named = changes.map((c) => `#${c.from}`);
 	const list = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}` : named[0];
 	return `still uses ${list}`;
 }
@@ -106,7 +108,8 @@ async function planEntry(
 	if (entry.checksum !== record.sourceChecksum) return item(unedited ? "update" : "skip-edited");
 	const changed = changedTagsOf(entry, normalizeEntityTags(record.tags), normalizeEntityTags(values.tags));
 	if (changed.length === 0) return item("up-to-date");
-	return unedited ? item("retag") : item("skip-edited", stillUses(changed));
+	const planned = unedited ? item("retag") : item("skip-edited", stillUses(changed));
+	return { ...planned, tagChanges: changed };
 }
 
 /**

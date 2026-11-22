@@ -329,6 +329,20 @@ describe("planSetup retag (spec 011, ADR-59)", () => {
 		expect(item?.note).toBe("still uses #canon/character and #canon/location");
 	});
 
+	it("names the changed tags of a retag, old and current, in kind order (spec 011, T4.4)", async () => {
+		const values = { folders, tags: { ...DEFAULT_ENTITY_TAGS, location: "places", character: "cast" } };
+		const item = await planOne(shipped("fileclass/fc-scene"), values);
+		expect(item?.tagChanges).toEqual([
+			{ kind: "character", from: "canon/character", to: "cast" },
+			{ kind: "location", from: "canon/location", to: "places" },
+		]);
+	});
+
+	it("names the changed tags an edited file keeps (spec 011, T4.4)", async () => {
+		const item = await planOne(shipped("fileclass/fc-scene"), CAST, "my own edit\n");
+		expect(item?.tagChanges).toEqual([{ kind: "character", from: "canon/character", to: "cast" }]);
+	});
+
 	it("leaves template/entity-lore up to date: it uses none of the changed tags", async () => {
 		const e = shipped("template/entity-lore");
 		expect(e.placeholders).not.toContain("tag.character");
@@ -355,5 +369,6 @@ describe("planSetup retag (spec 011, ADR-59)", () => {
 		const edited = await planOne(e, CAST, "my own edit\n", records);
 		expect(edited?.action).toBe("skip-edited");
 		expect(edited?.note).toBeUndefined();
+		expect(edited?.tagChanges).toBeUndefined();
 	});
 });

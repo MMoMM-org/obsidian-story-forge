@@ -108,6 +108,18 @@ export type PlanAction =
 	| "unreadable"
 	| "refused";
 
+/** A tag a story file uses whose setting changed since it was written (spec 011, ADR-59). */
+export interface TagChange {
+	kind: TaggedEntityKind;
+	/** The tag the file was written with, without `#`. */
+	from: string;
+	/** The current tag, without `#`. */
+	to: string;
+}
+
+/** An update or a retag: rewrites a file Story Forge wrote, at its record path. */
+export const rewritesFile = (action: PlanAction): boolean => action === "update" || action === "retag";
+
 /** @ref SDD/Application Data Models — PlanItem */
 export interface PlanItem {
 	entry: ArtifactEntry;
@@ -119,6 +131,11 @@ export interface PlanItem {
 	 * skip-edited item kept by a tag change "still uses #<old tag>".
 	 */
 	note?: string;
+	/**
+	 * retag, or skip-edited kept by a tag change: each changed tag the file uses, in kind order —
+	 * the record's tag (`from`) and the current one (`to`).
+	 */
+	tagChanges?: readonly TagChange[];
 	/**
 	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders and tags.
 	 * Shown in the dialog's reason line; it never makes Story Forge claim the file (ADR-41).

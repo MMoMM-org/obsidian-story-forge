@@ -9,7 +9,7 @@
  * - `getStatus()`: the read-only status (S1b) with the current three folders and entity tags.
  * - `isHintDismissed(kind)` / `dismissHint(kind)`: the Library hints' dismissals, one id each in
  *   `dismissedHints` — operational state in data.json, never story data. `setup` is S7a's
- *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version.
+ *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version and entity tags.
  *
  * Nothing here writes a vault file; only the dialog's own confirm does.
  *
@@ -23,14 +23,32 @@ import { openStoryFiles } from "artifacts/StoryFilesModal";
 import { readStoryFilesStatus, type StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { ArtifactStore } from "./ArtifactStore";
 import type { ArtifactFolders, ArtifactIndex } from "./artifactTypes";
-import type { EntityTags } from "../tags/entityTags";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER, sameEntityTags, type EntityTags } from "../tags/entityTags";
 
 export const STORY_FILES_COMMAND_ID = "set-up-story-files";
 /** `dismissedHints` id for the Library tab's "Story files are not set up" hint (S7, O8). */
 export const STORY_FILES_HINT_ID = "story-files-not-set-up";
 
-/** `dismissedHints` id for the Library hint for available updates (R3): one per plugin version. */
-export const storyFilesUpdatesHintId = (pluginVersion: string): string => `story-files-updates-${pluginVersion}`;
+/** FNV-1a (32 bit) of the tags in kind order, base 36: short and stable across sessions. */
+function tagsFingerprint(tags: Readonly<EntityTags>): string {
+	let hash = 0x811c9dc5;
+	for (const ch of KIND_ORDER.map((k) => tags[k]).join("\n")) {
+		hash ^= ch.codePointAt(0) ?? 0;
+		hash = Math.imul(hash, 0x01000193) >>> 0;
+	}
+	return hash.toString(36);
+}
+
+/**
+ * `dismissedHints` id for the Library hint for available updates (R3): one per plugin version and,
+ * once the entity tags differ from the defaults, per tags too, so a tag change brings a dismissed
+ * hint back (spec 011, ADR-59). With the default tags the id is the spec 010 one, so existing
+ * dismissals still hold.
+ */
+export const storyFilesUpdatesHintId = (pluginVersion: string, tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): string =>
+	sameEntityTags(tags, DEFAULT_ENTITY_TAGS)
+		? `story-files-updates-${pluginVersion}`
+		: `story-files-updates-${pluginVersion}-${tagsFingerprint(tags)}`;
 
 /** Which Library hint: S7a "not set up" (`setup`) or R3 "updates available" (`updates`). */
 export type StoryFilesHintKind = "setup" | "updates";
@@ -66,7 +84,7 @@ export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
 		return { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
 	};
 	const hintId = (kind: StoryFilesHintKind): string =>
-		kind === "setup" ? STORY_FILES_HINT_ID : storyFilesUpdatesHintId(d.pluginVersion);
+		kind === "setup" ? STORY_FILES_HINT_ID : storyFilesUpdatesHintId(d.pluginVersion, d.tags());
 	const open = (onClose?: () => void): void => {
 		const modal = openStoryFiles({
 			app: d.app,

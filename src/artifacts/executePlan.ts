@@ -42,8 +42,9 @@ import {
 	type Written,
 } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
-import type { PlanItem } from "./artifactTypes";
+import { rewritesFile, type PlanItem } from "./artifactTypes";
 import { resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
+import { editedItemRefusal } from "./storyFilesReasons";
 import { normalizeEntityTags } from "../tags/entityTags";
 
 export interface ExecutePlanDeps {
@@ -73,7 +74,7 @@ function messageOf(err: unknown): string {
 }
 
 /** An update or a retag: rewrites a file Story Forge wrote, at its record path. */
-const rewrites = (item: PlanItem): boolean => item.action === "update" || item.action === "retag";
+const rewrites = (item: PlanItem): boolean => rewritesFile(item.action);
 
 const writes = (item: PlanItem): boolean => rewrites(item) || item.action === "create" || item.action === "missing";
 
@@ -85,7 +86,7 @@ function skipReason(item: PlanItem): string {
 		case "skip-exists":
 			return occupiedRefusal(item.path, INSTALLED);
 		case "skip-edited":
-			return editedRefusal(item.path, UPDATED);
+			return editedItemRefusal(item, UPDATED);
 		default:
 			return item.note ?? item.action;
 	}
