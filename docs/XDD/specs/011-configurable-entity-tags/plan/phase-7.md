@@ -57,7 +57,7 @@ Renames one tag in one note safely and reports exactly what changed.
   4. Validate: Unit tests pass
   5. Success: `[ref: PRD/F3-AC2]`, `[ref: PRD/F3-AC6]`
 
-- [ ] **T7.4 `tagRenamer` per note** `[activity: backend-api]` `[model: hard]`
+- [x] **T7.4 `tagRenamer` per note** `[activity: backend-api]` `[model: hard]`
 
   1. Prime: Error Handling; Complex Logic "capture after both writes"
   2. Test: Body pass in `vault.process`, then frontmatter; `tokens` offsets and `afterHash` captured relative to the final text (frontmatter delta applied); mismatch → note skipped "changed while renaming", frontmatter not written; YAML error → body edits reverted, note skipped; write failure → skipped and named; returns `tokens` + `field` entries; undo through Phase 6 restores the note byte-identically; every recorded `TokenEdit` holds only tag tokens (`#…`), never other note text (CON-6, Phase 6 drift note)
