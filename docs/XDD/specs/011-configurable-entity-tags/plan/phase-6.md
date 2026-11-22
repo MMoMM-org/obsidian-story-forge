@@ -33,7 +33,7 @@ phase: 6
 
 Lets the journal record and reverse token edits, setting changes and managed files as one step.
 
-- [ ] **T6.1 Journal types and store v2** `[activity: data-architecture]` `[parallel: true]`
+- [x] **T6.1 Journal types and store v2** `[activity: data-architecture]` `[parallel: true]`
 
   1. Prime: `src/undo/journalTypes.ts`, `journalStore.ts`, `undoJournal.ts`; gotcha "journalStore validation is strict"
   2. Test: v1 file loads as `overwrite` steps of `field` entries and is saved back as v2; v2 round-trips all four entry kinds; malformed entries are dropped per entry, not per file; caps (16 KB/value, 1 MiB/file) still apply and `managed.text` counts toward them; `beginStep({ policy, label })` / `commitStep()` build one explicit step that the group timeout does not split; an uncommitted step is not persisted
