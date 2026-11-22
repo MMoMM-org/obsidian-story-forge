@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Entity tag foundation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -32,7 +32,7 @@ phase: 2
 
 Establishes the single tag source every later phase reads.
 
-- [ ] **T2.1 `entityTags` module** `[activity: domain-modeling]`
+- [x] **T2.1 `entityTags` module** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Application Data Models; lines: 520-546]`; current `EntityKind` in `src/scoping/NoteContext.ts`
   2. Test: `DEFAULT_ENTITY_TAGS` has the seven PRD defaults; `normalizeEntityTags` fills missing kinds from defaults, drops unknown keys, strips a leading `#`, ignores non-strings; `kindOfTag` is case-insensitive and never returns `character-fantasy`; `tagMatches` returns `exact`, `child` (`canon/character/villain`) or `null` (`canon/characters`)

@@ -530,7 +530,7 @@ CatalogService:
 ENTITY: EntityTags (NEW)
   FIELDS: character, location, object, lore, scene, plotline, book : string
   BEHAVIORS:
-    kindOfTag(tag): EntityKind | null      # case-insensitive equality
+    kindOfTag(tag, entityTags): EntityKind | null   # case-insensitive equality; map passed explicitly (pure module)
     tagMatches(noteTag, entityTag): "exact" | "child" | null   # child = noteTag starts with entityTag + "/" (case-insensitive)
 
 ENTITY: ArtifactRecord (MODIFIED)
