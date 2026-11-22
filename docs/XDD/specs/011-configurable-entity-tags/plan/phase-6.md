@@ -49,7 +49,7 @@ Lets the journal record and reverse token edits, setting changes and managed fil
   4. Validate: Unit tests pass; a rename-then-undo fixture leaves untouched notes byte-identical (hash-verified)
   5. Success: `[ref: PRD/F6-AC1]`, `[ref: PRD/F6-AC2]`, `[ref: PRD/F6-AC3]`; `[ref: SDD/Quality Requirements]` (reliability)
 
-- [ ] **T6.3 Step label and notice Undo button** `[activity: frontend-ui]`
+- [x] **T6.3 Step label and notice Undo button** `[activity: frontend-ui]`
 
   1. Prime: `src/undo/stepLabel.ts`, `undoNotice.ts`, `undoControls.ts`, `wireUndoJournal.ts`; mockups E5/E6 (labels only; layout waits for Phase 1 sign-off)
   2. Test: `retag` label renders "Change the character tag to cast"; the notice's Undo undoes exactly its step id; with a newer step on top it shows "Undo the later change first" and changes nothing; the undo notice names the first five skipped notes then "and N more"; existing commands and hotkeys still undo the step
