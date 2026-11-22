@@ -28,14 +28,17 @@
  * entry (spec 009). A skipped entry leaves the step and is named in the outcome's `skipped`. Path
  * upkeep spares an undone creation on the redo stack: its file is absent by design (`expectsNoFile`).
  *
+ * Step-bound undo (T6.3, ADR-65): `undo({ expectTop })` undoes only that step; another step on top
+ * gives `blocked` (nothing written), a step no longer on the stack `empty`. `peek()` names the ids.
+ *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — ADR-46, ADR-48, Complex Logic
- * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64, ADR-65
  */
 import { TFolder, type App, type TAbstractFile, type TFile } from "obsidian";
 import type { RestoreFn, RestoreOp, WriteRecorder } from "../inspector/frontmatterWriter";
 import type {
 	ChangeCounts, ConflictReport, Entry, FieldChange, FieldEntry, JournalSnapshot, JournalStore, PathEntry, SkippedEntry, Slot, Step,
-	StepOptions, StepSummary, JournalGroup, PendingProbe, UndoDirection, UndoOutcome, UndoTargets,
+	StepLabel, StepOptions, StepSummary, JournalGroup, PendingProbe, UndoDirection, UndoOptions, UndoOutcome, UndoTargets,
 } from "undo/journalTypes";
 import { applyManaged, applySetting, applyTokens, type ApplierContext, type Verdict } from "undo/entryAppliers";
 import { expectsNoFile, fieldEntries, hasPath, inApplyOrder, noteUnits, skippedEntry, type NoteEntry } from "undo/journalEntries";
@@ -70,8 +73,10 @@ export interface UndoJournal {
 	 * A flusher may write, but must not call `undo`/`redo` itself: it runs inside their queue.
 	 */
 	registerFlusher(flush: () => Promise<void>): () => void;
-	undo(): Promise<UndoOutcome>;
+	/** Undo the top step; with `expectTop`, only if it is that step (ADR-65). */
+	undo(options?: UndoOptions): Promise<UndoOutcome>;
 	redo(): Promise<UndoOutcome>;
+	/** The top step of each stack, with its id. */
 	peek(): StackPeek;
 	/** Called after any stack change. @returns the call that stops it */
 	subscribe(listener: () => void): () => void;
@@ -192,10 +197,10 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 		await runFlushers(flushers);
 		await groups.idle();
 	};
-	const apply = (direction: UndoDirection): Promise<UndoOutcome> =>
+	const apply = (direction: UndoDirection, expectTop?: string): Promise<UndoOutcome> =>
 		enqueue(async () => {
 			await settlePending();
-			const refused = refusal(stacks[direction][stacks[direction].length - 1], probes, direction);
+			const refused = notTop(stacks[direction], direction, expectTop) ?? refusal(stacks[direction][stacks[direction].length - 1], probes, direction);
 			const outcome = refused ?? (await applyTop(deps, stacks, direction, changed));
 			return announce(outcome, outcomeListeners, notify);
 		});
@@ -217,7 +222,7 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 		},
 		registerProbe: (probe) => addTo(probes, probe),
 		registerFlusher: (flush) => addTo(flushers, flush),
-		undo: () => apply("undo"),
+		undo: (options) => apply("undo", options?.expectTop),
 		redo: () => apply("redo"),
 		peek: () => ({ undo: summaryOf(stacks.undo), redo: summaryOf(stacks.redo) }),
 		subscribe: (listener) => addTo(subscribers, listener),
@@ -267,6 +272,16 @@ async function runFlushers(flushers: ReadonlySet<() => Promise<void>>): Promise<
 		}
 	});
 	await Promise.all(runs);
+}
+
+/**
+ * The outcome when `expectTop` names a step that is not on top (ADR-65): `blocked` while it is
+ * lower on the stack, `empty` when it is gone. Null when it is on top, or none was named.
+ */
+function notTop(stack: readonly Step[], dir: UndoDirection, expectTop: string | undefined): UndoOutcome | null {
+	if (expectTop === undefined || stack[stack.length - 1]?.id === expectTop) return null;
+	const step = stack.find((s) => s.id === expectTop);
+	return step === undefined ? { kind: "empty", direction: dir } : { kind: "blocked", direction: dir, step };
 }
 
 /**
@@ -578,7 +593,7 @@ async function applyTop(deps: UndoJournalDeps, stacks: Stacks, dir: UndoDirectio
 	const failed = r.failed.length > 0 ? stepWith(step, r.failed) : null;
 	settleStacks(stacks, dir, step, moved, failed);
 	if (moved !== null || r.vanished.length > 0 || r.skipped.length > 0) changed();
-	return outcomeOf(dir, r, moved, failed, countChanges(step));
+	return outcomeOf(dir, r, { moved, failed, label: step.label }, countChanges(step));
 }
 
 /** `skip-changed`: each note's entries all-or-nothing, `managed` and `setting` entries on their own. */
@@ -619,20 +634,28 @@ function applyOther(ctx: ApplierContext, e: Exclude<Entry, FieldEntry>, dir: Und
 function collectVerdict(r: ApplyResult, e: Entry, v: Verdict): void {
 	if (v.kind === "moved") r.moved.push(v.entry);
 	else if (v.kind === "failed") r.failed.push(e);
-	else if (v.kind === "skipped") r.skipped.push(skippedEntry(e, v.reason));
+	else if (v.kind === "skipped") r.skipped.push(skippedEntry(e, v.reason, v.kept));
 	else if (hasPath(e)) r.vanished.push(e.path);
 }
 
+/** What one apply left of its step: the part moved, the part that stays, and the step's label. */
+interface ApplyParts {
+	readonly moved: Step | null;
+	readonly failed: Step | null;
+	readonly label: StepLabel | undefined;
+}
+
 /** The outcome: applied when anything moved, else failed, else skipped, else vanished. `skipped` only when non-empty. */
-function outcomeOf(dir: UndoDirection, r: ApplyResult, moved: Step | null, failed: Step | null, changeCounts: ChangeCounts): UndoOutcome {
+function outcomeOf(dir: UndoDirection, r: ApplyResult, { moved, failed, label }: ApplyParts, changeCounts: ChangeCounts): UndoOutcome {
 	const skipped = r.skipped.length > 0 ? { skipped: r.skipped } : {};
+	const vanishedPaths = [...new Set(r.vanished)];
 	if (moved !== null) {
 		const failedPaths = [...new Set(r.failed.filter(hasPath).map((e) => e.path))];
-		return { kind: "applied", direction: dir, step: moved, conflicts: r.conflicts, failedPaths, vanishedPaths: r.vanished, changeCounts, ...skipped };
+		return { kind: "applied", direction: dir, step: moved, conflicts: r.conflicts, failedPaths, vanishedPaths, changeCounts, ...skipped };
 	}
-	if (failed !== null) return { kind: "failed", direction: dir, step: failed, vanishedPaths: r.vanished, changeCounts, ...skipped };
-	if (r.skipped.length > 0) return { kind: "skipped", direction: dir, skipped: r.skipped, vanishedPaths: r.vanished, changeCounts };
-	return { kind: "vanished", direction: dir, paths: r.vanished, changeCounts };
+	if (failed !== null) return { kind: "failed", direction: dir, step: failed, vanishedPaths, changeCounts, ...skipped };
+	if (r.skipped.length > 0) return { kind: "skipped", direction: dir, skipped: r.skipped, vanishedPaths, changeCounts, ...(label === undefined ? {} : { label }) };
+	return { kind: "vanished", direction: dir, paths: vanishedPaths, changeCounts };
 }
 
 function countChanges(step: Step): ChangeCounts {

@@ -19,7 +19,7 @@ describe("UndoJournal — record", () => {
 		const h = setup({ [MARA]: { status: "alive" } });
 		await h.write(MARA, "status", "dead");
 		expect(h.journal.peek()).toEqual({
-			undo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
+			undo: { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
 			redo: null,
 		});
 		const [step] = h.lastSave().undo;
@@ -92,7 +92,7 @@ describe("UndoJournal — record", () => {
 		await h.journal.undo();
 		await h.journal.redo();
 		await h.journal.redo(); // empty: no stack change
-		const label = { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 };
+		const label = { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 };
 		expect(seen).toEqual([
 			{ undo: label, redo: null },
 			{ undo: null, redo: label },
@@ -177,8 +177,8 @@ describe("UndoJournal — load", () => {
 		h.journal.subscribe(listener);
 		await h.journal.load();
 		expect(h.journal.peek()).toEqual({
-			undo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
-			redo: { label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
+			undo: { id: "a", label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
+			redo: { id: "b", label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
 		});
 		expect(listener).toHaveBeenCalledTimes(1);
 		expect(h.store.saves).toHaveLength(0);
@@ -238,7 +238,7 @@ describe("UndoJournal — gesture groups (ADR-38)", () => {
 		await g.settled;
 		expect(h.lastSave().undo).toHaveLength(1);
 		expect(fieldsOf(h.lastSave().undo[0]!).map((f) => f.path)).toEqual([MARA, SCENE_4]);
-		expect(h.journal.peek().undo).toEqual({ label: "2 changes in 2 notes", fieldCount: 2, noteCount: 2 });
+		expect(h.journal.peek().undo).toEqual({ id: expect.any(String), label: "2 changes in 2 notes", fieldCount: 2, noteCount: 2 });
 	});
 
 	it("a join needs its own close", async () => {

@@ -946,6 +946,8 @@ export class Notice {
 		else this.messageEl.append(message);
 		Notice._instances.push(this);
 	}
+	/** obsidian.d.ts `Notice.hide()`: a spy, so a test can see the notice was closed. */
+	hide = vi.fn((): void => undefined);
 	/** The message as text, read from `messageEl` now (it can be filled after construction). */
 	get message(): string {
 		return this.messageEl.textContent ?? "";

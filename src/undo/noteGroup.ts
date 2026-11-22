@@ -23,7 +23,7 @@
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-61, ADR-64, Error Handling
  */
 import type { TFile } from "obsidian";
-import { applyField, applyTokens, cacheDisagrees, failed, swapText, tokensFrom, type ApplierContext, type Verdict } from "./entryAppliers";
+import { applyField, applyTokens, cacheDisagrees, failed, skipped, swapText, tokensFrom, type ApplierContext, type Verdict } from "./entryAppliers";
 import { skippedEntry, type NoteEntry } from "./journalEntries";
 import type { Entry, SkippedEntry, UndoDirection } from "./journalTypes";
 
@@ -50,7 +50,7 @@ export async function applyNote(ctx: ApplierContext, group: readonly [NoteEntry,
 		return asNote(first, failed(`couldn't read ${first.path}`, err));
 	}
 	const refused = group.find((e) => e.kind === "field" && cacheDisagrees(ctx.app, file, e, dir));
-	if (refused !== undefined) return { kind: "skipped", skipped: refuse(refused, "changed") };
+	if (refused !== undefined) return asNote(refused, skipped(refused.path, "changed"));
 	return writeAll(ctx, file, start, group, dir);
 }
 
@@ -63,11 +63,6 @@ function asNote(e: NoteEntry, v: Verdict): NoteVerdict {
 	if (v.kind === "moved") return { kind: "moved", entries: [v.entry] };
 	if (v.kind === "skipped") return { kind: "skipped", skipped: skippedEntry(e, v.reason) };
 	return v.kind === "failed" ? FAILED : VANISHED;
-}
-
-function refuse(e: NoteEntry, reason: SkippedEntry["reason"]): SkippedEntry {
-	console.debug(`[StoryForge] Undo journal: left ${e.path} as it is (${reason}).`);
-	return skippedEntry(e, reason);
 }
 
 /** Write the group in order; the first entry that does not move ends it, putting back what was written. */

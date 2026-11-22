@@ -103,6 +103,8 @@ export interface StepOptions {
 }
 
 export interface StepSummary {
+	/** The step's id, so a caller can bind an action to it (spec 011 ADR-65). */
+	readonly id: string;
 	readonly label: string;
 	readonly fieldCount: number;
 	readonly noteCount: number;
@@ -120,6 +122,12 @@ export interface ConflictReport {
 }
 
 export type UndoDirection = "undo" | "redo";
+
+/** What `undo` takes (spec 011 ADR-65). */
+export interface UndoOptions {
+	/** Undo only if this step is on top; another step on top gives a `blocked` outcome, none an `empty` one. */
+	readonly expectTop?: string;
+}
 
 /** How many field changes each note of the whole step held, by path; only the notice wording reads it (P10). */
 export type ChangeCounts = Readonly<Record<string, number>>;
@@ -139,6 +147,8 @@ export type UndoOutcome =
 	  }
 	| { kind: "empty"; direction: UndoDirection }
 	| { kind: "refused"; direction: UndoDirection; path: string; reason: "draft" | "write" }
+	/** `expectTop` named `step`, but a newer step is above it: nothing was written (ADR-65). */
+	| { kind: "blocked"; direction: UndoDirection; step: Step }
 	| {
 			kind: "failed";
 			direction: UndoDirection;
@@ -149,7 +159,15 @@ export type UndoOutcome =
 	  }
 	| { kind: "vanished"; direction: UndoDirection; paths: readonly string[]; changeCounts: ChangeCounts; skipped?: readonly SkippedEntry[] }
 	/** Nothing was written and nothing failed: every entry left was skipped, and the step is gone. */
-	| { kind: "skipped"; direction: UndoDirection; skipped: readonly SkippedEntry[]; vanishedPaths: readonly string[]; changeCounts: ChangeCounts };
+	| {
+			kind: "skipped";
+			direction: UndoDirection;
+			skipped: readonly SkippedEntry[];
+			vanishedPaths: readonly string[];
+			changeCounts: ChangeCounts;
+			/** The step's label, for the notice; present only when the step had one. */
+			label?: StepLabel;
+	  };
 
 /**
  * Why an entry was left as it is. `changed`: its target is no longer in the state the step left it
@@ -157,11 +175,21 @@ export type UndoOutcome =
  */
 export type SkipReason = "changed" | "mismatch";
 
+/** The tag a skipped `setting` entry left in force, for the one kind its step changed. */
+export interface KeptTag {
+	readonly entityKind: TaggedEntityKind;
+	readonly tag: string;
+}
+
 /** An entry undo/redo left alone, for the notice: `name` is its path, or `SETTING_ENTRY_NAME` (journalEntries). */
 export interface SkippedEntry {
 	readonly kind: Entry["kind"];
 	readonly name: string;
 	readonly reason: SkipReason;
+	/** A `managed` entry's store: story files or collections. */
+	readonly store?: ManagedEntry["store"];
+	/** A `setting` entry that changed one kind: the tag that stays (spec 011 T6.3, E6). */
+	readonly kept?: KeptTag;
 }
 
 /** Where `setting` entries are applied: the entity tag registry (`current`/`set`). */

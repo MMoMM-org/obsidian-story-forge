@@ -150,7 +150,7 @@ describe("UndoJournal — failures and vanished notes", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const o = await h.journal.undo();
 		expect(o).toEqual({ kind: "failed", direction: "undo", step: before, vanishedPaths: [], changeCounts: { [MARA]: 1 } });
-		expect(h.journal.peek()).toEqual({ undo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 }, redo: null });
+		expect(h.journal.peek()).toEqual({ undo: { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 }, redo: null });
 		expect(h.fm(MARA).status).toBe("dead");
 		expect(h.store.saves).toHaveLength(saves); // no stack change, no save
 		expect(h.notices).toEqual(["Couldn't undo the change in Mara Stoneway. It stays on the undo stack; try again."]);
@@ -282,8 +282,8 @@ describe("UndoJournal — the serialized queue", () => {
 		await h.write(MARA, "status", "dead");
 		await h.journal.undo();
 		expect(h.journal.peek()).toEqual({
-			undo: { label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
-			redo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
+			undo: { id: expect.any(String), label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
+			redo: { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
 		});
 		expect(h.lastSave().undo).toHaveLength(1);
 		expect(h.fm(MARA).status).toBe("alive");

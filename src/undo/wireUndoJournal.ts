@@ -5,12 +5,12 @@
  * Also wires the palette commands and the global Mod+Z handler (T5.4, ADR-37); the buttons and
  * settings UI take the returned journal.
  */
-import { Notice, type Plugin, type TAbstractFile, type Tasks } from "obsidian";
+import type { Plugin, TAbstractFile, Tasks } from "obsidian";
 // Relative: the bare `inspector/...` alias reads as Node's builtin to import/no-nodejs-modules.
 import { installWriteRecorder, type RestoreFn } from "../inspector/frontmatterWriter";
 import { createJournalStore, undoJournalPath } from "undo/journalStore";
 import type { UndoDirection, UndoTargets } from "undo/journalTypes";
-import { reportRejectedUndo } from "undo/undoNotice";
+import { reportRejectedUndo, showUndoNotice } from "undo/undoNotice";
 import { createUndoJournal, type OwnedUndoJournal } from "undo/undoJournal";
 import { createUndoKeyHandler, type UndoKeyHost } from "undo/undoKeys";
 
@@ -123,7 +123,7 @@ export async function wireUndoJournal(
 		},
 		store,
 		persist: () => plugin.settings.keepUndoHistory,
-		notify: (message) => { new Notice(message); },
+		notify: (message) => { showUndoNotice(message); },
 		targets,
 	});
 	const handle = installWriteRecorder(app, journal);

@@ -223,7 +223,7 @@ describe("Traced walkthrough 1 — a RENUMBER drag, then undo inside the debounc
 		expect(stepPaths(o)).not.toContain(S2);
 		// Provisional wording; T5.1 updates it.
 		expect(a.h.notices).toEqual(["Undo: 4 changes in 3 notes"]);
-		expect(a.h.journal.peek()).toEqual({ undo: null, redo: { label: "4 changes in 3 notes", fieldCount: 4, noteCount: 3 } });
+		expect(a.h.journal.peek()).toEqual({ undo: null, redo: { id: expect.any(String), label: "4 changes in 3 notes", fieldCount: 4, noteCount: 3 } });
 		expect([a.h.fm(S2).order, a.h.fm(S5).order, a.h.fm(S9).order]).toEqual([10, 11, 20]);
 		expect([a.h.fm(S7).status, a.h.fm(S7).order]).toEqual(["draft", 30]);
 	});

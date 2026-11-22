@@ -5,7 +5,7 @@
  * "which entries name a note" and "which entries are frontmatter fields" are
  * answered in one place.
  */
-import type { Entry, FieldEntry, PathEntry, SkippedEntry, SkipReason, TokensEntry, UndoDirection } from "./journalTypes";
+import type { Entry, FieldEntry, KeptTag, PathEntry, SkippedEntry, SkipReason, TokensEntry, UndoDirection } from "./journalTypes";
 
 /** How a skipped `setting` entry is named in an outcome. */
 export const SETTING_ENTRY_NAME = "entity tags setting";
@@ -20,9 +20,14 @@ export function fieldEntries(entries: readonly Entry[]): FieldEntry[] {
 	return entries.filter((e): e is FieldEntry => e.kind === "field");
 }
 
-/** The outcome's name for `entry` left alone for `reason`: its path, or `SETTING_ENTRY_NAME`. */
-export function skippedEntry(entry: Entry, reason: SkipReason): SkippedEntry {
-	return { kind: entry.kind, name: hasPath(entry) ? entry.path : SETTING_ENTRY_NAME, reason };
+/**
+ * The outcome's name for `entry` left alone for `reason`: its path, or `SETTING_ENTRY_NAME`. A `managed`
+ * entry adds its store; `kept` (a `setting` entry's tag in force) is added when given.
+ */
+export function skippedEntry(entry: Entry, reason: SkipReason, kept?: KeptTag): SkippedEntry {
+	const named: SkippedEntry = { kind: entry.kind, name: hasPath(entry) ? entry.path : SETTING_ENTRY_NAME, reason };
+	if (entry.kind === "managed") return { ...named, store: entry.store };
+	return kept === undefined ? named : { ...named, kept };
 }
 
 /** Undo reverses notes body first, then frontmatter, then managed files, then the setting; redo the reverse. */

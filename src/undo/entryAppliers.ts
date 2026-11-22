@@ -17,21 +17,21 @@
 import type { App, TFile } from "obsidian";
 import { computeChecksum } from "consent/checksum";
 import type { RestoreFn, RestoreOp } from "inspector/frontmatterWriter";
-import { sameEntityTags } from "tags/entityTags";
+import { KIND_ORDER, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { createNew, messageOf, readExisting, undo as trashOrRestore } from "vault/managedFileWriter";
 import type {
-	Entry, FieldChange, FieldEntry, ManagedEntry, ManagedRecordTarget, SettingEntry, SkipReason, Slot, TokensEntry, UndoDirection, UndoTargets,
+	Entry, FieldChange, FieldEntry, KeptTag, ManagedEntry, ManagedRecordTarget, SettingEntry, SkipReason, Slot, TokensEntry, UndoDirection, UndoTargets,
 } from "./journalTypes";
 import { redoTokenEdits, sha256Hex, undoTokenEdits } from "./tokenEdits";
 import { slotOf, slotsEqual } from "./yamlValue";
 
 /**
  * What became of one entry: moved to the other stack, skipped (it leaves the step), failed (it stays),
- * vanished. A moved `tokens` entry carries the text it wrote.
+ * vanished. A moved `tokens` entry carries the text it wrote; a skipped `setting` entry the tag it kept.
  */
 export type Verdict =
 	| { readonly kind: "moved"; readonly entry: Entry; readonly text?: string }
-	| { readonly kind: "skipped"; readonly reason: SkipReason }
+	| { readonly kind: "skipped"; readonly reason: SkipReason; readonly kept?: KeptTag }
 	| { readonly kind: "failed" }
 	| { readonly kind: "vanished" };
 
@@ -152,13 +152,22 @@ export async function applySetting(ctx: ApplierContext, e: SettingEntry, dir: Un
 	const tags = ctx.targets?.entityTags;
 	if (tags === undefined) return failed("no entity tag target is wired for the setting entry");
 	const [expected, target] = dir === "undo" ? [e.after, e.before] : [e.before, e.after];
-	if (!sameEntityTags(tags.current(), expected)) return skipped("the entity tags setting", "changed");
+	const current = tags.current();
+	if (!sameEntityTags(current, expected)) return keptSkip(e, current);
 	try {
 		await tags.set({ ...target });
 		return { kind: "moved", entry: e };
 	} catch (err) {
 		return failed("couldn't save the entity tags setting", err);
 	}
+}
+
+/** The skip of a setting changed since; with exactly one kind changed by the step, the tag in force for it. */
+function keptSkip(e: SettingEntry, current: Readonly<EntityTags>): Verdict {
+	const v = skipped("the entity tags setting", "changed");
+	const changed = KIND_ORDER.filter((k) => e.before[k] !== e.after[k]);
+	const [entityKind] = changed;
+	return changed.length === 1 && entityKind !== undefined ? { kind: "skipped", reason: "changed", kept: { entityKind, tag: current[entityKind] } } : v;
 }
 
 // --- managed -----------------------------------------------------------------

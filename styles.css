@@ -5129,3 +5129,27 @@ body {
 	opacity: 0.45;
 	cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------------------
+ * Spec 011 T6.3 — undo notices of a tag change (E6) and the notice with a
+ * step-bound Undo button (E5): a heading, one line per span, then the button.
+ * ------------------------------------------------------------------------- */
+
+.sf-undo-notice-head,
+.sf-undo-notice-line {
+	display: block;
+}
+
+.sf-undo-notice-head {
+	font-weight: var(--font-semibold);
+}
+
+.sf-undo-notice-line {
+	font-size: 0.95em;
+}
+
+.sf-undo-notice-acts {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 6px;
+}

@@ -248,6 +248,13 @@ describe("UndoJournal — tokens entries", () => {
 		expect(h.text(A)).toBe(`${r.final}typed meanwhile`);
 	});
 
+	it("a gone note with two entries in an overwrite step is named once as vanished (T6.3)", async () => {
+		const h = rig();
+		const r = await rename(A, BODY);
+		h.step([r.tokens, r.field], "overwrite");
+		expect(await h.journal.undo()).toEqual(expect.objectContaining({ kind: "vanished", paths: [A] }));
+	});
+
 	it("a gone note is vanished, not skipped", async () => {
 		const h = rig();
 		const r = await rename(A, BODY);
@@ -499,13 +506,21 @@ describe("UndoJournal — managed entries", () => {
 		expect(h.artifacts.target.set).not.toHaveBeenCalled();
 	});
 
+	it("a skipped managed entry names its store, for the notice (T6.3, E6)", async () => {
+		const h = rig();
+		const e = await retagged(h);
+		h.vault.files.set(FC, "edited");
+		h.step([e]);
+		expect(skippedOf(await h.journal.undo())).toEqual([{ kind: "managed", name: FC, reason: "changed", store: "artifacts" }]);
+	});
+
 	it("a file rewritten since by Story Forge itself (record and file agree, but not with the step) is skipped", async () => {
 		const h = rig();
 		const e = await retagged(h);
 		h.vault.files.set(FC, "uses #crew");
 		h.artifacts.map.set("fc-scene", await recordFor("uses #crew"));
 		h.step([e]);
-		expect(skippedOf(await h.journal.undo())).toEqual([{ kind: "managed", name: FC, reason: "changed" }]);
+		expect(skippedOf(await h.journal.undo())).toEqual([{ kind: "managed", name: FC, reason: "changed", store: "artifacts" }]);
 		expect(h.text(FC)).toBe("uses #crew");
 	});
 
@@ -527,7 +542,7 @@ describe("UndoJournal — managed entries", () => {
 		h.step([e]);
 		await h.journal.undo();
 		h.vault.files.set(FC, "my own note");
-		expect(skippedOf(await h.journal.redo())).toEqual([{ kind: "managed", name: FC, reason: "changed" }]);
+		expect(skippedOf(await h.journal.redo())).toEqual([{ kind: "managed", name: FC, reason: "changed", store: "artifacts" }]);
 		expect(h.text(FC)).toBe("my own note");
 		expect(h.artifacts.map.has("fc-scene")).toBe(false);
 	});
@@ -592,6 +607,22 @@ describe("UndoJournal — the setting entry", () => {
 		expect(h.tags.set).not.toHaveBeenCalled();
 	});
 
+	it("a skipped setting names the tag it keeps for the one kind the step changed (T6.3, E6)", async () => {
+		const h = rig();
+		h.tags.value = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		h.step([SETTING]);
+		const o = await h.journal.undo();
+		expect(skippedOf(o)).toEqual([{ kind: "setting", name: "entity tags setting", reason: "changed", kept: { entityKind: "character", tag: "people" } }]);
+	});
+
+	it("a skipped setting that changed several kinds names no kept tag", async () => {
+		const h = rig();
+		const both: SettingEntry = { ...SETTING, after: { ...CAST, location: "place" } };
+		h.step([both]);
+		const o = await h.journal.undo();
+		expect(skippedOf(o)).toEqual([{ kind: "setting", name: "entity tags setting", reason: "changed" }]);
+	});
+
 	it("without targets wired, setting and managed entries stay on the stack", async () => {
 		const h = rig({ targets: false });
 		vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -611,7 +642,7 @@ describe("UndoJournal — skipped entries leave the step", () => {
 		h.vault.files.set(A, r.final);
 		const id = h.step([SETTING, r.tokens, r.field]);
 		const o = await h.journal.undo();
-		expect(skippedOf(o)).toEqual([{ kind: "setting", name: "entity tags setting", reason: "changed" }]);
+		expect(skippedOf(o)).toEqual([{ kind: "setting", name: "entity tags setting", reason: "changed", kept: { entityKind: "character", tag: OLD } }]);
 		const { undo, redo } = h.store.saves.at(-1)!;
 		expect(undo).toEqual([]);
 		expect(redo).toEqual([expect.objectContaining({ id, entries: [r.tokens, r.field] })]);

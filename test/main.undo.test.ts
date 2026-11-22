@@ -613,3 +613,43 @@ describe("global undo keys (spec 009 T5.4, ADR-37, ADR-53)", () => {
 		expect(journal().undo).toHaveBeenCalledTimes(2);
 	});
 });
+
+describe("a tag change step through the existing triggers (spec 011 T6.3, ADR-65)", () => {
+	const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+	const CAST_LABEL = { kind: "retag", entityKind: "character", from: "canon/character", to: "cast" } as const;
+
+	/** A loaded plugin whose tags were changed to #cast in one labelled `skip-changed` step. */
+	async function pluginWithRetagStep(): Promise<{ plugin: Plugin; app: App; before: string }> {
+		const { plugin, app } = await makePlugin();
+		await plugin.onload();
+		const before = plugin.entityTags.current();
+		const after = { ...before, character: "cast" };
+		await plugin.entityTags.set(after);
+		journal().beginStep({ policy: "skip-changed", label: CAST_LABEL });
+		journal().recordEntry({ kind: "setting", key: "entityTags", before, after });
+		journal().commitStep();
+		return { plugin, app, before: before.character };
+	}
+
+	it("the undo command undoes it and names it in the notice", async () => {
+		const { plugin, before } = await pluginWithRetagStep();
+		plugin._commands.get("story-forge:undo-last-change")?.callback?.();
+		await tick();
+		expect(plugin.entityTags.current().character).toBe(before);
+		expect(Notice._instances.at(-1)?.messageEl.querySelector(".sf-undo-notice-head")?.textContent)
+			.toBe("Undid: change the character tag to #cast");
+	});
+
+	it("Mod+Z in the Anvil undoes it", async () => {
+		const { plugin, app, before } = await pluginWithRetagStep();
+		const { AnvilView: Anvil } = await import("anvil/AnvilView");
+		const containerEl = document.createElement("div");
+		document.body.appendChild(containerEl);
+		const host = { containerEl, undoKeyPolicy: (): "journal" => "journal" };
+		vi.mocked(app.workspace.getActiveViewOfType).mockImplementation(((type: unknown) => (type === Anvil ? host : null)) as never);
+		document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+		await tick();
+		expect(plugin.entityTags.current().character).toBe(before);
+		document.body.replaceChildren();
+	});
+});
