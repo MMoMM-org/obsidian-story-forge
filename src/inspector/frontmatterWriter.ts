@@ -20,6 +20,7 @@
 import type { App, TFile } from "obsidian";
 import type { FieldChange, JournalGroup, Slot } from "../undo/journalTypes";
 import { slotOf, slotsEqual } from "../undo/yamlValue";
+import { tagMatches } from "../tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -285,6 +286,101 @@ export function commit(
 	// Not `async`: returning commitMany's promise adds no microtask hop, which
 	// callers that await only a couple of ticks (write-back-fan-out) rely on.
 	return commitMany(app, file, [{ key, value, field }], options);
+}
+
+// ---------------------------------------------------------------------------
+// Tag rename (spec 011, ADR-61)
+// ---------------------------------------------------------------------------
+
+/** The frontmatter keys Obsidian reads tags from: the property and its legacy singular. */
+const TAG_KEYS = ["tags", "tag"] as const;
+
+/** A tag without its leading `#`s and surrounding space. */
+function bareTag(value: string): string {
+	return value.trim().replace(/^#+/, "");
+}
+
+/** One tag value after the rename, and whether the rename produced it. */
+interface RenamedValue {
+	readonly value: unknown;
+	readonly renamed: boolean;
+}
+
+/** Rename one value: exact → `to`, child → `to` + the suffix as written; anything else as it was. */
+function renameValue(value: unknown, from: string, to: string): RenamedValue {
+	if (typeof value !== "string") return { value, renamed: false };
+	const tag = bareTag(value);
+	const match = tagMatches(tag, from);
+	if (match === null) return { value, renamed: false };
+	return { value: match === "exact" ? to : to + tag.slice(from.length), renamed: true };
+}
+
+/** Lower-cased bare form, the dedupe key; null for non-strings (never deduped). */
+function dedupeKey(value: unknown): string | null {
+	return typeof value === "string" ? bareTag(value).toLowerCase() : null;
+}
+
+/** Drop later duplicates, but only within a group the rename touched (a merge), case-insensitively. */
+function dedupeMerged(values: readonly RenamedValue[]): unknown[] {
+	const merged = new Set(values.filter((v) => v.renamed).map((v) => dedupeKey(v.value)));
+	const emitted = new Set<string>();
+	const out: unknown[] = [];
+	for (const { value } of values) {
+		const key = dedupeKey(value);
+		if (key !== null && merged.has(key)) {
+			if (emitted.has(key)) continue;
+			emitted.add(key);
+		}
+		out.push(value);
+	}
+	return out;
+}
+
+/** The list a key's value holds: a legacy string is split on commas and whitespace; else null. */
+function tagList(value: unknown): readonly unknown[] | null {
+	if (Array.isArray(value)) return value as unknown[];
+	if (typeof value === "string") return value.split(/[\s,]+/).filter((t) => t !== "");
+	return null;
+}
+
+/** Rename in one key; returns its change, or null when nothing matched (the key is not touched). */
+function renameInKey(fm: Record<string, unknown>, key: string, from: string, to: string): FieldChange | null {
+	const list = tagList(fm[key]);
+	if (list === null) return null;
+	const values = list.map((v) => renameValue(v, from, to));
+	if (!values.some((v) => v.renamed)) return null;
+	const before = slotOf(fm, key);
+	fm[key] = dedupeMerged(values);
+	return { key, before, after: slotOf(fm, key) };
+}
+
+/** A validated tag argument: bare, non-empty. */
+function requireTag(raw: string, role: string): string {
+	const tag = bareTag(raw);
+	if (tag === "") throw new Error(`[StoryForge] renameTags: the ${role} tag is empty.`);
+	return tag;
+}
+
+/**
+ * Rename the entity tag `from` to `to` in `file`'s `tags` (and legacy `tag`) in one processFrontMatter:
+ * exact and child values, the child suffix as written, a case-insensitive dedupe where the rename merged
+ * into an existing tag, non-string entries left in place, never a `#` written. A changed legacy string
+ * is written back as a list. Returns one change per changed key, or null when nothing matched (the
+ * frontmatter is not modified). NOT recorded: the caller puts the changes into its explicit
+ * `skip-changed` step (ADR-64). A processFrontMatter rejection (e.g. YAMLParseError) reaches the caller.
+ */
+export async function renameTags(app: App, file: TFile, from: string, to: string): Promise<readonly FieldChange[] | null> {
+	const oldTag = requireTag(from, "old");
+	const newTag = requireTag(to, "new");
+	const changes: FieldChange[] = [];
+	await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+		changes.length = 0; // a repeated callback must not duplicate changes
+		for (const key of TAG_KEYS) {
+			const change = renameInKey(fm, key, oldTag, newTag);
+			if (change !== null) changes.push(change);
+		}
+	});
+	return changes.length > 0 ? changes : null;
 }
 
 // ---------------------------------------------------------------------------
