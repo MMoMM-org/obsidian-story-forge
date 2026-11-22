@@ -19,8 +19,8 @@
  * releases it — a raw `on()` here would outlive the view (CON-4).
  *
  * Tags are normalized to the resolver's vocabulary: no leading `#`, so a note
- * carrying `#canon/character` (inline) or `tags: [canon/character]`
- * (frontmatter) both index as `canon/character`. `getAllTags` is Obsidian's own
+ * carrying `#people/hero` (inline) or `tags: [people/hero]`
+ * (frontmatter) both index as `people/hero`. `getAllTags` is Obsidian's own
  * combiner for those two sources — the same call `ScopingService.classify`
  * already makes.
  *

@@ -97,7 +97,7 @@ const splitFolders = (value: string): string[] =>
 // L3a — a built-in
 // ---------------------------------------------------------------------------
 
-/** P10: "3 notes match: tagged canon/character, outside 00 Meta." */
+/** P10: "3 notes match: tagged <entity tag>, outside 00 Meta." */
 function countLine(c: LibraryCollection, notes: readonly IndexedNote[]): { text: string; warn: boolean } {
 	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { excludedFolders: c.excludedFolders }, notes);
 	if (res.status === "misconfigured") return { text: res.reason, warn: true };

@@ -53,7 +53,7 @@ export const TRACKED_ENTITY_KINDS: readonly EntityKind[] = KIND_ORDER;
  * configured `entityTags`, falling back to a frontmatter `type` field when no
  * tag matches (ADR-4). The first kind in `KIND_ORDER` whose tag equals one of
  * the note's tags wins; matching is case-insensitive (ADR-57) and exact —
- * child tags (`canon/character/villain`) do not classify.
+ * child tags (`<tag>/villain`) do not classify.
  *
  * Tags are unprefixed — the vocabulary `noteIndex.ts`/`collectionResolver.ts`/
  * `CardEntry.field("tags")` already use. `ScopingService`, whose raw

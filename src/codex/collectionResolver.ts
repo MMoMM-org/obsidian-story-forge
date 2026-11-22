@@ -66,7 +66,7 @@ function isUnderExcludedFolder(path: string, excludedFolders: readonly string[])
 
 /**
  * The note carries `tag` itself — compared case-insensitively, as Obsidian does
- * (spec 011, ADR-57). A child tag (`canon/character/villain`) is not the tag.
+ * (spec 011, ADR-57). A child tag (`<tag>/villain`) is not the tag.
  */
 function carriesTag(note: IndexedNote, tag: string): boolean {
 	return note.tags.some((noteTag) => tagMatches(noteTag, tag) === "exact");
