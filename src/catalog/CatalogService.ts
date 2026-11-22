@@ -50,6 +50,9 @@
  *   the engine or (b) require touching src/import/* in a way that risks T4.3
  *   regressions. Writing directly is the minimal, correct path.
  *
+ * Spec 011 T5.3: `planRetag` / `retag` rewrite unedited installs whose used tag changed (ADR-60,
+ * mirroring ADR-59 for story files), and hand the journal a `managed` entry per rewritten file.
+ *
  * T7.2: the catalog also emits curated Dataview notes (engine "dataview-dql" /
  * "dataviewjs"), installed by `_installDataviewEntry` into the same folder. An
  * exhaustive guard ensures a future CatalogEntry variant fails to compile until handled.
@@ -70,8 +73,8 @@ import type { ConsentGate } from "consent/ConsentGate";
 import { isCurrentInstall } from "catalog/catalogTypes";
 import type { BasesCatalogEntry, CatalogEntry, CatalogIndex, DataviewCatalogEntry } from "catalog/catalogTypes";
 import { extractQueryBlocks } from "import/queryBlocks";
-import { resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
-import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
 import { checkOccupied, editedRefusal, readExisting, undo, write, type Written } from "vault/managedFileWriter";
 
 // ---------------------------------------------------------------------------
@@ -81,6 +84,52 @@ import { checkOccupied, editedRefusal, readExisting, undo, write, type Written }
 export type InstallResult =
 	| { ok: true; path?: string }
 	| { ok: false; reason: string };
+
+/** One install a tag change touches (SDD `TagChangePlan.catalog`). */
+export interface CatalogRetagItem {
+	viewId: string;
+	path: string;
+	action: "retag" | "skip-edited";
+}
+
+/**
+ * A file Story Forge rewrote, for the undo journal (SDD journal v2 `managed` entry; the journal
+ * types themselves arrive in T6.1). `record.after` carries the new `installedSourceChecksum`,
+ * which undo compares the file with.
+ */
+export interface ManagedEntry {
+	kind: "managed";
+	path: string;
+	store: "artifacts" | "views";
+	id: string;
+	text: { before: string | null; after: string };
+	record: { before: unknown; after: unknown };
+}
+
+/** Where `retag` hands its journal entries. */
+export type ManagedEntrySink = (entry: ManagedEntry) => void;
+
+/** What `retag` did: rewritten installs, and the ones it left alone with why. */
+export interface CatalogRetagResult {
+	updated: { viewId: string; path: string }[];
+	skipped: { path: string; reason: string }[];
+}
+
+/** Why `retag` left an item alone. Write and persist failures carry the error after a colon. */
+const RETAG_SKIP = {
+	edited: "edited",
+	missing: "missing",
+	stale: "no longer a retag",
+	write: "write failed",
+} as const;
+
+/** A planned retag, checked again just before writing it. */
+interface RetagCheck {
+	record: ViewRecord;
+	entry: BasesCatalogEntry | DataviewCatalogEntry;
+	resolved: Resolved;
+	content: string;
+}
 
 // ---------------------------------------------------------------------------
 // Deps interface
@@ -209,6 +258,27 @@ function keepUserChoices(fresh: ViewRecord, stale: ViewRecord): ViewRecord {
 	};
 }
 
+/**
+ * Does `entry` use a tag (a `{{sf:tag.<kind>}}` placeholder) that `tags` gives differently from
+ * `record`'s `installedParams.tags` (absent: the shipped tags)? Case-sensitive, over normalised
+ * maps, as `planSetup`'s `changedTagsOf` (ADR-59).
+ */
+function usesChangedTag(entry: CatalogEntry, record: ViewRecord, tags: Readonly<EntityTags>): boolean {
+	const used = placeholdersIn(entry.source);
+	const recorded = normalizeEntityTags(record.installedParams?.tags);
+	const current = normalizeEntityTags(tags);
+	return KIND_ORDER.some((kind) => used.includes(`tag.${kind}`) && recorded[kind] !== current[kind]);
+}
+
+/** Hand `entry` to the journal sink; a failing sink must not turn a done rewrite into a skip. */
+function journal(sink: ManagedEntrySink, entry: ManagedEntry): void {
+	try {
+		sink(entry);
+	} catch (err) {
+		console.debug("[StoryForge] CatalogService: journal sink failed", entry.path, err);
+	}
+}
+
 export interface CatalogServiceDeps {
 	app: App;
 	gate: ConsentGate;
@@ -281,6 +351,140 @@ export class CatalogService {
 		}
 	}
 
+	/**
+	 * The installs a change to `tags` touches (spec 011 ADR-60, mirroring ADR-59 for story files):
+	 * a catalog install whose catalog version is unchanged (`catalogChecksum` equals the index
+	 * entry's; a moved-on version is an Update instead) and whose source uses a tag that differs,
+	 * case-sensitively, from the one its record was written with. Unedited → `retag`; edited or
+	 * unreadable → `skip-edited`. Left out: legacy records without `catalogChecksum`, DataviewJS
+	 * installs (ADR-62: rewriting them would change code the user consented to), and installs
+	 * whose file is gone. Writes nothing; a store read failure rejects.
+	 */
+	async planRetag(tags: Readonly<EntityTags>): Promise<CatalogRetagItem[]> {
+		const items: CatalogRetagItem[] = [];
+		for (const [viewId, record] of Object.entries(await this.deps.store.getViews())) {
+			const target = this._retagTarget(record, tags);
+			if (target === null) continue;
+			const action = await this._retagAction(target.path, record);
+			if (action !== null) items.push({ viewId, path: target.path, action });
+		}
+		return items;
+	}
+
+	/**
+	 * Rewrite the `retag` items with `tags` (SDD Primary Flow 6.4): each is checked again just
+	 * before writing (still a retag, source verified, file unedited), written through the Vault API,
+	 * and its record updated in place (catalog version and user choices kept). `sink` gets one
+	 * `managed` entry per rewritten file. An item that fails is skipped with its reason, its file and
+	 * record as they were (it stays a pending retag), and the others go on. Never throws.
+	 */
+	async retag(items: readonly CatalogRetagItem[], tags: Readonly<EntityTags>, sink: ManagedEntrySink): Promise<CatalogRetagResult> {
+		const result: CatalogRetagResult = { updated: [], skipped: [] };
+		for (const item of items) {
+			const reason = item.action === "retag" ? await this._retagOne(item, tags, sink) : RETAG_SKIP.edited;
+			if (reason === null) result.updated.push({ viewId: item.viewId, path: item.path });
+			else result.skipped.push({ path: item.path, reason });
+		}
+		return result;
+	}
+
+	// ---------------------------------------------------------------------------
+	// Private — retag (spec 011 T5.3)
+	// ---------------------------------------------------------------------------
+
+	/** `record`'s catalog entry and file when a change to `tags` makes it a retag candidate; else null. */
+	private _retagTarget(record: ViewRecord, tags: Readonly<EntityTags>): { entry: CatalogEntry; path: string } | null {
+		const entry = this.index.entries.find((e) => e.id === record.catalogId);
+		if (entry === undefined || entry.engine === "dataviewjs") return null;
+		if (record.catalogChecksum === undefined || record.catalogChecksum !== entry.checksum) return null;
+		if (record.installedSourceChecksum === undefined) return null;
+		if (!usesChangedTag(entry, record, tags)) return null;
+		const path = installedPath(record, this._targetPath(entry, entry.engine === "bases" ? "base" : "md"));
+		return { entry, path };
+	}
+
+	/** `retag` when the file at `path` is what `record` installed, `skip-edited` when not; null when it is gone. */
+	private async _retagAction(path: string, record: ViewRecord): Promise<CatalogRetagItem["action"] | null> {
+		const read = await readExisting(this.deps.app, path, REFUSED_PREFIX.update);
+		if ("absent" in read) return null;
+		if ("refusal" in read) return "skip-edited";
+		return (await computeChecksum(read.content)) === record.installedSourceChecksum ? "retag" : "skip-edited";
+	}
+
+	/** Retag one item; null when done, else why it was skipped. */
+	private async _retagOne(item: CatalogRetagItem, tags: Readonly<EntityTags>, sink: ManagedEntrySink): Promise<string | null> {
+		try {
+			const check = await this._checkRetag(item, tags);
+			return "reason" in check ? check.reason : await this._applyRetag(item, check, sink);
+		} catch (err) {
+			return err instanceof Error ? err.message : String(err);
+		}
+	}
+
+	/** The planned item checked again: still a retag of the same file, source intact, file unedited. */
+	private async _checkRetag(item: CatalogRetagItem, tags: Readonly<EntityTags>): Promise<RetagCheck | { reason: string }> {
+		const record = (await this.deps.store.getViews())[item.viewId];
+		const target = record === undefined ? null : this._retagTarget(record, tags);
+		if (record === undefined || target === null || target.path !== item.path) return { reason: RETAG_SKIP.stale };
+		const entry = target.entry;
+		const mismatch = await this._verifySource(entry);
+		if (mismatch !== null) return { reason: mismatch };
+		const resolved = await this._resolve(entry, tags);
+		if ("reason" in resolved) return resolved;
+		const read = await readExisting(this.deps.app, item.path, REFUSED_PREFIX.update);
+		if ("refusal" in read) return { reason: read.refusal };
+		if ("absent" in read) return { reason: RETAG_SKIP.missing };
+		if ((await computeChecksum(read.content)) !== record.installedSourceChecksum) return { reason: RETAG_SKIP.edited };
+		return { record, entry, resolved, content: read.content };
+	}
+
+	/**
+	 * Write the resolved text, update the record, journal the change. A file that changed between
+	 * the check and the write gets its content back and is reported edited; a record that cannot be
+	 * saved has its file restored.
+	 */
+	private async _applyRetag(item: CatalogRetagItem, check: RetagCheck, sink: ManagedEntrySink): Promise<string | null> {
+		let written: Written;
+		try {
+			written = await this._materialise(check.resolved.text, item.path);
+		} catch (err) {
+			return `${RETAG_SKIP.write}: ${err instanceof Error ? err.message : String(err)}`;
+		}
+		if (written.previous !== check.content) {
+			await this._undoWrite(written);
+			return RETAG_SKIP.edited;
+		}
+		const after = await this._retaggedRecord(check, item.path);
+		try {
+			await this.deps.store.setRecord(item.viewId, after);
+		} catch (err) {
+			await this._undoWrite(written);
+			return `${RAW.persist}: ${err instanceof Error ? err.message : String(err)}`;
+		}
+		journal(sink, {
+			kind: "managed", path: written.path, store: "views", id: item.viewId,
+			text: { before: written.previous, after: check.resolved.text },
+			record: { before: check.record, after },
+		});
+		return null;
+	}
+
+	/** The record after a retag: new okayed, file checksum and tags; catalog version and user choices kept. */
+	private async _retaggedRecord(check: RetagCheck, path: string): Promise<ViewRecord> {
+		const { entry, resolved, record } = check;
+		const okayed = entry.engine === "bases"
+			? { version: 1, checksum: resolved.checksum }
+			: await this._dataviewApproval(entry, resolved.text, path);
+		return { ...record, okayed, ...this._installedVersions(entry.checksum, resolved) };
+	}
+
+	/** Fail closed on a damaged bundled source, as install does. */
+	private async _verifySource(entry: CatalogEntry): Promise<string | null> {
+		if (entry.engine !== "bases") return this._verifyDataview(entry);
+		const computed = await computeChecksum(entry.source);
+		return computed === entry.checksum ? null : `${RAW.checksum}: expected ${entry.checksum}, got ${computed}`;
+	}
+
 	// ---------------------------------------------------------------------------
 	// Private — bases install path
 	// ---------------------------------------------------------------------------
@@ -315,7 +519,7 @@ export class CatalogService {
 		}
 
 		// 1b. RESOLVE the tag placeholders with the tags in force (ADR-60).
-		const resolved = await this._resolve(entry);
+		const resolved = await this._resolve(entry, this._tagsInForce());
 		if ("reason" in resolved) return { ok: false, reason: resolved.reason };
 
 		// 2. Duplicate / stale check (see the method docstring and `_findInstalled`).
@@ -387,7 +591,7 @@ export class CatalogService {
 	private async _installDataviewEntry(entry: DataviewCatalogEntry): Promise<InstallResult> {
 		const mismatch = await this._verifyDataview(entry);
 		if (mismatch !== null) return { ok: false, reason: mismatch };
-		const resolved = await this._resolve(entry);
+		const resolved = await this._resolve(entry, this._tagsInForce());
 		if ("reason" in resolved) return { ok: false, reason: resolved.reason };
 		const found = await this._findInstalled(entry);
 		if (found.state === "up-to-date" || found.state === "failed") return found.result;
@@ -469,8 +673,8 @@ export class CatalogService {
 	 * throwing, on a placeholder that is not a tag, an empty tag, or a resolved Dataview note that
 	 * no longer has exactly one query block.
 	 */
-	private async _resolve(entry: CatalogEntry): Promise<Resolved | { reason: string }> {
-		const tags: EntityTags = { ...(this.deps.tags?.() ?? DEFAULT_ENTITY_TAGS) };
+	private async _resolve(entry: CatalogEntry, inForce: Readonly<EntityTags>): Promise<Resolved | { reason: string }> {
+		const tags: EntityTags = { ...inForce };
 		let text: string;
 		try {
 			text = resolveTagPlaceholders(entry.source, tags);
@@ -481,6 +685,11 @@ export class CatalogService {
 			return { reason: `${RAW.resolve}: the resolved note has no single query block` };
 		}
 		return { text, checksum: await computeChecksum(text), tags };
+	}
+
+	/** The tags an install resolves with: the registry's, else the shipped ones. */
+	private _tagsInForce(): Readonly<EntityTags> {
+		return this.deps.tags?.() ?? DEFAULT_ENTITY_TAGS;
 	}
 
 	/** What a record says it installed: the catalog version, the file on disk, and the tags. */
