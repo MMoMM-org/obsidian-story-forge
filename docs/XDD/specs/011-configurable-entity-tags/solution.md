@@ -509,7 +509,7 @@ TagChangePlan:
 applyTagChange(plan, choice: "rename" | "setting-only", deps, progress): Promise<TagChangeOutcome>
 TagChangeOutcome: { renamed: string[], skipped: { path, reason }[], storyFiles: {...}, catalog: {...}, stepId }
 
-frontmatterWriter.renameTags(file, from, to): Promise<FieldChange | null>   # recorded through the journal recorder
+frontmatterWriter.renameTags(app, file, from, to): Promise<readonly FieldChange[] | null>   # recorded through the journal recorder
 
 bodyTagEditor.edit(text, occurrences, from, to): { text, edits: TokenEdit[] } | { mismatch: true }
 
