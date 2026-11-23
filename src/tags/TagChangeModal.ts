@@ -22,17 +22,9 @@ import type { TagChangeChoice, TagChangeProgress } from "./applyTagChange";
 import { tagSuffix } from "./entityTags";
 import type { OwnCollectionHit, TagChangePlan } from "./planTagChange";
 import type { TagChangeConfirmation, TagChangeServiceDeps } from "./TagChangeService";
+import { baseName, filesPhrase, plural } from "./tagText";
 
 type Phase = "choosing" | "applying" | "done";
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-/** The file name without folder and extension: how a catalog install is named (E3a "collections by name"). */
-function baseName(path: string): string {
-	const base = path.slice(path.lastIndexOf("/") + 1);
-	const dot = base.lastIndexOf(".");
-	return dot > 0 ? base.slice(0, dot) : base;
-}
 
 const ENGINE_NOTE: Record<OwnCollectionHit["engine"], string> = { bases: "", "dataview-dql": " (Dataview)", dataviewjs: " (DataviewJS)" };
 
@@ -60,12 +52,7 @@ function partsOf(plan: TagChangePlan): PlanParts {
 }
 
 /** "3 story files and 1 collection" for what is rewritten; empty when nothing is. */
-function rewrittenPhrase(parts: PlanParts): string {
-	const bits: string[] = [];
-	if (parts.files.length > 0) bits.push(plural(parts.files.length, "story file", "story files"));
-	if (parts.collections.length > 0) bits.push(plural(parts.collections.length, "collection", "collections"));
-	return bits.join(" and ");
-}
+const rewrittenPhrase = (parts: PlanParts): string => filesPhrase(parts.files.length, parts.collections.length);
 
 export class TagChangeModal extends Modal {
 	private phase: Phase = "choosing";
@@ -274,7 +261,8 @@ export class TagChangeModal extends Modal {
 
 	/** A button in `li` that cancels the dialog and opens `path`: a file behind a modal cannot be read. */
 	private openButton(li: HTMLElement, path: string): HTMLButtonElement {
-		const open = li.createEl("button", { cls: "sf-tag-open", attr: { type: "button", "aria-label": `Open ${path}` } });
+		// Named by its visible text (WCAG label in name); the caller fills it.
+		const open = li.createEl("button", { cls: "sf-tag-open", attr: { type: "button" } });
 		open.addEventListener("click", () => {
 			this.close();
 			void this.app.workspace.openLinkText(path, "", false);

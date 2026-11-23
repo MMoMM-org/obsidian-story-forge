@@ -14,23 +14,16 @@
 import type { Notice } from "obsidian";
 import { showLastingNotice, showStepNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
 import type { SkippedNote, TagChangeOutcome } from "./applyTagChange";
+import { baseName, filesPhrase, plural } from "./tagText";
 
 /** How many names a line lists before "and N more" (SDD Quality Requirements). */
 export const NAMES_SHOWN = 5;
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const notes = (n: number): string => plural(n, "note", "notes");
-
-/** The file name without folder and extension, as a note is named in the notice. */
-function nameOf(path: string): string {
-	const base = path.slice(path.lastIndexOf("/") + 1);
-	const dot = base.lastIndexOf(".");
-	return dot > 0 ? base.slice(0, dot) : base;
-}
 
 /** "A, B, C, D, E and 3 more". */
 function names(paths: readonly string[]): string {
-	const shown = paths.slice(0, NAMES_SHOWN).map(nameOf).join(", ");
+	const shown = paths.slice(0, NAMES_SHOWN).map(baseName).join(", ");
 	const rest = paths.length - NAMES_SHOWN;
 	return rest > 0 ? `${shown} and ${rest} more` : shown;
 }
@@ -66,14 +59,6 @@ function noteLines(o: TagChangeOutcome): string[] {
 		out.push(`${notes(prop)} still ${has} #${o.from} in ${prop === 1 ? "its" : "their"} tags Property: ${names(o.tagsPropertyNotUpdated)}`);
 	}
 	return out;
-}
-
-/** "3 story files and 1 collection"; empty when both are zero. */
-function filesPhrase(files: number, collections: number): string {
-	const bits: string[] = [];
-	if (files > 0) bits.push(plural(files, "story file", "story files"));
-	if (collections > 0) bits.push(plural(collections, "collection", "collections"));
-	return bits.join(" and ");
 }
 
 /** The catalog's reason for an install left alone because the writer edited it (`CatalogService.retag`). */

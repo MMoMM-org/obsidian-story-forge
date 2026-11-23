@@ -294,11 +294,10 @@ describe("TagChangeModal — E3d things that keep the old tag", () => {
 		const choice = modal.choose();
 		const keeps = modal.modalEl.querySelectorAll(".sf-tag-sec")[2]!;
 		const opens = Array.from(keeps.querySelectorAll<HTMLButtonElement>("li > button.sf-tag-open"));
-		expect(opens.map((b) => b.getAttribute("aria-label"))).toEqual([
-			"Open 00 Meta/FileClasses/fc-scene.md", "Open Codex/Repo/Characters by role.base",
-			"Open Codex/My villains.base", "Open Codex/Cast list.md",
-		]);
-		opens.find((b) => b.getAttribute("aria-label") === `Open ${path}`)!.click();
+		// Named by their visible text (WCAG label in name): no aria-label replaces it.
+		expect(opens.map((b) => b.getAttribute("aria-label"))).toEqual([null, null, null, null]);
+		const paths = ["00 Meta/FileClasses/fc-scene.md", "Codex/Repo/Characters by role.base", "Codex/My villains.base", "Codex/Cast list.md"];
+		opens[paths.indexOf(path)]!.click();
 		await expect(choice).resolves.toBeNull();
 		expect(modal.modalEl.isConnected).toBe(false);
 		expect(app.workspace.openLinkText).toHaveBeenCalledTimes(1);
