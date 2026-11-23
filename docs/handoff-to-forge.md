@@ -178,3 +178,133 @@ now carry metadata-menu's Media defaults instead of `options: {}`:
 metadata-menu 0.8.12 reads `options.folders` without a fallback, so its FileClass form crashed on
 `options: {}` ("Cannot read properties of undefined (reading 'join')"). Found in the spec 010 live
 walk. `_forge`'s FileClasses need the same block.
+
+---
+
+# 2026-11-23 — Spec 011: configurable entity tags
+
+**Why:** spec 011 (ADR-58) lets a Story Forge user choose the tag for each entity kind in settings. The
+shipped artifacts therefore cannot name `canon/character` and friends: they carry `{{sf:tag.<kind>}}`
+placeholders, resolved with the user's tags when the file is installed (the same mechanism spec 010 used
+for folders). **No field was added, renamed or removed, and no enum value changed.** With default settings
+the generated output is the same as before, except for the `lore.related` change below. Nothing here needs
+a ruling; it is information so `_forge` can mirror the change.
+
+## The seven kinds and their placeholders
+
+| Kind | Placeholder | Default tag (unchanged) |
+|---|---|---|
+| character | `{{sf:tag.character}}` | `canon/character` |
+| location | `{{sf:tag.location}}` | `canon/location` |
+| object | `{{sf:tag.object}}` | `canon/object` |
+| lore | `{{sf:tag.lore}}` | `canon/lore` |
+| scene | `{{sf:tag.scene}}` | `manuscript/scene` |
+| plotline | `{{sf:tag.plotline}}` | `planning/plotline` |
+| book | `{{sf:tag.book}}` | `planning/book` |
+
+- That order (character, location, object, lore, scene, plotline, book) is the classification order.
+  It only breaks ties between kinds sharing a tag, which the settings forbid.
+- `character-fantasy` has **no tag of its own** (`"tag": ""` in its schema). Fantasy characters are tagged
+  with the character tag, so they follow `{{sf:tag.character}}`.
+- A placeholder resolves to the tag as stored: no leading `#`, original casing kept. Matching of tags
+  is case-insensitive everywhere. A placeholder that resolves to an empty tag is an error.
+- The set is closed: `{{sf:tag.<kind>}}` for exactly these seven kinds (plus the existing folder
+  placeholders). `{{sf:tag.fantasy}}` or any other name is unknown and fails.
+
+## Where placeholders appear
+
+- **Generated artifacts** (FileClass `tagNames`, template `tags:` value, Schema note text): emitted by
+  the generator, never hand-written.
+- **`schema/*.json` prose and queries**: a `description` or a relation `query` names a tag only as a
+  placeholder.
+- **Not in `schema/*.json`'s `tag` key.** That key keeps the literal **default** tag (`"tag":
+  "canon/character"`). It is the dev-vault classifier and the generator checks it equals the default; the
+  generator, not the JSON, turns it into `{{sf:tag.character}}`. Do not put a placeholder in `tag`.
+
+Before and after, `schema/character.json`, the `tags` field description:
+
+```diff
+-"description": "List. Always includes `canon/character` — this is how views and Bases select character notes. Add further tags freely."
++"description": "List. Always includes `{{sf:tag.character}}` — this is how views and Bases select character notes. Add further tags freely."
+```
+
+The same one-line change applies to `location`, `object`, `lore`, `scene`, `plotline` and `book`
+(`{{sf:tag.<own kind>}}`). The internal `RELATION_TAG` constant, which supplied `#canon` to relation
+queries, is gone; queries now name tags through placeholders.
+
+## `lore.related`: the one real change
+
+`lore.related` selected "canon" notes with one tag family. Placeholders cannot express a family
+(`canon/…`), because every tag is now configurable and need not share a prefix. It is now the disjunction
+of the four canon kinds.
+
+Before (`query` and `description`):
+
+```json
+"query": "dv.pages(\"#canon\")",
+"description": "List of `[[wikilinks]]` to any related canon notes (characters, locations, objects, or other lore) — notes tagged `canon/…`. A loose typed relation — always wikilinks — for cross-referencing."
+```
+
+After:
+
+```json
+"query": "dv.pages(\"#{{sf:tag.character}} or #{{sf:tag.location}} or #{{sf:tag.object}} or #{{sf:tag.lore}}\")",
+"description": "List of `[[wikilinks]]` to any related canon notes (characters, locations, objects, or other lore) — notes tagged `{{sf:tag.character}}`, `{{sf:tag.location}}`, `{{sf:tag.object}}` or `{{sf:tag.lore}}`. A loose typed relation — always wikilinks — for cross-referencing."
+```
+
+With default tags this resolves to `dv.pages("#canon/character or #canon/location or #canon/object or
+#canon/lore")`. It matches the same four kinds as `#canon` did, but no longer any other `canon/…` note, so
+a vault that tags a fifth canon family would see it drop out of `lore.related`.
+
+## Defaults are unchanged
+
+With default settings the generated output is byte-identical to before, **except** these files:
+
+- `fc-lore.md`: the `related` query and description (the disjunction above).
+- `Schema/lore.md`: the same description.
+- The seven raw `Schema/<type>.json` copies: they must equal `schema/*.json`, which now carries
+  placeholders. (These are the dev-vault copies; the shipped set resolves them on install.)
+
+Every other FileClass, template and schema note is byte-identical. Catalog sources (curated views,
+`catalog/*.base`, `catalog/*.md`) also use the placeholders now; they ship unresolved and are resolved on
+install, so a Base or Dataview view follows the tag setting.
+
+## What the gates enforce
+
+`npm run schema:check` and the catalog build refuse:
+
+1. **A default tag literal in a shipped source.** Any of the seven default tags above, in any casing, in a
+   FileClass, template, schema note, `schema/*.json` prose or a catalog source, fails with `use
+   {{sf:tag.<kind>}}`. This stops a new literal slipping back in. The one allowed home of a literal is the
+   `tag` key of `schema/*.json`.
+2. **A tag placeholder in a DataviewJS catalog entry.** DataviewJS is code and cannot be resolved by text
+   substitution safely, so `build-catalog` refuses it (DQL and Bases entries are fine).
+3. **An unknown placeholder name.** Any `{{sf:<name>}}` outside the closed list fails, as does a folder
+   placeholder in a catalog source (catalog sources name tags only).
+4. **Drift.** The dev vault must equal the shipped artifacts resolved with default folders and default
+   tags.
+
+## What `_forge` should and should not do
+
+- **Do:** mirror the placeholders in your own schema source of truth: the seven `tags` descriptions,
+  `lore.related` as above, and the `tag` key left as the literal default. If you keep templates or
+  FileClasses of your own, emit `{{sf:tag.<kind>}}` for `tagNames` and the template `tags` value, or accept
+  that they stay literal and fixed to the defaults.
+- **Do not** expect Story Forge to patch `_forge`: it does not touch your repo (phase-9 key decision).
+  Your copies differ in prose from ours until you mirror; that is expected and harmless, because defaults
+  are identical.
+- **Same relationship as above:** as with the 2026-07-18 bundle, Story Forge reviews what `_forge` sends
+  instead of applying it blindly, and `_forge` decides schema questions. This note asks for no ruling; tell
+  us if you need `lore.related` to keep matching a wider `canon/…` family, which a placeholder cannot do.
+
+## Cold-read check
+
+A reader without the Story Forge code can:
+
+- [ ] name all seven placeholders and their defaults, and say why `character-fantasy` has none;
+- [ ] write the `tags` description for any kind and keep `"tag"` as the literal default;
+- [ ] reproduce `lore.related` (query and description) before and after, and resolve it with defaults;
+- [ ] list the files that differ with default settings (`fc-lore.md`, `Schema/lore.md`, the seven raw
+  `Schema/*.json`) and know everything else is identical;
+- [ ] predict which edits the gates refuse (default tag literal, tag placeholder in DataviewJS, unknown name);
+- [ ] state what `_forge` is asked to do (mirror) and what Story Forge will not do (patch `_forge`).
