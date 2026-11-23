@@ -41,7 +41,7 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
   4. Validate: Unit tests pass
   5. Success: `[ref: PRD/F3-AC1]`, `[ref: PRD/F3-AC6]`, `[ref: PRD/F7-AC1]`, `[ref: PRD/F7-AC2]`
 
-- [ ] **T8.2 `TagChangeService` and `applyTagChange`** `[activity: backend-api]` `[model: hard]`
+- [x] **T8.2 `TagChangeService` and `applyTagChange`** `[activity: backend-api]` `[model: hard]`
 
   1. Prime: Primary Flow and sequence diagram; Error Handling
   2. Test: Second request waits for the first; invalid → inline refusal, no plan; unchanged → nothing; cancel → nothing written, field reverted; confirm "rename": step begins, `registry.set` first, story files `retag`, catalog `retag`, notes renamed with progress every ≤ 10 notes, step committed once; "setting-only": no note touched, field shows "N notes still carry <old tag>"; per-item failures go to skipped lists and failed story files stay pending updates; interruption leaves the setting saved and no partial step; `excludedPaths` built from artifact and catalog records; every `renameNoteTags` entry recorded into the one explicit step; `half-renamed` notes named (they have no journal entries); a note planned `inFrontmatter` that returns no `field` entry is named as "tags property not updated" (stale cache); undo is blocked while the step is open (Phase 6 note)
