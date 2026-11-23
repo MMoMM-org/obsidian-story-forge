@@ -55,7 +55,11 @@ const TOM = "20 Characters/Tom.md";
 /** The character FileClass, one of the story files that use the character tag. */
 const FC_CHARACTER = artifactIndex.entries.find((e) => e.id === "fileclass/fc-character")!;
 
+/** Every world built by the running test; torn down in `afterEach` even when an assertion fails. */
+const worlds: Array<{ stop: () => void }> = [];
+
 afterEach(() => {
+	for (const w of worlds.splice(0)) w.stop();
 	stopRigs();
 	vi.restoreAllMocks();
 	document.body.innerHTML = "";
@@ -113,8 +117,16 @@ async function world(choice: TagChangeChoice) {
 		try { frontmatter = split(text).fm; } catch { /* a template's header need not be YAML */ }
 		return createMockCachedMetadata({ frontmatter, tags: inlineTags(text) });
 	});
-	const stop = (): void => { handle.uninstall(); journal.dispose(); };
-	return { r, service, registry, journal, artifactStore, viewStore, settings, folders, storyFiles, catalog, stop };
+	let stopped = false;
+	const stop = (): void => {
+		if (stopped) return;
+		stopped = true;
+		handle.uninstall();
+		journal.dispose();
+	};
+	const w = { r, service, registry, journal, artifactStore, viewStore, settings, folders, storyFiles, catalog, stop };
+	worlds.push(w);
+	return w;
 }
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -213,7 +225,6 @@ describe("F4-AC3 — a story file that could not be rewritten stays a pending up
 		expect(w.r.text(locked)).toBe(resolvePlaceholders(FC_CHARACTER.source, { folders: w.folders(), tags: w.registry.current() }));
 		expect(w.r.text(locked)).not.toContain(FROM);
 		expect((await w.storyFiles.getStatus()).kind).toBe("up-to-date");
-		w.stop();
 	});
 });
 
@@ -247,7 +258,6 @@ describe("F6-AC1, F6-AC3 — the rename is one step: undo restores everything, r
 		expect(undone.kind).toBe("applied");
 		expect(await snapshot(w)).toEqual(before);
 		expect(w.journal.peek().redo?.id).toBe(stepId);
-		w.stop();
 	});
 
 	it("F6-AC3: redo applies the whole step again, byte for byte the state after the rename", async () => {
@@ -259,6 +269,5 @@ describe("F6-AC1, F6-AC3 — the rename is one step: undo restores everything, r
 		expect(redone.kind).toBe("applied");
 		expect(await snapshot(w)).toEqual(after);
 		expect(w.journal.peek().undo?.id).toBe(stepId);
-		w.stop();
 	});
 });
