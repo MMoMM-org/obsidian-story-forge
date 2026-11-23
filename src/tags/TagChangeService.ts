@@ -10,7 +10,10 @@
  * "setting-only" (SDD Primary Flow step 5), so `confirm` only ever sees a plan worth showing.
  *
  * The field (T8.4) shows the current value until the request resolves, then the result's `tag`, the
- * kind's tag in force afterwards. The dialog (T8.3) and progress are injected.
+ * kind's tag in force afterwards. The dialog (T8.3) and progress are injected. The dialog stays open
+ * while the change applies (mockup E4): its answer carries its own progress and a `settle` the
+ * service calls once applying has ended, done or failed. `completed` then gets every applied
+ * change, the dialog's or an empty plan's, for the completion notice (E5).
  *
  * @ref spec 011 SDD/Interface Specifications — TagChangeService
  * @ref spec 011 SDD/ADR-66
@@ -38,15 +41,26 @@ export type TagChangeResult =
 	| { readonly status: "done"; readonly outcome: TagChangeOutcome; readonly tag: string }
 	| { readonly status: "failed"; readonly message: string; readonly settingSaved: boolean; readonly tag: string };
 
+/** The dialog's answer when it stays open to show the change applying (mockup E4). */
+export interface TagChangeConfirmation {
+	readonly choice: TagChangeChoice;
+	/** Progress while applying; when absent, the service's own `progress`. */
+	readonly progress?: TagChangeProgress;
+	/** Called once applying has ended, done or failed: the dialog closes. */
+	readonly settle?: () => void;
+}
+
 export interface TagChangeServiceDeps {
 	readonly registry: { current(): EntityTags };
 	/** `planTagChange` over the vault as it is now. */
 	readonly plan: (kind: TaggedEntityKind, from: string, to: string) => Promise<TagChangePlan>;
-	/** The tag change dialog: the choice, or null for cancel. */
-	readonly confirm: (plan: TagChangePlan, source: TagChangeSource) => Promise<TagChangeChoice | null>;
+	/** The tag change dialog: the choice (alone, or with the dialog's progress), or null for cancel. */
+	readonly confirm: (plan: TagChangePlan, source: TagChangeSource) => Promise<TagChangeChoice | TagChangeConfirmation | null>;
 	/** `applyTagChange` bound to the plugin's writers. */
 	readonly apply: (plan: TagChangePlan, choice: TagChangeChoice, progress?: TagChangeProgress) => Promise<TagChangeOutcome>;
 	readonly progress?: TagChangeProgress;
+	/** Every applied change, after the dialog has closed: the completion notice (E5). */
+	readonly completed?: (outcome: TagChangeOutcome) => void;
 }
 
 /** True when the dialog would have nothing to show: no notes, story files, catalog installs or own collections. */
@@ -74,25 +88,53 @@ export class TagChangeService {
 		return this.deps.registry.current()[kind];
 	}
 
-	private async run(kind: TaggedEntityKind, raw: string, source: TagChangeSource): Promise<TagChangeResult> {
-		const from = this.tagOf(kind);
-		const valid = validateEntityTag(raw, kind, this.deps.registry.current());
-		if (!valid.ok) return { status: "refused", reason: valid.reason, tag: from };
-		if (valid.tag === from) return { status: "unchanged", tag: from };
+	/** The tag in force, or `fallback` when the registry cannot say (a failure is being reported). */
+	private tagOrElse(kind: TaggedEntityKind, fallback: string): string {
 		try {
-			return await this.change(kind, from, valid.tag, source);
+			return this.tagOf(kind);
+		} catch {
+			return fallback;
+		}
+	}
+
+	private async run(kind: TaggedEntityKind, raw: string, source: TagChangeSource): Promise<TagChangeResult> {
+		let from = "";
+		let to: string | null = null;
+		try {
+			from = this.tagOf(kind);
+			const valid = validateEntityTag(raw, kind, this.deps.registry.current());
+			if (!valid.ok) return { status: "refused", reason: valid.reason, tag: from };
+			if (valid.tag === from) return { status: "unchanged", tag: from };
+			to = valid.tag;
+			return await this.change(kind, from, to, source);
 		} catch (err) {
 			console.debug(`[StoryForge] TagChangeService: the ${kind} tag change from ${source} failed`, err);
-			const tag = this.tagOf(kind);
-			return { status: "failed", message: messageOf(err), settingSaved: tag === valid.tag, tag };
+			const tag = this.tagOrElse(kind, from);
+			return { status: "failed", message: messageOf(err), settingSaved: to !== null && tag === to, tag };
 		}
 	}
 
 	private async change(kind: TaggedEntityKind, from: string, to: string, source: TagChangeSource): Promise<TagChangeResult> {
 		const plan = await this.deps.plan(kind, from, to);
-		const choice = isEmptyPlan(plan) ? "setting-only" : await this.deps.confirm(plan, source);
-		if (choice === null) return { status: "cancelled", tag: this.tagOf(kind) };
-		const outcome = await this.deps.apply(plan, choice, this.deps.progress);
+		const answer = isEmptyPlan(plan) ? "setting-only" : await this.deps.confirm(plan, source);
+		if (answer === null) return { status: "cancelled", tag: this.tagOf(kind) };
+		const { choice, progress = this.deps.progress, settle } = typeof answer === "string" ? { choice: answer } : answer;
+		let outcome: TagChangeOutcome;
+		try {
+			outcome = await this.deps.apply(plan, choice, progress);
+		} finally {
+			settle?.();
+		}
+		this.report(outcome);
 		return { status: "done", outcome, tag: this.tagOf(kind) };
+	}
+
+	/** The notice is UI: one that throws must not turn a completed change into a failure. */
+	private report(outcome: TagChangeOutcome): void {
+		try {
+			this.deps.completed?.(outcome);
+		} catch (err) {
+			console.debug("[StoryForge] TagChangeService: the completion notice failed", err);
+		}
 	}
 }

@@ -192,3 +192,89 @@ describe("TagChangeService — serialised (ADR-66)", () => {
 		expect(w.plan).toHaveBeenLastCalledWith("character", "cast", "people");
 	});
 });
+
+describe("TagChangeService — a dialog that stays open while applying (T8.3, mockup E4)", () => {
+	it("a confirmation's progress goes to apply, and its settle runs once apply has finished", async () => {
+		const log: string[] = [];
+		const dialogProgress: TagChangeProgress = () => undefined;
+		const w = world({
+			confirm: async () => ({ choice: "rename" as const, progress: dialogProgress, settle: () => { log.push("settle"); } }),
+			completed: () => { log.push("completed"); },
+		});
+		w.apply.mockImplementationOnce(async (p: TagChangePlan, choice: TagChangeChoice) => {
+			log.push("apply");
+			return outcomeFor(p, choice);
+		});
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(w.apply).toHaveBeenCalledWith(expect.objectContaining({ to: "cast" }), "rename", dialogProgress);
+		expect(log).toEqual(["apply", "settle", "completed"]);
+		expect(result.status).toBe("done");
+	});
+
+	it("a confirmation without its own progress falls back to the service's", async () => {
+		const w = world({ confirm: async () => ({ choice: "setting-only" as const }) });
+		await w.service.request("character", "cast", "entity-tags");
+		expect(w.apply).toHaveBeenCalledWith(expect.anything(), "setting-only", w.progress);
+	});
+
+	it("settle runs when apply fails too, and nothing is reported as completed", async () => {
+		const settle = vi.fn();
+		const completed = vi.fn();
+		const w = world({ confirm: async () => ({ choice: "rename" as const, settle }), completed });
+		w.apply.mockRejectedValueOnce(new Error("boom"));
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(settle).toHaveBeenCalledTimes(1);
+		expect(completed).not.toHaveBeenCalled();
+		expect(result).toMatchObject({ status: "failed", message: "boom" });
+	});
+});
+
+describe("TagChangeService — completed (the completion notice, E5)", () => {
+	it("gets the outcome of a change through the dialog", async () => {
+		const completed = vi.fn();
+		const w = world({ completed });
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(completed).toHaveBeenCalledWith(result.status === "done" ? result.outcome : null);
+	});
+
+	it("gets the outcome of an empty plan that skipped the dialog (D8)", async () => {
+		const completed = vi.fn();
+		const w = world({ completed }, {});
+		await w.service.request("character", "cast", "entity-tags");
+		expect(w.confirm).not.toHaveBeenCalled();
+		expect(completed).toHaveBeenCalledWith(expect.objectContaining({ choice: "setting-only" }));
+	});
+
+	it("is not called on cancel, refusal or no change", async () => {
+		const completed = vi.fn();
+		const w = world({ completed, confirm: async () => null });
+		await w.service.request("character", "cast", "entity-tags");
+		await w.service.request("character", "has space", "entity-tags");
+		await w.service.request("character", FROM, "entity-tags");
+		expect(completed).not.toHaveBeenCalled();
+	});
+
+	it("one that throws does not turn the completed change into a failure", async () => {
+		const w = world({ completed: () => { throw new Error("notice"); } });
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(result.status).toBe("done");
+	});
+});
+
+describe("TagChangeService — request never rejects (T8.2 review)", () => {
+	it("a registry that throws while reading the tag in force fails the request instead", async () => {
+		const w = world();
+		vi.spyOn(w.registry, "current").mockImplementation(() => { throw new Error("registry gone"); });
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(result).toEqual({ status: "failed", message: "registry gone", settingSaved: false, tag: "" });
+		expect(w.plan).not.toHaveBeenCalled();
+	});
+
+	it("a registry that throws only while validating fails the request with the tag it read", async () => {
+		const w = world();
+		const real = w.registry.current.bind(w.registry);
+		vi.spyOn(w.registry, "current").mockImplementationOnce(real).mockImplementationOnce(() => { throw new Error("later"); }).mockImplementation(real);
+		const result = await w.service.request("character", "cast", "entity-tags");
+		expect(result).toEqual({ status: "failed", message: "later", settingSaved: false, tag: FROM });
+	});
+});
