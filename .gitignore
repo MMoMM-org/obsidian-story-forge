@@ -28,6 +28,9 @@ test/*/.obsidian/workspace*
 # Test coverage
 coverage/
 
+# Live-test output (spec 011 T9.3): run logs, Obsidian logs, screenshots, manifest
+test/live/output/
+
 # Temporary declaration files emitted by typecheck:mock (step 1 of mock guard)
 .typecheck-mock-tmp/
 
