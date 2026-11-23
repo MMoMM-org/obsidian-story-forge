@@ -33,7 +33,7 @@ phase: 8
 
 Delivers the user-facing tag change: fields, dialog, apply, notice.
 
-- [ ] **T8.1 `planTagChange`** `[activity: backend-api]`
+- [x] **T8.1 `planTagChange`** `[activity: backend-api]`
 
   1. Prime: `TagChangePlan` shape; Runtime step 4
   2. Test: Plan combines `findTagOccurrences` counts (notes, child, merge), `planSetup` with the new tags (`retag` / `skip-edited`), `CatalogService.planRetag`, and imported collections whose source text contains the old tag case-insensitively (empty list when none)
