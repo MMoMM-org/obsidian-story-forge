@@ -1,6 +1,6 @@
 ---
 title: "Phase 8: Tag change flow and settings UI"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 8
 ---
@@ -73,6 +73,6 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
   4. Validate: DOM tests pass
   5. Success: `[ref: PRD/F1-AC2]`, `[ref: PRD/F1-AC3]`; `[ref: SDD/AC F1, item 2]`
 
-- [ ] **T8.6 Phase Validation** `[activity: validate]`
+- [x] **T8.6 Phase Validation** `[activity: validate]`
 
   - Run full suite, lint, typechecks, build. Compare every UI state with the signed-off mockups.
