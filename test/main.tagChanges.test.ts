@@ -126,4 +126,23 @@ describe("main.ts — tag changes", () => {
 		expect(await pending).toEqual({ status: "cancelled", tag: "cast" });
 		expect(plugin.entityTags.current().character).toBe("cast");
 	});
+
+	it("the settings tab's Entity tags group runs the change, then counts the notes still on the old tag (T8.4, E1b)", async () => {
+		const { plugin } = await pluginWithNote();
+		const tab = plugin.addSettingTab.mock.calls.at(-1)?.[0] as { displayAsync(): Promise<void>; containerEl: HTMLElement };
+		await tab.displayAsync();
+		document.body.appendChild(tab.containerEl);
+		const row = () => tab.containerEl.querySelector<HTMLElement>('[data-tab="scope"] [data-setting-name="Character"]')!;
+		const input = row().querySelector<HTMLInputElement>("input")!;
+		expect(input.value).toBe(DEFAULT_ENTITY_TAGS.character);
+
+		input.value = "cast";
+		input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		await vi.waitFor(() => expect(dialog()).not.toBeNull());
+		dialogButton("Only change the setting").click();
+
+		await vi.waitFor(() => expect(row().querySelector(".sf-et-carry")?.textContent)
+			.toBe(`1 note still carries #${DEFAULT_ENTITY_TAGS.character} and is no longer tracked as a character. Rename them…`));
+		expect(row().querySelector("input")!.value).toBe("cast");
+	});
 });

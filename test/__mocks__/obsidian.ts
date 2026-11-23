@@ -995,12 +995,18 @@ export class Setting {
 	settingEl = document.createElement("div");
 	nameEl = document.createElement("div");
 	descEl = augmentEl(document.createElement("div"));
+	/**
+	 * obsidian.d.ts `Setting.controlEl`: the row's control column. Only `addExtraButton` places into
+	 * it here; the other `add*` keep appending to `settingEl`, as this mock always has.
+	 */
+	controlEl = document.createElement("div");
 	private _containerEl: HTMLElement;
 
 	constructor(containerEl: HTMLElement) {
 		this._containerEl = containerEl;
 		this.settingEl.appendChild(this.nameEl);
 		this.settingEl.appendChild(this.descEl);
+		this.settingEl.appendChild(this.controlEl);
 		this._containerEl.appendChild(this.settingEl);
 	}
 
@@ -1039,6 +1045,45 @@ export class Setting {
 		const button = new ButtonComponent();
 		this.settingEl.appendChild(button.buttonEl);
 		cb(button);
+		return this;
+	});
+	/** obsidian.d.ts `Setting.addExtraButton`: an icon button in the control column. */
+	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => {
+		cb(new ExtraButtonComponent(this.controlEl));
+		return this;
+	});
+}
+
+/**
+ * ExtraButtonComponent (obsidian.d.ts): an icon button. Real DOM is a `div.clickable-icon
+ * .extra-setting-button` in the container; `setTooltip` sets its `aria-label`, as Obsidian's
+ * tooltips do. A click runs the `onClick` callback.
+ */
+export class ExtraButtonComponent {
+	extraSettingsEl: HTMLElement;
+	disabled = false;
+	_icon: string | null = null;
+	private _onClick?: () => void;
+
+	constructor(containerEl: HTMLElement) {
+		this.extraSettingsEl = containerEl.createDiv({ cls: "clickable-icon extra-setting-button" });
+		this.extraSettingsEl.addEventListener("click", () => { if (!this.disabled) this._onClick?.(); });
+	}
+
+	setIcon = vi.fn((icon: string) => {
+		this._icon = icon;
+		return this;
+	});
+	setTooltip = vi.fn((text: string) => {
+		this.extraSettingsEl.setAttribute("aria-label", text);
+		return this;
+	});
+	setDisabled = vi.fn((disabled: boolean) => {
+		this.disabled = disabled;
+		return this;
+	});
+	onClick = vi.fn((cb: () => void) => {
+		this._onClick = cb;
 		return this;
 	});
 }

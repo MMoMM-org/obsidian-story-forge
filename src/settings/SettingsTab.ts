@@ -13,6 +13,7 @@ import {
 import { HeaderSection } from "./HeaderSection";
 import { LibrarySection } from "./LibrarySection";
 import { CardsSection } from "./CardsSection";
+import { EntityTagsSection, type EntityTagsSectionDeps } from "./EntityTagsSection";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import type { ViewStore } from "store/ViewStore";
 import type { ConsentGate } from "consent/ConsentGate";
@@ -26,7 +27,7 @@ import { createLibraryPort } from "library/settingsPort";
 import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
 import { createCardKindOf } from "codex/cards/shared";
-import type { EntityTags } from "tags/entityTags";
+import type { EntityTags, TaggedEntityKind } from "tags/entityTags";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
 
@@ -62,6 +63,8 @@ export interface LibraryDeps {
 	browseRepo?: () => void;
 	/** The Scope tab's Story files row and the Library hint (spec 010). Absent, the button stays disabled. */
 	storyFiles?: StoryFilesTabDeps;
+	/** The Scope tab's Entity tags group (spec 011 T8.4); the tab adds the app and the vault's tags. Absent, it is not drawn. */
+	entityTagFields?: Omit<EntityTagsSectionDeps, "app" | "vaultTags">;
 }
 
 /** L1: the three tabs, in order. */
@@ -80,6 +83,7 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly undo: UndoHistoryControl;
 	private readonly library: LibrarySection;
 	private readonly cards: CardsSection;
+	private readonly entityTagFields: EntityTagsSection | null;
 	private readonly openCapabilities: () => void;
 	private readonly storyFiles: StoryFilesTabDeps | undefined;
 	/** The Scope tab's status line and the Library hint's slot, from the last draw. */
@@ -115,6 +119,9 @@ export class SettingsTab extends PluginSettingTab {
 		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin), entityTags);
 		this.collections = collections;
 		const notes = library.notes ?? this.defaultNotes();
+		this.entityTagFields = library.entityTagFields
+			? new EntityTagsSection({ app, ...library.entityTagFields, vaultTags: () => notes().flatMap((n) => n.tags) })
+			: null;
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
 		this.cards = new CardsSection({
 			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
@@ -147,6 +154,7 @@ export class SettingsTab extends PluginSettingTab {
 		this._unsubscribeStore = null;
 		this.library.suspend();
 		this.cards.suspend();
+		this.entityTagFields?.suspend();
 	}
 
 	/**
@@ -169,12 +177,14 @@ export class SettingsTab extends PluginSettingTab {
 
 	/**
 	 * Open a tab, optionally with one collection's configure panel expanded and its tag field
-	 * focused (the S98 "Change tag" deep link, P10).
+	 * focused (the S98 "Change tag" deep link, P10), or with one type's Entity tags field focused
+	 * and its text selected (spec 011 E1d, PRD F1-AC3).
 	 */
-	async openTab(tab: SettingsTabId, opts: { configure?: string } = {}): Promise<void> {
+	async openTab(tab: SettingsTabId, opts: { configure?: string; focus?: TaggedEntityKind } = {}): Promise<void> {
 		this.active = tab;
 		if (opts.configure) this.library.expand(opts.configure);
 		await this.displayAsync();
+		if (opts.focus) this.entityTagFields?.focus(opts.focus);
 	}
 
 	/**
@@ -389,6 +399,8 @@ export class SettingsTab extends PluginSettingTab {
 	// ---------------------------------------------------------------------------
 
 	private _renderScopeSection(containerEl: HTMLElement): void {
+		// Spec 011 D7: first, because collections, views and story files all depend on it.
+		this.entityTagFields?.render(containerEl);
 		new SettingGroup(containerEl).setHeading("Vault folders")
 			.addSetting((setting) => {
 				setting

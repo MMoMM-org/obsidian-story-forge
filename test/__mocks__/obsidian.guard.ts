@@ -43,6 +43,7 @@ import type {
 	AbstractInputSuggest,
 	PluginSettingTab,
 	ButtonComponent,
+	ExtraButtonComponent,
 	ToggleComponent,
 	TextComponent,
 	DropdownComponent,
@@ -77,6 +78,7 @@ import type {
 	AbstractInputSuggest as MockAbstractInputSuggest,
 	PluginSettingTab as MockPluginSettingTab,
 	ButtonComponent as MockButtonComponent,
+	ExtraButtonComponent as MockExtraButtonComponent,
 	ToggleComponent as MockToggleComponent,
 	TextComponent as MockTextComponent,
 	DropdownComponent as MockDropdownComponent,
@@ -213,6 +215,7 @@ const _settingGroupOk: AssertNoFiction<MockSettingGroup, SettingGroup> = true;
 const _inputSuggestOk: AssertNoFiction<MockAbstractInputSuggest<unknown>, AbstractInputSuggest<unknown>> = true;
 const _pluginSettingTabOk: AssertNoFiction<MockPluginSettingTabAllowlisted, PluginSettingTab> = true;
 const _buttonComponentOk: AssertNoFiction<MockButtonComponent, ButtonComponent> = true;
+const _extraButtonComponentOk: AssertNoFiction<MockExtraButtonComponent, ExtraButtonComponent> = true;
 const _toggleComponentOk: AssertNoFiction<MockToggleComponent, ToggleComponent> = true;
 const _textComponentOk: AssertNoFiction<MockTextComponent, TextComponent> = true;
 const _dropdownComponentOk: AssertNoFiction<MockDropdownComponent, DropdownComponent> = true;

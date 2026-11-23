@@ -30,7 +30,7 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
-import { trackPreviousEntityTags } from "tags/previousEntityTags";
+import { countStillCarrying, trackPreviousEntityTags } from "tags/previousEntityTags";
 import { tagChangeDialog } from "tags/TagChangeModal";
 import { showTagChangeNotice } from "tags/tagChangeNotice";
 import type { TagChangeService } from "tags/TagChangeService";
@@ -437,7 +437,21 @@ export default class StoryForgePlugin extends Plugin {
 			this._removeViewCommand.bind(this),
 			journal,
 			// T7.4: "What Story Forge can use…" opens the capability screen (Close only).
-			{ fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(), openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles },
+			{
+				fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(),
+				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles,
+				// Spec 011 T8.4: the Scope tab's Entity tags group (mockup E1).
+				entityTagFields: {
+					tags: this.entityTags,
+					changes: this.tagChanges,
+					stillCarry: (kind) => countStillCarrying(this.app, kind, {
+						tags: () => this.entityTags.current(),
+						previous: () => this.settings.previousEntityTags,
+						artifactRecords: () => this.artifactStore.all(),
+						views: () => this.store.getViews(),
+					}),
+				},
+			},
 		);
 		this.addSettingTab(settingsTab);
 	}

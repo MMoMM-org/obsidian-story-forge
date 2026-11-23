@@ -5346,3 +5346,53 @@ body {
 	justify-content: flex-end;
 	margin-top: 12px;
 }
+
+/* ===========================================================================
+ * Settings › Scope — Entity tags (spec 011 T8.4; mockups.html E1a–E1e).
+ * The group is a size container, so the narrow layout (E1e) follows the settings pane.
+ * Messages wrap under the row across its full width; an empty one takes no space.
+ * =========================================================================== */
+
+.sf-et-group {
+	container-type: inline-size;
+}
+
+.sf-et-row.setting-item {
+	flex-wrap: wrap;
+}
+
+.sf-et-row .setting-item-control input[type="text"] {
+	width: 200px;
+}
+
+.sf-et-row input.is-invalid {
+	border-color: var(--text-error);
+}
+
+.sf-et-msg {
+	flex-basis: 100%;
+	margin-top: var(--size-4-1);
+	font-size: var(--font-ui-small);
+}
+
+.sf-et-msg:empty {
+	display: none;
+}
+
+.sf-et-refusal {
+	color: var(--text-error);
+}
+
+.sf-et-carry {
+	color: var(--text-warning);
+}
+
+.sf-settings .sf-et-carry button.sf-lb-link {
+	text-decoration: underline;
+}
+
+@container (max-width: 440px) {
+	.sf-et-row .setting-item-control input[type="text"] {
+		width: 150px;
+	}
+}
