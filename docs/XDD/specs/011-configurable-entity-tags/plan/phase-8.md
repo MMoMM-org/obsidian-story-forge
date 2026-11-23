@@ -57,7 +57,7 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
   4. Validate: DOM tests pass; sentence case; `setTitle` for the title
   5. Success: `[ref: PRD/F3-AC1]`, `[ref: PRD/F3-AC5]`, `[ref: PRD/F3-AC6]`, `[ref: PRD/F3-AC9]`, `[ref: PRD/F4-AC4]`, `[ref: PRD/F5-AC3]`, `[ref: PRD/F7-AC1]`
 
-- [ ] **T8.4 Entity tags group in Settings › Scope** `[activity: frontend-ui]`
+- [x] **T8.4 Entity tags group in Settings › Scope** `[activity: frontend-ui]`
 
   1. Prime: Mockup E1; `src/settings/SettingsTab.ts` (folder fields pattern)
   2. Test: Seven rows in PRD order, each showing the tag in use; reset icon only on overridden rows, requesting the default; commit on blur/Enter calls `request`; refusal shown inline in a polite live region; clearing restores the default; "N notes still carry <old tag>" line after a setting-only change, whose **Rename them…** link requests old → current tag; `openTab` deep link focuses a kind's field
