@@ -1,13 +1,13 @@
 /**
- * main.tagChanges.test.ts — spec 011 T8.2: the plugin exposes `tagChanges`, wired to its own
- * registry and undo journal.
+ * main.tagChanges.test.ts — spec 011 T8.2, T8.3: the plugin exposes `tagChanges`, wired to its own
+ * registry and undo journal, the tag change dialog (mockups E3, E4) and the completion notice (E5).
  *
- * Until the tag change dialog lands (T8.3) the plugin's `confirm` cancels, so a change that needs
- * the dialog writes nothing; one with an empty plan skips the dialog (SDD Primary Flow step 5) and
- * lands as one undoable step on the plugin's journal.
+ * A change with an empty plan skips the dialog (SDD Primary Flow step 5, D8) and lands as one
+ * undoable step on the plugin's journal, with the notice. A change that needs the dialog opens it;
+ * cancel writes nothing; a choice applies inside the open dialog, which then closes to the notice.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App, createMockTagCache, createMockTFile, type TFile } from "obsidian";
+import { App, Notice, createMockTagCache, createMockTFile, type TFile } from "obsidian";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 import { TagChangeService } from "tags/TagChangeService";
 import type { StoryForgeData } from "store/types";
@@ -27,7 +27,25 @@ async function makePlugin(app = new App()): Promise<Plugin> {
 
 afterEach(() => {
 	document.body.innerHTML = "";
+	Notice._reset();
 });
+
+/** A plugin whose vault has one note carrying the character tag. */
+async function pluginWithNote(): Promise<{ plugin: Plugin; app: App }> {
+	const app = new App();
+	const file: TFile = createMockTFile({ path: "Mara.md" });
+	vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([file]);
+	vi.mocked(app.metadataCache.getFileCache).mockReturnValue({ tags: [createMockTagCache(`#${DEFAULT_ENTITY_TAGS.character}`, 0)] });
+	return { plugin: await makePlugin(app), app };
+}
+
+const dialog = (): HTMLElement | null => document.body.querySelector(".sf-tag-modal");
+const dialogButton = (label: string): HTMLButtonElement => {
+	const found = Array.from(document.body.querySelectorAll<HTMLButtonElement>(".sf-tag-foot button")).find((b) => b.textContent === label);
+	if (found === undefined) throw new Error(`no dialog button "${label}"`);
+	return found;
+};
+const lastNotice = (): Notice | undefined => Notice._instances.at(-1);
 
 describe("main.ts — tag changes", () => {
 	it("exposes a TagChangeService on the plugin", async () => {
@@ -47,17 +65,44 @@ describe("main.ts — tag changes", () => {
 		await vi.waitFor(() => expect(plugin.entityTags.current()).toEqual(DEFAULT_ENTITY_TAGS));
 	});
 
-	it("a change that needs the dialog is cancelled until the dialog exists: nothing is written", async () => {
-		const app = new App();
-		const file: TFile = createMockTFile({ path: "Mara.md" });
-		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([file]);
-		vi.mocked(app.metadataCache.getFileCache).mockReturnValue({ tags: [createMockTagCache(`#${DEFAULT_ENTITY_TAGS.character}`, 0)] });
-		const plugin = await makePlugin(app);
+	it("an empty plan shows the completion notice with Undo, without a dialog (D8)", async () => {
+		const plugin = await makePlugin();
+		await plugin.tagChanges.request("character", "cast", "entity-tags");
+		expect(dialog()).toBeNull();
+		expect(lastNotice()?.messageEl.querySelector(".sf-undo-notice-head")?.textContent).toBe("Character tag changed to #cast");
+		expect(lastNotice()?.messageEl.querySelector("button")?.textContent).toBe("Undo");
+		expect(lastNotice()?.timeout).toBe(0);
+	});
 
-		const result = await plugin.tagChanges.request("character", "cast", "entity-tags");
+	it("a change that needs the dialog opens it; cancel writes nothing and shows no notice", async () => {
+		const { plugin, app } = await pluginWithNote();
 
-		expect(result).toEqual({ status: "cancelled", tag: DEFAULT_ENTITY_TAGS.character });
+		const pending = plugin.tagChanges.request("character", "cast", "entity-tags");
+		await vi.waitFor(() => expect(dialog()).not.toBeNull());
+		expect(dialog()?.querySelector(".modal-title")?.textContent).toBe("Change the character tag");
+		dialogButton("Cancel").click();
+
+		expect(await pending).toEqual({ status: "cancelled", tag: DEFAULT_ENTITY_TAGS.character });
 		expect(app.vault.process).not.toHaveBeenCalled();
 		expect(plugin.entityTags.current()).toEqual(DEFAULT_ENTITY_TAGS);
+		expect(Notice._instances).toHaveLength(0);
+	});
+
+	it("Only change the setting applies inside the dialog, which closes to the notice with Undo bound to the step", async () => {
+		const { plugin } = await pluginWithNote();
+
+		const pending = plugin.tagChanges.request("character", "cast", "entity-tags");
+		await vi.waitFor(() => expect(dialog()).not.toBeNull());
+		dialogButton("Only change the setting").click();
+		const result = await pending;
+
+		expect(result).toMatchObject({ status: "done", tag: "cast", outcome: { choice: "setting-only", stillCarry: 1 } });
+		expect(dialog()).toBeNull();
+		const notice = lastNotice()!;
+		expect(Array.from(notice.messageEl.querySelectorAll(".sf-undo-notice-line"), (e) => e.textContent)).toEqual([
+			`No note was changed; 1 note still carries #${DEFAULT_ENTITY_TAGS.character}`,
+		]);
+		notice.messageEl.querySelector("button")!.click();
+		await vi.waitFor(() => expect(plugin.entityTags.current()).toEqual(DEFAULT_ENTITY_TAGS));
 	});
 });

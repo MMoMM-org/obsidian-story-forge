@@ -176,6 +176,12 @@ function installElementHelpers(): void {
 		this.appendChild(document.createTextNode(text));
 	};
 
+	// setText, as in obsidian.d.ts (Node.setText).
+	proto["setText"] = function (this: HTMLElement, val: string | DocumentFragment): void {
+		if (typeof val === "string") this.textContent = val;
+		else this.replaceChildren(val);
+	};
+
 	proto["empty"] = function (this: HTMLElement): void {
 		while (this.firstChild) this.removeChild(this.firstChild);
 	};
@@ -876,37 +882,51 @@ export class Modal {
 	/** obsidian.d.ts `Modal.titleEl`: the title slot `setTitle` fills, above `contentEl`. */
 	titleEl: HTMLElement;
 	contentEl: HTMLElement;
+	/**
+	 * Test hook: the ✕ Obsidian draws in every modal (`.modal-close-button`). Its click calls
+	 * `close()`, as Escape does in a vault; neither goes around a subclass's `close` override.
+	 */
+	readonly _closeButtonEl: HTMLElement;
 	constructor(app: App) {
 		this.app = app;
 		this.modalEl = document.createElement("div");
 		this.modalEl.className = "modal";
+		this._closeButtonEl = document.createElement("div");
+		this._closeButtonEl.className = "modal-close-button";
+		this._closeButtonEl.addEventListener("click", () => this.close());
+		this.modalEl.appendChild(this._closeButtonEl);
 		this.titleEl = document.createElement("div");
 		this.titleEl.className = "modal-title";
 		this.modalEl.appendChild(this.titleEl);
 		this.contentEl = augmentEl(document.createElement("div"));
 		this.contentEl.className = "modal-content";
 		this.modalEl.appendChild(this.contentEl);
+		// open/close are prototype methods, as in obsidian.d.ts, so a subclass can override them;
+		// the instance spies wrap the most-derived method, so tests can still assert on calls.
+		const self: Modal = this;
+		vi.spyOn(self, "open");
+		vi.spyOn(self, "close");
 	}
 	/** obsidian.d.ts `Modal.setTitle`: writes the title slot's text. */
 	setTitle(title: string): this {
 		this.titleEl.textContent = title;
 		return this;
 	}
-	open = vi.fn(() => {
+	open(): void {
 		// Mirror real Obsidian: mount the modal into document.body so tests can
 		// query the DOM to find buttons / text content.
 		document.body.appendChild(this.modalEl);
-		this.onOpen();
-	});
-	close = vi.fn(() => {
+		void this.onOpen();
+	}
+	close(): void {
 		this.onClose();
 		// Detach on close (mirrors real Obsidian teardown). A test may have
 		// mounted contentEl on its own; detach that too.
 		this.modalEl.remove();
 		if (this.contentEl.parentNode !== this.modalEl) this.contentEl.remove();
 		this._closeCallback?.();
-	});
-	onOpen(): void {}
+	}
+	onOpen(): Promise<void> | void {}
 	onClose(): void {}
 	private _closeCallback: (() => unknown) | null = null;
 	/** obsidian.d.ts `Modal.setCloseCallback` (since 1.10.0): runs once the modal has closed. */

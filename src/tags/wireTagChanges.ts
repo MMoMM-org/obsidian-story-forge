@@ -13,10 +13,10 @@ import type { ArtifactFolders, ArtifactIndex } from "../artifacts/artifactTypes"
 import type { CatalogService } from "../catalog/CatalogService";
 import type { ViewStore } from "../store/ViewStore";
 import type { UndoJournal } from "../undo/undoJournal";
-import { applyTagChange, type ApplyTagChangeDeps, type TagChangeChoice, type TagChangeProgress } from "./applyTagChange";
+import { applyTagChange, type ApplyTagChangeDeps, type TagChangeOutcome, type TagChangeProgress } from "./applyTagChange";
 import type { EntityTagRegistry } from "./EntityTagRegistry";
-import { planTagChange, type TagChangePlan } from "./planTagChange";
-import { TagChangeService, type TagChangeSource } from "./TagChangeService";
+import { planTagChange } from "./planTagChange";
+import { TagChangeService, type TagChangeServiceDeps } from "./TagChangeService";
 
 export interface TagChangeWiringDeps {
 	readonly app: App;
@@ -30,8 +30,11 @@ export interface TagChangeWiringDeps {
 	readonly pluginVersion: string;
 	/** A catalog service for one request. */
 	readonly catalog: () => CatalogService;
-	readonly confirm: (plan: TagChangePlan, source: TagChangeSource) => Promise<TagChangeChoice | null>;
+	/** The tag change dialog (`tagChangeDialog`). */
+	readonly confirm: TagChangeServiceDeps["confirm"];
 	readonly progress?: TagChangeProgress;
+	/** The completion notice (`showTagChangeNotice`). */
+	readonly completed?: (outcome: TagChangeOutcome) => void;
 }
 
 function applyDeps(d: TagChangeWiringDeps): ApplyTagChangeDeps {
@@ -59,5 +62,6 @@ export function wireTagChanges(d: TagChangeWiringDeps): TagChangeService {
 		confirm: d.confirm,
 		apply: (plan, choice, progress) => applyTagChange(plan, choice, applyDeps(d), progress),
 		...(d.progress === undefined ? {} : { progress: d.progress }),
+		...(d.completed === undefined ? {} : { completed: d.completed }),
 	});
 }

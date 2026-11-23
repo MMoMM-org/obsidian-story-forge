@@ -30,6 +30,8 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
+import { tagChangeDialog } from "tags/TagChangeModal";
+import { showTagChangeNotice } from "tags/tagChangeNotice";
 import type { TagChangeService } from "tags/TagChangeService";
 import { wireTagChanges } from "tags/wireTagChanges";
 import catalogIndexRaw from "../dist/catalog-index.json";
@@ -355,8 +357,8 @@ export default class StoryForgePlugin extends Plugin {
 			new BrowseOfficialModal(this.app, catalogService(), this.store).open();
 		};
 
-		// Spec 011 T8.2: tag changes, serialised and applied setting-first as one undo step (ADR-66).
-		// Until the tag change dialog lands (T8.3), `confirm` cancels: nothing is written unasked.
+		// Spec 011 T8.2, T8.3: tag changes, serialised and applied setting-first as one undo step
+		// (ADR-66), through the tag change dialog (it shows the progress) and the completion notice.
 		this.tagChanges = wireTagChanges({
 			app: this.app,
 			registry: this.entityTags,
@@ -367,10 +369,8 @@ export default class StoryForgePlugin extends Plugin {
 			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
 			pluginVersion: this.manifest.version,
 			catalog: catalogService,
-			confirm: (plan) => {
-				console.debug(`[StoryForge] Tag change dialog not built yet (T8.3); ${plan.kind} change cancelled.`);
-				return Promise.resolve(null);
-			},
+			confirm: tagChangeDialog(this.app),
+			completed: (outcome) => { showTagChangeNotice(journal, outcome); },
 		});
 
 		this.addCommand({

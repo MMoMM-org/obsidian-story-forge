@@ -5153,3 +5153,178 @@ body {
 	justify-content: flex-end;
 	margin-top: 6px;
 }
+
+/* ---------------------------------------------------------------------------
+ * Spec 011 T8.3 — the tag change dialog (mockups E3a–E3e) and its progress
+ * (E4a). Old → new tag, sections with counts, collapsed lists behind a Show
+ * toggle, the Keeps lists open (D4), the footer wraps at 400 px with the
+ * primary last (E3e). While applying there is no ✕ (D3). Theme tokens only.
+ * ------------------------------------------------------------------------- */
+
+.modal.sf-tag-modal {
+	--dialog-width: 560px;
+}
+
+.modal.sf-tag-modal.sf-tag-applying .modal-close-button {
+	display: none;
+}
+
+.sf-tag-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	font-size: var(--font-ui-small);
+}
+
+.sf-tag-chg {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	font-size: var(--font-ui-medium);
+}
+
+.sf-tag-pill {
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: var(--tag-background);
+	color: var(--tag-color);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
+.sf-tag-pill.sf-tag-old {
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.sf-tag-sec {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 8px 11px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+}
+
+.sf-tag-sec h5 {
+	margin: 0;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.sf-tag-line {
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+
+.sf-tag-n {
+	font-weight: var(--font-semibold);
+}
+
+.sf-tag-line.sf-tag-sub {
+	padding-left: 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.sf-tag-merge {
+	padding: 6px 10px;
+	border: 1px solid color-mix(in srgb, var(--color-orange) 40%, transparent);
+	border-radius: var(--radius-s);
+	background: color-mix(in srgb, var(--color-orange) 10%, transparent);
+}
+
+.sf-tag-merge b {
+	color: var(--text-warning);
+}
+
+.sf-tag-body button.sf-tag-tog {
+	height: auto;
+	padding: 0 4px;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	cursor: var(--cursor);
+}
+
+.sf-tag-list {
+	margin: 2px 0 0;
+	padding-left: 16px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+}
+
+.sf-tag-list code {
+	font-size: var(--font-ui-smaller);
+}
+
+.sf-tag-keep {
+	color: var(--text-warning);
+}
+
+.sf-tag-fine {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.sf-tag-steps {
+	margin: 0;
+	padding-left: 0;
+	list-style: none;
+}
+
+.sf-tag-step::before {
+	content: "○ ";
+	color: var(--text-faint);
+}
+
+.sf-tag-step.is-done::before {
+	content: "✓ ";
+	color: var(--text-success);
+}
+
+.sf-tag-step.is-now {
+	font-weight: var(--font-semibold);
+}
+
+.sf-tag-step.is-now::before {
+	content: "◐ ";
+	color: var(--interactive-accent);
+}
+
+.sf-tag-prog {
+	padding: 6px 0;
+}
+
+.sf-tag-bar {
+	height: 6px;
+	overflow: hidden;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--background-secondary);
+}
+
+.sf-tag-bar i {
+	display: block;
+	width: var(--sf-tag-progress, 0%);
+	height: 100%;
+	background: var(--interactive-accent);
+}
+
+/* E3e: at 400 px the footer wraps; the primary stays last. */
+.sf-tag-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	justify-content: flex-end;
+	margin-top: 12px;
+}
