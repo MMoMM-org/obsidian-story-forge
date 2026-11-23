@@ -10,6 +10,8 @@
  *   never saves itself (SDD Primary Flow step 1). Afterwards it shows the result's tag: the new
  *   one, or the one in force after a cancel. Clearing it requests the default (PRD F1-AC4); the
  *   service drops a leading `#` (F1-AC5). The fields offer the vault's tags.
+ * - Commit keys, the refusal and the failure line are `tagFieldFeedback`'s, shared with a
+ *   built-in's Library Tag field (T8.5, E2a) so the two fields cannot drift.
  * - A refusal shows under the field in a polite live region; the field keeps the refused text.
  *   It clears once the field holds its saved value again: Escape, a valid commit, or typing it
  *   back (E1c).
@@ -36,6 +38,7 @@ import type { TagChangeResult, TagChangeService } from "../tags/TagChangeService
 import { plural } from "../tags/tagText";
 import { ENTITY_KIND_LABELS } from "../tags/validateEntityTag";
 import { attachTagSuggest } from "./suggesters";
+import { showTagChangeResult, showTagMessage, tagMessageLine, wireTagField, type TagFieldView } from "./tagFieldFeedback";
 
 export interface EntityTagsSectionDeps {
 	readonly app: App;
@@ -62,8 +65,6 @@ const TRACKED_AS: Readonly<Record<TaggedEntityKind, readonly [string, string]>> 
 
 const FANTASY_NOTE = "Fantasy characters use this tag too.";
 const RESET_LABEL = "Restore the default tag";
-/** The reason a failure gives when its error had no message (E1f). */
-const UNKNOWN_FAILURE = "an unexpected error";
 
 /** One drawn row: what the field shows when nothing is pending, and its elements. */
 interface Row {
@@ -151,7 +152,7 @@ export class EntityTagsSection {
 			const row = this.rows.get(kind);
 			if (row === undefined || row.saved !== p.saved) continue;
 			row.input.value = p.value;
-			if (p.reason !== "") this.showRefusal(row, p.reason);
+			if (p.reason !== "") showTagMessage(view(row), p.reason);
 		}
 	}
 
@@ -175,7 +176,8 @@ export class EntityTagsSection {
 		setting.addText((text) => { field.input = text.setValue(tag).inputEl; });
 		if (overridden) setting.addExtraButton((b) => this.renderReset(b, kind));
 		if (field.input === undefined) return;
-		const row: Row = { saved: tag, input: field.input, refusal: message(setting, "sf-et-refusal"), carry: message(setting, "sf-et-carry"), settingEl: setting.settingEl };
+		const el = setting.settingEl;
+		const row: Row = { saved: tag, input: field.input, refusal: tagMessageLine(el, "sf-et-refusal"), carry: tagMessageLine(el, "sf-et-carry"), settingEl: el };
 		this.rows.set(kind, row);
 		this.wireField(kind, row);
 	}
@@ -198,23 +200,7 @@ export class EntityTagsSection {
 		const { input } = row;
 		input.setAttribute("aria-label", `${ENTITY_KIND_LABELS[kind]} tag`);
 		attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
-		input.addEventListener("change", () => { void this.commit(kind, input.value); });
-		input.addEventListener("input", () => { if (input.value === row.saved) this.clearRefusal(row); });
-		input.addEventListener("keydown", (e) => this.onKey(kind, row, e));
-	}
-
-	private onKey(kind: TaggedEntityKind, row: Row, e: KeyboardEvent): void {
-		if (e.isComposing) return;
-		if (e.key === "Enter") {
-			e.preventDefault();
-			void this.commit(kind, row.input.value);
-		} else if (e.key === "Escape" && (row.input.value !== row.saved || row.refusal.textContent !== "")) {
-			// Only when there is something to put back; otherwise Escape closes the settings.
-			e.preventDefault();
-			e.stopPropagation();
-			row.input.value = row.saved;
-			this.clearRefusal(row);
-		}
+		wireTagField(view(row), { saved: () => row.saved, commit: (raw) => { void this.commit(kind, raw); } });
 	}
 
 	// --- requests ----------------------------------------------------------------
@@ -244,23 +230,8 @@ export class EntityTagsSection {
 		if (result.status === "failed") console.debug(`[StoryForge] Entity tags: the ${kind} tag change failed: ${result.message}`);
 		const row = this.rows.get(kind);
 		if (row === undefined) return;
-		if (result.status === "refused") return this.showRefusal(row, result.reason);
-		row.saved = result.tag;
-		row.input.value = result.tag;
-		if (result.status === "failed") return this.showRefusal(row, describeFailure(result));
-		this.clearRefusal(row);
-	}
-
-	private showRefusal(row: Row, reason: string): void {
-		row.refusal.setText(reason);
-		row.input.addClass("is-invalid");
-		row.input.setAttribute("aria-invalid", "true");
-	}
-
-	private clearRefusal(row: Row): void {
-		row.refusal.empty();
-		row.input.removeClass("is-invalid");
-		row.input.removeAttribute("aria-invalid");
+		const saved = showTagChangeResult(view(row), result);
+		if (saved !== null) row.saved = saved;
 	}
 
 	// --- the still-carry line (E1b, D2) ------------------------------------------
@@ -296,21 +267,7 @@ function describe(kind: TaggedEntityKind, overridden: boolean): string {
 	return parts.join(" ");
 }
 
-/** E1f: what a failed change says, by whether the new tag was saved before the error. */
-function describeFailure(result: Extract<TagChangeResult, { status: "failed" }>): string {
-	const reason = asClause(result.message);
-	if (!result.settingSaved) return `The tag could not be changed: ${reason}. Nothing was changed.`;
-	return `The tag is now ${result.tag}, but the change stopped early: ${reason}. Notes not yet renamed still carry the old tag.`;
-}
-
-/** An error message as a clause mid-sentence: first letter lower-cased, no trailing full stop. */
-function asClause(message: string): string {
-	const text = message.trim().replace(/\.$/, "").trim();
-	if (text === "") return UNKNOWN_FAILURE;
-	return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-/** A message line under the row, across its width: a polite live region, as the Story files status. */
-function message(setting: Setting, cls: string): HTMLElement {
-	return setting.settingEl.createDiv({ cls: `sf-et-msg ${cls}`, attr: { role: "status", "aria-live": "polite" } });
+/** A row as the shared tag field helpers see it: its field and the refusal line under it. */
+function view(row: Row): TagFieldView {
+	return { input: row.input, message: row.refusal };
 }
