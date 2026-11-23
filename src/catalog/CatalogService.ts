@@ -76,7 +76,7 @@ import { extractQueryBlocks } from "import/queryBlocks";
 import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
 import { checkOccupied, editedRefusal, messageOf, readExisting, undo, write, type Written } from "vault/managedFileWriter";
-import type { ManagedEntry } from "undo/journalTypes";
+import type { ManagedEntry, ManagedEntrySink } from "undo/journalTypes";
 
 export type { ManagedEntry } from "undo/journalTypes";
 
@@ -96,7 +96,7 @@ export interface CatalogRetagItem {
 }
 
 /** Where `retag` hands its journal entries (`managed` entries of the undo journal v2, ADR-63). */
-export type ManagedEntrySink = (entry: ManagedEntry) => void;
+export type { ManagedEntrySink };
 
 /** What `retag` did: rewritten installs, and the ones it left alone with why. */
 export interface CatalogRetagResult {

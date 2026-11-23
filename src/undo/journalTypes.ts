@@ -68,6 +68,9 @@ export interface ManagedEntry {
 	readonly record: { readonly before: unknown; readonly after: unknown };
 }
 
+/** Where a writer of managed files hands its `managed` entries (story files, catalog installs). */
+export type ManagedEntrySink = (entry: ManagedEntry) => void;
+
 export type Entry = FieldEntry | TokensEntry | SettingEntry | ManagedEntry;
 
 /** The entries that name a vault path: the ones rename, delete and prune look at. */

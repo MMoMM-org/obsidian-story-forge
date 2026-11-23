@@ -20,6 +20,11 @@
  * path (a missing item writes at its record path, which can lie outside the configured folder).
  * Each parent is ensured once; a parent that cannot be created fails only the items under it.
  *
+ * Journal (spec 011 T8.2, ADR-63): with a `sink`, each file written hands one `managed` entry
+ * (store "artifacts": the text and record before and after) to it, after its record is saved. A
+ * skipped or failed item hands nothing, so it stays a pending update and no step claims it. A sink
+ * that throws is logged; the file still counts as written.
+ *
  * Never throws: every failure lands in the result.
  *
  * @ref SDD/Primary Flow (step 5)
@@ -42,10 +47,11 @@ import {
 	type Written,
 } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
-import { rewritesFile, type PlanItem } from "./artifactTypes";
+import { rewritesFile, type ArtifactRecord, type PlanItem } from "./artifactTypes";
 import { resolvePlaceholders, type PlaceholderValues } from "./resolvePlaceholders";
 import { editedItemRefusal } from "./storyFilesReasons";
 import { normalizeEntityTags } from "../tags/entityTags";
+import type { ManagedEntry, ManagedEntrySink } from "../undo/journalTypes";
 
 export interface ExecutePlanDeps {
 	app: App;
@@ -131,8 +137,18 @@ async function undoNote(app: App, written: Written, ok = ""): Promise<string> {
 	}
 }
 
-/** Write one item and save its record; throws a Skip or an Error with the reported reason. */
-async function writeItem(item: PlanItem, values: PlaceholderValues, deps: ExecutePlanDeps): Promise<void> {
+/** Hand `entry` to the sink; a failing sink must not turn a done write into a failure. */
+function journal(sink: ManagedEntrySink | undefined, entry: ManagedEntry): void {
+	if (sink === undefined) return;
+	try {
+		sink(entry);
+	} catch (err) {
+		console.debug("[StoryForge] executePlan: journal sink failed", entry.path, err);
+	}
+}
+
+/** Write one item and save its record; throws a Skip or an Error with the reported reason. Returns the journal entry. */
+async function writeItem(item: PlanItem, values: PlaceholderValues, deps: ExecutePlanDeps): Promise<ManagedEntry> {
 	const { app, store } = deps;
 	const { entry, path } = item;
 	const prefix = prefixOf(item);
@@ -178,28 +194,36 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 		throw new Error(`${prefix}: ${path} changed while updating${await undoNote(app, written, "; it was left as it was.")}`);
 	}
 
+	const after: ArtifactRecord = {
+		path: written.path,
+		sourceChecksum: entry.checksum,
+		instanceChecksum: await computeChecksum(content),
+		params: { ...params },
+		pluginVersion: deps.pluginVersion,
+		tags,
+	};
 	try {
-		await store.setRecord(entry.id, {
-			path: written.path,
-			sourceChecksum: entry.checksum,
-			instanceChecksum: await computeChecksum(content),
-			params: { ...params },
-			pluginVersion: deps.pluginVersion,
-			tags,
-		});
+		await store.setRecord(entry.id, after);
 	} catch (err) {
 		throw new Error(`${prefix}: could not record ${path}: ${messageOf(err)}${await undoNote(app, written)}`);
 	}
+	return {
+		kind: "managed", path: written.path, store: "artifacts", id: entry.id,
+		text: { before: written.previous, after: content },
+		record: { before: record ?? null, after },
+	};
 }
 
 /**
  * Execute `plan` (from planSetup, computed with `values`). The result lists the paths written,
- * and each skipped or failed item with its reason, in plan order.
+ * and each skipped or failed item with its reason, in plan order. `sink` gets one `managed` entry
+ * per file written.
  */
 export async function executePlan(
 	plan: readonly PlanItem[],
 	values: PlaceholderValues,
 	deps: ExecutePlanDeps,
+	sink?: ManagedEntrySink,
 ): Promise<ExecutePlanResult> {
 	const result: ExecutePlanResult = { written: [], skipped: [], failed: [] };
 	const folderFailures = await ensureItemFolders(deps.app, plan);
@@ -215,7 +239,7 @@ export async function executePlan(
 			continue;
 		}
 		try {
-			await writeItem(item, values, deps);
+			journal(sink, await writeItem(item, values, deps));
 			result.written.push(item.path);
 		} catch (err) {
 			const outcome = { path: item.path, reason: messageOf(err) };
