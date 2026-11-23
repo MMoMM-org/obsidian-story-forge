@@ -65,7 +65,7 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
   4. Validate: DOM tests pass; lint
   5. Success: `[ref: PRD/F1-AC1]`, `[ref: PRD/F1-AC4]`..`[ref: PRD/F1-AC7]`, `[ref: PRD/F3-AC3]`
 
-- [ ] **T8.5 Library Tag field and Change tag** `[activity: frontend-ui]`
+- [x] **T8.5 Library Tag field and Change tag** `[activity: frontend-ui]`
 
   1. Prime: Mockup E2; `src/settings/libraryPanels.ts`, `src/library/collectionStore.ts` (`configureBuiltIn`), `src/anvil/anvilCodexOpts.ts`
   2. Test: Built-in Characters configure panel shows the character entity tag with the "used everywhere" description; committing routes through `TagChangeService.request(…, "configure")`; count line reads from the registry; **Change tag** in an empty Codex collection opens Scope › Entity tags with that kind focused
