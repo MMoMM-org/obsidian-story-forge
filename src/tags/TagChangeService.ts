@@ -72,6 +72,11 @@ export function isEmptyPlan(plan: TagChangePlan): boolean {
 	return plan.noteCount === 0 && plan.storyFiles.length === 0 && plan.catalog.length === 0 && plan.ownCollections.length === 0;
 }
 
+/** The same tag, or one nested below the other, in any case: a rename between them would overlap itself. */
+function overlaps(a: string, b: string): boolean {
+	return tagMatches(a, b) !== null || tagMatches(b, a) !== null;
+}
+
 function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
@@ -89,8 +94,8 @@ export class TagChangeService {
 	/**
 	 * Rename the notes still carrying `from`, a previous tag of `kind`, to the tag in force (mockup
 	 * D2, **Rename them…**), through the same dialog; no setting changes. Refused when another type
-	 * now uses `from` (or a parent or child of it); unchanged when `from` is the tag in force or the
-	 * plan is empty. Queued with `request`. Never rejects.
+	 * now uses `from` (or a parent or child of it); unchanged when `from` is the tag in force, a parent
+	 * or a child of it (the rename would overlap itself), or the plan is empty. Queued with `request`. Never rejects.
 	 */
 	renameRemaining(kind: TaggedEntityKind, from: string, source: TagChangeSource): Promise<TagChangeResult> {
 		return this.enqueue(() => this.runRemaining(kind, from, source));
@@ -137,7 +142,7 @@ export class TagChangeService {
 		try {
 			to = this.tagOf(kind);
 			const from = raw.trim().replace(/^#+/, "");
-			if (from === "" || tagMatches(from, to) === "exact") return { status: "unchanged", tag: to };
+			if (from === "" || overlaps(from, to)) return { status: "unchanged", tag: to };
 			const valid = validateEntityTag(from, kind, this.deps.registry.current());
 			if (!valid.ok) return { status: "refused", reason: valid.reason, tag: to };
 			const plan = await this.deps.plan(kind, valid.tag, to, { remaining: true });

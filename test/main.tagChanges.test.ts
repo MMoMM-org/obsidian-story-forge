@@ -114,6 +114,14 @@ describe("main.ts — tag changes", () => {
 		expect(saved.settings?.previousEntityTags).toEqual({ character: DEFAULT_ENTITY_TAGS.character });
 	});
 
+	it("stops remembering previous tags once unloaded", async () => {
+		const plugin = await makePlugin();
+		plugin._runCleanup();
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+		expect(plugin.settings.previousEntityTags).toEqual({});
+	});
+
 	it("renameRemaining is wired: old → current renames the note still on the old tag, without changing the setting", async () => {
 		const { plugin } = await pluginWithNote();
 		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "cast" });

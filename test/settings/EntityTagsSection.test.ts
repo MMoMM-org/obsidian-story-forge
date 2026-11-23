@@ -119,6 +119,13 @@ const key = (el: HTMLElement, k: string): KeyboardEvent => {
 	return e;
 };
 
+/** A keydown listener on `el`, an ancestor of the fields: what the settings would see. */
+const listen = (el: HTMLElement): ReturnType<typeof vi.fn> => {
+	const spy = vi.fn();
+	el.addEventListener("keydown", spy);
+	return spy;
+};
+
 /** Type `value` and press Enter; resolves once the request has settled. */
 async function commit(w: World, label: string, value: string): Promise<void> {
 	const input = field(w, label);
@@ -323,6 +330,30 @@ describe("EntityTagsSection — E1c refusals (PRD F1-AC6, F1-AC7)", () => {
 		expect(key(field(w, "Character"), "Escape").defaultPrevented).toBe(false);
 	});
 
+	it("Escape that puts a refusal back does not reach the settings: it would close them", async () => {
+		const w = await world();
+		await commit(w, "Character", "my tag");
+		const ancestor = listen(w.root);
+		key(field(w, "Character"), "Escape");
+		expect(ancestor).not.toHaveBeenCalled();
+	});
+
+	it("Escape that puts typed text back does not reach the settings", async () => {
+		const w = await world();
+		field(w, "Character").value = "cast";
+		const ancestor = listen(w.root);
+		key(field(w, "Character"), "Escape");
+		expect(field(w, "Character").value).toBe(OLD);
+		expect(ancestor).not.toHaveBeenCalled();
+	});
+
+	it("Escape with nothing to put back reaches the settings, so Obsidian closes them", async () => {
+		const w = await world();
+		const ancestor = listen(w.root);
+		key(field(w, "Character"), "Escape");
+		expect(ancestor).toHaveBeenCalledTimes(1);
+	});
+
 	it("a valid commit clears the refusal", async () => {
 		const w = await world();
 		await commit(w, "Character", "my tag");
@@ -424,6 +455,22 @@ describe("EntityTagsSection — the still-carry line (PRD F3-AC3, D2)", () => {
 		await flush();
 		expect(carryLine(w, "Character").textContent).toBe("");
 	});
+
+	it("two reads for the same type that settle out of order: the line shows the newer one", async () => {
+		const w = await world({ character: "people" });
+		const reads: Array<(v: StillCarry) => void> = [];
+		w.stillCarry.mockImplementation((kind: TaggedEntityKind) =>
+			kind === "character" ? new Promise<StillCarry>((r) => { reads.push(r); }) : Promise.resolve(null));
+		w.section.refresh();
+		w.section.refresh();
+		expect(reads).toHaveLength(2);
+		const [older, newer] = reads as [(v: StillCarry) => void, (v: StillCarry) => void];
+		newer({ tag: OLD, count: 3 });
+		await flush();
+		older({ tag: OLD, count: 9 });
+		await flush();
+		expect(carryLine(w, "Character").textContent).toBe(`3 notes still carry #${OLD} and are no longer tracked as characters. Rename them…`);
+	});
 });
 
 // --- E1f ----------------------------------------------------------------------
@@ -487,6 +534,14 @@ describe("EntityTagsSection — E1f a change that failed", () => {
 		expect(e.defaultPrevented).toBe(true);
 		expect(refusal(w, "Character").textContent).toBe("");
 		expect(field(w, "Character").value).toBe(OLD);
+	});
+
+	it("Escape that clears it does not reach the settings", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		const ancestor = listen(w.root);
+		key(field(w, "Character"), "Escape");
+		expect(ancestor).not.toHaveBeenCalled();
 	});
 
 	it("the next commit clears it, even one that changes nothing", async () => {

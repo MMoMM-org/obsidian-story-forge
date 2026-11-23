@@ -302,6 +302,16 @@ describe("TagChangeService — renameRemaining: notes still on a previous tag (T
 		expect(w.plan).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		["nested under the tag in force", "cast", "Cast/old"],
+		["a parent of the tag in force", "cast/hero", "#CAST"],
+	])("a previous tag %s is unchanged: a rename onto itself is never planned", async (_, current, from) => {
+		const w = await after();
+		await w.registry.set({ ...w.registry.current(), character: current });
+		expect(await w.service.renameRemaining("character", from, "entity-tags")).toEqual({ status: "unchanged", tag: current });
+		expect(w.plan).not.toHaveBeenCalled();
+	});
+
 	it("a previous tag another type now uses is refused: its notes are not taken", async () => {
 		const w = await after();
 		await w.registry.set({ ...w.registry.current(), location: FROM });
