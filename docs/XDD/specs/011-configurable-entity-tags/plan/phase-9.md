@@ -31,7 +31,7 @@ phase: 9
 
 Brings docs in line with the new behaviour and proves the feature end to end.
 
-- [ ] **T9.1 User docs and privacy** `[activity: documentation]` `[parallel: true]`
+- [x] **T9.1 User docs and privacy** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/` pages named in the Directory Map; `PRIVACY.md`; undo setting text
   2. Test: No page still says the Library tag is Codex-only; undo pages say the journal may hold tag tokens and hashes (no note text); troubleshooting covers "notes still carry the old tag" and skipped notes
@@ -39,7 +39,7 @@ Brings docs in line with the new behaviour and proves the feature end to end.
   4. Validate: Reader test against PRD journeys
   5. Success: `[ref: SDD/Quality Requirements]` (security/privacy)
 
-- [ ] **T9.2 Handoff to `_forge`** `[activity: documentation]` `[parallel: true]`
+- [x] **T9.2 Handoff to `_forge`** `[activity: documentation]` `[parallel: true]`
 
   - Update `docs/handoff-to-forge.md` with the `{{sf:tag.<kind>}}` placeholders, the `lore.related` disjunction and unchanged defaults. Success: `_forge` can mirror the change without reading Story Forge code `[ref: SDD/ADR-58]`.
 

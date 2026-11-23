@@ -24,9 +24,9 @@ by their frontmatter, not by where they are.
 The file list and the metadata stay in memory and are not stored or sent anywhere. Story Forge
 reads the full text of a file only when it needs it: a collection you import or open, its
 DataviewJS code before you consent, the story files and repo collections it manages during
-**Set up story files** or a tag change, and a note it renames a tag in, after you confirm the
-rename, and the source file of each collection you imported yourself, to find the old tag when you
-plan a tag change. Folder exclusions in settings take notes out of what Story Forge shows; they do
+**Set up story files** or a tag change, a note it renames a tag in (after you confirm the
+rename), and the source file of each collection you imported yourself (to find the old tag when you
+plan a tag change). Folder exclusions in settings take notes out of what Story Forge shows; they do
 not shorten the list Obsidian gives the plugin.
 
 ## What Story Forge writes
