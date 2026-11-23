@@ -49,7 +49,7 @@ Delivers the user-facing tag change: fields, dialog, apply, notice.
   4. Validate: Unit tests pass; mutation-check the setting-first order and serialisation
   5. Success: `[ref: PRD/F3-AC2]`, `[ref: PRD/F3-AC3]`, `[ref: PRD/F3-AC4]`, `[ref: PRD/F3-AC9]`, `[ref: PRD/F4-AC2]`, `[ref: PRD/F5-AC2]`, `[ref: PRD/F6-AC1]`; `[ref: SDD/ADR-66]`
 
-- [ ] **T8.3 `TagChangeModal` and completion notice** `[activity: frontend-ui]`
+- [x] **T8.3 `TagChangeModal` and completion notice** `[activity: frontend-ui]`
 
   1. Prime: Mockups E3, E4, E5
   2. Test: Dialog shows old/new tag, counts, merge sentence, collapsed lists (story files, catalog, own collections, edited ones as "still uses <old tag>"); with no notes the primary is **Change the tag** and no rename choice; an empty plan skips the dialog; Escape/✕ cancel; progress inside the dialog with no Cancel; notice has no timeout; notice counts renamed/skipped, story files/catalog updated/skipped, names first five skipped, Undo button bound to the step id
