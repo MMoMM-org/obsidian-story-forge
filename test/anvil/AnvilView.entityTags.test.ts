@@ -1,7 +1,7 @@
 /**
  * AnvilView — scenes picked by the configured scene tag (spec 011, T3.2).
  *
- * The Anvil's Timeline and Plotgrid select notes through `resolveWorkspaceScope` /
+ * The Anvil's Timeline, Board, Plotlines and Plotgrid select notes through `resolveWorkspaceScope` /
  * `resolvePlotlineScope`. With `settings.getEntityTags` returning a renamed scene and
  * plotline tag, notes carrying only the renamed tags (no frontmatter `type`) must show;
  * under the shipped defaults they must not. The getter is read per render.
@@ -91,5 +91,39 @@ describe("AnvilView — configured entity tags", () => {
 		await view.onOpen();
 		view.setLayout("plotgrid");
 		expect(body(view).querySelector('[data-sf-plotline-col="Orphan Arc"]')).not.toBeNull();
+	});
+
+	it("Board: the scene cards are the notes with the configured scene tag", async () => {
+		const view = makeView(makeFixture(), () => RENAMED);
+		await view.onOpen();
+		view.setLayout("kanban");
+		const cards = [...body(view).querySelectorAll(".sf-kb-card")].map((c) => c.getAttribute("data-sf-card-path"));
+		expect(cards).toEqual([s1.path, s2.path]);
+	});
+
+	it("Board: under the default tags the renamed-tag notes are not scenes", async () => {
+		const view = makeView(makeFixture());
+		await view.onOpen();
+		view.setLayout("kanban");
+		expect(body(view).querySelector(".sf-kb-board")).not.toBeNull();
+		expect(body(view).querySelectorAll(".sf-kb-card")).toHaveLength(0);
+	});
+
+	it("Plotlines: the configured-tag scenes are grouped under their plotline", async () => {
+		const view = makeView(makeFixture(), () => RENAMED);
+		await view.onOpen();
+		view.setLayout("plotlines");
+		const head = body(view).querySelector('[data-sf-group-key] .sf-sec-label');
+		expect(head?.textContent).toBe("The Dying Light");
+		const rows = [...body(view).querySelectorAll(".sf-pl-row [data-sf-link]")].map((r) => r.getAttribute("data-sf-link"));
+		expect(rows).toEqual([s1.path, s2.path]);
+	});
+
+	it("Plotlines: under the default tags there are no scenes to group", async () => {
+		const view = makeView(makeFixture());
+		await view.onOpen();
+		view.setLayout("plotlines");
+		expect(body(view).querySelectorAll(".sf-pl-row")).toHaveLength(0);
+		expect(body(view).textContent).toContain("No scenes to group.");
 	});
 });
