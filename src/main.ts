@@ -23,7 +23,7 @@ import type { CatalogIndex } from "catalog/catalogTypes";
 import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
 import { wireUndoJournal } from "undo/wireUndoJournal";
 import { wireLibrary, type LibraryWiring } from "library/wireLibrary";
-import { openLibrarySettings } from "library/openLibrary";
+import { openLibrarySettings, openPluginSettings } from "library/openLibrary";
 import { buildAnvilCodexOpts } from "anvil/anvilCodexOpts";
 import { ArtifactStore } from "artifacts/ArtifactStore";
 import { artifactIndex } from "artifacts/artifactIndex";
@@ -258,6 +258,7 @@ export default class StoryForgePlugin extends Plugin {
 							void this.saveSettings();
 						},
 						openLibrary: (opts) => { openLibrarySettings(this.app, this.manifest.id, settingsTab, opts); },
+						openEntityTags: (kind) => { openPluginSettings(this.app, this.manifest.id, settingsTab, "scope", { focus: kind }); },
 					}),
 					bases: {
 						// T4.6, ADR-36. Reads the cached registration outcome

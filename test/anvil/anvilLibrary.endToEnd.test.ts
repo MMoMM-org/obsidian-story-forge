@@ -183,10 +183,10 @@ describe("the deep links into the Library tab", () => {
 		expect(open).toHaveBeenCalledWith("library", {});
 	});
 
-	it("S98's 'Change tag' opens the Library tab on that collection's configure panel", async () => {
+	it("S98's 'Change tag' in an empty built-in opens Scope › Entity tags with that kind focused (spec 011 E1d)", async () => {
 		const open = vi.spyOn(SettingsTab.prototype, "openTab").mockResolvedValue(undefined);
 		const { anvil } = await load();
 		click(anvil.contentEl.querySelector("[data-sf-cx-change-tag]"));
-		expect(open).toHaveBeenCalledWith("library", { configure: "character" });
+		expect(open).toHaveBeenCalledWith("scope", { focus: "character" });
 	});
 });

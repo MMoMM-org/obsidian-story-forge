@@ -106,6 +106,7 @@ async function makeWorld(app: App = makeApp()): Promise<World> {
 		getCardByCollection: () => ({}),
 		onCardSelect: () => {},
 		openLibrary: () => {},
+		openEntityTags: () => {},
 	});
 	const build = async (withPane: boolean): Promise<AnvilView> => {
 		const leaf = new WorkspaceLeaf();

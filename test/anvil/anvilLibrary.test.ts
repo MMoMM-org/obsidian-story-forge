@@ -38,7 +38,7 @@ import { ViewStore } from "store/ViewStore";
 import { type PluginDataPort, type StoryForgeData, type ViewRecord } from "store/types";
 import { DEFAULT_SETTINGS, normalizeSettings } from "types/index";
 import type { BasesCapability } from "bases/basesCapability";
-import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { DEFAULT_ENTITY_TAGS, type TaggedEntityKind } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // The world
@@ -116,6 +116,8 @@ interface World {
 	readonly dv: MockDataviewApi;
 	readonly manage: Mock;
 	readonly changeTag: Mock;
+	readonly openTags: Mock;
+	readonly codex: ReturnType<typeof buildAnvilCodexOpts>;
 	readonly subscribers: { count: number };
 	/** Every engine the Anvil created, with how many times its `teardown` ran. */
 	readonly engines: Array<{ kind: string; teardown: { mock: { calls: unknown[][] } } }>;
@@ -168,6 +170,7 @@ async function makeWorld(opts: WorldOptions = {}): Promise<World> {
 	const gate = new ConsentGate(app, registry, { isDvJsEnabled: () => dv.settings.enableDataviewJs }, views, async () => null, () => ({ tag: "", excludedFolders: [] }));
 	const manage = vi.fn();
 	const changeTag = vi.fn();
+	const openTags = vi.fn();
 	const subscribers = { count: 0 };
 	const engines: World["engines"] = [];
 	const codex = buildAnvilCodexOpts({
@@ -189,9 +192,10 @@ async function makeWorld(opts: WorldOptions = {}): Promise<World> {
 		getCardByCollection: () => host.settings.cardByCollection,
 		onCardSelect: (id, card) => { host.settings.cardByCollection = { ...host.settings.cardByCollection, [id]: card }; },
 		openLibrary: manage as (o?: { configure?: string }) => void,
+		openEntityTags: openTags as (kind: TaggedEntityKind) => void,
 	});
 	return {
-		app, views, library, host, bodies, dv, manage, changeTag, subscribers, engines,
+		app, views, library, host, bodies, dv, manage, changeTag, openTags, codex, subscribers, engines,
 		open: async (linkClickAction = "drill") => {
 			const leaf = new WorkspaceLeaf();
 			leaf.app = app;
@@ -422,6 +426,22 @@ describe("a Dataview collection", () => {
 
 		expect(w.dv.executeJs).not.toHaveBeenCalled();
 		expect(body(view).querySelector(".sf-consent-required")).not.toBeNull();
+	});
+});
+
+describe("S98 · Change tag (spec 011 T8.5, E1d)", () => {
+	it("a built-in opens Scope › Entity tags on its kind, not the Library panel", async () => {
+		const w = await makeWorld();
+		for (const kind of ["character", "location", "object", "lore"] as const) w.codex.onChangeTag?.(kind);
+		expect(w.openTags.mock.calls).toEqual([["character"], ["location"], ["object"], ["lore"]]);
+		expect(w.manage).not.toHaveBeenCalled();
+	});
+
+	it("a collection that is not a built-in keeps the Library configure deep link", async () => {
+		const w = await makeWorld();
+		w.codex.onChangeTag?.("organizations");
+		expect(w.manage).toHaveBeenCalledWith({ configure: "organizations" });
+		expect(w.openTags).not.toHaveBeenCalled();
 	});
 });
 

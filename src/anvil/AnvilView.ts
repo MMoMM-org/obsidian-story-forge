@@ -228,8 +228,9 @@ export interface AnvilViewOpts {
 		onCardSelect?: (collectionId: string, cardId: string) => void;
 		/**
 		 * Open Settings so the user can change a collection's tag (T4.6, S98's
-		 * "Change tag"). Defaults to a no-op. The real implementation deep-links to the Library tab
-		 * with that collection's configure panel open (T7.1d2, `openLibrarySettings`).
+		 * "Change tag"). Defaults to a no-op. The real implementation (`anvilCodexOpts`) opens a
+		 * built-in's field in Scope › Entity tags (spec 011 E1d) and any other collection's configure
+		 * panel in the Library tab (T7.1d2).
 		 */
 		onChangeTag?: (collectionId: string) => void;
 		/**
