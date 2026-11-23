@@ -133,6 +133,7 @@ describe("StoryForgePlugin — settings persistence across reload", () => {
 				disabledCards: [],
 				libraryMigratedCount: 0,
 				entityTags: {},
+				previousEntityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(stored);
@@ -178,6 +179,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				disabledCards: [],
 				libraryMigratedCount: 0,
 				entityTags: {},
+				previousEntityTags: {},
 			},
 			views: { "view-1": makeViewRecord() },
 		};
@@ -215,6 +217,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				disabledCards: [],
 				libraryMigratedCount: 0,
 				entityTags: {},
+				previousEntityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(existingData);
