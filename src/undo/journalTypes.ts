@@ -150,6 +150,8 @@ export type UndoOutcome =
 	  }
 	| { kind: "empty"; direction: UndoDirection }
 	| { kind: "refused"; direction: UndoDirection; path: string; reason: "draft" | "write" }
+	/** An explicit step (a tag change) is still open: nothing was written (spec 011 T8.2). */
+	| { kind: "busy"; direction: UndoDirection }
 	/** `expectTop` named `step`, but a newer step is above it: nothing was written (ADR-65). */
 	| { kind: "blocked"; direction: UndoDirection; step: Step }
 	| {

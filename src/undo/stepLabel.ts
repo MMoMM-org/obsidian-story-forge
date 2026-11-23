@@ -217,6 +217,11 @@ function blockedNotice(o: Extract<UndoOutcome, { kind: "blocked" }>): string {
 	return `Undo the later change first\nA newer change is on top of the undo history. Undo it, then undo ${what}.`;
 }
 
+/** Undo/redo pressed while a tag change still holds its step open (spec 011 T8.2). */
+function busyNotice(direction: UndoDirection): string {
+	return `A tag change is still running. ${direction === "undo" ? "Undo" : "Redo"} once it has finished.`;
+}
+
 // --- overwrite steps (spec 009) -----------------------------------------------
 
 function appliedNotice(o: Extract<UndoOutcome, { kind: "applied" }>): string {
@@ -257,6 +262,8 @@ export function outcomeNotice(o: UndoOutcome): string {
 			return `Save your edit first (${noteName(o.path)})`;
 		case "blocked":
 			return blockedNotice(o);
+		case "busy":
+			return busyNotice(o.direction);
 		case "failed":
 			return failedNotice(o);
 		case "vanished":

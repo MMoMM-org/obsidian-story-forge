@@ -32,6 +32,9 @@
  * gives `blocked` (nothing written), a step no longer on the stack `empty`. `peek()` names the ids;
  * `onUndoStack(id)` says whether a step is anywhere on the undo stack, not only on top.
  *
+ * While an explicit step is open (a tag change writing the vault), undo and redo refuse with `busy`
+ * and write nothing (T8.2): the open step is not on the stack yet, so they would act on the one below.
+ *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — ADR-46, ADR-48, Complex Logic
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-63, ADR-64, ADR-65
  */
@@ -74,7 +77,7 @@ export interface UndoJournal {
 	 * A flusher may write, but must not call `undo`/`redo` itself: it runs inside their queue.
 	 */
 	registerFlusher(flush: () => Promise<void>): () => void;
-	/** Undo the top step; with `expectTop`, only if it is that step (ADR-65). */
+	/** Undo the top step; with `expectTop`, only if it is that step (ADR-65). While an explicit step is open: `busy`. */
 	undo(options?: UndoOptions): Promise<UndoOutcome>;
 	redo(): Promise<UndoOutcome>;
 	/** The top step of each stack, with its id. */
@@ -203,7 +206,9 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 	const apply = (direction: UndoDirection, expectTop?: string): Promise<UndoOutcome> =>
 		enqueue(async () => {
 			await settlePending();
-			const refused = notTop(stacks[direction], direction, expectTop) ?? refusal(stacks[direction][stacks[direction].length - 1], probes, direction);
+			// An open explicit step is not on the stack yet: undo would act on the step below it.
+			const busy: UndoOutcome | null = explicit.isOpen() ? { kind: "busy", direction } : null;
+			const refused = busy ?? notTop(stacks[direction], direction, expectTop) ?? refusal(stacks[direction][stacks[direction].length - 1], probes, direction);
 			const outcome = refused ?? (await applyTop(deps, stacks, direction, changed));
 			return announce(outcome, outcomeListeners, notify);
 		});
@@ -423,6 +428,7 @@ function stepPusher(stacks: Stacks, now: () => number, changed: () => void): Ste
 }
 
 interface ExplicitSteps {
+	isOpen(): boolean;
 	begin(options: StepOptions): string;
 	add(entry: Entry): void;
 	commit(): string | null;
@@ -433,6 +439,7 @@ interface ExplicitSteps {
 function explicitSteps(pusher: StepPusher, pushAlone: (entries: readonly Entry[]) => void): ExplicitSteps {
 	let open: { head: StepHead; entries: Entry[] } | null = null;
 	return {
+		isOpen: () => open !== null,
 		begin: (options) => {
 			if (open !== null) throw new Error(`[StoryForge] Undo journal: step ${open.head.id} is already open; commit or discard it first.`);
 			open = { head: pusher.next(options), entries: [] };
