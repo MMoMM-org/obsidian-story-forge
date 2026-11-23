@@ -30,6 +30,8 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
+import type { TagChangeService } from "tags/TagChangeService";
+import { wireTagChanges } from "tags/wireTagChanges";
 import catalogIndexRaw from "../dist/catalog-index.json";
 
 // The bundled catalog-index.json is built by `catalog:build` before esbuild
@@ -68,6 +70,8 @@ export default class StoryForgePlugin extends Plugin {
 	readonly artifactIndex: ArtifactIndex = artifactIndex;
 	/** The one shared Library: collection store, change signal and a synchronous snapshot (T7.1d1). */
 	library!: LibraryWiring;
+	/** Spec 011 T8.2 (ADR-66): every tag field changes an entity tag through `request`, one at a time. */
+	tagChanges!: TagChangeService;
 
 	/** Tracks which view-ids have a registered command-palette entry. */
 	readonly _commandIds: Set<string> = new Set();
@@ -340,16 +344,34 @@ export default class StoryForgePlugin extends Plugin {
 		// bundles main.ts. It is built per open so an install follows the current "Folder for
 		// collections from the repo" setting (P2). Curated files are installed with their tag
 		// placeholders resolved against the current entity tags (spec 011 ADR-60).
+		const catalogService = (): CatalogService => new CatalogService(catalogIndex, {
+			app: this.app,
+			gate,
+			store: this.store,
+			curatedBasesFolder: this._getCuratedBasesFolder(),
+			tags: () => this.entityTags.current(),
+		});
 		const browseRepo = (): void => {
-			const catalogService = new CatalogService(catalogIndex, {
-				app: this.app,
-				gate,
-				store: this.store,
-				curatedBasesFolder: this._getCuratedBasesFolder(),
-				tags: () => this.entityTags.current(),
-			});
-			new BrowseOfficialModal(this.app, catalogService, this.store).open();
+			new BrowseOfficialModal(this.app, catalogService(), this.store).open();
 		};
+
+		// Spec 011 T8.2: tag changes, serialised and applied setting-first as one undo step (ADR-66).
+		// Until the tag change dialog lands (T8.3), `confirm` cancels: nothing is written unasked.
+		this.tagChanges = wireTagChanges({
+			app: this.app,
+			registry: this.entityTags,
+			journal,
+			artifactStore: this.artifactStore,
+			artifactIndex: this.artifactIndex,
+			viewStore: this.store,
+			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
+			pluginVersion: this.manifest.version,
+			catalog: catalogService,
+			confirm: (plan) => {
+				console.debug(`[StoryForge] Tag change dialog not built yet (T8.3); ${plan.kind} change cancelled.`);
+				return Promise.resolve(null);
+			},
+		});
 
 		this.addCommand({
 			id: "browse-official",
