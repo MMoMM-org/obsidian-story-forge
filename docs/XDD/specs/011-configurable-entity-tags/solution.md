@@ -631,7 +631,7 @@ Code blocks, inline code, links and URLs never appear in `cache.tags`, so they a
 
 #### Primary Flow: change a tag with rename
 
-1. The writer commits a tag field (Entity tags group, configure panel Tag field, or after **Change tag**). The field calls `TagChangeService.request(kind, raw, source)`; the field shows the current value until the step completes (it does not save itself).
+1. The writer commits a tag field (Entity tags group, configure panel Tag field, or after **Change tag**). The field calls `TagChangeService.request(kind, raw, source)`; the field keeps the typed text while the dialog is open and shows the tag in force once the request settles (it does not save itself; user decision 2026-11-23).
 2. `TagChangeService` queues the request behind any running one (PRD edge case: serialised).
 3. `validateEntityTag` → refusal shown inline under the field (no dialog) or the normalised tag. Unchanged tag → done, nothing happens.
 4. `planTagChange` builds the snapshot: `findTagOccurrences` over `vault.getMarkdownFiles()` + `getFileCache` (excluding paths of artifact and catalog records); `planSetup` with the new tags (story files: `retag` / `skip-edited`); `CatalogService.planRetag`; imported collections whose source text names the old tag.
