@@ -1,6 +1,6 @@
 ---
 title: "Phase 8: Tag change flow and settings UI"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 8
 ---

@@ -500,11 +500,11 @@ TagChangeService:
 planTagChange(app, kind, from, to, deps): Promise<TagChangePlan>
 TagChangePlan:
   kind, from, to
-  notes: { path, inline: TagCache[], inFrontmatter: boolean, child: boolean }[]
+  notes: { path, inline: InlineTagOccurrence[], inFrontmatter: boolean, child: boolean }[]   # T7.1 shape
   noteCount, childCount, mergeCount
-  storyFiles: { id, path, action: "retag" | "skip-edited" }[]
+  storyFiles: { id, path, action: "retag" | "skip-edited", item: PlanItem }[]
   catalog:    { viewId, path, action: "retag" | "skip-edited" }[]
-  ownCollections: { viewId, name }[]          # Should: imported collections whose source names `from`
+  ownCollections: { viewId, name, path, engine }[]   # Should: imported collections whose source names `from` (whole tag or child, case-insensitive)
 
 applyTagChange(plan, choice: "rename" | "setting-only", deps, progress): Promise<TagChangeOutcome>
 TagChangeOutcome: { renamed: string[], skipped: { path, reason }[], storyFiles: {...}, catalog: {...}, stepId }
