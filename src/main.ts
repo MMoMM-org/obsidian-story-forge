@@ -30,6 +30,7 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
+import { trackPreviousEntityTags } from "tags/previousEntityTags";
 import { tagChangeDialog } from "tags/TagChangeModal";
 import { showTagChangeNotice } from "tags/tagChangeNotice";
 import type { TagChangeService } from "tags/TagChangeService";
@@ -83,6 +84,16 @@ export default class StoryForgePlugin extends Plugin {
 		this.store = new ViewStore(this.dataFile);
 
 		await this.loadSettings();
+
+		// Spec 011 T8.4: remember each kind's tag before a change, for the Entity tags row's
+		// "N notes still carry <old tag>" line and its Rename them… (mockup E1b, D2).
+		this.register(trackPreviousEntityTags(this.entityTags, {
+			read: () => this.settings.previousEntityTags,
+			save: async (previousEntityTags) => {
+				this.settings = { ...this.settings, previousEntityTags };
+				await this.saveSettings();
+			},
+		}));
 
 		// Spec 010 (CON-4): load the install records only. Nothing is set up unasked.
 		await this.artifactStore.load();

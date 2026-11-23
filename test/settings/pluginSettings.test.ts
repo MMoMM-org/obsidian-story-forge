@@ -498,3 +498,15 @@ describe("normalizeSettings — entityTags (spec 011, ADR-55/56)", () => {
 		expect(out.entityTags).toEqual({});
 	});
 });
+
+describe("normalizeSettings — previousEntityTags (spec 011 T8.4)", () => {
+	it("defaults to no record", () => {
+		expect(DEFAULT_SETTINGS.previousEntityTags).toEqual({});
+		expect(normalizeSettings({}).previousEntityTags).toEqual({});
+	});
+
+	it("keeps a stored record cleaned of '#', a default tag included; drops blanks and unknown kinds", () => {
+		const out = normalizeSettings({ previousEntityTags: { character: "#canon/character", scene: " ", unknown: "x" } });
+		expect(out.previousEntityTags).toEqual({ character: "canon/character" });
+	});
+});

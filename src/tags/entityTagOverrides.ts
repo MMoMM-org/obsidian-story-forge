@@ -25,3 +25,21 @@ export function toEntityTagOverrides(raw: unknown): EntityTagOverrides {
 	}
 	return out;
 }
+
+/**
+ * The tag each kind had before its last change (spec 011 T8.4, `previousEntityTags`); an absent
+ * kind has never changed. Operational state for the "still carry" line, not story data.
+ */
+export type PreviousEntityTags = Partial<EntityTags>;
+
+/** Normalizer: a clean tag (trimmed, no leading `#`, not empty) per known kind; anything else is dropped. */
+export function normalizePreviousEntityTags(raw: unknown): PreviousEntityTags {
+	const stored = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+	const out: PreviousEntityTags = {};
+	for (const kind of KIND_ORDER) {
+		const value = stored[kind];
+		const tag = typeof value === "string" ? value.trim().replace(/^#+/, "") : "";
+		if (tag !== "") out[kind] = tag;
+	}
+	return out;
+}

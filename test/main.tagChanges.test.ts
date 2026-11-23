@@ -105,4 +105,25 @@ describe("main.ts — tag changes", () => {
 		notice.messageEl.querySelector("button")!.click();
 		await vi.waitFor(() => expect(plugin.entityTags.current()).toEqual(DEFAULT_ENTITY_TAGS));
 	});
+
+	it("remembers each kind's tag before a change, persisted with the settings (T8.4, E1b)", async () => {
+		const plugin = await makePlugin();
+		await plugin.tagChanges.request("character", "cast", "entity-tags");
+		await vi.waitFor(() => expect(plugin.settings.previousEntityTags).toEqual({ character: DEFAULT_ENTITY_TAGS.character }));
+		const saved = plugin.saveData.mock.calls.at(-1)?.[0] as { settings?: { previousEntityTags?: unknown } };
+		expect(saved.settings?.previousEntityTags).toEqual({ character: DEFAULT_ENTITY_TAGS.character });
+	});
+
+	it("renameRemaining is wired: old → current renames the note still on the old tag, without changing the setting", async () => {
+		const { plugin } = await pluginWithNote();
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+
+		const pending = plugin.tagChanges.renameRemaining("character", DEFAULT_ENTITY_TAGS.character, "entity-tags");
+		await vi.waitFor(() => expect(dialog()).not.toBeNull());
+		expect(Array.from(document.body.querySelectorAll(".sf-tag-foot button"), (b) => b.textContent)).toEqual(["Cancel", "Rename in 1 note"]);
+		dialogButton("Cancel").click();
+
+		expect(await pending).toEqual({ status: "cancelled", tag: "cast" });
+		expect(plugin.entityTags.current().character).toBe("cast");
+	});
 });

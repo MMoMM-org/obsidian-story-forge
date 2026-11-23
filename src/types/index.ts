@@ -1,6 +1,6 @@
 import { BUILT_IN_COLLECTIONS } from "codex/builtinCollections";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
-import { toEntityTagOverrides, type EntityTagOverrides } from "tags/entityTagOverrides";
+import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
 	/** ADR-5: link-click action; modifier-click inverts. Default: "drill". */
@@ -87,6 +87,12 @@ export interface PluginSettings {
 	 */
 	entityTags: EntityTagOverrides;
 	/**
+	 * The tag each kind had before its last change (spec 011 T8.4, mockup E1b): what the Entity
+	 * tags row counts as "still carry" and offers to rename. Operational state, written on every
+	 * registry change; it survives a restart and an interrupted rename.
+	 */
+	previousEntityTags: PreviousEntityTags;
+	/**
 	 * Ids of built-in Cards the user disabled (F7). Hero is the fallback Card and is never
 	 * honoured here (P19). Default `[]`: every Card is available.
 	 */
@@ -142,6 +148,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	keepUndoHistory: true,
 	builtInCollections: {},
 	entityTags: {},
+	previousEntityTags: {},
 	disabledCards: [],
 	libraryMigratedCount: 0,
 };
@@ -359,6 +366,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		builtInCollections: normalizeBuiltInCollections(stored.builtInCollections),
 		// Normalised on its own: builtInCollections keys by collection id, entityTags by kind (spec 011).
 		entityTags: toEntityTagOverrides(stored.entityTags),
+		previousEntityTags: normalizePreviousEntityTags(stored.previousEntityTags),
 		disabledCards: normalizeDisabledCards(stored.disabledCards),
 		libraryMigratedCount: normalizeLibraryMigratedCount(stored.libraryMigratedCount),
 	};
