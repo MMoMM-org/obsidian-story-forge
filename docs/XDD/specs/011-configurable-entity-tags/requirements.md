@@ -104,7 +104,7 @@ The user docs work around this by telling writers to add `canon/character` or `t
   - [ ] Given a tag field, When the writer clears it and confirms, Then the type returns to its default tag
   - [ ] Given a tag typed with a leading `#`, When it is saved, Then the `#` is dropped
   - [ ] Given a tag that another type already uses, or that is a parent or child of another type's tag (for example `canon` while Lore is `canon/lore`), When the writer tries to save it, Then it is refused with a message naming the other type, and no setting changes
-  - [ ] Given a value that is not a valid Obsidian tag (empty after trimming, containing spaces, or only digits), When the writer tries to save it, Then it is refused with a message, and no setting changes
+  - [ ] Given a value that is not a valid Obsidian tag (containing spaces, or only digits), When the writer tries to save it, Then it is refused with a message, and no setting changes. A value that is empty after trimming is not refused: it restores the type's default tag (see the clearing criterion above, F1-AC4)
   - [ ] Given fantasy characters, When the Character tag changes, Then fantasy characters follow it; they have no tag of their own
 
 #### Feature 2: Every part of Story Forge classifies by the configured tags
