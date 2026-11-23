@@ -5365,7 +5365,8 @@ body {
 	width: 200px;
 }
 
-.sf-et-row input.is-invalid {
+.sf-et-row input.is-invalid,
+.sf-lb-panel input.sf-lb-input.is-invalid {
 	border-color: var(--text-error);
 }
 

@@ -18,6 +18,7 @@ import type { CollectionStore, LibraryCollection, Outcome, Surface } from "libra
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import { renderPanel, type PanelHost, type RowModel } from "./libraryPanels";
+import type { LibraryTagFields } from "./libraryTagField";
 import { ENGINE_LABEL, PROVENANCE_LABEL, focusByKey, focusedKey, paintAddRow } from "./libraryShared";
 
 export interface LibrarySectionDeps {
@@ -36,6 +37,8 @@ export interface LibrarySectionDeps {
 	readonly browseRepo?: () => void;
 	/** "What Story Forge can use…" in a Dataview row's cause (T7.4 S5). Absent: the link does nothing. */
 	readonly openCapabilities?: () => void;
+	/** A built-in's Tag field edits its kind's entity tag (spec 011 T8.5). Absent: shown read-only. */
+	readonly tagFields?: LibraryTagFields;
 }
 
 type Decision = ConsentDecision["status"];
@@ -138,6 +141,7 @@ export class LibrarySection {
 	/** Drop any read still in flight: the tab was hidden, so nothing may paint after this. */
 	suspend(): void {
 		this.gen++;
+		this.d.tagFields?.forget();
 	}
 
 	async refresh(): Promise<void> {
@@ -432,6 +436,7 @@ export class LibrarySection {
 			scopeFolders: this.d.scopeFolders,
 			registerCommand: this.d.registerCommand,
 			removeCommand: this.d.removeCommand,
+			...(this.d.tagFields ? { tagFields: this.d.tagFields } : {}),
 			done: (focus) => this.after(null, focus ?? null),
 		};
 	}

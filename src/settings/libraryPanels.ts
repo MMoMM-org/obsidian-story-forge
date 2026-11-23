@@ -9,10 +9,14 @@
 
 import type { App } from "obsidian";
 import type { ConsentDecision, ConsentGate } from "consent/ConsentGate";
+import { builtInKindOf } from "codex/builtinCollections";
 import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
 import type { CollectionStore, LibraryCollection } from "library/collectionStore";
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
+import type { TaggedEntityKind } from "tags/entityTags";
+import { ENTITY_KIND_LABELS } from "tags/validateEntityTag";
+import type { LibraryTagFields } from "./libraryTagField";
 import { attachFolderSuggest } from "./suggesters";
 
 /** A collection row together with what the panel needs beyond the store's view of it. */
@@ -32,6 +36,8 @@ export interface PanelHost {
 	notes(): readonly IndexedNote[];
 	/** Scope's excluded folders, the default a built-in follows while "Same as Scope" is on. */
 	scopeFolders(): readonly string[];
+	/** A built-in's Tag field edits its kind's entity tag (spec 011 T8.5). Absent: shown read-only. */
+	readonly tagFields?: LibraryTagFields;
 	registerCommand(id: string, name: string): void;
 	removeCommand(id: string): void;
 	/** Repaint after a write; `focus` names the control that should keep focus. */
@@ -129,11 +135,37 @@ function renderFolders(panel: HTMLElement, c: LibraryCollection, h: PanelHost): 
 	attachFolderSuggest(h.app, input, { list: true });
 }
 
+const SCOPE_LINK = "Scope › Entity tags";
+
+/**
+ * E2a: the Tag field is the kind's entity tag (ADR-56), committed through the tag change flow; the
+ * sentence under it says so and links to the same field in Scope (E1d). Without the flow wired the
+ * field is shown read-only and the link is plain text.
+ */
+function renderTag(panel: HTMLElement, c: LibraryCollection, h: PanelHost): void {
+	const kind = builtInKindOf(c.id);
+	const cell = field(panel, "Tag");
+	if (kind !== null && h.tagFields) h.tagFields.attach(cell, kind, `Tag for ${c.label}`, c.tag);
+	else textInput(cell, `Tag for ${c.label}`, c.tag, null, `tag:${c.id}`);
+	if (kind !== null) renderTagSentence(panel, kind, h.tagFields);
+}
+
+function renderTagSentence(panel: HTMLElement, kind: TaggedEntityKind, fields: LibraryTagFields | undefined): void {
+	panel.createSpan();
+	const line = panel.createDiv({ cls: "sf-lb-desc" });
+	line.appendText(`This is the ${ENTITY_KIND_LABELS[kind].toLowerCase()} tag Story Forge uses everywhere. Also in `);
+	if (fields) {
+		const link = line.createEl("button", { cls: "sf-lb-link", text: SCOPE_LINK, attr: { type: "button", "data-focus": `scope-tags:${kind}` } });
+		link.addEventListener("click", () => fields.open(kind));
+	} else {
+		line.appendText(SCOPE_LINK);
+	}
+	line.appendText(".");
+}
+
 function renderBuiltIn(panel: HTMLElement, m: RowModel, h: PanelHost): void {
 	const { c } = m;
-	// Read-only until the field edits the entity tag (spec 011, T8.5): a built-in's tag is no
-	// longer stored per collection (ADR-56).
-	textInput(field(panel, "Tag"), `Tag for ${c.label}`, c.tag, null, `tag:${c.id}`);
+	renderTag(panel, c, h);
 	renderFolders(panel, c, h);
 	renderCount(panel, countLine(c, h.notes()));
 	panel.createDiv({

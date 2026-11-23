@@ -14,6 +14,7 @@ import { HeaderSection } from "./HeaderSection";
 import { LibrarySection } from "./LibrarySection";
 import { CardsSection } from "./CardsSection";
 import { EntityTagsSection, type EntityTagsSectionDeps } from "./EntityTagsSection";
+import { LibraryTagFields } from "./libraryTagField";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import type { ViewStore } from "store/ViewStore";
 import type { ConsentGate } from "consent/ConsentGate";
@@ -28,6 +29,7 @@ import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
 import { createCardKindOf } from "codex/cards/shared";
 import type { EntityTags, TaggedEntityKind } from "tags/entityTags";
+import type { EntityTagSource } from "tags/EntityTagRegistry";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
 
@@ -84,6 +86,8 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly library: LibrarySection;
 	private readonly cards: CardsSection;
 	private readonly entityTagFields: EntityTagsSection | null;
+	/** The registry the Entity tags group follows; a change repaints the Library too (T8.5). */
+	private readonly tagSource: EntityTagSource | undefined;
 	private readonly openCapabilities: () => void;
 	private readonly storyFiles: StoryFilesTabDeps | undefined;
 	/** The Scope tab's status line and the Library hint's slot, from the last draw. */
@@ -119,9 +123,13 @@ export class SettingsTab extends PluginSettingTab {
 		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin), entityTags);
 		this.collections = collections;
 		const notes = library.notes ?? this.defaultNotes();
-		this.entityTagFields = library.entityTagFields
-			? new EntityTagsSection({ app, ...library.entityTagFields, vaultTags: () => notes().flatMap((n) => n.tags) })
-			: null;
+		const vaultTags = (): string[] => notes().flatMap((n) => n.tags);
+		const tagDeps = library.entityTagFields;
+		this.tagSource = tagDeps?.tags;
+		this.entityTagFields = tagDeps ? new EntityTagsSection({ app, ...tagDeps, vaultTags }) : null;
+		const tagFields = tagDeps
+			? new LibraryTagFields({ app, changes: tagDeps.changes, vaultTags, openEntityTags: (kind) => { void this.openTab("scope", { focus: kind }); } })
+			: undefined;
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
 		this.cards = new CardsSection({
 			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
@@ -140,6 +148,7 @@ export class SettingsTab extends PluginSettingTab {
 			// T7.4 S5: a Dataview row's cause links to the same capability screen as the footer.
 			openCapabilities: () => this.openCapabilities(),
 			...(library.browseRepo ? { browseRepo: library.browseRepo } : {}),
+			...(tagFields ? { tagFields } : {}),
 		});
 	}
 
@@ -167,6 +176,8 @@ export class SettingsTab extends PluginSettingTab {
 		const repaint = (): void => { void this.library.refresh(); void this.cards.refresh(); };
 		const offs = [
 			this.collections.subscribe(repaint),
+			// A built-in's tag is its kind's entity tag: its panel and count follow a change (T8.5).
+			...(this.tagSource ? [this.tagSource.onChange(repaint)] : []),
 			this.store.subscribe(() => {
 				if (this.collections.writing) this.collections.noteDroppedSignal();
 				else repaint();
@@ -177,8 +188,8 @@ export class SettingsTab extends PluginSettingTab {
 
 	/**
 	 * Open a tab, optionally with one collection's configure panel expanded and its tag field
-	 * focused (the S98 "Change tag" deep link, P10), or with one type's Entity tags field focused
-	 * and its text selected (spec 011 E1d, PRD F1-AC3).
+	 * focused (P10), or with one type's Entity tags field focused and its text selected (S98's
+	 * "Change tag" and E2a's "Scope › Entity tags" link; spec 011 E1d, PRD F1-AC3).
 	 */
 	async openTab(tab: SettingsTabId, opts: { configure?: string; focus?: TaggedEntityKind } = {}): Promise<void> {
 		this.active = tab;

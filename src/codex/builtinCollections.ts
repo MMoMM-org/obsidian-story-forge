@@ -54,3 +54,8 @@ export const BUILT_IN_COLLECTIONS: readonly BuiltInCollectionDef[] = Object.free
 export function builtInCollections(entityTags: Readonly<EntityTags>): CodexCollection[] {
 	return BUILT_IN_COLLECTIONS.map(({ id, label }) => ({ id, label, tag: entityTags[id], enabled: true }));
 }
+
+/** The entity kind a built-in collection follows, or null when `id` is not a built-in (spec 011, ADR-56). */
+export function builtInKindOf(id: string): TaggedEntityKind | null {
+	return BUILT_IN_COLLECTIONS.find((c) => c.id === id)?.id ?? null;
+}
