@@ -355,3 +355,29 @@ describe("planTagChange — own collections (PRD F7-AC1, F7-AC2)", () => {
 		expect(result).toEqual(["literal.base"]);
 	});
 });
+
+describe("planTagChange — the notes still on a previous tag (T8.4, D2 Rename them…)", () => {
+	const NOW: EntityTags = { ...TAGS, character: TO };
+
+	it("plans the rename from the previous tag to the tag in force, marked remaining", async () => {
+		const r = rig([
+			{ path: "a.md", frontmatter: { tags: [FROM] } },
+			{ path: "b.md", frontmatter: { tags: [TO] } },
+		], { tags: NOW });
+
+		const result = await planTagChange(r.app, "character", FROM, TO, r.deps, { remaining: true });
+
+		expect(result).toMatchObject({ kind: "character", from: FROM, to: TO, remaining: true, noteCount: 1, mergeCount: 1 });
+		expect(r.planRetag).toHaveBeenCalledWith(NOW);
+	});
+
+	it("refuses a remaining plan whose new tag is not the kind's current tag", async () => {
+		const r = rig([]);
+		await expect(planTagChange(r.app, "character", "people", TO, r.deps, { remaining: true })).rejects.toThrow(/cast.*canon\/character/);
+	});
+
+	it("a plain plan is not marked remaining", async () => {
+		const r = rig([]);
+		expect((await plan(r)).remaining).toBeUndefined();
+	});
+});

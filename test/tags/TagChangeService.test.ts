@@ -278,3 +278,67 @@ describe("TagChangeService — request never rejects (T8.2 review)", () => {
 		expect(result).toEqual({ status: "failed", message: "later", settingSaved: false, tag: FROM });
 	});
 });
+
+describe("TagChangeService — renameRemaining: notes still on a previous tag (T8.4, D2)", () => {
+	/** A world whose character tag is already `cast`, as after Only change the setting. */
+	async function after(over: Partial<TagChangeServiceDeps> = {}, planOver?: Partial<TagChangePlan>): Promise<World> {
+		const w = world(over, planOver);
+		await w.registry.set({ ...DEFAULT_ENTITY_TAGS, character: "cast" });
+		return w;
+	}
+
+	it("plans old → current marked remaining, shows the dialog and applies the choice", async () => {
+		const w = await after();
+		const result = await w.service.renameRemaining("character", FROM, "entity-tags");
+		expect(w.plan).toHaveBeenCalledWith("character", FROM, "cast", { remaining: true });
+		expect(w.confirm).toHaveBeenCalledWith(expect.objectContaining({ from: FROM, to: "cast" }), "entity-tags");
+		expect(w.apply).toHaveBeenCalledWith(expect.objectContaining({ from: FROM, to: "cast" }), "rename", w.progress);
+		expect(result).toMatchObject({ status: "done", tag: "cast" });
+	});
+
+	it("the tag in force, in any case, is unchanged: nothing is planned", async () => {
+		const w = await after();
+		expect(await w.service.renameRemaining("character", "#CAST", "entity-tags")).toEqual({ status: "unchanged", tag: "cast" });
+		expect(w.plan).not.toHaveBeenCalled();
+	});
+
+	it("a previous tag another type now uses is refused: its notes are not taken", async () => {
+		const w = await after();
+		await w.registry.set({ ...w.registry.current(), location: FROM });
+		const result = await w.service.renameRemaining("character", FROM, "entity-tags");
+		expect(result).toMatchObject({ status: "refused", reason: expect.stringContaining("Location"), tag: "cast" });
+		expect(w.plan).not.toHaveBeenCalled();
+	});
+
+	it("an empty plan is unchanged: no dialog, nothing applied", async () => {
+		const w = await after({}, {});
+		expect(await w.service.renameRemaining("character", FROM, "entity-tags")).toEqual({ status: "unchanged", tag: "cast" });
+		expect(w.confirm).not.toHaveBeenCalled();
+		expect(w.apply).not.toHaveBeenCalled();
+	});
+
+	it("cancel writes nothing", async () => {
+		const w = await after({ confirm: async () => null });
+		expect(await w.service.renameRemaining("character", FROM, "entity-tags")).toEqual({ status: "cancelled", tag: "cast" });
+		expect(w.apply).not.toHaveBeenCalled();
+	});
+
+	it("waits for a running request, like request does", async () => {
+		const w = await after();
+		let release: (c: TagChangeChoice | null) => void = () => undefined;
+		w.confirm.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+		const first = w.service.request("location", "places", "entity-tags");
+		const second = w.service.renameRemaining("character", FROM, "entity-tags");
+		await vi.waitFor(() => expect(w.confirm).toHaveBeenCalledTimes(1));
+		expect(w.plan).toHaveBeenCalledTimes(1);
+		release(null);
+		await first;
+		await second;
+		expect(w.plan).toHaveBeenCalledTimes(2);
+	});
+
+	it("never rejects: a plan that throws fails the request", async () => {
+		const w = await after({ plan: async () => { throw new Error("cache gone"); } });
+		expect(await w.service.renameRemaining("character", FROM, "entity-tags")).toEqual({ status: "failed", message: "cache gone", settingSaved: false, tag: "cast" });
+	});
+});

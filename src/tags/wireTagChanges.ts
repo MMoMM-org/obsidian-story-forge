@@ -51,14 +51,14 @@ function applyDeps(d: TagChangeWiringDeps): ApplyTagChangeDeps {
 export function wireTagChanges(d: TagChangeWiringDeps): TagChangeService {
 	return new TagChangeService({
 		registry: d.registry,
-		plan: (kind, from, to) => planTagChange(d.app, kind, from, to, {
+		plan: (kind, from, to, opts) => planTagChange(d.app, kind, from, to, {
 			tags: d.registry.current(),
 			folders: d.folders(),
 			artifactIndex: d.artifactIndex,
 			artifactRecords: d.artifactStore.all(),
 			views: () => d.viewStore.getViews(),
 			catalog: d.catalog(),
-		}),
+		}, opts),
 		confirm: d.confirm,
 		apply: (plan, choice, progress) => applyTagChange(plan, choice, applyDeps(d), progress),
 		...(d.progress === undefined ? {} : { progress: d.progress }),

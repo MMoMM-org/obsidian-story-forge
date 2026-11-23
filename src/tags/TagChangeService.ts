@@ -15,12 +15,16 @@
  * service calls once applying has ended, done or failed. `completed` then gets every applied
  * change, the dialog's or an empty plan's, for the completion notice (E5).
  *
+ * `renameRemaining(kind, from, source)` (T8.4, mockup D2 **Rename them…**) runs in the same queue:
+ * it plans `from` (a previous tag) → the tag in force as a `remaining` plan, which renames notes and
+ * rewrites what still uses `from` but saves no setting.
+ *
  * @ref spec 011 SDD/Interface Specifications — TagChangeService
  * @ref spec 011 SDD/ADR-66
  */
 import { applyTagChange, type TagChangeChoice, type TagChangeOutcome, type TagChangeProgress } from "./applyTagChange";
-import type { EntityTags, TaggedEntityKind } from "./entityTags";
-import type { TagChangePlan } from "./planTagChange";
+import { tagMatches, type EntityTags, type TaggedEntityKind } from "./entityTags";
+import type { TagChangePlan, TagChangePlanOptions } from "./planTagChange";
 import { validateEntityTag } from "./validateEntityTag";
 
 export { applyTagChange };
@@ -52,8 +56,8 @@ export interface TagChangeConfirmation {
 
 export interface TagChangeServiceDeps {
 	readonly registry: { current(): EntityTags };
-	/** `planTagChange` over the vault as it is now. */
-	readonly plan: (kind: TaggedEntityKind, from: string, to: string) => Promise<TagChangePlan>;
+	/** `planTagChange` over the vault as it is now; `remaining` for `renameRemaining`. */
+	readonly plan: (kind: TaggedEntityKind, from: string, to: string, opts?: TagChangePlanOptions) => Promise<TagChangePlan>;
 	/** The tag change dialog: the choice (alone, or with the dialog's progress), or null for cancel. */
 	readonly confirm: (plan: TagChangePlan, source: TagChangeSource) => Promise<TagChangeChoice | TagChangeConfirmation | null>;
 	/** `applyTagChange` bound to the plugin's writers. */
@@ -79,7 +83,21 @@ export class TagChangeService {
 
 	/** Change `kind`'s tag to `raw`; resolves after a refusal, cancel or completion. Never rejects. */
 	request(kind: TaggedEntityKind, raw: string, source: TagChangeSource): Promise<TagChangeResult> {
-		const run = this.tail.then(() => this.run(kind, raw, source));
+		return this.enqueue(() => this.run(kind, raw, source));
+	}
+
+	/**
+	 * Rename the notes still carrying `from`, a previous tag of `kind`, to the tag in force (mockup
+	 * D2, **Rename them…**), through the same dialog; no setting changes. Refused when another type
+	 * now uses `from` (or a parent or child of it); unchanged when `from` is the tag in force or the
+	 * plan is empty. Queued with `request`. Never rejects.
+	 */
+	renameRemaining(kind: TaggedEntityKind, from: string, source: TagChangeSource): Promise<TagChangeResult> {
+		return this.enqueue(() => this.runRemaining(kind, from, source));
+	}
+
+	private enqueue(task: () => Promise<TagChangeResult>): Promise<TagChangeResult> {
+		const run = this.tail.then(task);
 		this.tail = run.catch(() => undefined);
 		return run;
 	}
@@ -114,8 +132,29 @@ export class TagChangeService {
 		}
 	}
 
+	private async runRemaining(kind: TaggedEntityKind, raw: string, source: TagChangeSource): Promise<TagChangeResult> {
+		let to = "";
+		try {
+			to = this.tagOf(kind);
+			const from = raw.trim().replace(/^#+/, "");
+			if (from === "" || tagMatches(from, to) === "exact") return { status: "unchanged", tag: to };
+			const valid = validateEntityTag(from, kind, this.deps.registry.current());
+			if (!valid.ok) return { status: "refused", reason: valid.reason, tag: to };
+			const plan = await this.deps.plan(kind, valid.tag, to, { remaining: true });
+			if (isEmptyPlan(plan)) return { status: "unchanged", tag: to };
+			return await this.confirmAndApply(kind, plan, source);
+		} catch (err) {
+			console.debug(`[StoryForge] TagChangeService: renaming the notes still on a previous ${kind} tag failed`, err);
+			return { status: "failed", message: messageOf(err), settingSaved: false, tag: this.tagOrElse(kind, to) };
+		}
+	}
+
 	private async change(kind: TaggedEntityKind, from: string, to: string, source: TagChangeSource): Promise<TagChangeResult> {
-		const plan = await this.deps.plan(kind, from, to);
+		return this.confirmAndApply(kind, await this.deps.plan(kind, from, to), source);
+	}
+
+	/** The dialog (skipped for an empty plan, which applies setting-only), then apply and report. */
+	private async confirmAndApply(kind: TaggedEntityKind, plan: TagChangePlan, source: TagChangeSource): Promise<TagChangeResult> {
 		const answer = isEmptyPlan(plan) ? "setting-only" : await this.deps.confirm(plan, source);
 		if (answer === null) return { status: "cancelled", tag: this.tagOf(kind) };
 		const { choice, progress = this.deps.progress, settle } = typeof answer === "string" ? { choice: answer } : answer;

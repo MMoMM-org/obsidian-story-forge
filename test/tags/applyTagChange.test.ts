@@ -231,6 +231,27 @@ describe("applyTagChange — rename and setting-only", () => {
 	});
 });
 
+describe("applyTagChange — remaining: the setting already uses the new tag (T8.4, D2)", () => {
+	it("renames the notes and rewrites story files and catalog, without saving or recording the setting", async () => {
+		const w = world();
+		await w.registry.set(NEXT);
+		w.log.length = 0;
+		const a = planned(w.r, A, { tags: [FROM] }, "Hi #canon/character.\n");
+
+		const outcome = await apply(w, planOf([a], { remaining: true, storyFiles: [storyFile("Meta/fc.md")] }));
+
+		expect(w.log).toEqual(["beginStep", `storyFiles:${TO}`, "record:managed", `catalog:${TO}`, "record:tokens", "record:field", "commitStep"]);
+		expect(outcome).toMatchObject({ renamed: [A], from: FROM, to: TO, stillCarry: 0 });
+		expect(split(w.r.text(A)!).fm.tags).toEqual([TO]);
+	});
+
+	it("refuses a remaining plan whose new tag is not the tag in force, before anything is written", async () => {
+		const w = world();
+		await expect(apply(w, planOf([], { remaining: true }))).rejects.toThrow(/not the current/);
+		expect(w.log).toEqual([]);
+	});
+});
+
 // --- progress (F3-AC9) -------------------------------------------------------
 
 describe("applyTagChange — progress", () => {

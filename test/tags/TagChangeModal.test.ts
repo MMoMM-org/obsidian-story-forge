@@ -140,6 +140,11 @@ describe("TagChangeModal — E3a rename with child tags", () => {
 		expect(d.buttons().every((b) => b.type === "button")).toBe(true);
 	});
 
+	it("remaining (Rename them…, D2): no Only change the setting, the setting already uses the new tag", () => {
+		const d = open(plan({ notes: notes(3), remaining: true }));
+		expect(d.buttons().map((b) => b.textContent)).toEqual(["Cancel", "Rename in 3 notes"]);
+	});
+
 	it("puts the first focus on Cancel, so an accidental Enter writes nothing", () => {
 		const d = open(E3A());
 		expect(document.activeElement).toBe(d.button("Cancel"));
@@ -402,6 +407,12 @@ describe("TagChangeModal — E4 applying", () => {
 		const d = await applying(E3A(), "Only change the setting");
 		expect(d.text(".sf-tag-steps li")).toEqual(["Setting saved", "3 story files and 1 collection updated"]);
 		expect(d.el.querySelector(".sf-tag-prog")).toBeNull();
+	});
+
+	it("remaining (Rename them…, D2): no Setting saved step, the setting is already in force", async () => {
+		const d = await applying(plan({ notes: notes(2), remaining: true, storyFiles: [storyFile("a.md")] }), "Rename in 2 notes");
+		expect(d.text(".sf-tag-steps li")).toEqual(["1 story file updated", "Renaming notes: 0 of 2"]);
+		expect(d.el.querySelector(".sf-tag-steps li")?.classList.contains("is-now")).toBe(true);
 	});
 
 	it("nothing rewritten: no story files step", async () => {

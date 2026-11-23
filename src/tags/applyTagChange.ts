@@ -12,6 +12,8 @@
  * 5. "rename" only: each planned note through `renameNoteTags`, its entries recorded, with progress;
  * 6. `commitStep` once.
  *
+ * A `remaining` plan (mockup D2, **Rename them…**) skips step 2: the setting already uses `to`.
+ *
  * Per-item failures never throw: notes go to `skipped` or `halfRenamed`, story files and catalog
  * installs to their own skipped/failed lists (a story file that fails keeps its record, so it stays a
  * pending update). An exception mid-way discards the step (no partial undo entry) and rethrows; the
@@ -103,8 +105,9 @@ export async function applyTagChange(
 	progress?: TagChangeProgress,
 ): Promise<TagChangeOutcome> {
 	const prev = deps.registry.current();
-	if (prev[plan.kind] !== plan.from) {
-		throw new Error(`[StoryForge] applyTagChange: "${plan.from}" is not the current ${plan.kind} tag "${prev[plan.kind]}".`);
+	const inForce = plan.remaining === true ? plan.to : plan.from;
+	if (prev[plan.kind] !== inForce) {
+		throw new Error(`[StoryForge] applyTagChange: "${inForce}" is not the current ${plan.kind} tag "${prev[plan.kind]}".`);
 	}
 	deps.journal.beginStep({ policy: "skip-changed", label: { kind: "retag", entityKind: plan.kind, from: plan.from, to: plan.to } });
 	try {
@@ -119,7 +122,8 @@ export async function applyTagChange(
 async function applyInStep(
 	plan: TagChangePlan, choice: TagChangeChoice, prev: EntityTags, deps: ApplyTagChangeDeps, progress: TagChangeProgress | undefined,
 ): Promise<Omit<TagChangeOutcome, "stepId">> {
-	const tags = await saveSetting(plan, prev, deps);
+	// A remaining plan (D2) runs with the setting already in force: nothing to save or record.
+	const tags = plan.remaining === true ? prev : await saveSetting(plan, prev, deps);
 	const sink: ManagedEntrySink = (entry) => { deps.journal.recordEntry(entry); };
 	const storyFiles = await deps.storyFiles(plan.storyFiles.map((s) => s.item), tags, sink);
 	const catalog = await deps.catalog.retag(plan.catalog, tags, sink);

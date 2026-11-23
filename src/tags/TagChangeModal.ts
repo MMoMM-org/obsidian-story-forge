@@ -291,7 +291,8 @@ export class TagChangeModal extends Modal {
 		if (this.plan.noteCount === 0) {
 			button("Change the tag", true).addEventListener("click", () => this.pick("setting-only"));
 		} else {
-			button("Only change the setting").addEventListener("click", () => this.pick("setting-only"));
+			// Rename them… (D2): the setting already uses the new tag, so there is no setting to change.
+			if (this.plan.remaining !== true) button("Only change the setting").addEventListener("click", () => this.pick("setting-only"));
 			button(`Rename in ${plural(this.plan.noteCount, "note", "notes")}`, true).addEventListener("click", () => this.pick("rename"));
 		}
 		cancel.focus();
@@ -303,7 +304,7 @@ export class TagChangeModal extends Modal {
 		const body = this.body();
 		const list = body.createEl("ul", { cls: "sf-tag-steps" });
 		const step = (text: string): HTMLElement => list.createEl("li", { cls: "sf-tag-step", text });
-		this.steps = [step("Setting saved")];
+		this.steps = this.plan.remaining === true ? [] : [step("Setting saved")];
 		const rewritten = rewrittenPhrase(this.parts);
 		if (rewritten !== "") this.steps.push(step(`${rewritten} updated`));
 		if (choice === "rename") {

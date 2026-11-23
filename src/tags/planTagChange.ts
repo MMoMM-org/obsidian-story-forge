@@ -18,7 +18,7 @@
 
 import { normalizePath, type App, type TFile } from "obsidian";
 import { planSetup } from "../artifacts/planSetup";
-import { ARTIFACT_SETS, type ArtifactFileRead, type ArtifactFolders, type ArtifactIndex, type ArtifactRecords, type PlanItem } from "../artifacts/artifactTypes";
+import { ARTIFACT_SETS, type ArtifactFileRead, type ArtifactRecord, type ArtifactFolders, type ArtifactIndex, type ArtifactRecords, type PlanItem } from "../artifacts/artifactTypes";
 import type { CatalogRetagItem } from "../catalog/CatalogService";
 import { recordLabel } from "../library/collectionStore";
 import type { ViewRecord } from "../store/types";
@@ -56,6 +56,16 @@ export interface TagChangePlan {
 	readonly storyFiles: readonly StoryFileRetag[];
 	readonly catalog: readonly CatalogRetagItem[];
 	readonly ownCollections: readonly OwnCollectionHit[];
+	/**
+	 * True when the setting already uses `to` (mockup D2, **Rename them…**): the change renames the
+	 * notes still carrying `from` and rewrites what still uses it, and saves no setting.
+	 */
+	readonly remaining?: true;
+}
+
+/** How a plan is read: `remaining` plans the notes still on `from` once the setting uses `to`. */
+export interface TagChangePlanOptions {
+	readonly remaining?: boolean;
 }
 
 export interface TagChangePlanDeps {
@@ -75,8 +85,8 @@ const READ_PREFIX = "Tag change";
 /** Whether `rec` is a catalog install rather than something the writer brought in. */
 const isCatalogInstall = (rec: ViewRecord): boolean => rec.provenance === "curated" || rec.catalogId !== undefined;
 
-/** The files Story Forge manages: never scanned as notes. */
-function managedPaths(records: Readonly<ArtifactRecords>, views: Record<string, ViewRecord>): Set<string> {
+/** The files Story Forge manages: never scanned as notes (here and in the "still carry" count). */
+export function managedPaths(records: Readonly<Record<string, Pick<ArtifactRecord, "path">>>, views: Record<string, ViewRecord>): Set<string> {
 	const paths = new Set(Object.values(records).map((r) => normalizePath(r.path)));
 	for (const rec of Object.values(views)) {
 		if (!isCatalogInstall(rec)) continue;
@@ -140,7 +150,8 @@ async function planOwnCollections(app: App, from: string, views: Record<string, 
 /**
  * The plan for changing `kind`'s tag from `from` (its tag in force) to `to` (already validated
  * and normalised). Throws when `from` is not `kind`'s current tag: the plan would describe a
- * change that is not the one in force.
+ * change that is not the one in force. With `remaining`, `to` must be the tag in force instead
+ * and `from` a previous tag: the plan renames what still carries it.
  */
 export async function planTagChange(
 	app: App,
@@ -148,9 +159,11 @@ export async function planTagChange(
 	from: string,
 	to: string,
 	deps: TagChangePlanDeps,
+	opts: TagChangePlanOptions = {},
 ): Promise<TagChangePlan> {
-	if (deps.tags[kind] !== from) {
-		throw new Error(`[StoryForge] planTagChange: "${from}" is not the current ${kind} tag "${deps.tags[kind]}".`);
+	const inForce = opts.remaining === true ? to : from;
+	if (deps.tags[kind] !== inForce) {
+		throw new Error(`[StoryForge] planTagChange: "${inForce}" is not the current ${kind} tag "${deps.tags[kind]}".`);
 	}
 	const next: EntityTags = { ...deps.tags, [kind]: to };
 	const views = await deps.views();
@@ -165,5 +178,6 @@ export async function planTagChange(
 		storyFiles: await planStoryFiles(app, kind, next, deps),
 		catalog: await deps.catalog.planRetag(next),
 		ownCollections: await planOwnCollections(app, from, views),
+		...(opts.remaining === true ? { remaining: true as const } : {}),
 	};
 }
