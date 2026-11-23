@@ -11,7 +11,7 @@
  * @ref PRD/F1-AC1, F1-AC4, F1-AC5, F1-AC6, F1-AC7, F3-AC3
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AbstractInputSuggest, App } from "obsidian";
+import { AbstractInputSuggest, App, Notice } from "obsidian";
 import { EntityTagsSection, type EntityTagsSectionDeps } from "../../src/settings/EntityTagsSection";
 import { EntityTagRegistry } from "../../src/tags/EntityTagRegistry";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags, type TaggedEntityKind } from "../../src/tags/entityTags";
@@ -26,6 +26,7 @@ const LABELS = ["Character", "Location", "Object", "Lore", "Scene", "Plotline", 
 
 afterEach(() => {
 	document.body.empty();
+	Notice._reset();
 	AbstractInputSuggest._byInput.clear();
 });
 
@@ -51,25 +52,39 @@ interface World {
 	confirm: ReturnType<typeof vi.fn>;
 	stillCarry: ReturnType<typeof vi.fn>;
 	carry: Map<TaggedEntityKind, StillCarry | null>;
+	completed: ReturnType<typeof vi.fn>;
+	/** Drop the `fail` option: later applies succeed. */
+	heal: () => void;
+}
+
+/** An apply that throws `message`, after saving the tag when `afterSave` (E1f). */
+interface Failure {
+	readonly message: string;
+	readonly afterSave: boolean;
 }
 
 /**
  * A drawn section over `overrides`. Plans are empty unless `notes` is set (then the dialog,
  * `confirm`, is asked); apply saves the tag unless the plan is `remaining`.
  */
-async function world(overrides: Partial<EntityTags> = {}, opts: { notes?: number; vaultTags?: string[] } = {}): Promise<World> {
+async function world(overrides: Partial<EntityTags> = {}, opts: { notes?: number; vaultTags?: string[]; fail?: Failure } = {}): Promise<World> {
 	let stored: unknown = { ...overrides };
 	const registry = new EntityTagRegistry({ read: () => stored, save: async (o) => { stored = o; } });
 	const notes = opts.notes ?? 0;
 	const confirm = vi.fn(async (): Promise<TagChangeChoice | null> => "setting-only");
+	const completed = vi.fn();
+	let fail = opts.fail;
 	const service = new TagChangeService({
 		registry,
 		plan: async (kind, from, to, o) => ({ ...planFor(kind, from, to, o?.remaining === true), noteCount: notes, notes: [] }),
 		confirm,
 		apply: async (plan, choice) => {
-			if (plan.remaining !== true) await registry.set({ ...registry.current(), [plan.kind]: plan.to });
+			const save = plan.remaining !== true && (fail === undefined || fail.afterSave);
+			if (save) await registry.set({ ...registry.current(), [plan.kind]: plan.to });
+			if (fail !== undefined) throw new Error(fail.message);
 			return outcomeFor(plan, choice);
 		},
+		completed,
 	});
 	const carry = new Map<TaggedEntityKind, StillCarry | null>();
 	const stillCarry = vi.fn(async (kind: TaggedEntityKind) => carry.get(kind) ?? null);
@@ -80,7 +95,7 @@ async function world(overrides: Partial<EntityTags> = {}, opts: { notes?: number
 	const root = document.body.createDiv();
 	section.render(root);
 	await flush();
-	return { section, registry, service, root, confirm, stillCarry, carry };
+	return { section, registry, service, root, confirm, stillCarry, carry, completed, heal: () => { fail = undefined; } };
 }
 
 const flush = async (): Promise<void> => {
@@ -408,6 +423,97 @@ describe("EntityTagsSection — the still-carry line (PRD F3-AC3, D2)", () => {
 		resolve({ tag: OLD, count: 4 });
 		await flush();
 		expect(carryLine(w, "Character").textContent).toBe("");
+	});
+});
+
+// --- E1f ----------------------------------------------------------------------
+
+describe("EntityTagsSection — E1f a change that failed", () => {
+	const UNSAVED = { message: "The settings could not be saved.", afterSave: false };
+	const SAVED = { message: "A note could not be written.", afterSave: true };
+
+	it("setting not saved: the reason under the field in the refusal's live region; the field shows the tag in force", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		const msg = refusal(w, "Character");
+		expect(msg.textContent).toBe("The tag could not be changed: the settings could not be saved. Nothing was changed.");
+		expect(msg.getAttribute("role")).toBe("status");
+		expect(msg.getAttribute("aria-live")).toBe("polite");
+		expect(field(w, "Character").value).toBe(OLD);
+		expect(field(w, "Character").classList.contains("is-invalid")).toBe(true);
+		expect(w.registry.current().character).toBe(OLD);
+	});
+
+	it("setting saved: names the new tag, says the change stopped early, and the still-carry line follows", async () => {
+		const w = await world({}, { notes: 4, fail: SAVED });
+		w.confirm.mockImplementationOnce(async () => { w.carry.set("location", { tag: DEFAULT_ENTITY_TAGS.location, count: 4 }); return "rename"; });
+		await commit(w, "Location", "places");
+		expect(refusal(w, "Location").textContent).toBe(
+			"The tag is now places, but the change stopped early: a note could not be written. Notes not yet renamed still carry the old tag.",
+		);
+		expect(field(w, "Location").value).toBe("places");
+		expect(carryLine(w, "Location").textContent).toBe(`4 notes still carry #${DEFAULT_ENTITY_TAGS.location} and are no longer tracked as locations. Rename them…`);
+	});
+
+	it("an empty error message reads as an unexpected error", async () => {
+		const w = await world({}, { fail: { message: "", afterSave: false } });
+		await commit(w, "Character", "cast");
+		expect(refusal(w, "Character").textContent).toBe("The tag could not be changed: an unexpected error. Nothing was changed.");
+	});
+
+	it("Rename them… that fails shows the reason the same way", async () => {
+		const w = await world({ character: "people" }, { notes: 12, fail: { message: "Disk full", afterSave: false } });
+		w.carry.set("character", { tag: OLD, count: 12 });
+		w.section.refresh();
+		await flush();
+		carryLine(w, "Character").querySelector("button")!.click();
+		await flush();
+		expect(refusal(w, "Character").textContent).toBe("The tag could not be changed: disk full. Nothing was changed.");
+		expect(field(w, "Character").value).toBe("people");
+	});
+
+	it("no completion notice: neither a Notice nor the service's completed", async () => {
+		const w = await world({}, { notes: 4, fail: SAVED });
+		w.confirm.mockImplementationOnce(async () => "rename");
+		await commit(w, "Location", "places");
+		expect(w.completed).not.toHaveBeenCalled();
+		expect(Notice._instances).toHaveLength(0);
+	});
+
+	it("Escape clears it, and is not left to Obsidian", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		const e = key(field(w, "Character"), "Escape");
+		expect(e.defaultPrevented).toBe(true);
+		expect(refusal(w, "Character").textContent).toBe("");
+		expect(field(w, "Character").value).toBe(OLD);
+	});
+
+	it("the next commit clears it, even one that changes nothing", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		key(field(w, "Character"), "Enter");
+		await flush();
+		expect(refusal(w, "Character").textContent).toBe("");
+		expect(field(w, "Character").classList.contains("is-invalid")).toBe(false);
+	});
+
+	it("the next commit clears it when it succeeds", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		w.heal();
+		await commit(w, "Character", "cast");
+		expect(w.registry.current().character).toBe("cast");
+		expect(refusal(w, "Character").textContent).toBe("");
+	});
+
+	it("survives a redraw", async () => {
+		const w = await world({}, { fail: UNSAVED });
+		await commit(w, "Character", "cast");
+		await w.registry.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		await flush();
+		expect(refusal(w, "Character").textContent).toBe("The tag could not be changed: the settings could not be saved. Nothing was changed.");
+		expect(field(w, "Character").value).toBe(OLD);
 	});
 });
 

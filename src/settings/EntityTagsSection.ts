@@ -1,7 +1,7 @@
 /**
  * EntityTagsSection — the Entity tags group, first in Settings › Scope (spec 011 T8.4), built to
  * the signed-off mockups `docs/XDD/specs/011-configurable-entity-tags/mockups.html` E1a–E1e,
- * decisions D1, D2 and D7.
+ * E1f, decisions D1, D2 and D7.
  *
  * - Seven rows in PRD order (E1a). Each field shows the tag in use (D1). An overridden row gets a
  *   **Restore the default tag** icon and "Default: …" in its description; Character always says
@@ -13,6 +13,9 @@
  * - A refusal shows under the field in a polite live region; the field keeps the refused text.
  *   It clears once the field holds its saved value again: Escape, a valid commit, or typing it
  *   back (E1c).
+ * - A change that failed (E1f) shows under the field in the refusal's place, live region and red; the
+ *   field shows the tag in force. It clears with the next commit or Escape, and survives a redraw.
+ *   No notice: the service reports only applied changes.
  * - "N notes still carry #<old> and are no longer tracked as …" with **Rename them…** (E1b, D2),
  *   read when the group is drawn and after each change; absent at zero.
  * - The rows redraw on every registry change while the tab is open (`suspend` stops that). A row
@@ -59,6 +62,8 @@ const TRACKED_AS: Readonly<Record<TaggedEntityKind, readonly [string, string]>> 
 
 const FANTASY_NOTE = "Fantasy characters use this tag too.";
 const RESET_LABEL = "Restore the default tag";
+/** The reason a failure gives when its error had no message (E1f). */
+const UNKNOWN_FAILURE = "an unexpected error";
 
 /** One drawn row: what the field shows when nothing is pending, and its elements. */
 interface Row {
@@ -242,6 +247,7 @@ export class EntityTagsSection {
 		if (result.status === "refused") return this.showRefusal(row, result.reason);
 		row.saved = result.tag;
 		row.input.value = result.tag;
+		if (result.status === "failed") return this.showRefusal(row, describeFailure(result));
 		this.clearRefusal(row);
 	}
 
@@ -288,6 +294,20 @@ function describe(kind: TaggedEntityKind, overridden: boolean): string {
 	const parts = kind === "character" ? [FANTASY_NOTE] : [];
 	if (overridden) parts.push(`Default: ${DEFAULT_ENTITY_TAGS[kind]}`);
 	return parts.join(" ");
+}
+
+/** E1f: what a failed change says, by whether the new tag was saved before the error. */
+function describeFailure(result: Extract<TagChangeResult, { status: "failed" }>): string {
+	const reason = asClause(result.message);
+	if (!result.settingSaved) return `The tag could not be changed: ${reason}. Nothing was changed.`;
+	return `The tag is now ${result.tag}, but the change stopped early: ${reason}. Notes not yet renamed still carry the old tag.`;
+}
+
+/** An error message as a clause mid-sentence: first letter lower-cased, no trailing full stop. */
+function asClause(message: string): string {
+	const text = message.trim().replace(/\.$/, "").trim();
+	if (text === "") return UNKNOWN_FAILURE;
+	return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 /** A message line under the row, across its width: a polite live region, as the Story files status. */
