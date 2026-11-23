@@ -15,7 +15,8 @@ Story Forge brings three sets of ready-made notes. You write them into your vaul
 - **Schema reference**: one note per story type that explains each Property and its values.
 
 Story Forge works without them, but the editor then shows no sections or option lists, and you
-have no templates. Nothing is written until you ask.
+have no templates. Nothing is written until you ask. The files are written with your
+[entity tags](#use-your-own-tags), so set those first if you use your own.
 
 Open the dialog in any of these ways:
 
@@ -82,9 +83,9 @@ exception: when you open an object or a lore note, the Workbench's **Appears in*
 
 ## Tag your entities
 
-Story Forge recognizes seven entity types by their tag:
+Story Forge recognizes seven entity types by their tag. These are the default tags:
 
-| Entity    | Tag                 |
+| Entity    | Default tag         |
 |-----------|---------------------|
 | Character | `canon/character`   |
 | Location  | `canon/location`    |
@@ -94,12 +95,29 @@ Story Forge recognizes seven entity types by their tag:
 | Plotline  | `planning/plotline` |
 | Book      | `planning/book`     |
 
-The tag must match exactly. It can be in the `tags` Property or written as `#canon/character`
-in the note's text.
+The tag must match exactly, but case does not matter. A child tag alone, such as
+`canon/character/villain`, does not count. The tag can be in the `tags` Property or written as
+`#canon/character` in the note's text.
 
 If a note has none of these tags, a `type` Property with one of the entity names also works,
 written in lower case: `book`, `character`, `location`, `lore`, `object`, `plotline` or `scene`.
 For example `type: character`.
+
+### Use your own tags
+
+Each type's tag is a setting: **Settings → Story Forge → Scope → Entity tags**. If your notes
+already carry tags of your own, such as `people` for characters, type that tag into the
+Character field and press Enter. A dialog shows how many notes carry the old and the new tag
+and which story files will follow. Choose **Only change the setting** to keep your notes as
+they are; Story Forge then treats your `people` notes as characters everywhere. To move your
+notes from one tag to another, choose **Rename in N notes** instead. See
+[Changing an entity tag](configuration.md#changing-an-entity-tag).
+
+Your story files (FileClasses, templates and schema notes) and the collections you installed
+from the repo follow the tag, unless you edited them, so new notes from a template get your tag
+too. Each type needs a tag of its own: the field refuses a tag another type already uses.
+
+### Fantasy characters and scenes
 
 Fantasy characters are not an eighth type. They are characters, with extra fields from the
 `fc-character-fantasy` FileClass. See [FileClasses and the editor](fileclasses.md#sections).
@@ -153,7 +171,8 @@ You never have to edit frontmatter as text. Three tools cover it.
 **Obsidian's Properties panel.** In any note, run **Add file property** from the command
 palette, or select **Add property** under the Properties the note already has.
 
-- **Tag:** add a property named `tags` and type the tag, for example `canon/character`.
+- **Tag:** add a property named `tags` and type the tag, for example `canon/character` (or
+  the tag you set in **Entity tags**).
 - **Type:** or add a property named `type` with the value `character`.
 - **Relation:** add a property such as `pov`, type `[[`, and pick the note from Obsidian's
   suggestions. For a list such as `characters`, change the property's type to **List** (select
@@ -197,17 +216,16 @@ No Story Forge command creates a new note. Create the note in Obsidian as usual,
 
 If your story notes have no special tags yet, do this once:
 
-1. **Characters, locations, objects and lore.** Add the tag from the table above to each note,
-   or a `type` Property. Do this in the Properties panel or with a template (see
+1. **Already use your own tags?** Point Story Forge at them first, in **Settings → Story
+   Forge → Scope → Entity tags** (see [Use your own tags](#use-your-own-tags)). In the steps
+   below, "the tag" then means your tag.
+2. **Characters, locations, objects and lore.** Add the type's tag to each note, or a `type`
+   Property. Do this in the Properties panel or with a template (see
    [Without writing YAML](#without-writing-yaml)).
-   - Already use your own tags, such as `people`? In the Anvil's Codex, use **Change tag** on
-     the empty collection to point it at your tag. This changes only which notes that Codex
-     collection lists. When you open the note, the Workbench still recognizes it as a
-     character only by `canon/character` or `type: character`, so add one of those too.
-2. **Books.** Add `planning/book` (or `type: book`) to each book note. **Change tag** doesn't
-   apply to books, plotlines or scenes: their tags are fixed.
-3. **Plotlines.** Add `planning/plotline` (or `type: plotline`) to each plotline note.
-4. **Scenes.** Add `manuscript/scene` (or `type: scene`) to each scene note. Then give each
+3. **Books and plotlines.** Add the Book tag (`planning/book` by default, or `type: book`) to
+   each book note, and the Plotline tag (`planning/plotline`, or `type: plotline`) to each
+   plotline note.
+4. **Scenes.** Add the Scene tag (`manuscript/scene`, or `type: scene`) to each scene note. Then give each
    scene its relations as Properties: `book`, `pov`, `characters`, `location` and `plotlines`,
    each holding wikilinks to the notes from steps 1 to 3.
 5. **Move body links into Properties.** If a scene names its characters only in the text, add
@@ -218,7 +236,8 @@ If your story notes have no special tags yet, do this once:
 7. **Check the folders.** Notes in `00 Meta` are ignored. If your story notes live there, change
    **Excluded folders** in **Settings → Story Forge → Scope**.
 8. **Open a note** with the Workbench open. If it says the note isn't tracked, its tag or `type`
-   is missing or misspelled.
+   is missing or misspelled, or the note still carries a tag you changed away from in
+   **Entity tags**.
 
 ## FileClasses (optional)
 
@@ -244,8 +263,9 @@ Open the Anvil's **Codex** tab, and you see your **Characters**, **Locations**, 
 
 <!-- screenshot: the Anvil Codex tab showing character cards, with the Workbench open beside it -->
 
-If a collection shows "No characters found", no note carries that collection's tag. Use
-**Change tag** to point the collection at the tag you use.
+If a collection shows "No characters found", no note carries that type's tag. Use
+**Change tag**: it opens **Scope › Entity tags** with that type's field focused, so you can type
+the tag you use.
 
 ## Next steps
 

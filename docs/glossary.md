@@ -45,7 +45,7 @@ and the Workbench. In the Workbench, the Codex tab shows the open note and what 
 ## Collection
 
 One list of notes in the Codex, such as **Characters**. Four are built in and pick notes by
-tag. You can add more from a `.base` file or a Dataview query. You manage collections in the
+their type's [entity tag](#entity-tag). You can add more from a `.base` file or a Dataview query. You manage collections in the
 Library.
 
 ## Consent
@@ -65,6 +65,12 @@ consent before it runs one. See [Optional plugins](optional-plugins.md#dataview)
 
 The label on a Library row that says what draws the collection: **Bases**, **Dataview** or
 **DataviewJS**. Built-in collections have none.
+
+## Entity tag
+
+The tag that marks a note as one of the seven entity types, such as `canon/character` for a
+character. Each type has one, set in **Settings › Story Forge › Scope › Entity tags**, and every
+part of Story Forge uses it. See [Configuration](configuration.md#entity-tags).
 
 ## FileClass
 
@@ -102,8 +108,8 @@ or **imported**.
 
 ## Scope
 
-The second tab of Story Forge's settings. It sets the FileClasses folder and the excluded
-folders, which decide which notes Story Forge looks at. See [Configuration](configuration.md#scope).
+The second tab of Story Forge's settings. It sets the entity tags, the FileClasses folder and
+the excluded folders, which decide which notes Story Forge looks at. See [Configuration](configuration.md#scope).
 
 ## Swimlane
 

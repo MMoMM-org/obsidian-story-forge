@@ -59,7 +59,7 @@ Clicking works like this:
 - Right-click any link for Obsidian's usual file menu.
 
 If a collection finds nothing, it says which tag it looked for, for example "No characters
-found". Use **Change tag** to fix the tag, or **What are FileClasses?** to read about
+found". Use **Change tag** to set that type's tag in **Scope › Entity tags**, or **What are FileClasses?** to read about
 FileClasses. A collection drawn by a [`.base` file](glossary.md#base-file) needs the core
 [Bases](glossary.md#bases) plugin. A [Dataview](glossary.md#dataview-dql-and-dataviewjs)
 collection needs the Dataview plugin, and shows "Drawn by Dataview" instead of the Card picker.

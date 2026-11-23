@@ -55,8 +55,9 @@ come from the note's FileClass, the same as in the Anvil's editor pane. See
 - "No note open": open a note to see its story context.
 - "Story Forge follows Markdown notes.": the active file isn't a note, for example an image.
 - "This note isn't a tracked …" (the message lists the entity types): the note has none of
-  the entity tags and no `type` Property. See
-  [Getting started](getting-started.md#tag-your-entities).
+  the [entity tags](configuration.md#entity-tags) set in **Scope › Entity tags** and no `type`
+  Property. A note that still carries a tag you changed away from with **Only change the
+  setting** shows this too. See [Getting started](getting-started.md#tag-your-entities).
 
 ## Navigator tab
 
