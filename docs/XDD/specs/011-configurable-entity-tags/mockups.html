@@ -318,6 +318,26 @@ its saved value again (Escape, or a valid commit). The field keeps the refused t
 </figure>
 
 <figure>
+<figcaption><b>E1f · A change that failed.</b> The tag change ran but stopped with an error (for example, the
+settings could not be saved, or the vault refused a write). Shown under the field in the refusal style, red, in the same polite
+live region; it clears with the next commit or Escape <span class="mk-tag prop">proposed</span>. The field shows the tag in force.</figcaption>
+<div class="view set">
+  <div class="set-grp new">Entity tags</div>
+  <div class="set-sec new"><h4>Character</h4><div class="ctl"><div class="lb-f bad">canon/character</div></div>
+    <div class="d">Fantasy characters use this tag too.</div>
+    <div class="msg err" role="status">The tag could not be changed: the settings could not be saved. Nothing was changed.</div></div>
+  <div class="set-sec new" style="border-bottom:none"><h4>Location</h4><div class="ctl"><div class="lb-f bad">places</div></div>
+    <div class="d">Default: canon/location</div>
+    <div class="msg err" role="status">The tag is now places, but the change stopped early: a note could not be written. Notes not yet renamed still carry the old tag.</div>
+    <div class="msg">4 notes still carry #canon/location and are no longer tracked as locations. <a>Rename them…</a></div></div>
+</div>
+<p class="note"><b>Two cases.</b> If the setting was not saved, the field keeps the old tag and the line says nothing was changed
+(Character). If the setting was saved before the error, the field shows the new tag, the line names it, and the usual
+"still carry" line follows (Location). The reason is the error's own message, lower-cased, without a trailing full stop.
+The completion notice does not appear for a failed change, and nothing of it is in the undo history (the step is discarded); "Rename them…" finishes the rename.</p>
+</figure>
+
+<figure>
 <figcaption><b>E1d · Opened from the Codex.</b> <i>Change tag</i> in an empty Characters collection opens Settings
 › Scope with the Character field focused and its text selected <span class="mk-tag sdd">PRD F1-AC3</span>.</figcaption>
 <div class="view set nar">
