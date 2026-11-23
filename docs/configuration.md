@@ -127,7 +127,7 @@ and in the Scope status line.
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| Keep undo history across restarts | On | Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the note text itself. It is meant to stay on this device. Whether Obsidian Sync leaves it out has not been verified yet; see [Undo](undo.md#where-the-history-is-stored). Turning this off deletes the stored history. |
+| Keep undo history across restarts | On | Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the body text of your notes. It is meant to stay on this device. Whether Obsidian Sync leaves it out has not been verified yet; see [Undo](undo.md#where-the-history-is-stored). Turning this off deletes the stored history. |
 | Clear undo history | (button) | Empties undo and redo and deletes the stored history. Your notes are not changed. |
 
 See [Undo](undo.md) for how undo works.
@@ -140,8 +140,8 @@ tag**, that states what will happen. Its counts are taken when it opens.
 
 The dialog shows:
 
-- how many notes carry the old tag, and how many of them only through a child tag, with an
-  example such as `canon/character/villain` → `cast/villain`;
+- how many notes carry the old tag, and how many of them carry a child tag, with an
+  example such as `canon/character/villain` → `cast/villain` when one is written inline;
 - how many notes already carry the new tag. In that case renaming merges the old tag into the
   new one, and those notes become this type too;
 - **Also updated**: the story files and the collections from the repo that will be rewritten with
@@ -163,12 +163,12 @@ Choose one of:
 - **Cancel**, Escape or ✕: nothing changes, not even the setting.
 
 With either choice, the story files and repo collections under **Also updated** are rewritten.
-If no note carries the old tag, the dialog only offers to change the tag. If nothing at all
-would change apart from the setting, there is no dialog.
+If no note carries the old tag, the dialog only offers to change the tag. If no note, story
+file, repo collection or collection of yours mentions the old tag, there is no dialog.
 
 While the change runs, the dialog shows its progress. Keep Obsidian open until it finishes.
-Then a notice says what changed and names what was skipped and why. It has an **Undo** button
-and stays until you close it. The whole change, setting included, is one undo step: see
+Then a notice says what changed and names what was skipped and why. When there is something to undo, it has an
+**Undo** button, and it stays until you close it. The whole change, setting included, is one undo step: see
 [Undo](undo.md#undoing-a-tag-change).
 
 Story Forge's own story files and repo collections are never renamed as notes. They are

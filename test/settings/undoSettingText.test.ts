@@ -42,6 +42,6 @@ describe("SettingsTab — undo setting text", () => {
 		expect(text).toMatch(/field values from your notes/);
 		expect(text).toMatch(/tags? (it|Story Forge) renamed/i);
 		expect(text).toMatch(/hashes of note text/i);
-		expect(text).toMatch(/never the note text itself/i);
+		expect(text).toMatch(/never the body text of your notes/i);
 	});
 });

@@ -176,12 +176,13 @@ Select **Rename them…** next to the count to rename them now, or tag them by h
 
 - **it changed while the rename ran**, so the tag was no longer where Story Forge found it, or
   the note was moved or deleted. Run **Rename them…** again;
-- **it could not be written**, for example because sync locked it. The note still carries the
-  old tag. Run **Rename them…** again later;
-- **its `tags` Property was not updated**, for example because its frontmatter is malformed. Fix
-  the frontmatter, then run **Rename them…** again;
-- **it may be half-renamed**: one of the two writes went through and the other did not, so undo
-  cannot restore it. Open the note and check its tags by hand.
+- **it could not be written**, for example because sync locked it or its frontmatter is
+  malformed. The note still carries the old tag. Fix the cause, then run **Rename them…** again;
+- **its `tags` Property was not updated**, because Obsidian's index of the note was out of date.
+  Run **Rename them…** again;
+- **it may be half-renamed**: something changed the note while it was being renamed, so Story
+  Forge could neither put it back nor record it for undo. Open the note and check its tags by
+  hand.
 
 The notice lists the first five notes by name and then how many more.
 

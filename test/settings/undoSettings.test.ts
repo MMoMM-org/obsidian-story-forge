@@ -70,7 +70,7 @@ describe("SettingsTab — Undo history section", () => {
 		const root = await render(makeTab().tab);
 		expect(row(root, KEEP).textContent).toContain(
 			"Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. " +
-			"It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the note text itself. " +
+			"It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the body text of your notes. " +
 			"It is meant to stay on this device; Obsidian Sync is not expected to transfer it, but this is not verified. Turning this off deletes the stored history.",
 		);
 		expect(row(root, CLEAR).textContent).toContain(

@@ -48,7 +48,7 @@ the **Undo** button in its completion notice, or the usual buttons, keys and com
 stays until you close it, or until the change is undone another way.
 
 - **Undo changes note text, but only the tags.** Undoing a rename puts the old tag back in the
-  `tags` Property and in the inline `#tags` it renamed. No other text in the note is touched.
+  `tags` Property and in the inline `#tags` it renamed. No other text in the note is touched, though Obsidian may re-lay out the frontmatter block when it writes the `tags` Property.
 - **Notes you changed since are left as they are.** If a note was edited after the tag change,
   undo does not touch it, so your edit is kept, and the notice names it. The same goes for a
   story file or collection that changed since. The rest is undone.
@@ -64,8 +64,8 @@ stays until you close it, or until the change is undone another way.
 - **The history holds copies of field values from your notes.** For a tag change it also holds
   the entity tag setting, the tags it renamed with their positions in the note, SHA-256 hashes
   (fingerprints) of the note text before and after, and copies of the story files and repo
-  collections Story Forge rewrote. Those are Story Forge's own files. **It never holds the text
-  of your notes.** The hashes only let undo check that a note has not changed since; the text
+  collections Story Forge rewrote. Those are Story Forge's own files. **It never holds the body
+  text of your notes.** The hashes only let undo check that a note has not changed since; the text
   cannot be read back from them. It keeps up to 50 undo and 50 redo steps.
 - It is stored in `undo-journal.json` in the plugin folder inside your vault's config folder,
   usually `.obsidian/plugins/story-forge/undo-journal.json`.

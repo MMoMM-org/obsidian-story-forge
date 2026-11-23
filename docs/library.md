@@ -225,7 +225,8 @@ installed file with the new version and keeps your choices: enabled, the Anvil a
 switches, and the command.
 
 When you change an entity tag, installed collections that use it and that you have not edited
-are rewritten with the new tag as part of that change. One you edited keeps the old tag, and the
+are rewritten with the new tag as part of that change, if they are on the current catalog
+version. Older ones show **Update** instead. One you edited keeps the old tag, and the
 tag change dialog lists it. DataviewJS entries are never rewritten for a tag change, because
 that would change approved code. Collections you imported yourself are never changed: the dialog
 lists the ones whose query still selects the old tag, so you can edit them.
