@@ -114,6 +114,10 @@ const REFUSALS: readonly (readonly [Kind, string, RegExp])[] = [
 	["object", "canon", /^canon is a parent of the Character, Location and Lore tags\. Choose a tag that is not a parent or child of another type's tag\.$/],
 	["scene", "my scenes", /^A tag cannot contain spaces\. Use - or _ instead, or \/ for nesting\.$/],
 	["book", "2026", /^A tag needs at least one letter; a tag of only digits is not allowed\.$/],
+	// Not in the mockup's E1c (decision log 2026-11-22): shown on rows E1c leaves out, so the
+	// writer can confirm their wording from the same screenshot.
+	["location", "canon/character/hero", /^canon\/character\/hero is a child of the Character tag\. Choose a tag that is not a parent or child of another type's tag\.$/],
+	["lore", "myths//old", /^A tag cannot contain an empty level \(\/\/\)\.$/],
 ];
 
 // --- the scenarios ------------------------------------------------------------------------
