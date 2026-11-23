@@ -17,6 +17,7 @@ import type { IndexedNote } from "codex/collectionResolver";
 import type { CollectionStore, LibraryCollection, Outcome, Surface } from "library/collectionStore";
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
+import type { TaggedEntityKind } from "tags/entityTags";
 import { renderPanel, type PanelHost, type RowModel } from "./libraryPanels";
 import type { LibraryTagFields } from "./libraryTagField";
 import { ENGINE_LABEL, PROVENANCE_LABEL, focusByKey, focusedKey, paintAddRow } from "./libraryShared";
@@ -39,6 +40,8 @@ export interface LibrarySectionDeps {
 	readonly openCapabilities?: () => void;
 	/** A built-in's Tag field edits its kind's entity tag (spec 011 T8.5). Absent: shown read-only. */
 	readonly tagFields?: LibraryTagFields;
+	/** The Tag sentence's "Scope › Entity tags" link (E2a → E1d). Absent: the link is plain text. */
+	readonly openEntityTags?: (kind: TaggedEntityKind) => void;
 }
 
 type Decision = ConsentDecision["status"];
@@ -437,6 +440,7 @@ export class LibrarySection {
 			registerCommand: this.d.registerCommand,
 			removeCommand: this.d.removeCommand,
 			...(this.d.tagFields ? { tagFields: this.d.tagFields } : {}),
+			...(this.d.openEntityTags ? { openEntityTags: this.d.openEntityTags } : {}),
 			done: (focus) => this.after(null, focus ?? null),
 		};
 	}

@@ -17,6 +17,7 @@ import type { ViewRecord } from "store/types";
 import type { TaggedEntityKind } from "tags/entityTags";
 import { ENTITY_KIND_LABELS } from "tags/validateEntityTag";
 import type { LibraryTagFields } from "./libraryTagField";
+import { markCommitted } from "./libraryShared";
 import { attachFolderSuggest } from "./suggesters";
 
 /** A collection row together with what the panel needs beyond the store's view of it. */
@@ -38,6 +39,8 @@ export interface PanelHost {
 	scopeFolders(): readonly string[];
 	/** A built-in's Tag field edits its kind's entity tag (spec 011 T8.5). Absent: shown read-only. */
 	readonly tagFields?: LibraryTagFields;
+	/** Open Settings › Scope with `kind`'s Entity tags field focused (E1d). Absent: the link is plain text. */
+	readonly openEntityTags?: (kind: TaggedEntityKind) => void;
 	registerCommand(id: string, name: string): void;
 	removeCommand(id: string): void;
 	/** Repaint after a write; `focus` names the control that should keep focus. */
@@ -67,10 +70,9 @@ function textInput(
 		input.readOnly = true;
 		return input;
 	}
-	// The last committed value: a repaint is held back while the field differs from it.
-	input.dataset["committed"] = value;
+	markCommitted(input, value);
 	input.addEventListener("change", () => {
-		input.dataset["committed"] = input.value;
+		markCommitted(input, input.value);
 		onCommit(input.value);
 	});
 	return input;
@@ -147,16 +149,16 @@ function renderTag(panel: HTMLElement, c: LibraryCollection, h: PanelHost): void
 	const cell = field(panel, "Tag");
 	if (kind !== null && h.tagFields) h.tagFields.attach(cell, kind, `Tag for ${c.label}`, c.tag);
 	else textInput(cell, `Tag for ${c.label}`, c.tag, null, `tag:${c.id}`);
-	if (kind !== null) renderTagSentence(panel, kind, h.tagFields);
+	if (kind !== null) renderTagSentence(panel, kind, h.openEntityTags);
 }
 
-function renderTagSentence(panel: HTMLElement, kind: TaggedEntityKind, fields: LibraryTagFields | undefined): void {
+function renderTagSentence(panel: HTMLElement, kind: TaggedEntityKind, openEntityTags: ((kind: TaggedEntityKind) => void) | undefined): void {
 	panel.createSpan();
 	const line = panel.createDiv({ cls: "sf-lb-desc" });
 	line.appendText(`This is the ${ENTITY_KIND_LABELS[kind].toLowerCase()} tag Story Forge uses everywhere. Also in `);
-	if (fields) {
+	if (openEntityTags) {
 		const link = line.createEl("button", { cls: "sf-lb-link", text: SCOPE_LINK, attr: { type: "button", "data-focus": `scope-tags:${kind}` } });
-		link.addEventListener("click", () => fields.open(kind));
+		link.addEventListener("click", () => openEntityTags(kind));
 	} else {
 		line.appendText(SCOPE_LINK);
 	}

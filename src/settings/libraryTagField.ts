@@ -21,6 +21,7 @@
 import type { App } from "obsidian";
 import type { TaggedEntityKind } from "../tags/entityTags";
 import type { TagChangeResult, TagChangeService } from "../tags/TagChangeService";
+import { markCommitted } from "./libraryShared";
 import { attachTagSuggest } from "./suggesters";
 import { showTagChangeResult, showTagMessage, tagMessageLine, wireTagField, type TagFieldView } from "./tagFieldFeedback";
 
@@ -30,8 +31,6 @@ export interface LibraryTagFieldsDeps {
 	readonly changes: Pick<TagChangeService, "request">;
 	/** The vault's tags, for the field's suggestions. */
 	readonly vaultTags: () => readonly string[];
-	/** Open Settings › Scope with `kind`'s Entity tags field focused and selected (E1d). */
-	readonly openEntityTags: (kind: TaggedEntityKind) => void;
 }
 
 /** A drawn field: what it shows when nothing is pending, its input and its message line. */
@@ -56,21 +55,15 @@ export class LibraryTagFields {
 		const field: Field = { input, message: tagMessageLine(cell, "sf-et-refusal"), saved: tag };
 		restore(this.fields.get(kind), field);
 		this.fields.set(kind, field);
-		// The last committed value: the Library holds a repaint while a focused field differs from it.
-		input.dataset["committed"] = input.value;
+		markCommitted(input, input.value);
 		attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
 		wireTagField(field, {
 			saved: () => field.saved,
 			commit: (raw) => {
-				input.dataset["committed"] = raw;
+				markCommitted(input, raw);
 				void this.commit(kind, raw);
 			},
 		});
-	}
-
-	/** The "Scope › Entity tags" link (E2a): Settings › Scope with `kind`'s field focused (E1d). */
-	open(kind: TaggedEntityKind): void {
-		this.deps.openEntityTags(kind);
 	}
 
 	/** The tab was hidden: the next open starts from the tags in force. */
@@ -79,6 +72,7 @@ export class LibraryTagFields {
 	}
 
 	private async commit(kind: TaggedEntityKind, raw: string): Promise<void> {
+		// Already marked committed by the caller: the in-flight request's result repaints this field.
 		if (this.busy.has(kind)) return;
 		this.busy.add(kind);
 		try {
@@ -95,7 +89,7 @@ export class LibraryTagFields {
 		if (field === undefined) return;
 		const saved = showTagChangeResult(field, result);
 		if (saved !== null) field.saved = saved;
-		field.input.dataset["committed"] = field.input.value;
+		markCommitted(field.input, field.input.value);
 	}
 }
 

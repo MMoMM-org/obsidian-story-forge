@@ -663,6 +663,22 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		expect(w.registry.current().character).toBe("canon/character");
 	});
 
+	it("after Cancel a focused field showing the tag in force does not hold back the next repaint", async () => {
+		const w = await open({ planNotes: 3 });
+		let answer: (c: TagChangeChoice | null) => void = () => {};
+		w.confirm.mockImplementation(() => new Promise((r) => { answer = r; }));
+		const input = tagField(await configure(w.root, "character"));
+		input.focus();
+		await commit(input, "cast");
+		answer(null);
+		await flush();
+		await flush();
+		expect(document.activeElement).toBe(tagField(w.root));
+		expect(tagField(w.root).value).toBe("canon/character");
+		await w.registry.set({ ...w.registry.current(), character: "people" });
+		await vi.waitFor(() => expect(tagField(w.root).value).toBe("people"));
+	});
+
 	it("shows a refusal under the field as in E1c: polite live region, typed text kept, nothing saved, no dialog", async () => {
 		const w = await open({ planNotes: 3 });
 		const panel = await configure(w.root, "character");
@@ -699,6 +715,19 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		expect(tagField(w.root).value).toBe("canon/character");
 		expect(text(tagMessage(w.root))).toBe("");
 		expect(tagField(w.root).hasAttribute("aria-invalid")).toBe(false);
+	});
+
+	it("forgets a refusal when the tab is hidden: reopening shows the tag in force and no message", async () => {
+		const w = await open();
+		await commit(tagField(await configure(w.root, "character")), "canon/location");
+		expect(text(tagMessage(w.root))).toBe("Location already uses canon/location. Each type needs its own tag.");
+		w.tab.hide();
+		await w.tab.displayAsync();
+		// The row's configure panel stays open across a reopen; only the tag field's state is dropped.
+		const panel = q(item(w.root, "character"), "[role=region]")!;
+		expect(tagField(panel).value).toBe("canon/character");
+		expect(text(tagMessage(w.root))).toBe("");
+		expect(tagField(panel).hasAttribute("aria-invalid")).toBe(false);
 	});
 
 	it("shows a failed change under the field as in E1f, with the tag in force", async () => {

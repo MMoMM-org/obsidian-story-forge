@@ -127,9 +127,8 @@ export class SettingsTab extends PluginSettingTab {
 		const tagDeps = library.entityTagFields;
 		this.tagSource = tagDeps?.tags;
 		this.entityTagFields = tagDeps ? new EntityTagsSection({ app, ...tagDeps, vaultTags }) : null;
-		const tagFields = tagDeps
-			? new LibraryTagFields({ app, changes: tagDeps.changes, vaultTags, openEntityTags: (kind) => { void this.openTab("scope", { focus: kind }); } })
-			: undefined;
+		const tagFields = tagDeps ? new LibraryTagFields({ app, changes: tagDeps.changes, vaultTags }) : undefined;
+		const openEntityTags = (kind: TaggedEntityKind): void => { void this.openTab("scope", { focus: kind }); };
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
 		this.cards = new CardsSection({
 			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
@@ -148,7 +147,7 @@ export class SettingsTab extends PluginSettingTab {
 			// T7.4 S5: a Dataview row's cause links to the same capability screen as the footer.
 			openCapabilities: () => this.openCapabilities(),
 			...(library.browseRepo ? { browseRepo: library.browseRepo } : {}),
-			...(tagFields ? { tagFields } : {}),
+			...(tagFields ? { tagFields, openEntityTags } : {}),
 		});
 	}
 
