@@ -15,7 +15,9 @@
  *   back (E1c).
  * - "N notes still carry #<old> and are no longer tracked as …" with **Rename them…** (E1b, D2),
  *   read when the group is drawn and after each change; absent at zero.
- * - The rows redraw on every registry change while the tab is open (`suspend` stops that).
+ * - The rows redraw on every registry change while the tab is open (`suspend` stops that). A row
+ *   whose tag did not change keeps its unsaved text and refusal; focus in the group comes back to
+ *   the same type's field, focus that left it (a blur commit) is not taken back.
  *   `focus(kind)` focuses a field and selects its text (E1d, PRD F1-AC3).
  *
  * DOM safety: the Setting API and element helpers only; no inline styles (classes in styles.css).
@@ -64,6 +66,14 @@ interface Row {
 	readonly input: HTMLInputElement;
 	readonly refusal: HTMLElement;
 	readonly carry: HTMLElement;
+	readonly settingEl: HTMLElement;
+}
+
+/** A row's state a redraw would lose: unsaved text, a refusal, and the tag they were against. */
+interface Pending {
+	readonly saved: string;
+	readonly value: string;
+	readonly reason: string;
 }
 
 export class EntityTagsSection {
@@ -84,15 +94,23 @@ export class EntityTagsSection {
 		this.refresh();
 	}
 
-	/** Redraw every row from the tags in force and read the counts again. */
+	/**
+	 * Redraw every row from the tags in force and read the counts again. A row whose tag did not
+	 * change keeps its pending text and refusal (E1c); focus inside the group returns to the same
+	 * type's field. Focus already outside the group (a blur commit) stays where it went.
+	 */
 	refresh(): void {
 		const host = this.host;
 		if (host === null) return;
+		const pending = this.pending();
+		const focused = this.focusedKind();
 		host.empty();
 		this.rows = new Map();
 		const tags = this.deps.tags.current();
 		const group = new SettingGroup(host).setHeading("Entity tags");
 		for (const kind of KIND_ORDER) group.addSetting((setting) => this.renderRow(setting, kind, tags));
+		this.restore(pending);
+		if (focused !== null) this.rows.get(focused)?.input.focus();
 		for (const kind of KIND_ORDER) this.recount(kind);
 	}
 
@@ -110,6 +128,37 @@ export class EntityTagsSection {
 		input?.select();
 	}
 
+	// --- what a redraw carries over -----------------------------------------------
+
+	/** Each row's unsaved text and refusal, with the tag it was typed against. */
+	private pending(): Map<TaggedEntityKind, Pending> {
+		const out = new Map<TaggedEntityKind, Pending>();
+		for (const [kind, row] of this.rows) {
+			const reason = row.refusal.textContent ?? "";
+			if (row.input.value !== row.saved || reason !== "") out.set(kind, { saved: row.saved, value: row.input.value, reason });
+		}
+		return out;
+	}
+
+	/** Put `pending` back on the rows whose tag is still the one it was typed against. */
+	private restore(pending: ReadonlyMap<TaggedEntityKind, Pending>): void {
+		for (const [kind, p] of pending) {
+			const row = this.rows.get(kind);
+			if (row === undefined || row.saved !== p.saved) continue;
+			row.input.value = p.value;
+			if (p.reason !== "") this.showRefusal(row, p.reason);
+		}
+	}
+
+	/** The type whose row holds focus (its field, ↺ or Rename them…), or null. */
+	private focusedKind(): TaggedEntityKind | null {
+		const el = activeDocument.activeElement;
+		// instanceOf, not instanceof: in a popout the element is of that window's realm (#50).
+		if (!el?.instanceOf(HTMLElement)) return null;
+		for (const [kind, row] of this.rows) if (row.settingEl.contains(el)) return kind;
+		return null;
+	}
+
 	// --- a row -------------------------------------------------------------------
 
 	private renderRow(setting: Setting, kind: TaggedEntityKind, tags: Readonly<EntityTags>): void {
@@ -121,7 +170,7 @@ export class EntityTagsSection {
 		setting.addText((text) => { field.input = text.setValue(tag).inputEl; });
 		if (overridden) setting.addExtraButton((b) => this.renderReset(b, kind));
 		if (field.input === undefined) return;
-		const row: Row = { saved: tag, input: field.input, refusal: message(setting, "sf-et-refusal"), carry: message(setting, "sf-et-carry") };
+		const row: Row = { saved: tag, input: field.input, refusal: message(setting, "sf-et-refusal"), carry: message(setting, "sf-et-carry"), settingEl: setting.settingEl };
 		this.rows.set(kind, row);
 		this.wireField(kind, row);
 	}

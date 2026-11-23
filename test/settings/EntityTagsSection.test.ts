@@ -431,6 +431,69 @@ describe("EntityTagsSection — follows the registry", () => {
 	});
 });
 
+describe("EntityTagsSection — a redraw keeps what the other rows show (E1c)", () => {
+	it("a refusal on Object survives a commit on Character: the message and the refused text stay", async () => {
+		const w = await world();
+		await commit(w, "Object", "canon");
+		await commit(w, "Character", "cast");
+		expect(w.registry.current().character).toBe("cast");
+		expect(refusal(w, "Object").textContent).toContain("canon is a parent of");
+		expect(field(w, "Object").value).toBe("canon");
+		expect(field(w, "Object").getAttribute("aria-invalid")).toBe("true");
+		expect(field(w, "Object").classList.contains("is-invalid")).toBe(true);
+	});
+
+	it("text typed but not yet committed in another row survives the redraw", async () => {
+		const w = await world();
+		const other = field(w, "Lore");
+		other.value = "world";
+		await w.registry.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		await flush();
+		expect(field(w, "Lore").value).toBe("world");
+	});
+
+	it("a row whose tag changed elsewhere shows the new tag, not the text typed against the old one", async () => {
+		const w = await world();
+		field(w, "Scene").value = "draft";
+		await w.registry.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		await flush();
+		expect(field(w, "Scene").value).toBe("story/scene");
+	});
+});
+
+describe("EntityTagsSection — focus across a redraw", () => {
+	it("after an Enter commit the same type's field has focus again", async () => {
+		const w = await world();
+		const before = field(w, "Character");
+		before.focus();
+		await commit(w, "Character", "cast");
+		const after = field(w, "Character");
+		expect(after).not.toBe(before);
+		expect(document.activeElement).toBe(after);
+	});
+
+	it("after the reset icon the type's field has focus", async () => {
+		const w = await world({ character: "people" });
+		reset(w, "Character")!.focus();
+		reset(w, "Character")!.click();
+		await flush();
+		expect(document.activeElement).toBe(field(w, "Character"));
+	});
+
+	it("a commit on blur does not pull focus back", async () => {
+		const w = await world();
+		const elsewhere = document.body.createEl("button", { text: "elsewhere" });
+		const input = field(w, "Location");
+		input.focus();
+		input.value = "places";
+		elsewhere.focus();
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		await flush();
+		expect(w.registry.current().location).toBe("places");
+		expect(document.activeElement).toBe(elsewhere);
+	});
+});
+
 describe("EntityTagsSection — E1d focus (PRD F1-AC3)", () => {
 	it("focus(kind) focuses that type's field and selects its text", async () => {
 		const w = await world();
