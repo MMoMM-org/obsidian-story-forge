@@ -49,7 +49,10 @@ export const DEFAULT_ARTIFACT_FOLDERS: ArtifactFolders = {
 	schemaFolder: "00 Meta/Schema",
 };
 
-export type ArtifactSet = "fileclasses" | "templates" | "schema";
+/** Every artifact set, in setup order. */
+export const ARTIFACT_SETS = ["fileclasses", "templates", "schema"] as const;
+
+export type ArtifactSet = (typeof ARTIFACT_SETS)[number];
 
 export interface ArtifactEntry {
 	id: string;

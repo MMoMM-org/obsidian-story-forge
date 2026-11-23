@@ -114,11 +114,16 @@ function basename(path: string): string {
 	return dot > 0 ? file.slice(0, dot) : file;
 }
 
+/** The Library label of a record: its command name, else its source file's basename. */
+export function recordLabel(rec: Pick<ViewRecord, "commandName" | "source">): string {
+	return rec.commandName ?? basename(rec.source);
+}
+
 function recordRow(id: string, rec: ViewRecord, scope: readonly string[]): LibraryCollection {
 	const surfaces = { ...rec.surfaces };
 	return {
 		id,
-		label: rec.commandName ?? basename(rec.source),
+		label: recordLabel(rec),
 		provenance: rec.provenance === "curated" ? "from-repo" : "imported",
 		engine: rec.engine,
 		enabled: rec.enabled,
@@ -158,7 +163,7 @@ export function buildCards(views: Record<string, ViewRecord>, settings: PluginSe
 		.filter(([, rec]) => rec.kind === "card")
 		.map(([id, rec]): LibraryCard => ({
 			id,
-			label: rec.commandName ?? basename(rec.source),
+			label: recordLabel(rec),
 			provenance: rec.provenance === "curated" ? "from-repo" : "imported",
 			enabled: rec.enabled,
 			canDisable: true,

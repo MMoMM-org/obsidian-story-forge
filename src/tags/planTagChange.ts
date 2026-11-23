@@ -18,8 +18,9 @@
 
 import { normalizePath, type App, type TFile } from "obsidian";
 import { planSetup } from "../artifacts/planSetup";
-import type { ArtifactFileRead, ArtifactFolders, ArtifactIndex, ArtifactRecords, PlanItem } from "../artifacts/artifactTypes";
+import { ARTIFACT_SETS, type ArtifactFileRead, type ArtifactFolders, type ArtifactIndex, type ArtifactRecords, type PlanItem } from "../artifacts/artifactTypes";
 import type { CatalogRetagItem } from "../catalog/CatalogService";
+import { recordLabel } from "../library/collectionStore";
 import type { ViewRecord } from "../store/types";
 import { readExisting } from "../vault/managedFileWriter";
 import type { EntityTags, TaggedEntityKind } from "./entityTags";
@@ -95,7 +96,7 @@ async function readArtifact(app: App, path: string): Promise<ArtifactFileRead> {
 /** The story-file items this change of `kind` causes. */
 async function planStoryFiles(app: App, kind: TaggedEntityKind, next: EntityTags, deps: TagChangePlanDeps): Promise<StoryFileRetag[]> {
 	const values = { folders: { ...deps.folders }, tags: next };
-	const items = await planSetup(deps.artifactIndex, { ...deps.artifactRecords }, (p) => readArtifact(app, p), values, ["fileclasses", "templates", "schema"]);
+	const items = await planSetup(deps.artifactIndex, { ...deps.artifactRecords }, (p) => readArtifact(app, p), values, ARTIFACT_SETS);
 	const out: StoryFileRetag[] = [];
 	for (const item of items) {
 		if (item.action !== "retag" && item.action !== "skip-edited") continue;
@@ -110,15 +111,12 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 /**
  * Matches `tag` or a child of it as a whole tag: not preceded by a tag character or `/`, and not
  * followed by a tag character (a following `/` is a child, which still selects through the tag).
+ * It reads the query as plain text, so a bare single-segment tag (`hero`) also matches the plain
+ * word in a query (`WHERE hero = true`). That over-reports, never under-reports: the dialog only
+ * lists the collections for the writer to check and rewrites none of them.
  */
 function tagNameRegExp(tag: string): RegExp {
 	return new RegExp(`(?<![\\p{L}\\p{N}_\\-/])${escapeRegExp(tag)}(?![\\p{L}\\p{N}_\\-])`, "iu");
-}
-
-function basename(path: string): string {
-	const file = path.slice(path.lastIndexOf("/") + 1);
-	const dot = file.lastIndexOf(".");
-	return dot > 0 ? file.slice(0, dot) : file;
 }
 
 /** The source text of `rec`, or null when it is gone or unreadable. */
@@ -129,17 +127,14 @@ async function sourceText(app: App, rec: ViewRecord): Promise<string | null> {
 	return null;
 }
 
-/** Imported collections whose source names `from` (PRD F7); empty when none does. */
+/** Imported collections whose source names `from` (PRD F7), in record order; empty when none does. */
 async function planOwnCollections(app: App, from: string, views: Record<string, ViewRecord>): Promise<OwnCollectionHit[]> {
 	const pattern = tagNameRegExp(from);
-	const hits: OwnCollectionHit[] = [];
-	for (const [viewId, rec] of Object.entries(views)) {
-		if (rec.kind !== "collection" || isCatalogInstall(rec)) continue;
-		const text = await sourceText(app, rec);
-		if (text === null || !pattern.test(text)) continue;
-		hits.push({ viewId, name: rec.commandName ?? basename(rec.source), path: rec.source, engine: rec.engine });
-	}
-	return hits;
+	const own = Object.entries(views).filter(([, rec]) => rec.kind === "collection" && !isCatalogInstall(rec));
+	const read = await Promise.all(own.map(async ([viewId, rec]) => ({ viewId, rec, text: await sourceText(app, rec) })));
+	return read
+		.filter(({ text }) => text !== null && pattern.test(text))
+		.map(({ viewId, rec }) => ({ viewId, name: recordLabel(rec), path: rec.source, engine: rec.engine }));
 }
 
 /**

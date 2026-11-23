@@ -72,6 +72,15 @@ function rig(notes: readonly NoteFixture[], over: Partial<TagChangePlanDeps> = {
 
 const plan = (r: Rig, to = TO) => planTagChange(r.app, "character", FROM, to, r.deps);
 
+/** Make `vault.read` reject for `path`, as a file Obsidian cannot read; other paths read the memory vault. */
+function failReadOf(r: Rig, path: string): void {
+	vi.mocked(r.app.vault.read).mockImplementation(async (file: TFile) => {
+		const content = r.files.get(file.path);
+		if (file.path === path || content === undefined) throw new Error(`EACCES: cannot read ${file.path}`);
+		return content;
+	});
+}
+
 function collection(source: string, over: Partial<ViewRecord> = {}): ViewRecord {
 	return {
 		provenance: "imported",
@@ -117,6 +126,25 @@ describe("planTagChange — notes (PRD F3-AC1, F3-AC6)", () => {
 
 		expect(result.notes.map((n) => n.path)).toEqual(["mine.md"]);
 		expect(result).toMatchObject({ noteCount: 1, mergeCount: 0 });
+	});
+
+	it("leaves out the file a catalog record generated, counts included", async () => {
+		const generated = { sourceChecksum: "s", params: { tag: FROM, excludedFolders: [] }, instanceChecksum: "i", filePath: "Codex/Cast.md", verify: true };
+		const views = { cat: collection("Catalog/cast.base", { provenance: "curated", catalogId: "cast", generated }) };
+		const r = rig([
+			{ path: "Codex/Cast.md", text: "#canon/character", inline: ["#canon/character"], frontmatter: { tags: ["canon/character/villain", "cast"] } },
+			{ path: "mine.md", frontmatter: { tags: ["canon/character"] } },
+		], { views: async () => views });
+
+		const result = await plan(r);
+
+		expect(result.notes.map((n) => n.path)).toEqual(["mine.md"]);
+		expect(result).toMatchObject({ noteCount: 1, childCount: 0, mergeCount: 0 });
+	});
+
+	it("rejects when the view store cannot be read", async () => {
+		const r = rig([], { views: () => Promise.reject(new Error("store gone")) });
+		await expect(plan(r)).rejects.toThrow("store gone");
 	});
 
 	it("refuses a plan whose old tag is not the kind's current tag", async () => {
@@ -167,6 +195,20 @@ describe("planTagChange — story files (PRD F3-AC1, F4-AC2, F4-AC4)", () => {
 		expect(result.storyFiles[0]?.item.tagChanges).toEqual([{ kind: "character", from: FROM, to: TO }]);
 	});
 
+	it("leaves out a story file it cannot read, and still plans the others", async () => {
+		const records: ArtifactRecords = {};
+		const r = rig([], { artifactRecords: records });
+		const [locked, plain] = [await entry("fc-locked", CHAR_SRC), await entry("fc-a", CHAR_SRC)];
+		r.deps = { ...r.deps, artifactIndex: { version: "1", entries: [locked, plain] } };
+		await installed(r.files, records, locked, TAGS);
+		await installed(r.files, records, plain, TAGS);
+		failReadOf(r, "Meta/FC/fc-locked.md");
+
+		const result = await plan(r);
+
+		expect(result.storyFiles.map(({ id, action }) => ({ id, action }))).toEqual([{ id: "fc-a", action: "retag" }]);
+	});
+
 	it("leaves out files pending a retag for another kind's tag", async () => {
 		const records: ArtifactRecords = {};
 		const r = rig([], { artifactRecords: records });
@@ -190,6 +232,12 @@ describe("planTagChange — catalog (PRD F3-AC1, F5-AC2, F5-AC3)", () => {
 
 		expect(r.planRetag).toHaveBeenCalledWith({ ...TAGS, character: TO });
 		expect(result.catalog).toEqual(items);
+	});
+
+	it("rejects when the catalog cannot plan its retag", async () => {
+		const r = rig([]);
+		r.planRetag.mockRejectedValue(new Error("catalog index unreadable"));
+		await expect(plan(r)).rejects.toThrow("catalog index unreadable");
 	});
 });
 
@@ -246,5 +294,64 @@ describe("planTagChange — own collections (PRD F7-AC1, F7-AC2)", () => {
 		);
 
 		expect(result).toEqual([]);
+	});
+
+	it("skips a source it cannot read and still lists the others", async () => {
+		const debug = vi.spyOn(console, "debug").mockImplementation(() => undefined);
+		const text = 'file.hasTag("canon/character")';
+		const views = { locked: collection("locked.base"), a: collection("a.base"), b: collection("b.base") };
+		const r = rig([], { views: async () => views });
+		for (const path of ["locked.base", "a.base", "b.base"]) r.files.set(path, text);
+		failReadOf(r, "locked.base");
+
+		const result = await plan(r);
+
+		expect(result.ownCollections.map((c) => c.viewId)).toEqual(["a", "b"]);
+		expect(debug).toHaveBeenCalledWith(expect.stringContaining("locked.base"));
+		debug.mockRestore();
+	});
+
+	it("finds the tag written as #tag or as a quoted string in the query", async () => {
+		const result = await ownCollections(
+			{ "hash.md": "LIST FROM #canon/character", "quoted.base": 'file.hasTag("canon/character")' },
+			{ hash: collection("hash.md", { engine: "dataview-dql" }), quoted: collection("quoted.base") },
+		);
+
+		expect(result.map((c) => c.viewId)).toEqual(["hash", "quoted"]);
+	});
+
+	it("does not count a tag that runs on with - or _", async () => {
+		const result = await ownCollections(
+			{ "dash.base": 'file.hasTag("canon/character-x")', "under.base": 'file.hasTag("canon/character_x")' },
+			{ dash: collection("dash.base"), under: collection("under.base") },
+		);
+
+		expect(result).toEqual([]);
+	});
+
+	/** The own collections for a change of the character tag from `from`, which is then in force. */
+	async function ownCollectionsFrom(from: string, sources: Record<string, string>) {
+		const views = Object.fromEntries(Object.keys(sources).map((path) => [path, collection(path)]));
+		const r = rig([], { tags: { ...TAGS, character: from }, views: async () => views });
+		for (const [path, text] of Object.entries(sources)) r.files.set(path, text);
+		return (await planTagChange(r.app, "character", from, TO, r.deps)).ownCollections.map((c) => c.viewId);
+	}
+
+	it("matches a non-ASCII tag in any case, but not one with a letter run on", async () => {
+		const result = await ownCollectionsFrom("canon/héros", {
+			"hit.base": 'file.hasTag("Canon/HÉROS")',
+			"longer.base": 'file.hasTag("canon/hérosé")',
+		});
+
+		expect(result).toEqual(["hit.base"]);
+	});
+
+	it("matches regex metacharacters in the old tag literally", async () => {
+		const result = await ownCollectionsFrom("a+b/c.d", {
+			"literal.base": 'file.hasTag("a+b/c.d")',
+			"pattern.base": 'file.hasTag("aab/cxd")',
+		});
+
+		expect(result).toEqual(["literal.base"]);
 	});
 });

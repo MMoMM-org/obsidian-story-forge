@@ -18,6 +18,7 @@ import { readExisting } from "../vault/managedFileWriter";
 import { planSetup } from "./planSetup";
 import type { PlaceholderValues } from "./resolvePlaceholders";
 import {
+	ARTIFACT_SETS,
 	rewritesFile,
 	type ArtifactFileRead,
 	type ArtifactIndex,
@@ -134,6 +135,6 @@ export async function readStoryFilesStatus(
 		if ("absent" in found) return { kind: "absent" };
 		return { kind: "content", text: found.content };
 	};
-	const plan = await planSetup(index, records, readFile, values, ["fileclasses", "templates", "schema"]);
+	const plan = await planSetup(index, records, readFile, values, ARTIFACT_SETS);
 	return summarizeStoryFiles(plan, records);
 }
