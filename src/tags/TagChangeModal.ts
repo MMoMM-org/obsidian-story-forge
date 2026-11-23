@@ -5,7 +5,8 @@
  * - E3: old → new tag; Notes (count, child tags with an example, the merge line, the fine print);
  *   "Also updated" (story files and catalog installs rewritten, as counts with a Show toggle,
  *   collapsed, D4); "Keeps <old tag>" (edited story files and catalog installs, then the writer's
- *   own collections that still select the old tag; open, D4); the undo line; Cancel, Only change the
+ *   own collections that still select the old tag; open, D4). Each kept item is a button that cancels
+ *   the dialog and opens its file (E3d note). The undo line; Cancel, Only change the
  *   setting, Rename in N notes (D6). No note carries the tag: one primary, Change the tag (PRD F3-AC5).
  * - E4: after a choice the dialog stays open and shows the steps as they run and a progress bar.
  *   No buttons and no ✕; Escape does nothing (D3). `finish()` closes it.
@@ -45,6 +46,7 @@ interface PlanParts {
 	readonly files: readonly string[];
 	readonly keptFiles: readonly string[];
 	readonly collections: readonly string[];
+	/** Paths of the edited catalog installs; shown by name, opened by path. */
 	readonly keptCollections: readonly string[];
 }
 
@@ -53,7 +55,7 @@ function partsOf(plan: TagChangePlan): PlanParts {
 		files: plan.storyFiles.filter((f) => f.action === "retag").map((f) => f.path),
 		keptFiles: plan.storyFiles.filter((f) => f.action === "skip-edited").map((f) => f.path),
 		collections: plan.catalog.filter((c) => c.action === "retag").map((c) => baseName(c.path)),
-		keptCollections: plan.catalog.filter((c) => c.action === "skip-edited").map((c) => baseName(c.path)),
+		keptCollections: plan.catalog.filter((c) => c.action === "skip-edited").map((c) => c.path),
 	};
 }
 
@@ -118,9 +120,11 @@ export class TagChangeModal extends Modal {
 		this.bar.fill.setCssProps({ "--sf-tag-progress": `${pct}%` });
 	}
 
-	/** Applying has ended: close the dialog. */
+	/** Applying has ended: every step reads done, then the dialog closes. */
 	finish(): void {
 		this.phase = "done";
+		for (const step of this.steps) step.removeClass("is-now");
+		for (const step of this.steps) step.addClass("is-done");
 		this.modalEl.removeClass("sf-tag-applying");
 		this.close();
 	}
@@ -255,16 +259,27 @@ export class TagChangeModal extends Modal {
 		if (keptFiles.length > 0 || keptCollections.length > 0) {
 			sec.createDiv({ cls: "sf-tag-line sf-tag-keep", text: "You edited these, so Story Forge leaves them as they are:" });
 			const list = sec.createEl("ul", { cls: "sf-tag-list" });
-			for (const path of keptFiles) list.createEl("li").createEl("code", { text: path });
-			for (const name of keptCollections) list.createEl("li", { text: `${name} (from the repo)` });
+			for (const path of keptFiles) this.openButton(list.createEl("li"), path).createEl("code", { text: path });
+			for (const path of keptCollections) this.openButton(list.createEl("li"), path).setText(`${baseName(path)} (from the repo)`);
 		}
 		if (own.length === 0) return;
 		sec.createDiv({ cls: "sf-tag-line sf-tag-keep", text: "Your own collections that still select the old tag; edit them yourself:" });
 		const list = sec.createEl("ul", { cls: "sf-tag-list" });
 		for (const hit of own) {
-			const li = list.createEl("li", { text: hit.name });
-			li.createSpan({ cls: "sf-tag-fine", text: ` · ${hit.path}${ENGINE_NOTE[hit.engine]}` });
+			const open = this.openButton(list.createEl("li"), hit.path);
+			open.appendText(hit.name);
+			open.createSpan({ cls: "sf-tag-fine", text: ` · ${hit.path}${ENGINE_NOTE[hit.engine]}` });
 		}
+	}
+
+	/** A button in `li` that cancels the dialog and opens `path`: a file behind a modal cannot be read. */
+	private openButton(li: HTMLElement, path: string): HTMLButtonElement {
+		const open = li.createEl("button", { cls: "sf-tag-open", attr: { type: "button", "aria-label": `Open ${path}` } });
+		open.addEventListener("click", () => {
+			this.close();
+			void this.app.workspace.openLinkText(path, "", false);
+		});
+		return open;
 	}
 
 	private renderFoot(): void {

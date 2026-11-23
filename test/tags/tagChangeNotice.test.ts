@@ -190,8 +190,9 @@ describe("showTagChangeNotice", () => {
 		expect(debug).toHaveBeenCalledWith("[StoryForge] Tag change: H.md: why H.md");
 	});
 
-	it("no step to undo: the same text, no Undo button", () => {
+	it("no step to undo: the same text, no Undo button, still no timeout (D5)", () => {
 		const n = showTagChangeNotice(fakeJournal(), { ...E5A(), stepId: null });
+		expect(n.timeout).toBe(0);
 		expect(n.messageEl.querySelector("button")).toBeNull();
 		expect(n.messageEl.querySelector(".sf-undo-notice-head")?.textContent).toBe("Character tag changed to #cast");
 		expect(n.messageEl.querySelectorAll(".sf-undo-notice-line")).toHaveLength(3);

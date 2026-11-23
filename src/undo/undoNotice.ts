@@ -6,6 +6,8 @@
  *   `stepLabel`. Shared by the palette commands, both sets of controls and the step-bound Undo.
  * - `showUndoNotice` shows an outcome's text: one line as plain text (spec 009), several as a heading
  *   and one line per span (E6).
+ * - `showLastingNotice` shows a heading and lines with no timeout and no button: the step-bound
+ *   notice's content when there is no step to undo (D5).
  * - `showStepNotice` is a notice with an Undo button bound to one step (E5): it calls
  *   `undo({ expectTop })`, so it undoes that step or nothing, and the journal's own notice says which.
  *   It closes when the step leaves the undo stack, however it leaves.
@@ -47,6 +49,13 @@ export function showUndoNotice(message: string): Notice {
 	if (lines.length === 0) return new Notice(message);
 	const notice = new Notice("");
 	drawContent(notice, { head, lines });
+	return notice;
+}
+
+/** A notice with `content` and no timeout (D5): it stays until the writer closes it. No button. */
+export function showLastingNotice(content: NoticeContent): Notice {
+	const notice = new Notice("", 0);
+	drawContent(notice, content);
 	return notice;
 }
 

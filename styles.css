@@ -5255,6 +5255,24 @@ body {
 	cursor: var(--cursor);
 }
 
+.sf-tag-body button.sf-tag-open {
+	height: auto;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: inherit;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	cursor: var(--cursor);
+}
+
+.sf-tag-body button.sf-tag-open:hover {
+	text-decoration: underline;
+}
+
 .sf-tag-list {
 	margin: 2px 0 0;
 	padding-left: 16px;

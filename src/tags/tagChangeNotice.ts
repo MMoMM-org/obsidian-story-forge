@@ -12,7 +12,7 @@
  * @ref PRD/F3-AC9
  */
 import type { Notice } from "obsidian";
-import { showStepNotice, showUndoNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
+import { showLastingNotice, showStepNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
 import type { SkippedNote, TagChangeOutcome } from "./applyTagChange";
 
 /** How many names a line lists before "and N more" (SDD Quality Requirements). */
@@ -111,11 +111,11 @@ function logLeftOut(outcome: TagChangeOutcome): void {
 
 /**
  * Show the completion notice. With no step to undo (`stepId` null: nothing was recorded) the same
- * text shows without an Undo button, as an ordinary notice.
+ * text shows without an Undo button, still with no timeout (D5).
  */
 export function showTagChangeNotice(journal: StepUndoJournal, outcome: TagChangeOutcome): Notice {
 	logLeftOut(outcome);
 	const content = tagChangeNoticeContent(outcome);
-	if (outcome.stepId === null) return showUndoNotice([content.head, ...(content.lines ?? [])].join("\n"));
+	if (outcome.stepId === null) return showLastingNotice(content);
 	return showStepNotice(journal, outcome.stepId, content);
 }

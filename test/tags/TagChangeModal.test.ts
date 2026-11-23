@@ -277,7 +277,27 @@ describe("TagChangeModal — E3d things that keep the old tag", () => {
 		expect(own!.querySelector("li .sf-tag-fine")?.textContent).toBe(" · Codex/My villains.base");
 		expect(edited!.hidden).toBe(false);
 		expect(own!.hidden).toBe(false);
-		expect(keeps.querySelector("button")).toBeNull();
+	});
+
+	it.each([
+		["an edited story file", "00 Meta/FileClasses/fc-scene.md"],
+		["an edited catalog install", "Codex/Repo/Characters by role.base"],
+		["an own collection", "Codex/Cast list.md"],
+	])("%s is a button that cancels the dialog and opens its file (E3d note)", async (_what, path) => {
+		const app = new App();
+		const modal = new TagChangeModal(app, E3D());
+		const choice = modal.choose();
+		const keeps = modal.modalEl.querySelectorAll(".sf-tag-sec")[2]!;
+		const opens = Array.from(keeps.querySelectorAll<HTMLButtonElement>("li > button.sf-tag-open"));
+		expect(opens.map((b) => b.getAttribute("aria-label"))).toEqual([
+			"Open 00 Meta/FileClasses/fc-scene.md", "Open Codex/Repo/Characters by role.base",
+			"Open Codex/My villains.base", "Open Codex/Cast list.md",
+		]);
+		opens.find((b) => b.getAttribute("aria-label") === `Open ${path}`)!.click();
+		await expect(choice).resolves.toBeNull();
+		expect(modal.modalEl.isConnected).toBe(false);
+		expect(app.workspace.openLinkText).toHaveBeenCalledTimes(1);
+		expect(app.workspace.openLinkText).toHaveBeenCalledWith(path, "", false);
 	});
 
 	it("a DataviewJS collection is labelled as such", () => {
@@ -406,6 +426,13 @@ describe("TagChangeModal — E4 applying", () => {
 		const d = await applying();
 		d.modal.finish();
 		expect(d.el.isConnected).toBe(false);
+	});
+
+	it("setting-only reports no progress, so finish() marks every step done (E4)", async () => {
+		const d = await applying(E3A(), "Only change the setting");
+		const steps = Array.from(d.el.querySelectorAll(".sf-tag-steps li"));
+		d.modal.finish();
+		expect(steps.map((li) => li.className.replace("sf-tag-step", "").trim())).toEqual(["is-done", "is-done"]);
 	});
 });
 
