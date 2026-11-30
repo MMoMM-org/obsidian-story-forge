@@ -1,6 +1,7 @@
 /**
  * Run logs (live-testing.md §3): the terminal shows progress only; `test/live/output/live-<ts>.log`
- * holds every `[live] …` line, result and failure probe. Each Obsidian launch writes its own
+ * holds every `[live] …` line and failure probe; `results-<ts>.log` (resultLog.ts) holds each test's
+ * outcome with its message, diff and stack. Each Obsidian launch writes its own
  * stdout/stderr to `obsidian-<ts>-<pid>-<n>.log` (see harness.ts).
  */
 import fs from "node:fs";

@@ -30,7 +30,8 @@ npm run live:open -- --keep                     # … and keep the temp vault af
 
 Every launch uses a temp copy of `test/StoryForge` and a temp profile; the real vault and your own
 Obsidian profile are never written, and your normal Obsidian can stay open. Output (gitignored):
-`test/live/output/live-<ts>.log` (every step and failure probe), `obsidian-<ts>-<pid>-<n>.log`
+`test/live/output/results-<ts>.log` (every test's outcome; for a failure its message, diff and
+stack, written on every run), `live-<ts>.log` (every step and failure probe), `obsidian-<ts>-<pid>-<n>.log`
 (each launch's stdout/stderr), `screenshots-<ts>/<state>-<device>-<theme>.png` and `manifest.json`
 (viewport height, tiles, brightness and attempts per shot).
 
