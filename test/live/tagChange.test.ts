@@ -159,7 +159,7 @@ describe.skipIf(skip !== null)("spec 011 T9.3: change the Character tag in the t
 	}, 120_000);
 
 	it('the "Characters by role" collection lists them', async () => {
-		const text = await baseViewText(s.driver, CATALOG_PATH);
+		const text = await baseViewText(s.driver, CATALOG_PATH, (t) => t.includes("Mara Stoneway") && t.includes("Live Villain"));
 		expect(text).toContain("Mara Stoneway");
 		expect(text).toContain("Live Villain");
 	}, 60_000);

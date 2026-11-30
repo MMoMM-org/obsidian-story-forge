@@ -285,16 +285,19 @@ export async function workbenchSections(d: Driver): Promise<Record<string, strin
 	return d.run<Record<string, string[]>>(`
 const out = {};
 for (const s of __all(${lit(`${SEL.workbench} .sf-section`)})) {
-	const head = __text(s.querySelector(".sf-sec-head")).replace(/\\s*\\d+$/, "");
+	const head = __text(s.querySelector(".sf-sec-head .sf-sec-label"));
 	out[head] = Array.from(s.querySelectorAll("[data-sf-link]")).map(__text);
 }
 return out;`);
 }
 
-/** The text of an open `.base` view: its rows carry the note names. */
-export async function baseViewText(d: Driver, basePath: string): Promise<string> {
+/**
+ * The text of an open `.base` view: its rows carry the note names. The header renders before the
+ * rows, so `accept` waits for the content the caller expects (default: any text).
+ */
+export async function baseViewText(d: Driver, basePath: string, accept: (text: string) => boolean = (t) => t !== ""): Promise<string> {
 	await openNote(d, basePath);
 	return d.until<string>(snippet(`
 const leaf = app.workspace.getActiveViewOfType ? app.workspace.activeLeaf : null;
-return leaf?.view?.getViewType?.() === "bases" ? __text(leaf.view.containerEl) : "";`), (t) => t !== "", `${basePath} to render in Bases`, 20_000);
+return leaf?.view?.getViewType?.() === "bases" ? __text(leaf.view.containerEl) : "";`), accept, `${basePath} to render in Bases`, 20_000);
 }
