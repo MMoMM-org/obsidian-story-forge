@@ -325,6 +325,27 @@ describe("shutdown", () => {
 		expect(f.order).toEqual(["flush:start", "flush:end", "dispose"]);
 	});
 
+	// Live run 2026-12-01: emulating a phone reloads the plugin; the new instance read the file
+	// before the old one's last save reached it, and undo found an empty history. A plugin update
+	// or a disable/enable right after a change does the same.
+	it("a reloaded plugin reads the history only once the previous instance's save has settled", async () => {
+		const first = await makePlugin();
+		await first.plugin.onload();
+		const f = deferFlush();
+		first.plugin._runCleanup();
+		await new Promise((r) => setTimeout(r, 0));
+		captured.store.load.mockClear();
+		const second = await makePlugin();
+		let loaded = false;
+		const onload = second.plugin.onload().then(() => { loaded = true; });
+		await new Promise((r) => setTimeout(r, 0));
+		expect(captured.store.load).not.toHaveBeenCalled();
+		expect(loaded).toBe(false);
+		f.settle();
+		await onload;
+		expect(captured.store.load).toHaveBeenCalledTimes(1);
+	});
+
 	it("unload still disposes when the flush rejects", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const { plugin } = await makePlugin();
