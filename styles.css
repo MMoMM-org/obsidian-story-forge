@@ -5294,6 +5294,11 @@ body {
 	font-size: var(--font-ui-smaller);
 }
 
+/* Obsidian lays buttons out as flex, which drops the path's leading space ("My villains· …"). */
+.sf-tag-body button.sf-tag-open .sf-tag-fine {
+	white-space: pre-wrap;
+}
+
 .sf-tag-steps {
 	margin: 0;
 	padding-left: 0;
