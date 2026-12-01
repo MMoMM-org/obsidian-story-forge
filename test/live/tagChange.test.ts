@@ -189,13 +189,14 @@ describe.skipIf(skip !== null)("spec 011 T9.3: change the Character tag in the t
 
 	it("redo applies the rename again, without the note that left the step", async () => {
 		await s.driver.dismissNotices();
+		// Undo left Jonas Kell as it was (edited after the rename, still on #cast): redo must not touch it.
+		const jonas = readVaultText(s.vaultDir, JONAS);
 		await s.driver.command("story-forge:redo-last-change");
 		await s.driver.untilNotice("Redid:", 60_000);
 		await untilSavedTag(s.driver, "character", NEW_CHARACTER_TAG);
 		const others = characters.filter((p) => p !== JONAS);
 		await untilCarrying(NEW_CHARACTER_TAG, (p) => others.every((o) => p.includes(o)), "every other character note to carry #cast again");
-		expect(readVaultText(s.vaultDir, JONAS)).toContain("Edited after the rename.");
-		expect(readVaultText(s.vaultDir, JONAS)).toContain(OLD_CHARACTER_TAG);
+		expect(readVaultText(s.vaultDir, JONAS)).toBe(jonas);
 		await s.driver.closeAll();
 	}, 120_000);
 

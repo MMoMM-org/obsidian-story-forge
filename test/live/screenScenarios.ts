@@ -209,7 +209,7 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			check(v.title === "Change the character tag" && v.from === "canon/character" && v.to === NEW_CHARACTER_TAG, `E3a head ${JSON.stringify(v)}`);
 			check(v.lines.some((l) => /^\d+ notes? carr(y|ies) #canon\/character\.$/.test(l)), `E3a note line: ${JSON.stringify(v.lines)}`);
 			const subs = await d.run<string[]>(`return __all(".sf-tag-sub").map(__text);`);
-			check(subs.some((s) => s.includes("use a child tag, such as #canon/character/villain → #cast/villain")), `E3a: no child-tag line; .sf-tag-sub: ${JSON.stringify(subs)}; lines: ${JSON.stringify(v.lines)}`);
+			check(subs.some((s) => /uses? a child tag, such as #canon\/character\/villain → #cast\/villain/.test(s)), `E3a: no child-tag line; .sf-tag-sub: ${JSON.stringify(subs)}; lines: ${JSON.stringify(v.lines)}`);
 			check(v.lines.some((l) => l.includes("story files")) && v.lines.some((l) => l.includes("collection from the repo")), `E3a consequences: ${JSON.stringify(v.lines)}`);
 			check(v.buttons.length === 3 && v.buttons[0] === "Cancel" && v.buttons[1] === "Only change the setting" && (v.buttons[2] ?? "").startsWith("Rename in "), `E3a buttons ${JSON.stringify(v.buttons)}`);
 		},
