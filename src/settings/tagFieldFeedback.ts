@@ -4,7 +4,8 @@
  * so the two fields cannot drift. Built to the signed-off mockups E1c (refusal), E1f (failure) and
  * E2a ("A refusal appears under the Tag field exactly as in E1c").
  *
- * - Enter or blur (the `change` event) commits; Escape puts the saved tag back and clears the
+ * - Enter or blur (the `change` event) commits the typed text; Enter on a suggestion picked with
+ *   the arrow keys commits that suggestion instead (`suggestionPicked`). Escape puts the saved tag back and clears the
  *   message, but only when there is something to put back (otherwise Escape closes the settings).
  *   Typing the saved tag back clears the message too (E1c).
  * - A refusal keeps the typed text and shows the reason; any other result shows the tag in force,
@@ -26,6 +27,8 @@ export interface TagFieldView {
 export interface TagFieldBehaviour {
 	readonly saved: () => string;
 	readonly commit: (raw: string) => void;
+	/** True while Enter belongs to the tag popover (a suggestion picked with the arrow keys). */
+	readonly suggestionPicked?: () => boolean;
 }
 
 /** The reason a failure gives when its error had no message (E1f). */
@@ -76,7 +79,8 @@ function onTagFieldKey(e: KeyboardEvent, view: TagFieldView, b: TagFieldBehaviou
 	const { input, message } = view;
 	if (e.key === "Enter") {
 		e.preventDefault();
-		b.commit(input.value);
+		// A picked suggestion commits itself through the `change` event the popover fires.
+		if (b.suggestionPicked?.() !== true) b.commit(input.value);
 	} else if (e.key === "Escape" && (input.value !== b.saved() || message.textContent !== "")) {
 		// Only when there is something to put back; otherwise Escape closes the settings.
 		e.preventDefault();

@@ -199,8 +199,8 @@ export class EntityTagsSection {
 	private wireField(kind: TaggedEntityKind, row: Row): void {
 		const { input } = row;
 		input.setAttribute("aria-label", `${ENTITY_KIND_LABELS[kind]} tag`);
-		attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
-		wireTagField(view(row), { saved: () => row.saved, commit: (raw) => { void this.commit(kind, raw); } });
+		const suggest = attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
+		wireTagField(view(row), { saved: () => row.saved, commit: (raw) => { void this.commit(kind, raw); }, suggestionPicked: suggest.picking });
 	}
 
 	// --- requests ----------------------------------------------------------------

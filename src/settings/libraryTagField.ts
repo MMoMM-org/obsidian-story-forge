@@ -56,9 +56,10 @@ export class LibraryTagFields {
 		restore(this.fields.get(kind), field);
 		this.fields.set(kind, field);
 		markCommitted(input, input.value);
-		attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
+		const suggest = attachTagSuggest(this.deps.app, input, this.deps.vaultTags);
 		wireTagField(field, {
 			saved: () => field.saved,
+			suggestionPicked: suggest.picking,
 			commit: (raw) => {
 				markCommitted(input, raw);
 				void this.commit(kind, raw);

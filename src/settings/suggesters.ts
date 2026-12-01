@@ -5,6 +5,10 @@
  * They only add a popover: the drawn text field stays, free text stays allowed, and choosing a
  * suggestion hands the field its value and fires the field's own events, so the existing save or
  * commit path runs unchanged.
+ *
+ * A tag popover takes Enter only for a suggestion the writer moved to with the arrow keys: Enter on
+ * the first, merely highlighted item leaves the typed text for the field to commit (spec 011 E1c,
+ * live run 2026-12-01: "canon" + Enter must be refused, not become canon/character).
  */
 
 import { AbstractInputSuggest, type App } from "obsidian";
@@ -19,7 +23,7 @@ abstract class FieldSuggest extends AbstractInputSuggest<string> {
 		el.textContent = value;
 	}
 
-	selectSuggestion(value: string): void {
+	selectSuggestion(value: string, _evt?: MouseEvent | KeyboardEvent): void {
 		this.setValue(this.complete(value));
 		this.field.dispatchEvent(new Event("input", { bubbles: true }));
 		this.field.dispatchEvent(new Event("change", { bubbles: true }));
@@ -36,8 +40,27 @@ const matches = (candidate: string, typed: string): boolean => candidate.toLower
 
 /** Vault tags, shown without a leading `#`, filtered by the typed text. */
 class TagSuggest extends FieldSuggest {
+	/** The writer moved through the list with the arrow keys since the last typed character. */
+	private picked = false;
+
 	constructor(app: App, field: HTMLInputElement, private readonly tags: () => readonly string[]) {
 		super(app, field);
+		field.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") this.picked = true; });
+		field.addEventListener("input", () => { this.picked = false; });
+	}
+
+	/** Whether an Enter now is the popover's (a picked suggestion), not the field's. */
+	picking(): boolean {
+		return this.picked;
+	}
+
+	selectSuggestion(value: string, evt?: MouseEvent | KeyboardEvent): void {
+		if (evt instanceof KeyboardEvent && !this.picked) {
+			this.close();
+			return;
+		}
+		this.picked = false;
+		super.selectSuggestion(value, evt);
 	}
 
 	protected getSuggestions(query: string): string[] {
@@ -67,9 +90,15 @@ class FolderSuggest extends FieldSuggest {
 	}
 }
 
+/** What a tag field asks its popover: whether Enter now belongs to a picked suggestion. */
+export interface TagSuggestHandle {
+	readonly picking: () => boolean;
+}
+
 /** Attach a tag popover to `field`; `tags` is read each time the popover opens. */
-export function attachTagSuggest(app: App, field: HTMLInputElement, tags: () => readonly string[]): void {
-	new TagSuggest(app, field, tags);
+export function attachTagSuggest(app: App, field: HTMLInputElement, tags: () => readonly string[]): TagSuggestHandle {
+	const suggest = new TagSuggest(app, field, tags);
+	return { picking: () => suggest.picking() };
 }
 
 /** Attach a folder popover to `field`; `list` marks a comma-separated field. */

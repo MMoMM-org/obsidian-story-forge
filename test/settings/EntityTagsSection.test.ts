@@ -221,6 +221,65 @@ describe("EntityTagsSection — E1b an overridden row (D1)", () => {
 	});
 });
 
+describe("EntityTagsSection — Enter commits the typed text, not the tag suggester's highlight (E1c)", () => {
+	const enter = (): KeyboardEvent => new KeyboardEvent("keydown", { key: "Enter" });
+	const suggesterOf = (input: HTMLInputElement) => AbstractInputSuggest._byInput.get(input)!;
+
+	// Obsidian's popover may see the Enter before the field does (live run 2026-12-01: the object
+	// field committed canon/character), so both orders are checked.
+	it.each([["popover first", true], ["field first", false]])("typing a prefix and Enter commits the prefix; the popover's Enter on its first item takes nothing (%s)", async (_order, popoverFirst) => {
+		const w = await world({}, { vaultTags: ["canon/character", "canon/location"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Object");
+		input.value = "canon";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		if (popoverFirst) suggesterOf(input).selectSuggestion("canon/character", enter());
+		key(input, "Enter");
+		if (!popoverFirst) suggesterOf(input).selectSuggestion("canon/character", enter());
+		await flush();
+		expect(request.mock.calls).toEqual([["object", "canon", "entity-tags"]]);
+		expect(refusal(w, "Object").textContent).toMatch(/^canon is a parent of the Character, Location and Lore tags\./);
+		expect(suggesterOf(input).close).toHaveBeenCalled();
+	});
+
+	it("a suggestion picked with the arrow keys is committed by Enter, once", async () => {
+		const w = await world({}, { vaultTags: ["cast"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Character");
+		input.value = "ca";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		key(input, "ArrowDown");
+		key(input, "Enter");
+		suggesterOf(input).selectSuggestion("cast", enter());
+		await flush();
+		expect(request.mock.calls).toEqual([["character", "cast", "entity-tags"]]);
+	});
+
+	it("typing again after an arrow key makes Enter commit the typed text again", async () => {
+		const w = await world({}, { vaultTags: ["cast"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Character");
+		input.value = "ca";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		key(input, "ArrowDown");
+		input.value = "cas";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		key(input, "Enter");
+		suggesterOf(input).selectSuggestion("cast", enter());
+		await flush();
+		expect(request.mock.calls).toEqual([["character", "cas", "entity-tags"]]);
+	});
+
+	it("a suggestion clicked is committed", async () => {
+		const w = await world({}, { vaultTags: ["cast"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Character");
+		suggesterOf(input).selectSuggestion("cast", new MouseEvent("click"));
+		await flush();
+		expect(request.mock.calls[0]).toEqual(["character", "cast", "entity-tags"]);
+	});
+});
+
 describe("EntityTagsSection — committing a field (SDD Primary Flow step 1)", () => {
 	it("Enter calls request with the typed text; typing alone does not", async () => {
 		const w = await world();
