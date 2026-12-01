@@ -51,16 +51,31 @@ return Math.round(0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0));`),
 		const stable = lum >= 0 && lum === last && (theme === "dark" ? lum < 110 : lum > 140);
 		last = lum;
 		return stable;
-	}, `the ${theme} theme to settle`);
+	}, `the ${theme} theme to settle`).catch(async (err: unknown) => {
+		const why = await d.eval<string>(`JSON.stringify({ theme: app.vault.getConfig?.("theme"), cssTheme: app.vault.getConfig?.("cssTheme"), isMobile: app.isMobile, body: document.body.className })`).catch(() => "(no probe)");
+		throw new Error(`${String(err instanceof Error ? err.message : err)}\ntheme probe: ${why}`);
+	});
 }
 
 export async function setDevice(d: Driver, device: Device): Promise<void> {
 	const mobile = device === "phone";
 	const now = await d.eval<boolean>("app.isMobile === true");
 	if (now === mobile) return;
+	const before = await pluginProbe(d);
 	await d.eval(`(() => { app.emulateMobile(${lit(mobile)}); return true; })()`);
 	await d.until<boolean>(`(() => app.isMobile === ${lit(mobile)} && app.workspace.layoutReady === true)()`, (v) => v, `mobile emulation ${mobile ? "on" : "off"}`);
 	await PAUSE(500);
+	d.log.line(`[live] mobile emulation ${mobile ? "on" : "off"}: plugin before ${before}, after ${await pluginProbe(d)}`);
+}
+
+/** Whether the plugin instance is the same one across a device switch (a stamp set on it), for the log. */
+async function pluginProbe(d: Driver): Promise<string> {
+	return d.eval<string>(`(() => {
+const p = app.plugins.plugins["story-forge"];
+if (!p) return "absent";
+p.__liveStamp ??= Math.random().toString(36).slice(2, 8);
+return "instance " + p.__liveStamp;
+})()`).catch((e: unknown) => `(probe failed: ${String(e)})`);
 }
 
 // --- the capture window -------------------------------------------------------------------
@@ -151,8 +166,13 @@ async function fitViewport(c: CdpClient, m: DeviceMetrics, subject: string): Pro
 
 // --- shooting -----------------------------------------------------------------------------
 
-async function shoot(c: CdpClient, theme: Theme): Promise<{ png: Buffer; brightness: number; attempt: number }> {
+/**
+ * Take the screenshot, retaken up to 3 times while its brightness does not fit `theme`. A refused
+ * capture is kept as `rejected` (`*-REJECTED.png`), so the run shows what was on screen instead.
+ */
+async function shoot(c: CdpClient, theme: Theme, rejected: string): Promise<{ png: Buffer; brightness: number; attempt: number }> {
 	let reason = "";
+	let last: Buffer | null = null;
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		await settle(c);
 		const r = await c.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
@@ -161,9 +181,11 @@ async function shoot(c: CdpClient, theme: Theme): Promise<{ png: Buffer; brightn
 		const bad = themeMismatch(theme, brightness);
 		if (bad === null) return { png, brightness, attempt };
 		reason = bad;
+		last = png;
 		await PAUSE(500);
 	}
-	throw new Error(`refused to write the capture after 3 attempts: ${reason}`);
+	if (last !== null) fs.writeFileSync(rejected, last);
+	throw new Error(`refused to write the capture after 3 attempts: ${reason} (last attempt kept as ${path.basename(rejected)})`);
 }
 
 async function scrollTo(c: CdpClient, subject: string, top: number): Promise<void> {
@@ -188,8 +210,8 @@ export async function capture(d: Driver, main: CdpClient, port: number, win: Win
 		const shots: { brightness: number; attempt: number }[] = [];
 		for (const [i, top] of offsets.entries()) {
 			if (offsets.length > 1) await scrollTo(client, req.subject, top);
-			const shot = await shoot(client, req.variant.theme);
 			const file = path.join(outDir, screenshotName(req.stateId, req.variant, i + 1));
+			const shot = await shoot(client, req.variant.theme, file.replace(/\.png$/, "-REJECTED.png"));
 			fs.writeFileSync(file, shot.png);
 			files.push(path.basename(file));
 			shots.push({ brightness: Math.round(shot.brightness), attempt: shot.attempt });

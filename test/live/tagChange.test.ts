@@ -69,7 +69,19 @@ async function untilDiff(accept: (changed: readonly string[]) => boolean, what: 
 		if (d.added.length === 0 && d.removed.length === 0 && accept(d.changed)) return text;
 		await new Promise((r) => setTimeout(r, 300));
 	}
-	throw new Error(`timed out waiting for ${what}; vault vs. before the rename:\n${text}`);
+	throw new Error(`timed out waiting for ${what}; vault vs. before the rename:\n${text}\n${firstDifferences()}`);
+}
+
+/** Each changed note's first differing line, before and now, so a failure shows what changed. */
+function firstDifferences(): string {
+	const now = snapshotVault(s.vaultDir);
+	return diffSnapshots(start, now).changed.map((p) => {
+		const a = (start.get(p)?.toString("utf8") ?? "").split("\n");
+		const b = (now.get(p)?.toString("utf8") ?? "").split("\n");
+		const i = a.findIndex((line, n) => line !== b[n]);
+		const at = i === -1 ? a.length : i;
+		return `${p} line ${at + 1}:\n  before: ${JSON.stringify(a[at])}\n  now:    ${JSON.stringify(b[at])}`;
+	}).join("\n");
 }
 
 async function refuse(kind: Kind, value: string): Promise<string> {

@@ -259,9 +259,12 @@ if (!leaf) return [];
 return Array.from(leaf.querySelectorAll("[data-sf-card-body]")).filter(__visible).map((c) => __text(c.querySelector("[data-sf-link]")));`);
 }
 
-/** Open the editor pane on a card: click its name, the drill gesture. */
+/**
+ * Open the editor pane on a card: click the card body itself (`cardBody` → inspect). A click on the
+ * name is the `name` target, which opens the note with the default link-click action.
+ */
 export async function inspectCard(d: Driver, notePath: string): Promise<void> {
-	await d.click(`${SEL.anvil} [data-sf-card-body] [data-sf-link="${notePath}"]`);
+	await d.click(`${SEL.anvil} [data-sf-card-body]:has([data-sf-link="${notePath}"])`);
 	await d.untilVisible(`${SEL.anvil} [data-sf-ed-path="${notePath}"]`, undefined, 10_000);
 }
 
