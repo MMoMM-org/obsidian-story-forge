@@ -242,6 +242,36 @@ describe("EntityTagsSection — Enter commits the typed text, not the tag sugges
 		expect(suggesterOf(input).close).toHaveBeenCalled();
 	});
 
+	// Live run 2026-12-01 (phone): Obsidian's keymap took the Enter for the popover, so the field's
+	// own keydown never ran and nothing was committed.
+	it("the popover taking the Enter alone still commits the typed text", async () => {
+		const w = await world({}, { vaultTags: ["people"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Character");
+		input.value = "people";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		suggesterOf(input).selectSuggestion("people", enter());
+		await flush();
+		expect(request.mock.calls).toEqual([["character", "people", "entity-tags"]]);
+	});
+
+	// Live run 2026-12-01 (desktop): Settings is its own window on 1.15, so its KeyboardEvent is
+	// not the main window's and `instanceof KeyboardEvent` answered false.
+	it("an Enter from the Settings window's realm is still the keyboard's", async () => {
+		const frame = document.createElement("iframe");
+		document.body.appendChild(frame);
+		const Other = (frame.contentWindow as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent;
+		const w = await world({}, { vaultTags: ["canon/character"] });
+		const request = vi.spyOn(w.service, "request");
+		const input = field(w, "Object");
+		input.value = "canon";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		suggesterOf(input).selectSuggestion("canon/character", new Other("keydown", { key: "Enter" }));
+		await flush();
+		frame.remove();
+		expect(request.mock.calls).toEqual([["object", "canon", "entity-tags"]]);
+	});
+
 	it("a suggestion picked with the arrow keys is committed by Enter, once", async () => {
 		const w = await world({}, { vaultTags: ["cast"] });
 		const request = vi.spyOn(w.service, "request");
