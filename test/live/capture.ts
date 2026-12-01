@@ -62,8 +62,10 @@ export async function setDevice(d: Driver, device: Device): Promise<void> {
 	const now = await d.eval<boolean>("app.isMobile === true");
 	if (now === mobile) return;
 	const before = await pluginProbe(d);
+	const win = await d.eval<string>("window.__liveWin");
 	await d.eval(`(() => { app.emulateMobile(${lit(mobile)}); return true; })()`);
-	await d.until<boolean>(`(() => app.isMobile === ${lit(mobile)} && app.workspace.layoutReady === true)()`, (v) => v, `mobile emulation ${mobile ? "on" : "off"}`);
+	// The emulation reloads the window: wait for the new one, not the old one still answering.
+	await d.until<boolean>(`(() => window.__liveWin !== ${lit(win)} && app.isMobile === ${lit(mobile)} && app.workspace.layoutReady === true && !!app.plugins.plugins["story-forge"])()`, (v) => v, `mobile emulation ${mobile ? "on" : "off"} in a reloaded window`, 30_000);
 	await PAUSE(500);
 	d.log.line(`[live] mobile emulation ${mobile ? "on" : "off"}: plugin before ${before}, after ${await pluginProbe(d)}`);
 }
