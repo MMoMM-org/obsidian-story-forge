@@ -79,6 +79,17 @@ describe("tag suggester (L3a)", () => {
 		expect(await s._suggest()).toEqual([]);
 	});
 
+	// Live run 2026-12-01 (E2a): focusing a field that holds "people" opened a list of just "people".
+	it("leaves out the tag the field already holds, in any case, so a field showing its tag offers nothing new", async () => {
+		const field = document.body.createEl("input");
+		attachTagSuggest(new App(), field, () => ["people", "people/minor", "draft"]);
+		const s = suggesterOn(field)!;
+		field.value = "People";
+		expect(await s._suggest()).toEqual(["people/minor"]);
+		field.value = "#people/minor";
+		expect(await s._suggest()).toEqual([]);
+	});
+
 	it("is not attached to a built-in's Tag field, which is read-only until it edits the entity tag (spec 011, T8.5)", async () => {
 		const { root, collections } = await open();
 		const spy = vi.spyOn(collections, "configureBuiltIn");

@@ -71,7 +71,9 @@ class TagSuggest extends FieldSuggest {
 
 	protected getSuggestions(query: string): string[] {
 		const typed = query.trim().replace(/^#/, "");
-		return [...new Set(this.tags())].filter((t) => matches(t, typed)).sort();
+		// The tag the field already holds is no suggestion: a field showing its tag offers only others.
+		const held = typed.toLowerCase();
+		return [...new Set(this.tags())].filter((t) => matches(t, typed) && t.toLowerCase() !== held).sort();
 	}
 }
 
