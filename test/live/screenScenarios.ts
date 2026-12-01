@@ -18,7 +18,7 @@ import {
 	openCodex, openScope, SEL, untilCarry, untilDialog, untilRefusal, untilSavedTag, type Kind,
 } from "./flows";
 import type { Variant } from "./mockups";
-import { focusInfo, snippet, textsOf } from "./page";
+import { focusInfo, lit, snippet, textsOf } from "./page";
 import type { World } from "./world";
 
 export interface ScreenScenario {
@@ -312,6 +312,14 @@ return box ? [...box.querySelectorAll(".modal-close-button, svg.lucide-x, .lucid
 			check(/\| \d+ notes? renamed/.test(n), `E5a notice "${n}"`);
 			check(n.includes("kept #canon/character because you edited"), `E5a: no kept line in "${n}"`);
 			check(await d.run<boolean>(`return __all(".notice .sf-undo-notice-acts button").some((b) => __text(b) === "Undo");`), "E5a: no Undo button");
+			// Live run 6 (phone): the Character row behind the notice said "2 notes still carry
+			// #canon/character" after a rename that left none. A stale count must clear on its own.
+			const carry = await d.until<string>(snippet(`return __find(${lit(SEL.carry("character"))})?.textContent ?? "";`), (t) => t === "", "the Character row to show no still-carry line after the rename", 10_000)
+				.catch(async (err: unknown) => {
+					const left = await d.eval<string[]>(`(() => app.vault.getMarkdownFiles().filter((f) => (app.metadataCache.getFileCache(f)?.tags ?? []).some((t) => t.tag.toLowerCase().startsWith("#canon/character")) || [].concat(app.metadataCache.getFileCache(f)?.frontmatter?.tags ?? []).some((t) => String(t).replace(/^#/, "").toLowerCase().startsWith("canon/character"))).map((f) => f.path))()`);
+					throw new Error(`${err instanceof Error ? err.message : String(err)}\nnotes the cache still finds with #canon/character: ${JSON.stringify(left)}`);
+				});
+			check(carry === "", `E5a: still-carry line "${carry}"`);
 		},
 		leave: async () => undefined,
 	},
