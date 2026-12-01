@@ -8,7 +8,7 @@
  *
  * A tag popover takes Enter only for a suggestion the writer moved to with the arrow keys: Enter on
  * the first, merely highlighted item leaves the typed text for the field to commit (spec 011 E1c,
- * live run 2026-12-01: "canon" + Enter must be refused, not become canon/character).
+ * live run 2026-12-01: a typed parent tag + Enter must be refused, not become the highlighted child).
  */
 
 import { AbstractInputSuggest, type App } from "obsidian";
