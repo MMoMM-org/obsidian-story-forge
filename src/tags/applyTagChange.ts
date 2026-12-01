@@ -173,7 +173,7 @@ function collect(out: NotesResult, note: NoteTagOccurrences, result: NoteRenameR
 	const entries = result.status === "renamed" ? result.entries : [];
 	for (const entry of entries) record(entry);
 	if (entries.length > 0) out.renamed.push(note.path);
-	if (note.inFrontmatter && !entries.some((e) => e.kind === "field")) out.tagsPropertyNotUpdated.push(note.path);
+	if (note.inFrontmatter && !(result.status === "renamed" && result.frontmatterRenamed)) out.tagsPropertyNotUpdated.push(note.path);
 }
 
 /** Progress is UI: a callback that throws must not stop the rename and lose its undo step. */

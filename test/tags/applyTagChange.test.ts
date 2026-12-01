@@ -54,8 +54,12 @@ function inlineOf(text: string): InlineTagOccurrence[] {
 }
 
 /** A note in the rig and its plan line. */
-function planned(r: Rig, path: string, fm: Record<string, unknown>, body: string): NoteTagOccurrences {
-	const text = note(fm, body);
+/**
+ * A note on the rig and how the plan found it. `fallback` writes the `tags` key as an anchor, a form
+ * the rename does not edit as text, so its frontmatter goes through processFrontMatter.
+ */
+function planned(r: Rig, path: string, fm: Record<string, unknown>, body: string, opts: { fallback?: boolean } = {}): NoteTagOccurrences {
+	const text = opts.fallback === true ? note(fm, body).replace(/^tags:/m, "tags: &t") : note(fm, body);
 	r.file(path, text);
 	const inline = inlineOf(text);
 	const inFrontmatter = Array.isArray(fm.tags) && fm.tags.some((t) => String(t).startsWith(FROM));
@@ -138,7 +142,7 @@ describe("applyTagChange — order: step, setting, story files, catalog, notes, 
 			"beginStep", "registry.set", "record:setting",
 			`storyFiles:${TO}`, "record:managed",
 			`catalog:${TO}`, "record:managed",
-			"record:tokens", "record:field",
+			"record:tokens",
 			"commitStep",
 		]);
 	});
@@ -167,7 +171,7 @@ describe("applyTagChange — order: step, setting, story files, catalog, notes, 
 		const top = w.r.journal.peek().undo;
 		expect(outcome.stepId).toBe(top?.id);
 		expect(w.deps.journal.commitStep).toHaveBeenCalledTimes(1);
-		expect(w.recorded.map((e) => e.kind)).toEqual(["setting", "managed", "tokens", "field", "tokens"]);
+		expect(w.recorded.map((e) => e.kind)).toEqual(["setting", "managed", "tokens", "tokens"]);
 	});
 
 	it("refuses a plan whose old tag is no longer the tag in force, before anything is written", async () => {
@@ -240,7 +244,7 @@ describe("applyTagChange — remaining: the setting already uses the new tag (T8
 
 		const outcome = await apply(w, planOf([a], { remaining: true, storyFiles: [storyFile("Meta/fc.md")] }));
 
-		expect(w.log).toEqual(["beginStep", `storyFiles:${TO}`, "record:managed", `catalog:${TO}`, "record:tokens", "record:field", "commitStep"]);
+		expect(w.log).toEqual(["beginStep", `storyFiles:${TO}`, "record:managed", `catalog:${TO}`, "record:tokens", "commitStep"]);
 		expect(outcome).toMatchObject({ renamed: [A], from: FROM, to: TO, stillCarry: 0 });
 		expect(split(w.r.text(A)!).fm.tags).toEqual([TO]);
 	});
@@ -319,9 +323,21 @@ describe("applyTagChange — per-item failures go to lists, the step continues",
 		expect(w.recorded.map((e) => e.kind)).toEqual(["setting"]);
 	});
 
-	it("a note planned in frontmatter that comes back without a field entry is named (stale cache)", async () => {
+	it("a stale cache no longer leaves the tags Property behind: the text is renamed", async () => {
 		const w = world();
 		const a = planned(w.r, A, { tags: [FROM] }, "Hi #canon/character.\n");
+		vi.mocked(w.r.app.metadataCache.getFileCache).mockImplementation(() => createMockCachedMetadata({ frontmatter: {} }));
+
+		const outcome = await apply(w, planOf([a]));
+
+		expect(outcome.renamed).toEqual([A]);
+		expect(outcome.tagsPropertyNotUpdated).toEqual([]);
+		expect(w.r.text(A)).toContain(`tags:\n  - ${TO}\n`);
+	});
+
+	it("a fallback-form note planned in frontmatter that comes back without a field entry is named (stale cache)", async () => {
+		const w = world();
+		const a = planned(w.r, A, { tags: [FROM] }, "Hi #canon/character.\n", { fallback: true });
 		vi.mocked(w.r.app.metadataCache.getFileCache).mockImplementation(() => createMockCachedMetadata({ frontmatter: {} }));
 
 		const outcome = await apply(w, planOf([a]));
@@ -331,9 +347,9 @@ describe("applyTagChange — per-item failures go to lists, the step continues",
 		expect(outcome.stillCarry).toBe(1);
 	});
 
-	it("a note planned in frontmatter only that comes back unchanged is named too", async () => {
+	it("a fallback-form note planned in frontmatter only that comes back unchanged is named too", async () => {
 		const w = world();
-		const a = planned(w.r, A, { tags: [FROM] }, "No inline tag.\n");
+		const a = planned(w.r, A, { tags: [FROM] }, "No inline tag.\n", { fallback: true });
 		vi.mocked(w.r.app.metadataCache.getFileCache).mockImplementation(() => createMockCachedMetadata({ frontmatter: {} }));
 
 		const outcome = await apply(w, planOf([a]));

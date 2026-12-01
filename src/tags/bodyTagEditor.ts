@@ -18,6 +18,7 @@
 import type { TokenEdit } from "../undo/journalTypes";
 import { requireTagArgument, tagSuffix } from "./entityTags";
 import type { InlineTagOccurrence } from "./findTagOccurrences";
+import { scanFrontmatterTags, type FrontmatterTagToken } from "./frontmatterTagTokens";
 
 /** The edited text and its edits, or a note whose cache no longer fits its text. */
 export type BodyEdit = { readonly text: string; readonly edits: readonly TokenEdit[] } | { readonly mismatch: true };
@@ -94,4 +95,44 @@ export function editBody(text: string, occurrences: readonly InlineTagOccurrence
 	if (sorted === null) return { mismatch: true };
 	const replacements = replacementsFor(text, sorted, oldTag, newTag);
 	return { text: applyBackToFront(text, replacements), edits: toTokenEdits(replacements) };
+}
+
+/**
+ * What became of the frontmatter in `editNoteTags`: its tag values renamed as text, none of them the
+ * old tag, or a form the scanner does not edit (the caller renames it through `processFrontMatter`).
+ */
+export type FrontmatterOutcome = "renamed" | "untouched" | "unsupported";
+
+export type NoteTagEdit =
+	| { readonly text: string; readonly edits: readonly TokenEdit[]; readonly frontmatter: FrontmatterOutcome }
+	| { readonly mismatch: true };
+
+/** The replacements for the frontmatter tag values that are `from` or a child of it; a `#` is kept. */
+function frontmatterReplacements(tokens: readonly FrontmatterTagToken[], from: string, to: string): Replacement[] {
+	const out: Replacement[] = [];
+	for (const t of tokens) {
+		const hash = t.value.startsWith("#") ? "#" : "";
+		const suffix = tagSuffix(t.value.slice(hash.length), from);
+		if (suffix !== null) out.push({ start: t.offset, before: t.value, after: `${hash}${to}${suffix}` });
+	}
+	return out;
+}
+
+/**
+ * Rename `from` (and its children) to `to` in one pass over the note text: the frontmatter tag
+ * values found by `scanFrontmatterTags`, and the inline tags at the cached `occurrences`. The YAML
+ * keeps its form (spec 011, amends CON-5 for renames), so the edits undo byte for byte. Returns
+ * `{ mismatch: true }` when an inline occurrence no longer holds its token (nothing edited). Throws
+ * when `from` or `to` is empty.
+ */
+export function editNoteTags(text: string, occurrences: readonly InlineTagOccurrence[], from: string, to: string): NoteTagEdit {
+	const oldTag = requireTagArgument(from, "old", "editNoteTags");
+	const newTag = requireTagArgument(to, "new", "editNoteTags");
+	const sorted = verified(text, occurrences);
+	if (sorted === null) return { mismatch: true };
+	const scan = scanFrontmatterTags(text);
+	const inFrontmatter = "unsupported" in scan ? [] : frontmatterReplacements(scan.tokens, oldTag, newTag);
+	const replacements = [...inFrontmatter, ...replacementsFor(text, sorted, oldTag, newTag)].sort((a, b) => a.start - b.start);
+	const frontmatter: FrontmatterOutcome = "unsupported" in scan ? "unsupported" : inFrontmatter.length > 0 ? "renamed" : "untouched";
+	return { text: applyBackToFront(text, replacements), edits: toTokenEdits(replacements), frontmatter };
 }

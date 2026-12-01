@@ -2,10 +2,12 @@
  * tagRenamer — one note's tag rename and the journal entries it leaves (spec 011 T7.4, ADR-61,
  * PRD F3-AC2, SDD Error Handling and Complex Logic "Undo/redo of a `tokens` entry").
  *
- * Order per note: the body first, inside one `vault.process` (`editBody` verifies every cached
- * offset there and edits back to front), then the `tags` property through `renameTags`
- * (`processFrontMatter`). A body mismatch writes nothing, frontmatter included. A frontmatter
- * failure after a body pass puts the body back with a compare-and-set `vault.process`.
+ * Order per note: one text pass inside `vault.process` (`editNoteTags` renames the frontmatter tag
+ * values as text, keeping the YAML as written, and the inline tokens at their verified cached
+ * offsets, back to front). Only a frontmatter form the scanner does not edit as text
+ * (`frontmatterTagTokens`) goes through `renameTags` (`processFrontMatter`) afterwards, which
+ * re-serialises the YAML (CON-5). A mismatch writes nothing. A frontmatter failure after a text
+ * pass puts the text back with a compare-and-set `vault.process`.
  *
  * The entries are taken from the FINAL text, read once with `vault.read` after both writes (a read,
  * not a no-op `vault.process`, so nothing is written a third time). The frontmatter write moves every
@@ -23,9 +25,10 @@ import type { App, TFile } from "obsidian";
 import { renameTags } from "../inspector/frontmatterWriter";
 import type { FieldChange, FieldEntry, TokenEdit, TokensEntry } from "../undo/journalTypes";
 import { sha256Hex, undoTokenEdits } from "../undo/tokenEdits";
-import { editBody } from "./bodyTagEditor";
-import { requireTagArgument } from "./entityTags";
+import { editNoteTags, type FrontmatterOutcome } from "./bodyTagEditor";
+import { requireTagArgument, tagSuffix } from "./entityTags";
 import type { InlineTagOccurrence } from "./findTagOccurrences";
+import { scanFrontmatterTags } from "./frontmatterTagTokens";
 
 /**
  * Why a note was left out. `changed`: its cached offsets no longer fit the text (nothing written).
@@ -38,7 +41,8 @@ export type RenameSkipReason = "changed" | "unsafe-edit" | "write" | "frontmatte
 export type RenameEntry = TokensEntry | FieldEntry;
 
 export type NoteRenameResult =
-	| { readonly status: "renamed"; readonly entries: readonly RenameEntry[] }
+	/** `frontmatterRenamed`: the `tags` property no longer holds the old tag (as text, or via processFrontMatter). */
+	| { readonly status: "renamed"; readonly entries: readonly RenameEntry[]; readonly frontmatterRenamed: boolean }
 	| { readonly status: "unchanged" }
 	| { readonly status: "skipped"; readonly path: string; readonly reason: RenameSkipReason; readonly message: string };
 
@@ -51,11 +55,14 @@ interface WrittenBody {
 }
 
 const UNCHANGED: NoteRenameResult = { status: "unchanged" };
-const TAG_TOKEN = /^#[^\s#]\S*$/u;
+const TAG_TOKEN = /^#?[^\s#]\S*$/u;
 
-/** True when both sides of `edit` are one tag token: `#` and non-space characters, nothing else. */
+/**
+ * True when both sides of `edit` are one tag token and nothing else: non-space characters, with a
+ * leading `#` on both sides (an inline tag) or on neither (a frontmatter value).
+ */
 export function isTagTokenEdit(edit: TokenEdit): boolean {
-	return TAG_TOKEN.test(edit.before) && TAG_TOKEN.test(edit.after);
+	return TAG_TOKEN.test(edit.before) && TAG_TOKEN.test(edit.after) && edit.before.startsWith("#") === edit.after.startsWith("#");
 }
 
 function skip(file: TFile, reason: RenameSkipReason, message: string): Skipped {
@@ -66,31 +73,42 @@ function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
+/** The text pass as written (or null when no character changed) and what became of the frontmatter. */
+interface TextPass {
+	readonly body: WrittenBody | null;
+	readonly frontmatter: FrontmatterOutcome;
+}
+
 /**
- * The body pass inside one `vault.process`: verify and edit, or leave the text as it is. Returns the
- * written body, null when no token changed, or a skip. Edits whose tokens are unchanged (a case-only
+ * The text pass inside one `vault.process`: the frontmatter tag values and the inline tokens, verified
+ * and edited together, or the text left as it is. Edits whose tokens are unchanged (a case-only
  * rename of a token already in the new casing) are dropped: they change no character.
  *
  * When the pass changes nothing, mismatches or is unsafe, `vault.process` still runs and the callback
  * returns `data` unchanged: the content stays byte-identical, but real Obsidian may still touch the
  * file's mtime.
  */
-async function bodyPass(app: App, file: TFile, inline: readonly InlineTagOccurrence[], from: string, to: string): Promise<WrittenBody | null | Skipped> {
+async function textPass(app: App, file: TFile, inline: readonly InlineTagOccurrence[], from: string, to: string): Promise<TextPass | Skipped> {
 	// A holder, not a `let`: the callback assigns it, and a repeated callback overwrites it.
-	const pass: { outcome: WrittenBody | null | "mismatch" | "unsafe" } = { outcome: null };
+	const pass: { outcome: WrittenBody | null | "mismatch" | "unsafe"; frontmatter: FrontmatterOutcome } = { outcome: null, frontmatter: "untouched" };
 	try {
 		await app.vault.process(file, (data: string) => {
-			const result = editBody(data, inline, from, to);
-			pass.outcome = "mismatch" in result ? "mismatch" : written(result.text, result.edits);
+			const result = editNoteTags(data, inline, from, to);
+			if ("mismatch" in result) {
+				pass.outcome = "mismatch";
+				return data;
+			}
+			pass.frontmatter = result.frontmatter;
+			pass.outcome = written(result.text, result.edits);
 			return typeof pass.outcome === "object" && pass.outcome !== null ? pass.outcome.text : data;
 		});
 	} catch (err) {
 		return skip(file, "write", `could not be written: ${messageOf(err)}`);
 	}
-	const { outcome } = pass;
+	const { outcome, frontmatter } = pass;
 	if (outcome === "mismatch") return skip(file, "changed", "changed while renaming");
 	if (outcome === "unsafe") return skip(file, "unsafe-edit", "an edit was not a tag token; nothing written");
-	return outcome;
+	return { body: outcome, frontmatter };
 }
 
 /** The written body, null when no character changes, or "unsafe" when an edit is not a tag token (CON-6). */
@@ -140,7 +158,7 @@ async function tokensEntry(file: TFile, final: string, afterHash: string, body: 
  * Both carry the hash of the final text, read once after both writes, so undo and redo can tell any
  * later change to the note, a frontmatter-only one included (PRD F6-AC2).
  */
-async function entriesFor(app: App, file: TFile, body: WrittenBody | null, changes: readonly FieldChange[] | null): Promise<NoteRenameResult> {
+async function entriesFor(app: App, file: TFile, body: WrittenBody | null, changes: readonly FieldChange[] | null, frontmatterAsText: boolean): Promise<NoteRenameResult> {
 	if (body === null && changes === null) return UNCHANGED;
 	let final: string;
 	try {
@@ -156,12 +174,32 @@ async function entriesFor(app: App, file: TFile, body: WrittenBody | null, chang
 		entries.push(tokens);
 	}
 	if (changes !== null) entries.push({ kind: "field", path: file.path, changes, afterHash });
-	return { status: "renamed", entries };
+	return { status: "renamed", entries, frontmatterRenamed: frontmatterAsText || changes !== null };
 }
 
 /**
- * Rename the tag `from` (and its children) to `to` in one note: the inline tokens at the cached
- * `inline` occurrences, then the `tags` property. Returns the entries to record, `unchanged` when
+ * How a note is renamed: the text pass (inline tokens, or a frontmatter tag value of `from`), only
+ * `processFrontMatter` (no inline token and a frontmatter form the scanner does not edit), or not at
+ * all (nothing of `from` in the cached text), so such a note is never written. The text pass
+ * re-reads and re-scans the live text; a failed cached read takes the text pass, whose write reports it.
+ */
+async function routeFor(app: App, file: TFile, inline: readonly InlineTagOccurrence[], from: string): Promise<"pass" | "fallback" | "none"> {
+	if (inline.length > 0) return "pass";
+	let text: string;
+	try {
+		text = await app.vault.cachedRead(file);
+	} catch {
+		return "pass";
+	}
+	const scan = scanFrontmatterTags(text);
+	if ("unsupported" in scan) return "fallback";
+	return scan.tokens.some((t) => tagSuffix(t.value.replace(/^#/, ""), from) !== null) ? "pass" : "none";
+}
+
+/**
+ * Rename the tag `from` (and its children) to `to` in one note: the frontmatter tag values and the
+ * inline tokens at the cached `inline` occurrences in one text pass, which keeps the YAML as written;
+ * a frontmatter form the scanner does not edit as text goes through `processFrontMatter` after it. Returns the entries to record, `unchanged` when
  * nothing changed (or `from` equals `to` exactly), or the note skipped with a reason. Never records.
  * Throws when `from` or `to` is empty.
  */
@@ -169,8 +207,12 @@ export async function renameNoteTags(app: App, file: TFile, inline: readonly Inl
 	const oldTag = requireTagArgument(from, "old", "renameNoteTags");
 	const newTag = requireTagArgument(to, "new", "renameNoteTags");
 	if (oldTag === newTag) return UNCHANGED;
-	const body = inline.length > 0 ? await bodyPass(app, file, inline, oldTag, newTag) : null;
-	if (body !== null && "status" in body) return body;
+	const route = await routeFor(app, file, inline, oldTag);
+	if (route === "none") return UNCHANGED;
+	const pass = route === "fallback" ? { body: null, frontmatter: "unsupported" as const } : await textPass(app, file, inline, oldTag, newTag);
+	if ("status" in pass) return pass;
+	const { body } = pass;
+	if (pass.frontmatter !== "unsupported") return entriesFor(app, file, body, null, pass.frontmatter === "renamed");
 	let changes: readonly FieldChange[] | null;
 	try {
 		changes = await renameTags(app, file, oldTag, newTag);
@@ -178,5 +220,5 @@ export async function renameNoteTags(app: App, file: TFile, inline: readonly Inl
 		if (body === null) return skip(file, "frontmatter", `frontmatter could not be renamed (${messageOf(err)})`);
 		return revertBody(app, file, body, err);
 	}
-	return entriesFor(app, file, body, changes);
+	return entriesFor(app, file, body, changes, false);
 }

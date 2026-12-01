@@ -14,13 +14,13 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// editBody stays real unless a test queues a return; the CON-6 test feeds it an unsafe edit.
+// editNoteTags stays real unless a test queues a return; the CON-6 test feeds it an unsafe edit.
 vi.mock("tags/bodyTagEditor", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("tags/bodyTagEditor")>();
-	return { ...actual, editBody: vi.fn(actual.editBody) };
+	return { ...actual, editNoteTags: vi.fn(actual.editNoteTags) };
 });
 import { createMockCachedMetadata, type TFile } from "../__mocks__/obsidian";
-import { editBody } from "tags/bodyTagEditor";
+import { editBody, editNoteTags } from "tags/bodyTagEditor";
 import type { InlineTagOccurrence } from "tags/findTagOccurrences";
 import { isTagTokenEdit, renameNoteTags, type NoteRenameResult } from "tags/tagRenamer";
 import type { Entry, FieldEntry, TokenEdit, TokensEntry } from "undo/journalTypes";
@@ -42,6 +42,17 @@ function withHeader(c: CorpusNote, fm: Fm): { text: string; occurrences: InlineT
 	const text = note({ ...own.fm, ...fm }, own.body);
 	const shift = text.length - c.text.length;
 	return { text, occurrences: c.occurrences.map((o) => ({ ...o, offset: o.offset + shift, end: o.end + shift })) };
+}
+
+/**
+ * `withHeader` with the `tags` key written as an anchor (`tags: &t`): a form the scanner does not edit
+ * as text, so the frontmatter goes through processFrontMatter (the fallback), which drops the anchor.
+ */
+function withFallbackHeader(c: CorpusNote, fm: Fm): { text: string; occurrences: InlineTagOccurrence[] } {
+	const n = withHeader(c, fm);
+	const at = n.text.search(/^tags:/m) + "tags:".length;
+	const text = `${n.text.slice(0, at)} &t${n.text.slice(at)}`;
+	return { text, occurrences: n.occurrences.map((o) => ({ ...o, offset: o.offset + 3, end: o.end + 3 })) };
 }
 
 const BODY = buildNote("body", "Mara «#canon/character» meets «#canon/character/villain».\nSee #x and «#canon/character».\n", "");
@@ -66,10 +77,10 @@ function afterBodyPass(text: string, occ: readonly InlineTagOccurrence[], to: st
 
 // --- order and offsets ---------------------------------------------------------
 
-describe("renameNoteTags — body, then frontmatter, entries from the final text", () => {
+describe("renameNoteTags — fallback: a frontmatter form not edited as text goes through processFrontMatter after the text pass", () => {
 	it("runs the body pass in vault.process first, then processFrontMatter, then reads the final text", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
 		const process = vi.mocked(h.app.vault.process).mock.invocationCallOrder;
@@ -87,7 +98,7 @@ describe("renameNoteTags — body, then frontmatter, entries from the final text
 		["a growing header", LONGER],
 	])("offsets and afterHash refer to the final text, after %s", async (_name, to) => {
 		const h = rig();
-		const n = withHeader(BODY, { aliases: ["keep"], tags: [CORPUS_FROM, "other"] });
+		const n = withFallbackHeader(BODY, { aliases: ["keep"], tags: [CORPUS_FROM, "other"] });
 		const f = h.file(P, n.text);
 		const pass = afterBodyPass(n.text, n.occurrences, to);
 		const tokens = tokensOf(await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, to));
@@ -102,7 +113,7 @@ describe("renameNoteTags — body, then frontmatter, entries from the final text
 
 	it("beforeHash is the intermediate text: the new header over the body as it was before the rename", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		const tokens = tokensOf(await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, LONGER));
 		const intermediate = note({ tags: [LONGER] }, split(n.text).body);
@@ -112,7 +123,7 @@ describe("renameNoteTags — body, then frontmatter, entries from the final text
 
 	it("a body changed after the frontmatter write (the edits' tail differs) skips the note as half-renamed", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		vi.mocked(h.app.fileManager.processFrontMatter).mockImplementation(async (file: TFile, fn: (fm: Fm) => void) => {
 			await h.processFrontMatter(file, fn);
@@ -124,7 +135,7 @@ describe("renameNoteTags — body, then frontmatter, entries from the final text
 
 	it("a body typed into in front of the first token between the writes still gives consistent entries", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		vi.mocked(h.app.fileManager.processFrontMatter).mockImplementation(async (file: TFile, fn: (fm: Fm) => void) => {
 			await h.processFrontMatter(file, fn);
@@ -168,7 +179,7 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 
 	it("a revert that cannot apply (text changed meanwhile) is reported as possibly half-renamed", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		vi.mocked(h.app.fileManager.processFrontMatter).mockImplementation(async () => {
 			h.vault.files.set(P, h.text(P)! + "typed\n");
@@ -181,7 +192,7 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 
 	it("a revert whose write fails after a frontmatter failure is reported as possibly half-renamed", async () => {
 		const h = rig();
-		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
 		const f = h.file(P, n.text);
 		vi.mocked(h.app.fileManager.processFrontMatter).mockRejectedValueOnce(new Error("locked"));
 		const process = vi.mocked(h.app.vault.process);
@@ -212,10 +223,10 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 		const o = n.occurrences[0]!;
 		const after = "#a plus text";
 		const text = n.text.slice(0, o.offset) + after + n.text.slice(o.end);
-		vi.mocked(editBody).mockClear().mockReturnValueOnce({ text, edits: [{ offset: o.offset, before: n.text.slice(o.offset, o.end), after }] });
+		vi.mocked(editNoteTags).mockClear().mockReturnValueOnce({ text, edits: [{ offset: o.offset, before: n.text.slice(o.offset, o.end), after }], frontmatter: "untouched" });
 		const r = await renameNoteTags(h.app, f, n.occurrences, CORPUS_FROM, CORPUS_TO);
 		expect(r).toEqual({ status: "skipped", path: P, reason: "unsafe-edit", message: "an edit was not a tag token; nothing written" });
-		expect(editBody).toHaveBeenCalledTimes(1);
+		expect(editNoteTags).toHaveBeenCalledTimes(1);
 		expect(h.text(P)).toBe(n.text);
 		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 	});
@@ -234,7 +245,7 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 
 	it("a frontmatter-only note whose frontmatter write fails is skipped; the body is untouched", async () => {
 		const h = rig();
-		const original = note({ tags: [CORPUS_FROM] }, "No inline tag.\n");
+		const original = `---\ntags: &t\n  - ${CORPUS_FROM}\n---\nNo inline tag.\n`;
 		const f = h.file(P, original);
 		vi.mocked(h.app.fileManager.processFrontMatter).mockRejectedValueOnce(new Error("locked"));
 		const r = await renameNoteTags(h.app, f, [], CORPUS_FROM, CORPUS_TO);
@@ -247,38 +258,57 @@ describe("renameNoteTags — a note that cannot be renamed is skipped and named"
 // --- entries -------------------------------------------------------------------
 
 describe("renameNoteTags — returns only what changed", () => {
-	it("inline and frontmatter: a tokens and a field entry", async () => {
+	it("inline and frontmatter: one tokens entry for both, written as text; no processFrontMatter", async () => {
 		const h = rig();
 		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
-		const entries = renamed(await renameNoteTags(h.app, h.file(P, n.text), n.occurrences, CORPUS_FROM, CORPUS_TO));
+		const r = await renameNoteTags(h.app, h.file(P, n.text), n.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ status: "renamed", frontmatterRenamed: true });
+		const entries = renamed(r);
+		expect(entries.map((e) => e.kind)).toEqual(["tokens"]);
+		expect(tokensOf(r).edits[0]).toMatchObject({ before: CORPUS_FROM, after: CORPUS_TO });
+		expect(tokensOf(r).afterHash).toBe(await sha256Hex(h.text(P)!));
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+		expect(split(h.text(P)!).fm).toEqual({ tags: [CORPUS_TO] });
+	});
+
+	it("a fallback form with inline tags: a tokens and a field entry, both with the note's hash", async () => {
+		const h = rig();
+		const n = withFallbackHeader(BODY, { tags: [CORPUS_FROM] });
+		const r = await renameNoteTags(h.app, h.file(P, n.text), n.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ status: "renamed", frontmatterRenamed: true });
+		const entries = renamed(r);
 		expect(entries.map((e) => e.kind)).toEqual(["tokens", "field"]);
-		const tokens = tokensOf({ status: "renamed", entries });
 		expect(entries[1]).toEqual({
-			kind: "field", path: P, afterHash: tokens.afterHash,
+			kind: "field", path: P, afterHash: tokensOf(r).afterHash,
 			changes: [{ key: "tags", before: { present: true, value: [CORPUS_FROM] }, after: { present: true, value: [CORPUS_TO] } }],
 		});
-		expect(tokens).toMatchObject({ kind: "tokens", path: P });
 	});
 
 	it("inline only: a tokens entry and no frontmatter write", async () => {
 		const h = rig();
-		const entries = renamed(await renameNoteTags(h.app, h.file(P, BODY.text), BODY.occurrences, CORPUS_FROM, CORPUS_TO));
-		expect(entries.map((e) => e.kind)).toEqual(["tokens"]);
+		const r = await renameNoteTags(h.app, h.file(P, BODY.text), BODY.occurrences, CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ frontmatterRenamed: false });
+		expect(renamed(r).map((e) => e.kind)).toEqual(["tokens"]);
 		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 		expect(h.text(P)).toBe("Mara #cast meets #cast/villain.\nSee #x and #cast.\n");
 	});
 
-	it("frontmatter only: a field entry and no body pass", async () => {
+	it("frontmatter only: a tokens entry, the YAML kept as written (comments, flow list)", async () => {
 		const h = rig();
-		const entries = renamed(await renameNoteTags(h.app, h.file(P, note({ tags: [CORPUS_FROM] }, "x\n")), [], CORPUS_FROM, CORPUS_TO));
-		expect(entries.map((e) => e.kind)).toEqual(["field"]);
-		expect(h.app.vault.process).not.toHaveBeenCalled();
+		const text = `---\ntype: character\naliases: [Jonas]\nheight: 184              # cm\ntags: [${CORPUS_FROM}]\n---\nx\n`;
+		const r = await renameNoteTags(h.app, h.file(P, text), [], CORPUS_FROM, CORPUS_TO);
+		expect(renamed(r).map((e) => e.kind)).toEqual(["tokens"]);
+		expect(h.text(P)).toBe(text.replace(`tags: [${CORPUS_FROM}]`, `tags: [${CORPUS_TO}]`));
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 	});
 
-	it("frontmatter only: the field entry carries the hash of the whole note after the rename (PRD F6-AC2)", async () => {
+	it("frontmatter only in a fallback form: a field entry with the hash of the whole note, and no text pass", async () => {
 		const h = rig();
-		const entries = renamed(await renameNoteTags(h.app, h.file(P, note({ tags: [CORPUS_FROM] }, "x\n")), [], CORPUS_FROM, CORPUS_TO));
+		const f = h.file(P, `---\ntags: &t\n  - ${CORPUS_FROM}\n---\nx\n`);
+		const entries = renamed(await renameNoteTags(h.app, f, [], CORPUS_FROM, CORPUS_TO));
+		expect(entries.map((e) => e.kind)).toEqual(["field"]);
 		expect(entries[0]).toMatchObject({ kind: "field", afterHash: await sha256Hex(h.text(P)!) });
+		expect(h.app.vault.process).not.toHaveBeenCalled();
 	});
 
 	it("frontmatter only: a final read-back that fails skips the note as possibly half-renamed", async () => {
@@ -314,8 +344,7 @@ describe("renameNoteTags — returns only what changed", () => {
 		const n = withHeader(c, { tags: ["Canon/Character"] });
 		const r = await renameNoteTags(h.app, h.file(P, n.text), n.occurrences, "Canon/Character", "canon/character");
 		const tokens = tokensOf(r);
-		expect(tokens.edits).toHaveLength(1);
-		expect(tokens.edits[0]).toMatchObject({ before: "#Canon/Character", after: "#canon/character" });
+		expect(tokens.edits.map((e) => [e.before, e.after])).toEqual([["Canon/Character", "canon/character"], ["#Canon/Character", "#canon/character"]]);
 		expect(split(h.text(P)!)).toEqual({ fm: { tags: ["canon/character"] }, body: "#canon/character and #canon/character\n" });
 	});
 
@@ -332,6 +361,8 @@ describe("isTagTokenEdit — a recorded edit holds tag tokens only (CON-6)", () 
 		[{ offset: 0, before: "#canon/character", after: "#cast" }, true],
 		[{ offset: 0, before: "#canon/character", after: "#cast/Bösewicht" }, true],
 		[{ offset: 0, before: "canon/character", after: "#cast" }, false],
+		[{ offset: 0, before: "canon/character", after: "cast" }, true],
+		[{ offset: 0, before: "canon/character", after: "cast more" }, false],
 		[{ offset: 0, before: "#canon/character", after: "#cast more text" }, false],
 		[{ offset: 0, before: "#canon/character\n", after: "#cast" }, false],
 		[{ offset: 0, before: "#", after: "#cast" }, false],
