@@ -12,7 +12,7 @@
  * @ref PRD/F3-AC9
  */
 import type { Notice } from "obsidian";
-import { showLastingNotice, showStepNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
+import { keepInMainWindow, showLastingNotice, showStepNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
 import type { SkippedNote, TagChangeOutcome } from "./applyTagChange";
 import { baseName, filesPhrase, plural } from "./tagText";
 
@@ -95,12 +95,13 @@ function logLeftOut(outcome: TagChangeOutcome): void {
 }
 
 /**
- * Show the completion notice. With no step to undo (`stepId` null: nothing was recorded) the same
- * text shows without an Undo button, still with no timeout (D5).
+ * Show the completion notice, in the main window `main` (`keepInMainWindow`). With no step to undo
+ * (`stepId` null: nothing was recorded) the same text shows without an Undo button, still with no
+ * timeout (D5).
  */
-export function showTagChangeNotice(journal: StepUndoJournal, outcome: TagChangeOutcome): Notice {
+export function showTagChangeNotice(journal: StepUndoJournal, outcome: TagChangeOutcome, main: Document): Notice {
 	logLeftOut(outcome);
 	const content = tagChangeNoticeContent(outcome);
-	if (outcome.stepId === null) return showLastingNotice(content);
-	return showStepNotice(journal, outcome.stepId, content);
+	const notice = outcome.stepId === null ? showLastingNotice(content) : showStepNotice(journal, outcome.stepId, content);
+	return keepInMainWindow(notice, main);
 }

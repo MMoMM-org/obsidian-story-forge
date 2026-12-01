@@ -382,7 +382,7 @@ export default class StoryForgePlugin extends Plugin {
 			pluginVersion: this.manifest.version,
 			catalog: catalogService,
 			confirm: tagChangeDialog(this.app),
-			completed: (outcome) => { showTagChangeNotice(journal, outcome); },
+			completed: (outcome) => { showTagChangeNotice(journal, outcome, this.app.workspace.containerEl.ownerDocument); },
 		});
 
 		this.addCommand({

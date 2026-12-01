@@ -170,10 +170,29 @@ function fakeJournal(): StepUndoJournal & { undo: ReturnType<typeof vi.fn> } {
 	return { undo: vi.fn(async () => ({ kind: "empty" }) as never), onUndoStack: () => true, subscribe: () => () => undefined };
 }
 
+describe("showTagChangeNotice — shown in the main window (D5, live run 2026-12-01)", () => {
+	it("a notice Obsidian puts in another window (the settings window) moves to the main window's notice container", () => {
+		const settingsWindow = document.implementation.createHTMLDocument("settings");
+		Notice._activeDocument = settingsWindow;
+		const n = showTagChangeNotice(fakeJournal(), E5A(), document);
+		expect(n.containerEl.ownerDocument).toBe(document);
+		expect(n.containerEl.parentElement?.matches("body > .notice-container")).toBe(true);
+		expect(settingsWindow.querySelector(".notice")).toBeNull();
+		expect(n.messageEl.querySelector("button")?.textContent).toBe("Undo");
+	});
+
+	it("joins the main window's notice container when it has one, and a notice already there stays put", () => {
+		const first = new Notice("earlier");
+		const n = showTagChangeNotice(fakeJournal(), outcome({ stepId: null }), document);
+		expect(n.containerEl.parentElement).toBe(first.containerEl.parentElement);
+		expect(document.querySelectorAll("body > .notice-container")).toHaveLength(1);
+	});
+});
+
 describe("showTagChangeNotice", () => {
 	it("shows the content with no timeout (D5) and an Undo button bound to the step (ADR-65)", () => {
 		const journal = fakeJournal();
-		const n = showTagChangeNotice(journal, E5A());
+		const n = showTagChangeNotice(journal, E5A(), document);
 		expect(n.timeout).toBe(0);
 		expect(n.messageEl.querySelector(".sf-undo-notice-head")?.textContent).toBe("Character tag changed to #cast");
 		expect(Array.from(n.messageEl.querySelectorAll(".sf-undo-notice-line"), (e) => e.textContent)).toHaveLength(3);
@@ -185,13 +204,13 @@ describe("showTagChangeNotice", () => {
 
 	it("logs why each note was left out", () => {
 		const debug = vi.spyOn(console, "debug").mockImplementation(() => undefined);
-		showTagChangeNotice(fakeJournal(), outcome({ skipped: [skipped("A.md")], halfRenamed: [skipped("H.md", "half-renamed")] }));
+		showTagChangeNotice(fakeJournal(), outcome({ skipped: [skipped("A.md")], halfRenamed: [skipped("H.md", "half-renamed")] }), document);
 		expect(debug).toHaveBeenCalledWith("[StoryForge] Tag change: A.md: why A.md");
 		expect(debug).toHaveBeenCalledWith("[StoryForge] Tag change: H.md: why H.md");
 	});
 
 	it("no step to undo: the same text, no Undo button, still no timeout (D5)", () => {
-		const n = showTagChangeNotice(fakeJournal(), { ...E5A(), stepId: null });
+		const n = showTagChangeNotice(fakeJournal(), { ...E5A(), stepId: null }, document);
 		expect(n.timeout).toBe(0);
 		expect(n.messageEl.querySelector("button")).toBeNull();
 		expect(n.messageEl.querySelector(".sf-undo-notice-head")?.textContent).toBe("Character tag changed to #cast");

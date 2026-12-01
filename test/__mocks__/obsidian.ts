@@ -456,6 +456,8 @@ export class Component {
 type ActiveViewOfType = (<T>(type: abstract new (...args: any[]) => T) => T | null) & Mock;
 
 export class Workspace {
+	/** obsidian.d.ts `Workspace.containerEl` (0.9.7): the main window's workspace element. */
+	containerEl: HTMLElement = document.createElement("div");
 	/** Registered event name → callbacks (for test assertions). */
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	_eventRegistrations: Map<string, Array<(...args: any[]) => any>> = new Map();
@@ -967,14 +969,34 @@ export abstract class FuzzySuggestModal<T> extends Modal {
 
 export class Notice {
 	static _instances: Notice[] = [];
+	/**
+	 * Test-only: the document a new notice is shown in, as Obsidian shows it in the active window's
+	 * (a popout, or the settings window on 1.15). Default: the main document.
+	 */
+	static _activeDocument: Document | null = null;
+	/** obsidian.d.ts `Notice.containerEl` (1.8.7): the `.notice` element, in the window's `.notice-container`. */
+	containerEl: HTMLElement;
 	/** obsidian.d.ts `Notice.messageEl`: holds the message (the string, or the fragment's nodes). */
-	messageEl: HTMLElement = document.createElement("div");
+	messageEl: HTMLElement;
 	/** Test-only: the first constructor argument exactly as passed (a string or a fragment). */
 	readonly _message: string | DocumentFragment;
 	constructor(
 		message: string | DocumentFragment,
 		public timeout?: number,
 	) {
+		const doc = Notice._activeDocument ?? document;
+		let box = doc.body.querySelector(":scope > .notice-container");
+		if (box === null) {
+			box = doc.createElement("div");
+			box.className = "notice-container";
+			doc.body.appendChild(box);
+		}
+		this.containerEl = doc.createElement("div");
+		this.containerEl.className = "notice";
+		this.messageEl = doc.createElement("div");
+		this.messageEl.className = "notice-message";
+		this.containerEl.appendChild(this.messageEl);
+		box.appendChild(this.containerEl);
 		this._message = message;
 		if (typeof message === "string") this.messageEl.textContent = message;
 		else this.messageEl.append(message);
@@ -987,7 +1009,9 @@ export class Notice {
 		return this.messageEl.textContent ?? "";
 	}
 	static _reset(): void {
+		for (const n of Notice._instances) n.containerEl.remove();
 		Notice._instances.length = 0;
+		Notice._activeDocument = null;
 	}
 }
 

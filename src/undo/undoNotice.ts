@@ -59,6 +59,20 @@ export function showLastingNotice(content: NoticeContent): Notice {
 	return notice;
 }
 
+/**
+ * Move `notice` into the notice container of `main`, the main window's document
+ * (`app.workspace.containerEl.ownerDocument`). Obsidian shows a notice in the active window; a tag
+ * change confirmed in Settings (its own window on 1.15) would put its lasting notice there, and
+ * closing Settings would take the notice and its Undo with it (D5: it stays until the writer closes it).
+ */
+export function keepInMainWindow(notice: Notice, main: Document): Notice {
+	const el = notice.containerEl;
+	if (el.ownerDocument === main) return notice;
+	const box = main.body.querySelector(":scope > .notice-container") ?? main.body.createDiv({ cls: "notice-container" });
+	box.appendChild(el);
+	return notice;
+}
+
 /** What the step-bound Undo needs of the journal. */
 export interface StepUndoJournal {
 	undo(options?: UndoOptions): Promise<UndoOutcome>;
