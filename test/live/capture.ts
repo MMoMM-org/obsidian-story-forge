@@ -68,13 +68,23 @@ export async function setDevice(d: Driver, device: Device): Promise<void> {
 	d.log.line(`[live] mobile emulation ${mobile ? "on" : "off"}: plugin before ${before}, after ${await pluginProbe(d)}`);
 }
 
-/** Whether the plugin instance is the same one across a device switch (a stamp set on it), for the log. */
+/**
+ * What a device switch keeps, for the log: the plugin instance and the window (stamps set on
+ * them), the open windows, and the undo journal file's step counts (live run 2026-12-01: undo
+ * found no history on the phone).
+ */
 async function pluginProbe(d: Driver): Promise<string> {
-	return d.eval<string>(`(() => {
+	return d.eval<string>(`(async () => {
 const p = app.plugins.plugins["story-forge"];
-if (!p) return "absent";
-p.__liveStamp ??= Math.random().toString(36).slice(2, 8);
-return "instance " + p.__liveStamp;
+window.__liveWin ??= Math.random().toString(36).slice(2, 8);
+const stamp = p ? (p.__liveStamp ??= Math.random().toString(36).slice(2, 8)) : "absent";
+const file = app.vault.configDir + "/plugins/story-forge/undo-journal.json";
+let journal = "no file";
+if (await app.vault.adapter.exists(file)) {
+	try { const j = JSON.parse(await app.vault.adapter.read(file)); journal = "undo " + (j.undo?.length ?? "?") + ", redo " + (j.redo?.length ?? "?") + ", saved " + j.savedAt; }
+	catch (e) { journal = "unreadable: " + String(e); }
+}
+return "instance " + stamp + ", window " + window.__liveWin + ", windows " + (app.workspace.floatingSplit?.children?.length ?? 0) + " floating, journal file: " + journal;
 })()`).catch((e: unknown) => `(probe failed: ${String(e)})`);
 }
 
@@ -185,7 +195,8 @@ async function shoot(c: CdpClient, theme: Theme, rejected: string): Promise<{ pn
 		await PAUSE(500);
 	}
 	if (last !== null) fs.writeFileSync(rejected, last);
-	throw new Error(`refused to write the capture after 3 attempts: ${reason} (last attempt kept as ${path.basename(rejected)})`);
+	const seen = await c.evaluate<string>(`JSON.stringify({ url: location.href, body: document.body.className, bg: getComputedStyle(document.body).backgroundColor, theme: window.app?.vault?.getConfig?.("theme") })`).catch((e: unknown) => `(probe failed: ${String(e)})`);
+	throw new Error(`refused to write the capture after 3 attempts: ${reason} (last attempt kept as ${path.basename(rejected)})\ncaptured page: ${seen}`);
 }
 
 async function scrollTo(c: CdpClient, subject: string, top: number): Promise<void> {

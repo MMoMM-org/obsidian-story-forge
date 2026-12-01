@@ -76,7 +76,15 @@ export class Driver {
 
 	/** Wait for a notice containing `text`; returns its text. */
 	async untilNotice(text: string, timeoutMs?: number): Promise<string> {
-		const all = await this.until<string[]>(noticeTexts(), (n) => n.some((t) => t.includes(text)), `a notice containing "${text}"`, timeoutMs);
+		// Every notice seen while waiting goes into the failure: a short one ("Nothing to undo") is
+		// gone by the timeout.
+		const seen = new Set<string>();
+		const all = await this.until<string[]>(noticeTexts(), (n) => {
+			for (const t of n) seen.add(t);
+			return n.some((t) => t.includes(text));
+		}, `a notice containing "${text}"`, timeoutMs).catch((err: unknown) => {
+			throw new Error(`${err instanceof Error ? err.message : String(err)}\nnotices seen while waiting: ${JSON.stringify([...seen])}`);
+		});
 		return all.find((t) => t.includes(text)) ?? "";
 	}
 
