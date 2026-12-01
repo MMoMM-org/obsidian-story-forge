@@ -250,6 +250,14 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			check(v.keeps.some((k) => k.includes("00 Meta/FileClasses/fc-scene.md")), `E3d: edited story file not kept: ${JSON.stringify(v.keeps)}`);
 			check(v.keeps.some((k) => k.includes("(from the repo)")), `E3d: edited repo collection not kept: ${JSON.stringify(v.keeps)}`);
 			check(v.keeps.some((k) => k.startsWith("My villains")), `E3d: own collection not listed: ${JSON.stringify(v.keeps)}`);
+			// Live run 6: Obsidian's flex buttons dropped the space before the path ("My villains· …").
+			const gaps = await d.run<number[]>(`return __all(".sf-tag-open .sf-tag-fine").filter(__visible).map((fine) => {
+const name = fine.previousSibling; if (!name) return -1;
+const r = document.createRange(); r.selectNodeContents(name);
+const dot = document.createRange(); dot.setStart(fine.firstChild, 0); dot.setEnd(fine.firstChild, 2);
+return Math.round(dot.getBoundingClientRect().left - r.getBoundingClientRect().right);
+});`);
+			check(gaps.length > 0 && gaps.every((g) => g >= 2), `E3d: no space between an own collection's name and its path: gaps ${JSON.stringify(gaps)} px`);
 		},
 		leave: cancelDialog,
 	},
@@ -275,7 +283,12 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			await untilDialog(d);
 			await choose(d, "Rename in");
 			await d.until<string[]>(textsOf(".sf-tag-step.is-now"), (t) => /^Renaming notes: [1-9]\d* of \d+$/.test(t[0] ?? ""), "the rename progress step", 60_000);
-			check(!(await d.run<boolean>(`return __all(".sf-tag-foot button").some(__visible) || __all(".modal.sf-tag-modal .modal-close-button").some(__visible);`)), "E4a: buttons or ✕ while applying");
+			// Live run 6: a ✕ showed in the capture although .modal-close-button was hidden, so any
+			// visible x icon in the dialog's container counts, named by its element.
+			const closers = await d.run<string[]>(`const m = __find(".modal.sf-tag-modal"); const box = m?.closest(".modal-container") ?? m;
+return box ? [...box.querySelectorAll(".modal-close-button, svg.lucide-x, .lucide-x")].filter(__visible).map((el) => el.tagName + "." + [...el.classList].join(".") + " in " + (el.parentElement?.className ?? "")) : [];`);
+			check(closers.length === 0, `E4a: a ✕ while applying: ${JSON.stringify(closers)}`);
+			check(!(await d.run<boolean>(`return __all(".sf-tag-foot button").some(__visible);`)), "E4a: buttons while applying");
 		},
 		async after(d) {
 			check(await d.run<boolean>(`return !!__find(${JSON.stringify(SEL.applying)});`), "E4a: the rename finished before the capture; raise the bulk count");
@@ -321,6 +334,9 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 		subject: SF_NOTICE,
 		async prepare(d) {
 			await rename(d);
+			// The click on the notice's Undo is synthetic and moves no focus: with Settings (its own
+			// window on desktop) still open, the blocked notice went there, out of the capture.
+			await d.closeSettings();
 			await openCodex(d, "character");
 			await inspectCard(d, VILLAIN_PATH);
 			await editField(d, "occupation", "harbour smuggler");
@@ -344,6 +360,8 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			if ((await savedCharacterTag(d)) !== NEW_CHARACTER_TAG) {
 				await d.command("story-forge:redo-last-change");
 				await untilSavedTag(d, "character", NEW_CHARACTER_TAG);
+				// The Redid notice comes after the setting is saved; dismissing earlier left it in the capture.
+				await d.untilNotice("Redid:", 60_000);
 				await d.dismissNotices();
 			}
 			const n = await undo(d);
@@ -360,6 +378,8 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			if ((await savedCharacterTag(d)) !== NEW_CHARACTER_TAG) {
 				await d.command("story-forge:redo-last-change");
 				await untilSavedTag(d, "character", NEW_CHARACTER_TAG);
+				// The Redid notice comes after the setting is saved; dismissing earlier left it in the capture.
+				await d.untilNotice("Redid:", 60_000);
 				await d.dismissNotices();
 			}
 			const target = nextUntouchedCharacter();
