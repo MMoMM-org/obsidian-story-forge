@@ -171,7 +171,7 @@ function persistedLabel(l: StepLabel): unknown {
 function persistedEntry(e: Entry): unknown {
 	switch (e.kind) {
 		case "field":
-			return { kind: e.kind, path: e.path, changes: e.changes.map(persistedChange) };
+			return { kind: e.kind, path: e.path, changes: e.changes.map(persistedChange), ...(e.afterHash === undefined ? {} : { afterHash: e.afterHash }) };
 		case "tokens":
 			return { kind: e.kind, path: e.path, beforeHash: e.beforeHash, afterHash: e.afterHash, edits: e.edits.map((t) => ({ offset: t.offset, before: t.before, after: t.after })) };
 		case "setting":
@@ -312,9 +312,11 @@ function parseEntry(raw: unknown): Entry | null {
 
 function parseField(raw: unknown): FieldEntry | null {
 	if (!isObject(raw) || !isNonEmptyString(raw.path) || !isNonEmptyArray(raw.changes)) return null;
+	if (raw.afterHash !== undefined && !isHash(raw.afterHash)) return null;
 	const changes = raw.changes.map(parseChange);
 	if (changes.some((c) => c === null)) return null;
-	return { kind: "field", path: raw.path, changes: changes as FieldChange[] };
+	const hash = raw.afterHash === undefined ? {} : { afterHash: raw.afterHash };
+	return { kind: "field", path: raw.path, changes: changes as FieldChange[], ...hash };
 }
 
 function parseChange(raw: unknown): FieldChange | null {

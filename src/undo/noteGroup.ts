@@ -18,7 +18,12 @@
  *    stays. If the note cannot be put back (it changed meanwhile, or the write throws), the group
  *    fails and stays on the stack, and a warning says the note may be half-applied.
  *
- * A one-entry group is just its entry. `managed` and `setting` entries are not grouped.
+ * 4. The note's hash (PRD F6-AC2): a `field` entry from a tag rename carries `afterHash`, the hash of
+ *    the whole note after the rename. Undo skips the note unwritten when its text no longer hashes to
+ *    it; redo checks the text after its writes and puts the note back when it does not. So any change
+ *    since the step, a body edit in a frontmatter-only note included, leaves the note as it is.
+ *
+ * A one-entry group without a hash is just its entry. `managed` and `setting` entries are not grouped.
  *
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-61, ADR-64, Error Handling
  */
@@ -26,6 +31,7 @@ import type { TFile } from "obsidian";
 import { applyField, applyTokens, cacheDisagrees, failed, skipped, swapText, tokensFrom, type ApplierContext, type Verdict } from "./entryAppliers";
 import { skippedEntry, type NoteEntry } from "./journalEntries";
 import type { Entry, SkippedEntry, UndoDirection } from "./journalTypes";
+import { sha256Hex } from "./tokenEdits";
 
 /** What became of one note's group: every entry moved, the note named once as skipped, or the whole group failed or vanished. */
 export type NoteVerdict =
@@ -40,7 +46,8 @@ const VANISHED: NoteVerdict = { kind: "vanished" };
 /** Apply one note's entries (same path, apply order) all-or-nothing. Never throws. */
 export async function applyNote(ctx: ApplierContext, group: readonly [NoteEntry, ...NoteEntry[]], dir: UndoDirection): Promise<NoteVerdict> {
 	const [first] = group;
-	if (group.length === 1) return asNote(first, await applyOne(ctx, first, dir));
+	const noteHash = noteHashOf(group);
+	if (group.length === 1 && noteHash === undefined) return asNote(first, await applyOne(ctx, first, dir));
 	const file = ctx.app.vault.getFileByPath(first.path);
 	if (file === null) return VANISHED;
 	let start: string;
@@ -49,9 +56,20 @@ export async function applyNote(ctx: ApplierContext, group: readonly [NoteEntry,
 	} catch (err) {
 		return asNote(first, failed(`couldn't read ${first.path}`, err));
 	}
+	if (dir === "undo" && noteHash !== undefined && (await sha256Hex(start)) !== noteHash) return asNote(first, skipped(first.path, "changed"));
 	const refused = group.find((e) => e.kind === "field" && cacheDisagrees(ctx.app, file, e, dir));
 	if (refused !== undefined) return asNote(refused, skipped(refused.path, "changed"));
-	return writeAll(ctx, file, start, group, dir);
+	const written = await writeAll(ctx, file, start, group, dir);
+	if (written.verdict.kind !== "moved" || dir !== "redo" || noteHash === undefined) return written.verdict;
+	const reached = written.text ?? (await readOrNull(ctx, file));
+	if (reached !== null && (await sha256Hex(reached)) === noteHash) return written.verdict;
+	return putBack(ctx, file, { written: reached, start }, first, skipped(first.path, "changed"));
+}
+
+/** The hash of the whole note after the step, carried by a tag rename's `field` entry. */
+function noteHashOf(group: readonly NoteEntry[]): string | undefined {
+	for (const e of group) if (e.kind === "field" && e.afterHash !== undefined) return e.afterHash;
+	return undefined;
 }
 
 function applyOne(ctx: ApplierContext, e: NoteEntry, dir: UndoDirection): Promise<Verdict> {
@@ -65,17 +83,20 @@ function asNote(e: NoteEntry, v: Verdict): NoteVerdict {
 	return v.kind === "failed" ? FAILED : VANISHED;
 }
 
-/** Write the group in order; the first entry that does not move ends it, putting back what was written. */
-async function writeAll(ctx: ApplierContext, file: TFile, start: string, group: readonly NoteEntry[], dir: UndoDirection): Promise<NoteVerdict> {
+/**
+ * Write the group in order; the first entry that does not move ends it, putting back what was written.
+ * Also returns the text the group left (null when it could not be read).
+ */
+async function writeAll(ctx: ApplierContext, file: TFile, start: string, group: readonly NoteEntry[], dir: UndoDirection): Promise<{ verdict: NoteVerdict; text: string | null }> {
 	const moved: Entry[] = [];
 	let text: string | null = start;
 	for (const e of group) {
 		const v: Verdict = e.kind === "tokens" && text !== null ? await tokensFrom(ctx.app, file, e, dir, text) : await applyOne(ctx, e, dir);
-		if (v.kind !== "moved") return moved.length === 0 ? asNote(e, v) : putBack(ctx, file, { written: text, start }, e, v);
+		if (v.kind !== "moved") return { verdict: moved.length === 0 ? asNote(e, v) : await putBack(ctx, file, { written: text, start }, e, v), text: null };
 		moved.push(v.entry);
 		text = v.text ?? (await readOrNull(ctx, file));
 	}
-	return { kind: "moved", entries: moved };
+	return { verdict: { kind: "moved", entries: moved }, text };
 }
 
 async function readOrNull(ctx: ApplierContext, file: TFile): Promise<string | null> {

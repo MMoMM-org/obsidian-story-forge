@@ -465,7 +465,7 @@ Step:
   label?: { kind: "retag", entityKind: TaggedEntityKind, from: string, to: string }   # NEW for labels
   entries: Entry[]                       # replaces files[]; v1 files[] load as field entries
 Entry (tagged union):
-  - kind: "field",   path, changes: FieldChange[]                     # spec 009 shape
+  - kind: "field",   path, changes: FieldChange[], afterHash?         # spec 009 shape; afterHash (tag renames): SHA-256 of the whole note after the rename
   - kind: "tokens",  path, beforeHash, afterHash, edits: TokenEdit[]  # inline tag edits
   - kind: "setting", key: "entityTags", before: EntityTags, after: EntityTags
   - kind: "managed", path, store: "artifacts" | "views", id,
@@ -683,7 +683,7 @@ sequenceDiagram
 - **Write failure (locked file, sync):** note skipped and named; the step keeps the notes that succeeded.
 - **Story file / catalog write failure:** item stays a pending update (`retag` shows in the status line and Library hint, PRD Feature 4 AC 3); the step continues.
 - **Interruption (Obsidian closes mid-rename):** the setting is already saved (step 6.2); renamed notes stay; the journal step is not committed (no partial undo entry); notes still carrying the old tag show in the "no longer tracked" count. This is the PRD's accepted behaviour.
-- **Undo of a rename:** per entry; `tokens` entries whose current hash ≠ `afterHash` are skipped and named; `field` entries in a `skip-changed` step are skipped if the current value ≠ `after`; `managed` entries are skipped if the file's checksum ≠ the record's current `instanceChecksum`; the setting entry is restored if current = `after`, else skipped and named. Skipped entries leave the step (no retry stack), and the notice names them.
+- **Undo of a rename:** per entry; `tokens` entries whose current hash ≠ `afterHash` are skipped and named; `field` entries in a `skip-changed` step are skipped if the current value ≠ `after`, and, when they carry `afterHash` (every renamed note), the note is skipped and named if its whole text no longer hashes to it (PRD F6-AC2: any change since the rename, a body edit in a frontmatter-only note included; redo checks the text after its writes and puts the note back on a mismatch); `managed` entries are skipped if the file's checksum ≠ the record's current `instanceChecksum`; the setting entry is restored if current = `after`, else skipped and named. Skipped entries leave the step (no retry stack), and the notice names them.
 
 ### Complex Logic
 

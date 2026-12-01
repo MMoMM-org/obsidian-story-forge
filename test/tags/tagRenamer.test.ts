@@ -252,8 +252,12 @@ describe("renameNoteTags — returns only what changed", () => {
 		const n = withHeader(BODY, { tags: [CORPUS_FROM] });
 		const entries = renamed(await renameNoteTags(h.app, h.file(P, n.text), n.occurrences, CORPUS_FROM, CORPUS_TO));
 		expect(entries.map((e) => e.kind)).toEqual(["tokens", "field"]);
-		expect(entries[1]).toEqual({ kind: "field", path: P, changes: [{ key: "tags", before: { present: true, value: [CORPUS_FROM] }, after: { present: true, value: [CORPUS_TO] } }] });
-		expect(entries[0]).toMatchObject({ kind: "tokens", path: P });
+		const tokens = tokensOf({ status: "renamed", entries });
+		expect(entries[1]).toEqual({
+			kind: "field", path: P, afterHash: tokens.afterHash,
+			changes: [{ key: "tags", before: { present: true, value: [CORPUS_FROM] }, after: { present: true, value: [CORPUS_TO] } }],
+		});
+		expect(tokens).toMatchObject({ kind: "tokens", path: P });
 	});
 
 	it("inline only: a tokens entry and no frontmatter write", async () => {
@@ -269,6 +273,21 @@ describe("renameNoteTags — returns only what changed", () => {
 		const entries = renamed(await renameNoteTags(h.app, h.file(P, note({ tags: [CORPUS_FROM] }, "x\n")), [], CORPUS_FROM, CORPUS_TO));
 		expect(entries.map((e) => e.kind)).toEqual(["field"]);
 		expect(h.app.vault.process).not.toHaveBeenCalled();
+	});
+
+	it("frontmatter only: the field entry carries the hash of the whole note after the rename (PRD F6-AC2)", async () => {
+		const h = rig();
+		const entries = renamed(await renameNoteTags(h.app, h.file(P, note({ tags: [CORPUS_FROM] }, "x\n")), [], CORPUS_FROM, CORPUS_TO));
+		expect(entries[0]).toMatchObject({ kind: "field", afterHash: await sha256Hex(h.text(P)!) });
+	});
+
+	it("frontmatter only: a final read-back that fails skips the note as possibly half-renamed", async () => {
+		const h = rig();
+		const f = h.file(P, note({ tags: [CORPUS_FROM] }, "x\n"));
+		vi.mocked(h.app.vault.read).mockRejectedValueOnce(new Error("EIO"));
+		const r = await renameNoteTags(h.app, f, [], CORPUS_FROM, CORPUS_TO);
+		expect(r).toMatchObject({ status: "skipped", path: P, reason: "half-renamed" });
+		expect((r as { message: string }).message).toMatch(/could not be read back \(EIO\)/);
 	});
 
 	it("nothing to rename: unchanged, nothing written", async () => {

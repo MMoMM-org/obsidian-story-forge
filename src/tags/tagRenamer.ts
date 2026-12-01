@@ -12,7 +12,8 @@
  * body offset by its length change; the shift is `fmDelta = final.length − bodyPassText.length`,
  * valid only when the text from the first edit onward is unchanged, which is checked. `afterHash` is
  * the final text's; `beforeHash` is the INTERMEDIATE text's (final text, token edits reversed, new
- * frontmatter kept), the text undo reaches after `tokens` and redo starts from after `field`.
+ * frontmatter kept), the text undo reaches after `tokens` and redo starts from after `field`. The
+ * `field` entry carries the same `afterHash`, so a frontmatter-only note changed since is named too.
  *
  * Nothing is recorded here: the caller collects the entries into its explicit step (ADR-64), so an
  * interrupted rename leaves no partial step. Every `TokenEdit` holds a tag token on both sides and
@@ -127,30 +128,35 @@ function shiftIntoFinal(bodyText: string, final: string, edits: readonly TokenEd
 	return edits.map((e) => ({ ...e, offset: e.offset + fmDelta }));
 }
 
-/** The `tokens` entry from the text after both writes, or a skip when it cannot be taken. */
-async function tokensEntry(app: App, file: TFile, body: WrittenBody): Promise<TokensEntry | Skipped> {
+/** The `tokens` entry from the text after both writes, or a skip when the body changed meanwhile. */
+async function tokensEntry(file: TFile, final: string, afterHash: string, body: WrittenBody): Promise<TokensEntry | Skipped> {
+	const edits = shiftIntoFinal(body.text, final, body.edits);
+	if (edits === null) return skip(file, "half-renamed", "changed while renaming; the note may be half-renamed");
+	return { kind: "tokens", path: file.path, beforeHash: await sha256Hex(undoTokenEdits(final, edits)), afterHash, edits };
+}
+
+/**
+ * The entries for what changed: `tokens` (body), then `field` (frontmatter); unchanged when neither.
+ * Both carry the hash of the final text, read once after both writes, so undo and redo can tell any
+ * later change to the note, a frontmatter-only one included (PRD F6-AC2).
+ */
+async function entriesFor(app: App, file: TFile, body: WrittenBody | null, changes: readonly FieldChange[] | null): Promise<NoteRenameResult> {
+	if (body === null && changes === null) return UNCHANGED;
 	let final: string;
 	try {
 		final = await app.vault.read(file);
 	} catch (err) {
 		return skip(file, "half-renamed", `renamed but could not be read back (${messageOf(err)}); the note may be half-renamed`);
 	}
-	const edits = shiftIntoFinal(body.text, final, body.edits);
-	if (edits === null) return skip(file, "half-renamed", "changed while renaming; the note may be half-renamed");
-	const [beforeHash, afterHash] = await Promise.all([sha256Hex(undoTokenEdits(final, edits)), sha256Hex(final)]);
-	return { kind: "tokens", path: file.path, beforeHash, afterHash, edits };
-}
-
-/** The entries for what changed: `tokens` (body), then `field` (frontmatter); unchanged when neither. */
-async function entriesFor(app: App, file: TFile, body: WrittenBody | null, changes: readonly FieldChange[] | null): Promise<NoteRenameResult> {
+	const afterHash = await sha256Hex(final);
 	const entries: RenameEntry[] = [];
 	if (body !== null) {
-		const tokens = await tokensEntry(app, file, body);
+		const tokens = await tokensEntry(file, final, afterHash, body);
 		if ("status" in tokens) return tokens;
 		entries.push(tokens);
 	}
-	if (changes !== null) entries.push({ kind: "field", path: file.path, changes });
-	return entries.length > 0 ? { status: "renamed", entries } : UNCHANGED;
+	if (changes !== null) entries.push({ kind: "field", path: file.path, changes, afterHash });
+	return { status: "renamed", entries };
 }
 
 /**

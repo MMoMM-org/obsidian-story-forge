@@ -24,6 +24,12 @@ export interface FieldEntry {
 	readonly kind: "field";
 	readonly path: string;
 	readonly changes: readonly FieldChange[];
+	/**
+	 * Tag renames only (spec 011, PRD F6-AC2): lower-case hex SHA-256 of the whole note after the
+	 * rename. In a `skip-changed` step, undo leaves a note whose text no longer hashes to it, and redo
+	 * puts back a note its writes do not bring back to it, so any change since the step is named.
+	 */
+	readonly afterHash?: string;
 }
 
 /** One inline token replaced in a note body. */

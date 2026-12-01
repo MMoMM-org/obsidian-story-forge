@@ -459,6 +459,67 @@ describe("UndoJournal — field entries in a skip-changed step", () => {
 	});
 });
 
+// --- frontmatter-only notes carry the note's hash (PRD F6-AC2) ------------------
+
+/** A frontmatter-only rename: the field entry carries the hash of the note after the rename. */
+async function renamedFm(path: string, body: string): Promise<{ original: string; final: string; field: FieldEntry }> {
+	const original = note({ aliases: ["keep"], tags: [OLD] }, body);
+	const final = note({ aliases: ["keep"], tags: [NEW] }, body);
+	return { original, final, field: { kind: "field", path, afterHash: await sha256Hex(final), changes: [{ key: "tags", before: present([OLD]), after: present([NEW]) }] } };
+}
+
+describe("UndoJournal — a frontmatter-only note changed since the step is left as it is and named", () => {
+	it("undo skips a note whose body was edited after the rename, names it, and restores the others", async () => {
+		const h = rig();
+		const [a, b] = await Promise.all([renamedFm(A, "Mara.\n"), renamedFm(B, "Ivo.\n")]);
+		h.vault.files.set(A, `${a.final}Edited after the rename.\n`);
+		h.vault.files.set(B, b.final);
+		h.step([a.field, b.field]);
+		const o = await h.journal.undo();
+		expect(skippedOf(o)).toEqual([{ kind: "field", name: A, reason: "changed" }]);
+		expect(h.text(A)).toBe(`${a.final}Edited after the rename.\n`);
+		expect(h.text(B)).toBe(b.original);
+		expect(h.store.saves.at(-1)!.redo[0]!.entries.map((e) => "path" in e && e.path)).toEqual([B]);
+	});
+
+	it("a lone skipped note makes the whole undo a skip; nothing is written", async () => {
+		const h = rig();
+		const a = await renamedFm(A, "Mara.\n");
+		h.vault.files.set(A, `${a.final}x\n`);
+		h.step([a.field]);
+		expect(await h.journal.undo()).toMatchObject({ kind: "skipped", skipped: [{ kind: "field", name: A, reason: "changed" }] });
+		expect(h.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("redo skips a note whose body was edited after the undo, leaves it byte-identical, and redoes the others", async () => {
+		const h = rig();
+		const [a, b] = await Promise.all([renamedFm(A, "Mara.\n"), renamedFm(B, "Ivo.\n")]);
+		h.vault.files.set(A, a.final);
+		h.vault.files.set(B, b.final);
+		h.step([a.field, b.field]);
+		await h.journal.undo();
+		const editedA = `${h.text(A)!}Edited after the undo.\n`;
+		h.vault.files.set(A, editedA);
+		const o = await h.journal.redo();
+		expect(skippedOf(o)).toEqual([{ kind: "field", name: A, reason: "changed" }]);
+		expect(h.text(A)).toBe(editedA);
+		expect(h.text(B)).toBe(b.final);
+	});
+
+	it("an untouched note goes round the trip byte for byte: undo, redo, undo", async () => {
+		const h = rig();
+		const a = await renamedFm(A, "Mara.\n");
+		h.vault.files.set(A, a.final);
+		h.step([a.field]);
+		expect(await h.journal.undo()).toMatchObject({ kind: "applied" });
+		expect(h.text(A)).toBe(a.original);
+		expect(await h.journal.redo()).toMatchObject({ kind: "applied" });
+		expect(h.text(A)).toBe(a.final);
+		expect(await h.journal.undo()).toMatchObject({ kind: "applied" });
+		expect(h.text(A)).toBe(a.original);
+	});
+});
+
 // --- managed -----------------------------------------------------------------
 
 const FC = "00 Meta/fc-scene.md";

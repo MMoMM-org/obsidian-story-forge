@@ -35,6 +35,7 @@ const storeOn = (a: ReturnType<typeof memAdapter>, now = () => 5_000) => createJ
 const written = (a: ReturnType<typeof memAdapter>): Record<string, unknown> => JSON.parse(a.files.get(PATH)!) as Record<string, unknown>;
 
 const field: FieldEntry = { kind: "field", path: "a.md", changes: [{ key: "tags", before: present(["canon/character"]), after: present(["cast"]) }] };
+const hashedField: FieldEntry = { ...field, path: "b.md", afterHash: HASH_B };
 const tokens: TokensEntry = { kind: "tokens", path: "a.md", beforeHash: HASH_A, afterHash: HASH_B, edits: [{ offset: 12, before: "#canon/character", after: "#cast" }, { offset: 0, before: "", after: "x" }] };
 const setting: SettingEntry = { kind: "setting", key: "entityTags", before: TAGS_BEFORE, after: TAGS_AFTER };
 const managed: ManagedEntry = {
@@ -57,7 +58,7 @@ describe("JournalStore v2 — round trip", () => {
 	it("restores all four entry kinds, the policy and the label", async () => {
 		const a = memAdapter();
 		const snap = {
-			undo: [v2Step("u-1-1", [setting, managed, managedNew, tokens, field])],
+			undo: [v2Step("u-1-1", [setting, managed, managedNew, tokens, field, hashedField])],
 			redo: [{ id: "u-2-2", at: 2, persist: true, policy: "overwrite", entries: [field] } satisfies Step],
 		};
 		const s = storeOn(a);
@@ -189,6 +190,7 @@ describe("JournalStore v2 — malformed entries are dropped per entry, with one 
 		"field: an empty path": { kind: "field", path: "", changes: [{ key: "k", before: {}, after: {} }] },
 		"field: no changes": { kind: "field", path: "a.md", changes: [] },
 		"field: a bad slot": { kind: "field", path: "a.md", changes: [{ key: "k", before: { w: 1 }, after: {} }] },
+		"field: an afterHash that is not hex SHA-256": { kind: "field", path: "a.md", afterHash: "abc", changes: [{ key: "k", before: {}, after: {} }] },
 		"tokens: no path": { ...t, path: undefined },
 		"tokens: a hash that is not hex SHA-256": { ...t, beforeHash: "abc" },
 		"tokens: an upper-case hash": { ...t, afterHash: HASH_A.toUpperCase() },
