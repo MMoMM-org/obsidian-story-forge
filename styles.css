@@ -5158,14 +5158,16 @@ body {
  * Spec 011 T8.3 — the tag change dialog (mockups E3a–E3e) and its progress
  * (E4a). Old → new tag, sections with counts, collapsed lists behind a Show
  * toggle, the Keeps lists open (D4), the footer wraps at 400 px with the
- * primary last (E3e). While applying there is no ✕ (D3). Theme tokens only.
+ * primary last (E3e). While applying there is no ✕ (D3): neither the classic close button nor
+ * the header ✕ of Obsidian 1.15 (live run 7). Theme tokens only.
  * ------------------------------------------------------------------------- */
 
 .modal.sf-tag-modal {
 	--dialog-width: 560px;
 }
 
-.modal.sf-tag-modal.sf-tag-applying .modal-close-button {
+.modal.sf-tag-modal.sf-tag-applying .modal-close-button,
+.modal-container:has(.sf-tag-modal.sf-tag-applying) .modal-header-button:has(svg.lucide-x) {
 	display: none;
 }
 

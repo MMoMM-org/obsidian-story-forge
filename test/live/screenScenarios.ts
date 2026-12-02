@@ -293,7 +293,8 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			const gaps = await d.run<number[]>(`return __all(".sf-tag-open .sf-tag-fine").filter(__visible).map((fine) => {
 const name = fine.previousSibling; if (!name) return -1;
 const r = document.createRange(); r.selectNodeContents(name);
-const dot = document.createRange(); dot.setStart(fine.firstChild, 0); dot.setEnd(fine.firstChild, 2);
+// The span reads " · path": measure the dot, not the space before it (that touches the name).
+const dot = document.createRange(); dot.setStart(fine.firstChild, 1); dot.setEnd(fine.firstChild, 2);
 return Math.round(dot.getBoundingClientRect().left - r.getBoundingClientRect().right);
 });`);
 			check(gaps.length > 0 && gaps.every((g) => g >= 2), `E3d: no space between an own collection's name and its path: gaps ${JSON.stringify(gaps)} px`);
@@ -357,7 +358,7 @@ return box ? [...box.querySelectorAll(".modal-close-button, svg.lucide-x, .lucid
 			// #canon/character" after a rename that left none. A stale count must clear on its own.
 			const carry = await d.until<string>(snippet(`return __find(${lit(SEL.carry("character"))})?.textContent ?? "";`), (t) => t === "", "the Character row to show no still-carry line after the rename", 10_000)
 				.catch(async (err: unknown) => {
-					const left = await d.eval<string[]>(`(() => app.vault.getMarkdownFiles().filter((f) => (app.metadataCache.getFileCache(f)?.tags ?? []).some((t) => t.tag.toLowerCase().startsWith("#canon/character")) || [].concat(app.metadataCache.getFileCache(f)?.frontmatter?.tags ?? []).some((t) => String(t).replace(/^#/, "").toLowerCase().startsWith("canon/character"))).map((f) => f.path))()`);
+					const left = await d.eval<string[]>(`(() => app.vault.getMarkdownFiles().filter((f) => (app.metadataCache.getFileCache(f)?.tags ?? []).some((t) => /^#canon\/character(\/|$)/i.test(t.tag)) || [].concat(app.metadataCache.getFileCache(f)?.frontmatter?.tags ?? []).some((t) => /^canon\/character(\/|$)/i.test(String(t).replace(/^#/, "")))).map((f) => f.path))()`);
 					throw new Error(`${err instanceof Error ? err.message : String(err)}\nnotes the cache still finds with #canon/character: ${JSON.stringify(left)}`);
 				});
 			check(carry === "", `E5a: still-carry line "${carry}"`);
