@@ -282,6 +282,8 @@ export class SidebarView extends ItemView {
 	// survives the follow re-render; the plotline filter narrows the scene list.
 	private readonly _collapse = new CollapseStore();
 	private _navFilter: string | null = null;
+	/** The Navigator's scene filter text (spec 012, #42): kept while the view is open, not saved. */
+	private _navText = "";
 	private _navScopeKey = "none";
 
 	// Debounced follow function — coalesces rapid active-leaf-change events.
@@ -618,6 +620,7 @@ export class SidebarView extends ItemView {
 		// M5: reset Navigator state
 		this._collapse.clear();
 		this._navFilter = null;
+		this._navText = "";
 		this._navScopeKey = "none";
 	}
 
@@ -1424,8 +1427,22 @@ export class SidebarView extends ItemView {
 	// -------------------------------------------------------------------------
 
 	_renderState(state: RenderState): void {
+		// A redraw replaces the Navigator's filter field: give its focus and caret to the new one.
+		const caret = this._navFilterCaret();
 		this._updateHeader(state);
 		this._updateBody(state);
+		if (caret) {
+			const input = this._bodyEl?.querySelector<HTMLInputElement>(".sf-nav-filter input");
+			input?.focus();
+			input?.setSelectionRange(caret.start, caret.end);
+		}
+	}
+
+	/** The focused Navigator filter field's selection, or null when it does not hold focus. */
+	private _navFilterCaret(): { start: number; end: number } | null {
+		const input = this._bodyEl?.querySelector<HTMLInputElement>(".sf-nav-filter input");
+		if (!input || input.ownerDocument.activeElement !== input) return null;
+		return { start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length };
 	}
 
 	private _updateHeader(state: RenderState): void {
@@ -1584,8 +1601,11 @@ export class SidebarView extends ItemView {
 		renderNavigator(
 			body,
 			data,
-			{ plotlineFilter: filter },
-			{ isCollapsed: (g) => this._collapse.isCollapsed("navigator", this._navScopeKey, g) },
+			{ plotlineFilter: filter, text: this._navText },
+			{
+				isCollapsed: (g) => this._collapse.isCollapsed("navigator", this._navScopeKey, g),
+				onText: (text) => { this._navText = text; },
+			},
 		);
 	}
 

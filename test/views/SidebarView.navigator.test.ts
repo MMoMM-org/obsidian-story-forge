@@ -143,6 +143,37 @@ describe("SidebarView Navigator tab", () => {
 		expect(b.querySelectorAll(".sf-nav-sc-row")).toHaveLength(3);
 	});
 
+	// #42 (spec 012): the scene filter's text survives a re-render, and so does the focus in it.
+	it("keeps the scene filter's text and focus across a re-render", () => {
+		document.body.appendChild(view.contentEl);
+		selectNavigator(view);
+		const input = (): HTMLInputElement => body(view).querySelector<HTMLInputElement>(".sf-nav-filter input")!;
+		const shownRows = (): number => [...body(view).querySelectorAll<HTMLElement>(".sf-nav-sc-row")].filter((r) => !r.hidden).length;
+		input().focus();
+		input().value = "scene 2";
+		input().dispatchEvent(new Event("input", { bubbles: true }));
+		expect(shownRows()).toBe(1);
+
+		// A re-render replaces the field (here: the All plotline row; a note switch does the same).
+		(view as unknown as { _rerenderBody: () => void })._rerenderBody();
+
+		expect(input().value).toBe("scene 2");
+		expect(shownRows()).toBe(1);
+		expect(document.activeElement).toBe(input());
+		view.contentEl.remove();
+	});
+
+	it("starts with an empty scene filter after the view is reopened", async () => {
+		selectNavigator(view);
+		const input = body(view).querySelector<HTMLInputElement>(".sf-nav-filter input")!;
+		input.value = "scene 2";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		await view.onClose();
+		await view.onOpen();
+		selectNavigator(view);
+		expect(body(view).querySelector<HTMLInputElement>(".sf-nav-filter input")?.value).toBe("");
+	});
+
 	it("persists collapse across a re-render (ADR-6/F8)", () => {
 		selectNavigator(view);
 		click(body(view).querySelector(`[data-sf-group-key="act:1"]`));

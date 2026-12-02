@@ -1,13 +1,20 @@
 /**
  * renderNavigator — read-only sidebar Navigator (mockup S59).
  *
- * A compact scene browser: a filter box, a collapsible plotline filter list (colored dot +
+ * A compact scene browser: a scene filter (spec 012, #42), a collapsible plotline filter list (colored dot +
  * name + count, with an "All" row), collapsible act-grouped scene rows (dot + order +
  * clickable title + `when`), and a status-tally progress bar. Scene titles carry the drill
  * `data-sf-link`; filter rows carry `data-sf-plotline`; collapsible headers carry
  * `data-sf-group-key`. The host (SidebarView tab) routes those in P4.
  *
+ * The scene filter (mockups N1–N4) hides the scene rows whose title and `when` do not contain the
+ * typed text, ignoring case, and highlights the match. An act without a match is hidden; one with
+ * matches counts "n of m". The plotline list and the progress bar describe every scene in scope.
+ * Typing filters the drawn rows in place, so the field keeps focus; the host keeps the text
+ * (`onText`) and passes it back on the next render. Nothing is written.
+ *
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-8, ADR-10
+ * @ref docs/XDD/specs/012-navigator-filter/mockups.html — N1–N4
  */
 
 import { section, stampLinkEl, emptyLine } from "../panel/components";
@@ -22,10 +29,30 @@ export interface NavigatorData {
 
 export interface NavigatorState {
 	plotlineFilter: string | null;
+	/** The scene filter's text (spec 012); defaults to none. */
+	text?: string;
 }
 
 export interface NavigatorDeps {
 	isCollapsed: (groupKey: string) => boolean;
+	/** Told the scene filter's text on every change, so the next render can draw it again. */
+	onText?: (text: string) => void;
+}
+
+/** One drawn scene row, with what the filter matches against. */
+interface FilterRow {
+	readonly rowEl: HTMLElement;
+	readonly titleEl: HTMLElement;
+	readonly whenEl: HTMLElement | null;
+	readonly title: string;
+	readonly when: string;
+}
+
+/** One drawn act section and its rows. */
+interface FilterAct {
+	readonly sectionEl: HTMLElement;
+	readonly countEl: HTMLElement | null;
+	readonly rows: FilterRow[];
 }
 
 /** Statuses that count as "done" for the progress bar. */
@@ -48,10 +75,13 @@ export function renderNavigator(
 	state: NavigatorState,
 	deps: NavigatorDeps,
 ): void {
-	host.createDiv({ cls: "sf-nav-filter", text: "Filter scenes…" });
+	const box = host.createDiv({ cls: "sf-nav-filter" });
+	const input = box.createEl("input", { type: "text", placeholder: "Filter scenes…", attr: { "aria-label": "Filter scenes" } });
+	const clear = box.createSpan({ cls: "sf-nav-filter-clear", text: "✕", attr: { role: "button", tabindex: "0", "aria-label": "Clear the filter", title: "Clear the filter" } });
 
 	if (data.actGroups.length === 0) {
 		emptyLine(host, "No scenes in scope.");
+		clear.hidden = true;
 		return;
 	}
 
@@ -77,20 +107,26 @@ export function renderNavigator(
 	for (const g of data.plotlineGroups) addFilterRow(g.label, g.scenes.length, dotColor(g.kind, g.label), g.label);
 
 	// Act-grouped scene rows.
+	const acts: FilterAct[] = [];
 	for (const group of data.actGroups) {
 		const { sectionEl, bodyEl } = section(host, group.label, {
 			collapsed: deps.isCollapsed(group.key),
 			count: group.scenes.length,
 		});
 		stampGroupKey(sectionEl, group.key);
+		const act: FilterAct = { sectionEl, countEl: sectionEl.querySelector<HTMLElement>(".sf-count"), rows: [] };
 		for (const scene of group.scenes) {
 			const rowEl = bodyEl.createDiv({ cls: "sf-nav-sc-row" });
 			appendDot(rowEl, "sf-nav-dot", rowColor(scene));
 			if (scene.order !== null) rowEl.createSpan({ cls: "sf-nav-idx", text: String(scene.order) });
-			rowEl.appendChild(stampLinkEl(scene.title, scene.file.path));
-			if (scene.when !== "") rowEl.createSpan({ cls: "sf-nav-when", text: scene.when });
+			const titleEl = stampLinkEl(scene.title, scene.file.path);
+			rowEl.appendChild(titleEl);
+			const whenEl = scene.when !== "" ? rowEl.createSpan({ cls: "sf-nav-when", text: scene.when }) : null;
+			act.rows.push({ rowEl, titleEl, whenEl, title: scene.title, when: scene.when });
 		}
+		acts.push(act);
 	}
+	const noMatch = host.createDiv({ cls: "sf-nav-nomatch" });
 
 	// Progress bar from the status tally.
 	const prog = host.createDiv({ cls: "sf-nav-prog" });
@@ -104,4 +140,68 @@ export function renderNavigator(
 		.map(([k, v]) => `${k} ${v}`)
 		.join(" · ");
 	prog.createSpan({ cls: "sf-nav-prog-label", text: summary === "" ? `${total} scenes` : summary });
+
+	// The filter: applied to the drawn rows in place, so the field keeps focus while typing.
+	const apply = (text: string): void => {
+		clear.hidden = text === "";
+		const shown = filterActs(acts, text);
+		noMatch.hidden = text === "" || shown > 0;
+		noMatch.textContent = noMatch.hidden ? "" : `No scene matches “${text}”.`;
+	};
+	const set = (text: string): void => {
+		input.value = text;
+		apply(text);
+		deps.onText?.(text);
+	};
+	input.value = state.text ?? "";
+	apply(input.value);
+	// Plain listeners: the whole subtree is replaced on the next render (the same ADR-2 exception
+	// as the Codex Card selector), so they go with it.
+	input.addEventListener("input", () => { apply(input.value); deps.onText?.(input.value); });
+	input.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || input.value === "") return;
+		e.preventDefault();
+		e.stopPropagation();
+		set("");
+	});
+	clear.addEventListener("click", () => { set(""); input.focus(); });
+	clear.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter" && e.key !== " ") return;
+		e.preventDefault();
+		set("");
+		input.focus();
+	});
+}
+
+/** Show the rows matching `text` (title or `when`, any case), hide the rest; returns how many show. */
+function filterActs(acts: readonly FilterAct[], text: string): number {
+	const needle = text.trim().toLowerCase();
+	let shown = 0;
+	for (const act of acts) {
+		let inAct = 0;
+		for (const r of act.rows) {
+			const match = needle === "" || r.title.toLowerCase().includes(needle) || r.when.toLowerCase().includes(needle);
+			r.rowEl.hidden = !match;
+			highlight(r.titleEl, r.title, match ? needle : "");
+			if (r.whenEl) highlight(r.whenEl, r.when, match ? needle : "");
+			if (match) inAct++;
+		}
+		act.sectionEl.hidden = needle !== "" && inAct === 0;
+		if (act.countEl) act.countEl.textContent = needle === "" ? String(act.rows.length) : `${inAct} of ${act.rows.length}`;
+		shown += inAct;
+	}
+	return shown;
+}
+
+/** `el` shows `text` with the first occurrence of `needle` (lower case) in a `mark`. */
+function highlight(el: HTMLElement, text: string, needle: string): void {
+	const at = needle === "" ? -1 : text.toLowerCase().indexOf(needle);
+	el.empty();
+	if (at < 0) {
+		el.appendText(text);
+		return;
+	}
+	el.appendText(text.slice(0, at));
+	el.createEl("mark", { text: text.slice(at, at + needle.length) });
+	el.appendText(text.slice(at + needle.length));
 }

@@ -2448,12 +2448,63 @@ body {
 
 /* ---- Navigator (sidebar) ---- */
 .sf-nav-filter {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	margin: 6px 0;
 	padding: 5px 9px;
 	background: var(--background-modifier-form-field);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	color: var(--text-faint);
+	font-size: 12px;
+}
+
+/* Spec 012 (#42), mockups N1–N4: the box is a real field; ✕ clears it. */
+/* What the filter hides: `display: flex` on rows and sections would beat the `hidden` attribute. */
+.sf-nav-sc-row[hidden],
+.sf-section[hidden],
+.sf-nav-nomatch[hidden],
+.sf-nav-filter-clear[hidden] {
+	display: none;
+}
+
+.sf-nav-filter:focus-within {
+	border-color: var(--interactive-accent);
+}
+
+.sf-nav-filter input[type="text"] {
+	flex: 1;
+	min-width: 0;
+	height: auto;
+	padding: 0;
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: inherit;
+}
+
+.sf-nav-filter-clear {
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: 11px;
+}
+
+.sf-nav-filter-clear:hover {
+	color: var(--text-normal);
+}
+
+.sf-nav-sc-row mark {
+	padding: 0 1px;
+	background: var(--text-highlight-bg);
+	border-radius: 2px;
+	color: inherit;
+}
+
+.sf-nav-nomatch {
+	padding: 6px 4px 10px;
+	color: var(--text-muted);
 	font-size: 12px;
 }
 
