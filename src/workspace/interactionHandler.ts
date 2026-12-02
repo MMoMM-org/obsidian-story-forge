@@ -177,6 +177,13 @@ export class InteractionHandler {
 	/** Ghost element following the pointer during an armed drag (null when idle). */
 	private _ghost: HTMLElement | null = null;
 
+	/**
+	 * Set when an armed drag ends: the click the browser fires after that pointerup is the
+	 * drag's, not a click on the card, so it must not reach the host's click router (a card
+	 * body click inspects, #32). Cleared by that click or on the next task.
+	 */
+	private _swallowClick = false;
+
 	constructor(_app: App, host: HTMLElement, opts: InteractionHandlerOpts) {
 		this._opts = {
 			onWrite: opts.onWrite,
@@ -212,6 +219,18 @@ export class InteractionHandler {
 			activeWindow,
 			"pointercancel",
 			this._onPointerCancel.bind(this),
+		);
+		// Capture phase on the host: stop the drag's own click before it bubbles to the view.
+		this._delegate.registerDomEvent(
+			host,
+			"click",
+			(e: MouseEvent) => {
+				if (!this._swallowClick) return;
+				this._swallowClick = false;
+				e.stopPropagation();
+				e.preventDefault();
+			},
+			{ capture: true },
 		);
 
 		// Keyboard events — delegated on host for focused bound cards.
@@ -375,6 +394,9 @@ export class InteractionHandler {
 		drag.card.classList.remove("sf-dragging");
 
 		if (!drag.armed) return; // threshold not reached — no-op
+
+		this._swallowClick = true;
+		window.setTimeout(() => { this._swallowClick = false; }, 0);
 
 		// Resolve drop target via elementFromPoint (ADR-15).
 		// activeDocument is the cross-popout-window-safe equivalent of document.

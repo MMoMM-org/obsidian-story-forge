@@ -17,7 +17,9 @@
  *     atomically once (AC-1, ADR-14).
  *
  * Card DOM:
- *   .sf-kb-card[data-sf-card-path][data-sf-card-status]
+ *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-body]
+ *     — a click on the body inspects the scene (spec 008 F2 "cardBody", #32);
+ *       the click ending a drag does not (InteractionHandler)
  *     .sf-kb-card-title  [data-sf-link] — drill span (NOT drag surface)
  *     .sf-kb-card-meta   — status badge etc.
  *
@@ -31,6 +33,7 @@
  */
 
 import type { App, TFile } from "obsidian";
+import { CARD_BODY_ATTR } from "../codex/cardWrapper";
 import { emptyLine } from "../panel/components";
 import type { CommitEntry } from "../inspector/frontmatterWriter";
 import {
@@ -324,6 +327,8 @@ function renderCard(parent: HTMLElement, scene: SceneRow, currentStatus: string)
 		cls: "sf-kb-card",
 	});
 	cardEl.setAttribute("data-sf-card-path", scene.file.path);
+	// The card body inspects the scene, as a Codex card does (spec 008 F2, #32).
+	cardEl.setAttribute(CARD_BODY_ATTR, scene.file.path);
 	// data-sf-card-status is on the CARD (not data-sf-status which is reserved for column elements)
 	cardEl.setAttribute("data-sf-card-status", currentStatus);
 	cardEl.setAttribute("data-sf-order", scene.order !== null ? String(scene.order) : "");
