@@ -222,6 +222,11 @@ export interface AnvilViewOpts {
 		 */
 		getCardByCollection?: () => Readonly<Record<string, string>>;
 		/**
+		 * Cards unticked in Settings › Library › Cards (#40): left out of the Card
+		 * picker; a collection set to one draws with Hero. Defaults to none.
+		 */
+		getDisabledCards?: () => readonly string[];
+		/**
 		 * Persist a Card choice for a collection (T4.4) — write-through to settings
 		 * only, never to a note's frontmatter (CON-2). Defaults to a no-op.
 		 */
@@ -375,6 +380,7 @@ export class AnvilView extends ItemView {
 	private readonly getEntityTags: () => Readonly<EntityTags>;
 	private readonly getCollections: () => readonly CodexCollection[];
 	private readonly getCardByCollection: () => Readonly<Record<string, string>>;
+	private readonly getDisabledCards: () => readonly string[];
 	private readonly onCardSelect: (collectionId: string, cardId: string) => void;
 	private readonly getBasesCapability: () => BasesCapability;
 	private readonly getDismissedHints: () => readonly string[];
@@ -424,6 +430,7 @@ export class AnvilView extends ItemView {
 		this.getEntityTags = opts?.settings?.getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
 		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => builtInCollections(this.getEntityTags()));
 		this.getCardByCollection = opts?.codex?.getCardByCollection ?? ((): Readonly<Record<string, string>> => ({}));
+		this.getDisabledCards = opts?.codex?.getDisabledCards ?? ((): readonly string[] => []);
 		this.onCardSelect = opts?.codex?.onCardSelect ?? ((): void => {});
 		this.getBasesCapability = opts?.bases?.getCapability ?? ((): BasesCapability => "enabled");
 		this.getDismissedHints = opts?.bases?.getDismissedHints ?? ((): readonly string[] => []);
@@ -1215,6 +1222,7 @@ export class AnvilView extends ItemView {
 			kindOf,
 			tileField: createCardTileField(this.fileClasses, (path) => this._noteIndex?.fileFor(path) ?? null, kindOf),
 			cardId: active ? this.getCardByCollection()[active.id] : undefined,
+			disabledCards: this.getDisabledCards(),
 			basesCapability: this.getBasesCapability(),
 			dismissedHints: this.getDismissedHints(),
 			showAdd: true,

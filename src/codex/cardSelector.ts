@@ -38,9 +38,10 @@ export const CODEX_CARD_SELECT_ATTR = "data-sf-card";
 
 /**
  * The Card selector: a trigger showing `active`'s label, and a dropdown
- * grouped "Built-in" / "Yours" (S91 closed, S97 open).
+ * grouped "Built-in" / "Yours" (S91 closed, S97 open). Cards in `disabled`
+ * (unticked in Settings › Library › Cards, #40) are not offered.
  */
-export function renderCardSelector(active: CardRenderer): HTMLElement {
+export function renderCardSelector(active: CardRenderer, disabled: readonly string[] = []): HTMLElement {
 	const wrap = el("div", "sf-cx-cardsel");
 
 	const trigger = activeDocument.createElement("button");
@@ -60,7 +61,7 @@ export function renderCardSelector(active: CardRenderer): HTMLElement {
 	dd.hidden = true;
 	wrap.appendChild(dd);
 
-	const all = CODEX_CARD_REGISTRY.list();
+	const all = CODEX_CARD_REGISTRY.list().filter((c) => c.id === active.id || !disabled.includes(c.id));
 	const builtIns = all.filter((c) => BUILT_IN_CARD_IDS.has(c.id));
 	const imported = all.filter((c) => !BUILT_IN_CARD_IDS.has(c.id));
 

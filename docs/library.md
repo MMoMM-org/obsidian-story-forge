@@ -105,15 +105,16 @@ their own output and do not use a Card.
 
 Each row in **Cards** has:
 
-- an **enable checkbox**.
+- an **enable checkbox**. A disabled Card is not offered in the Anvil's Card picker, and a
+  collection set to it is drawn with Hero until you enable it again.
 - the **provenance** badge.
 - **used by**, which lists the collections drawn with this Card.
 - **Preview**, which draws a real note with this Card. Pick the collection to take the note from
   in **Sample from**; the first entry is used. The preview is read-only and clicks do nothing in
   it.
 
-**Hero is the fallback Card and cannot be disabled.** Any collection whose Card is missing is
-drawn with Hero. Its checkbox is greyed out.
+**Hero is the fallback Card and cannot be disabled.** Any collection whose Card is missing or
+disabled is drawn with Hero. Its checkbox is greyed out.
 
 Under the Cards list, **+ Browse repo…** is disabled ("Coming in a future release"). There is no
 catalog of Cards yet.

@@ -818,6 +818,27 @@ describe("renderCodexTab: the shared body", () => {
 		expect(container.querySelector(".sf-cx-empty")?.textContent).toContain("settings");
 	});
 
+	// #40: a Card unticked in Settings › Library › Cards is not offered, and a collection that
+	// used it falls back to Hero (PRD F7, P19).
+	it("leaves a disabled Card out of the selector and draws its collections with Hero", () => {
+		const container = document.createElement("div");
+		renderCodexTab(container, {
+			collections: BUILT_INS,
+			selection: new CodexSelectionStore(),
+			index: [{ path: "30 Canon/31 Characters/Mara Stoneway.md", tags: ["canon/character"] }],
+			excludedFolders: ["00 Meta"],
+			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
+			cardId: "table",
+			disabledCards: ["table"],
+		});
+
+		const offered = [...container.querySelectorAll<HTMLElement>("[data-sf-card]")].map((o) => o.dataset.sfCard);
+		expect(offered).toContain("compact");
+		expect(offered).not.toContain("table");
+		expect(container.querySelector(".sf-cx-grid")?.classList.contains("sf-cx-grid--hero")).toBe(true);
+		expect(container.querySelector(".sf-cx-cardsel-trigger b")?.textContent).toBe("Hero");
+	});
+
 	it("falls back to the path's basename when the file cannot be resolved", () => {
 		const container = render(false);
 

@@ -22,6 +22,8 @@ export interface AnvilCodexDeps {
 	/** A fresh engine of the Anvil's own, so a Workbench teardown cannot unload what the Anvil drew. */
 	readonly createEngine: (kind: ViewRecord["engine"]) => QueryEngine | undefined;
 	readonly getCardByCollection: () => Readonly<Record<string, string>>;
+	/** Cards unticked in Settings › Library › Cards (#40). */
+	readonly getDisabledCards: () => readonly string[];
 	readonly onCardSelect: (collectionId: string, cardId: string) => void;
 	/** Open Settings on the Library tab; `configure` expands that collection's panel (P10). */
 	readonly openLibrary: (opts?: { configure?: string }) => void;
@@ -45,6 +47,7 @@ export function buildAnvilCodexOpts(deps: AnvilCodexDeps): NonNullable<AnvilView
 		// L6a: enabled collections with the Anvil switch on, in Library order.
 		getCollections: () => anvilPills(library.snapshot()),
 		getCardByCollection: deps.getCardByCollection,
+		getDisabledCards: deps.getDisabledCards,
 		onCardSelect: deps.onCardSelect,
 		onChangeTag: (collectionId) => { changeTag(deps, collectionId); },
 		subscribe: (listener) => library.onChange(listener),
