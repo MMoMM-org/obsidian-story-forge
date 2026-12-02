@@ -3,8 +3,11 @@
 Each SDD acceptance criterion (`solution.md` § Acceptance Criteria) maps to a **live** scenario
 (real Obsidian over CDP, `test/live/`) or to the **unit** test that already covers it against the
 fake. A box is ticked only after the live run on macOS has passed and its screenshots have been
-compared with the signed-off `mockups.html`. Nothing here has run against real Obsidian yet: the
-harness was written and unit-tested in a container without Obsidian.
+compared with the signed-off `mockups.html`.
+
+**Status (2026-12-02):** all boxes ticked. Final live run `results-2026-12-02T12-15-28` on macOS,
+Obsidian 1.15.0: journey J1–J10 and all 17 screenshot states passed (27/27), images compared with
+the mockups (runs 6–8). The strings below were confirmed by the user on 2026-12-02.
 
 ## How to run (macOS)
 
@@ -91,42 +94,42 @@ unchanged because they changed while renaming" (needs a write racing the rename)
 ## Acceptance criteria
 
 **Feature 1 — one tag per type [PRD F1]**
-- [ ] Every entity tag from `EntityTagRegistry.current()`; no default tag literal in `src/` outside `entityTags.ts` — unit: `test/tags/noStrayTagLiterals.test.ts`
-- [ ] Configure panel Tag field and **Change tag** go through `TagChangeService.request` — live: E2a (field shows the entity tag), E1d (Change tag → Scope field); unit: `test/settings/libraryTab.test.ts`, `test/main.tagChanges.test.ts`
-- [ ] An invalid value: reason inline, settings, notes and files unchanged — live: J1, E1c, E1e; unit: `test/tags/validateEntityTag.test.ts`, `test/settings/EntityTagsSection.test.ts`
-- [ ] A stale `builtInCollections[id].tag` in `data.json` is ignored — unit: `test/library/collectionStore.test.ts` ("ignores a stale per-collection tag…"), `test/settings/pluginSettings.test.ts`
+- [x] Every entity tag from `EntityTagRegistry.current()`; no default tag literal in `src/` outside `entityTags.ts` — unit: `test/tags/noStrayTagLiterals.test.ts`
+- [x] Configure panel Tag field and **Change tag** go through `TagChangeService.request` — live: E2a (field shows the entity tag), E1d (Change tag → Scope field); unit: `test/settings/libraryTab.test.ts`, `test/main.tagChanges.test.ts`
+- [x] An invalid value: reason inline, settings, notes and files unchanged — live: J1, E1c, E1e; unit: `test/tags/validateEntityTag.test.ts`, `test/settings/EntityTagsSection.test.ts`
+- [x] A stale `builtInCollections[id].tag` in `data.json` is ignored — unit: `test/library/collectionStore.test.ts` ("ignores a stale per-collection tag…"), `test/settings/pluginSettings.test.ts`
 
 **Feature 2 — classification [PRD F2]**
-- [ ] `classifyEntityKind` with the registry in ScopingService, Cards and workspace scope — live: J6 (Workbench, Codex cards after the rename); unit: `test/scoping/ScopingService.tags.test.ts`, `test/scoping/workspaceScope.test.ts`, `test/codex/cardKindOf.hosts.test.ts`
-- [ ] A registry change re-renders the Workbench and every Anvil layout once, without reload — live: J6 (no reload between rename and views); "once": unit `test/anvil/AnvilView.entityTagsLive.test.ts`, `test/views/SidebarView.entityTags.test.ts`, `test/main.test.ts`
-- [ ] Case-insensitive matching for classification and membership — unit: `test/tags/entityTags.test.ts`, `test/scoping/NoteContext.test.ts`, `test/panel/collectionSections.membership.test.ts`
+- [x] `classifyEntityKind` with the registry in ScopingService, Cards and workspace scope — live: J6 (Workbench, Codex cards after the rename); unit: `test/scoping/ScopingService.tags.test.ts`, `test/scoping/workspaceScope.test.ts`, `test/codex/cardKindOf.hosts.test.ts`
+- [x] A registry change re-renders the Workbench and every Anvil layout once, without reload — live: J6 (no reload between rename and views); "once": unit `test/anvil/AnvilView.entityTagsLive.test.ts`, `test/views/SidebarView.entityTags.test.ts`, `test/main.test.ts`
+- [x] Case-insensitive matching for classification and membership — unit: `test/tags/entityTags.test.ts`, `test/scoping/NoteContext.test.ts`, `test/panel/collectionSections.membership.test.ts`
 
 **Feature 3 — dialog and rename [PRD F3]**
-- [ ] A valid, different tag opens the dialog with `planTagChange` counts — live: J3, E3a–E3e; unit: `test/tags/planTagChange.test.ts`, `test/tags/TagChangeModal.test.ts`
-- [ ] Rename edits inline tokens at cached offsets and the `tags` Property, exact and child, nothing outside `cache.tags` — live: J3, J4 (byte compare of code, links, look-alikes); unit: `test/tags/bodyTagEditor.test.ts`, `test/tags/tagRenamer.test.ts`
-- [ ] A cached offset that no longer holds the token: note left unchanged and reported — unit: `test/tags/bodyTagEditor.test.ts` (mismatch), `test/tags/tagRenamer.test.ts`, `test/tags/applyTagChange.test.ts`
-- [ ] Cancel writes nothing and reverts the field — live: J2; unit: `test/tags/TagChangeService.test.ts`
-- [ ] Files with an artifact or catalog record are left out of the note rename — live: J3 (dialog count excludes them; J5 rewrites them as story files instead); unit: `test/tags/findTagOccurrences.test.ts`
+- [x] A valid, different tag opens the dialog with `planTagChange` counts — live: J3, E3a–E3e; unit: `test/tags/planTagChange.test.ts`, `test/tags/TagChangeModal.test.ts`
+- [x] Rename edits inline tokens at cached offsets and the `tags` Property, exact and child, nothing outside `cache.tags` — live: J3, J4 (byte compare of code, links, look-alikes); unit: `test/tags/bodyTagEditor.test.ts`, `test/tags/tagRenamer.test.ts`
+- [x] A cached offset that no longer holds the token: note left unchanged and reported — unit: `test/tags/bodyTagEditor.test.ts` (mismatch), `test/tags/tagRenamer.test.ts`, `test/tags/applyTagChange.test.ts`
+- [x] Cancel writes nothing and reverts the field — live: J2; unit: `test/tags/TagChangeService.test.ts`
+- [x] Files with an artifact or catalog record are left out of the note rename — live: J3 (dialog count excludes them; J5 rewrites them as story files instead); unit: `test/tags/findTagOccurrences.test.ts`
 
 **Feature 4 — story files [PRD F4]**
-- [ ] `{{sf:tag.<kind>}}` resolved on create and on update/missing/retag — live: world setup (Set up story files writes resolved files), J5; unit: `test/artifacts/resolvePlaceholders.test.ts`, `test/artifacts/planSetup.test.ts`, `test/artifacts/executePlan.test.ts`
-- [ ] A confirmed change rewrites `retag` story files and records their tags; edited ones listed as keeping the old tag — live: J5, E3d, E5a; unit: `test/artifacts/executePlan.sink.test.ts`
-- [ ] A failed `retag` write counts as an update in the status line and Library hint — unit: `test/artifacts/storyFilesStatus.test.ts`, `test/artifacts/storyFilesWiring.test.ts`
+- [x] `{{sf:tag.<kind>}}` resolved on create and on update/missing/retag — live: world setup (Set up story files writes resolved files), J5; unit: `test/artifacts/resolvePlaceholders.test.ts`, `test/artifacts/planSetup.test.ts`, `test/artifacts/executePlan.test.ts`
+- [x] A confirmed change rewrites `retag` story files and records their tags; edited ones listed as keeping the old tag — live: J5, E3d, E5a; unit: `test/artifacts/executePlan.sink.test.ts`
+- [x] A failed `retag` write counts as an update in the status line and Library hint — unit: `test/artifacts/storyFilesStatus.test.ts`, `test/artifacts/storyFilesWiring.test.ts`
 
 **Feature 5 — catalog [PRD F5]**
-- [ ] Install verifies the unresolved checksum, writes the resolved text, stores `catalogChecksum`, `installedParams.tags`, resolved `installedSourceChecksum` — live: world setup installs "Characters by role" through the repo browser; unit: `test/catalog/catalogResolvedInstall.test.ts`
-- [ ] A confirmed change rewrites unedited installed catalog files using the tag and skips edited ones — live: J5, E3d; unit: `test/catalog/catalogRetag.test.ts`
+- [x] Install verifies the unresolved checksum, writes the resolved text, stores `catalogChecksum`, `installedParams.tags`, resolved `installedSourceChecksum` — live: world setup installs "Characters by role" through the repo browser; unit: `test/catalog/catalogResolvedInstall.test.ts`
+- [x] A confirmed change rewrites unedited installed catalog files using the tag and skips edited ones — live: J5, E3d; unit: `test/catalog/catalogRetag.test.ts`
 
 **Feature 6 — undo [PRD F6]**
-- [ ] One `skip-changed` step per confirmed change with setting, managed and note entries — live: J8 (one undo restores notes, setting, story files and catalog); unit: `test/tags/applyTagChange.test.ts` ("pushes one step holding every entry")
-- [ ] Undo skips and names entries changed since, restores the rest — live: J8, E6b; unit: `test/undo/undoJournal.entries.test.ts`, `test/undo/stepLabel.retag.test.ts`
-- [ ] A v1 journal file reads as `overwrite` steps of `field` entries — unit: `test/undo/journalStore.v2.test.ts`
+- [x] One `skip-changed` step per confirmed change with setting, managed and note entries — live: J8 (one undo restores notes, setting, story files and catalog); unit: `test/tags/applyTagChange.test.ts` ("pushes one step holding every entry")
+- [x] Undo skips and names entries changed since, restores the rest — live: J8, E6b; unit: `test/undo/undoJournal.entries.test.ts`, `test/undo/stepLabel.retag.test.ts`
+- [x] A v1 journal file reads as `overwrite` steps of `field` entries — unit: `test/undo/journalStore.v2.test.ts`
 
 **Feature 7 — own collections [PRD F7, Should]**
-- [ ] The dialog lists imported collections whose source names the old tag — live: E3d; unit: `test/tags/planTagChange.test.ts`, `test/tags/TagChangeModal.test.ts`
+- [x] The dialog lists imported collections whose source names the old tag — live: E3d; unit: `test/tags/planTagChange.test.ts`, `test/tags/TagChangeModal.test.ts`
 
 **Drift and build**
-- [ ] `schema:check` fails on a default tag literal in a shipped source; `build-catalog` on a tag placeholder in DataviewJS — unit: `test/schema/schemaCheck.test.ts`, `test/catalog/buildCatalog.test.ts`
+- [x] `schema:check` fails on a default tag literal in a shipped source; `build-catalog` on a tag placeholder in DataviewJS — unit: `test/schema/schemaCheck.test.ts`, `test/catalog/buildCatalog.test.ts`
 
 ## Strings to confirm from the screenshots
 

@@ -1,6 +1,6 @@
 ---
 title: "Configurable entity tags"
-status: draft
+status: complete
 version: "1.0"
 ---
 
@@ -148,7 +148,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 6: Undo journal v2](phase-6.md)
 - [x] [Phase 7: Rename engine](phase-7.md)
 - [x] [Phase 8: Tag change flow and settings UI](phase-8.md)
-- [ ] [Phase 9: Docs, handoff and end-to-end validation](phase-9.md)
+- [x] [Phase 9: Docs, handoff and end-to-end validation](phase-9.md)
 
 ---
 

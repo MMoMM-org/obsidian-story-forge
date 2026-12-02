@@ -43,7 +43,7 @@ Brings docs in line with the new behaviour and proves the feature end to end.
 
   - Update `docs/handoff-to-forge.md` with the `{{sf:tag.<kind>}}` placeholders, the `lore.related` disjunction and unchanged defaults. Success: `_forge` can mirror the change without reading Story Forge code `[ref: SDD/ADR-58]`.
 
-- [ ] **T9.3 End-to-end in the test vault** `[activity: validate]`
+- [x] **T9.3 End-to-end in the test vault** `[activity: validate]`
 
   1. Prime: live-testing reference; `npm run test:live`
   2. Test: In `test/StoryForge`: change Character to `cast` with rename → Workbench, Anvil and Codex show characters, FileClass fields still appear in the editor, "Characters by role" lists them, notes and child tags renamed, code blocks untouched; undo → vault byte-identical except notes edited in between (named); redo; setting-only change → "still carry" count; invalid and taken tags refused
@@ -51,6 +51,6 @@ Brings docs in line with the new behaviour and proves the feature end to end.
   4. Validate: Screenshots match signed-off mockups
   5. Success: Every SDD acceptance criterion checked off `[ref: SDD/Acceptance Criteria]`
 
-- [ ] **T9.4 Final validation** `[activity: validate]`
+- [x] **T9.4 Final validation** `[activity: validate]`
 
   - `npm test`, `npm run lint`, all typechecks, `npm run schema:check`, `npm run build`. Check every PRD AC in the plan README's mapping table. Update the spec README phase and log completion.

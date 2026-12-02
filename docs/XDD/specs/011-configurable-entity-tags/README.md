@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-11-21 |
-| **Current Phase** | PLAN |
+| **Current Phase** | COMPLETE |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-11-22 |
+| **Last Updated** | 2026-12-02 |
 
 ## Documents
 
@@ -87,6 +87,7 @@
 | 2026-12-01 | The tag change completion notice is shown in the main window | Live run (E5b): a change confirmed in Settings (its own window on Obsidian 1.15) showed its lasting notice there, and closing Settings took the notice and its Undo with it, against D5. User decision: show it in the main window; `keepInMainWindow` moves the notice into the main window's notice container (main document from `app.workspace.containerEl`). Mock `Notice` gained the real `containerEl` |
 | 2026-12-01 | A rename writes frontmatter tag values as text, keeping the YAML as written (amends CON-5, ADR-61) | Live run (J8): renaming re-serialised every renamed note's YAML through `processFrontMatter` (`aliases: [Jonas]` became a block list, `height: 184  # cm` lost its comment), so undo could not restore the bytes the PRD promises. User decision: replace only the tag values as text. New `frontmatterTagTokens` scanner (flow, block, scalar; anything else falls back to `processFrontMatter`), `editNoteTags` renames frontmatter and inline in one pass, one `tokens` entry per note. Test vault: 73 notes, 42 with tag values, none unsupported. No dedupe on the text path (`[cast, cast]` after a merge) |
 | 2026-12-02 | Narrow tag fields span their row; the tag change dialog's buttons stay in view (amends E1e, E3d on phone) | Live run 6: at the narrow width (phone, 400 px) the 150 px field cut tags ("manuscript/scen…"), and on the phone E3d's "Rename in 7 notes" sat below the fold of the scrolling dialog. User decisions: in the narrow Entity tags group the field takes its own line and the row's width (E1e drew 150 px); the dialog footer is sticky at the bottom while the body scrolls. The live E1b/E1e and E3d/E3e captures check both. Left as is (user): the still-carry line behind the applying dialog (E4a) |
+| 2026-12-02 | Phase 9 done (T9.3, T9.4); spec complete | T9.3: eight live runs on macOS (Obsidian 1.15.0); the final one (`results-2026-12-02T12-15-28`) passed journey J1–J10 and all 17 screenshot states, images compared with the signed-off mockups; every SDD acceptance criterion ticked in `acceptance-checklist.md`; the unmocked strings confirmed by the user. Live findings fixed on the branch (see the 2026-12-01/02 rows). Split out: #67 (Workbench lists a character twice), #68 (undo loses the last step on a window reload within ~1 s). T9.4 gate: 5513/5513 tests, lint 0 errors, typechecks clean, schema:check 0/0, build OK; every PRD AC maps to a completed task (plan README). |
 
 ## Context
 
