@@ -1,3 +1,17 @@
+# [0.3.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.2.2...0.3.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **codex:** leave disabled Cards out of the Anvil's Card picker ([#71](https://github.com/MMoMM-org/obsidian-story-forge/issues/71)) ([03201d9](https://github.com/MMoMM-org/obsidian-story-forge/commit/03201d95514e3b8f194479784c02c2817dc05283))
+* **kanban:** a click anywhere on a card inspects its scene ([#72](https://github.com/MMoMM-org/obsidian-story-forge/issues/72)) ([4d24d5f](https://github.com/MMoMM-org/obsidian-story-forge/commit/4d24d5f4a1dcef6e3eb638c6af7575455f516c99))
+
+
+### Features
+
+* **navigator:** filter the scene list by title or when text ([#73](https://github.com/MMoMM-org/obsidian-story-forge/issues/73)) ([983eb7e](https://github.com/MMoMM-org/obsidian-story-forge/commit/983eb7edf2ff29257f50f14937bd9ad621267137)), closes [#42](https://github.com/MMoMM-org/obsidian-story-forge/issues/42)
+* **tags:** configurable entity tags with vault-wide rename and one-step undo ([#69](https://github.com/MMoMM-org/obsidian-story-forge/issues/69)) ([be90255](https://github.com/MMoMM-org/obsidian-story-forge/commit/be90255837f36466079d0616d00e09fd6c02949b)), closes [#tag](https://github.com/MMoMM-org/obsidian-story-forge/issues/tag) [#old](https://github.com/MMoMM-org/obsidian-story-forge/issues/old) [#43](https://github.com/MMoMM-org/obsidian-story-forge/issues/43) [#43](https://github.com/MMoMM-org/obsidian-story-forge/issues/43) [#43](https://github.com/MMoMM-org/obsidian-story-forge/issues/43) [#43](https://github.com/MMoMM-org/obsidian-story-forge/issues/43)
+
 ## [0.2.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.2.1...0.2.2) (2026-11-21)
 
 
