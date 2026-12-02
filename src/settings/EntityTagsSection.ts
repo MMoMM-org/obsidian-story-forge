@@ -19,7 +19,9 @@
  *   field shows the tag in force. It clears with the next commit or Escape, and survives a redraw.
  *   No notice: the service reports only applied changes.
  * - "N notes still carry #<old> and are no longer tracked as …" with **Rename them…** (E1b, D2),
- *   read when the group is drawn and after each change; absent at zero.
+ *   read when the group is drawn, after each change and when the metadata cache reports a changed
+ *   note (a count read right after a rename can run ahead of the cache; live run 7, E5a); absent
+ *   at zero.
  * - The rows redraw on every registry change while the tab is open (`suspend` stops that). A row
  *   whose tag did not change keeps its unsaved text and refusal; focus in the group comes back to
  *   the same type's field, focus that left it (a blur commit) is not taken back.
@@ -30,7 +32,7 @@
  * @ref spec 011 SDD/User Interface & UX
  * @ref PRD/F1-AC1, F1-AC3..F1-AC7, F3-AC3
  */
-import { SettingGroup, type App, type ExtraButtonComponent, type Setting } from "obsidian";
+import { debounce, SettingGroup, type App, type EventRef, type ExtraButtonComponent, type Setting } from "obsidian";
 import type { EntityTagSource } from "../tags/EntityTagRegistry";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags, type TaggedEntityKind } from "../tags/entityTags";
 import type { StillCarry } from "../tags/previousEntityTags";
@@ -63,6 +65,9 @@ const TRACKED_AS: Readonly<Record<TaggedEntityKind, readonly [string, string]>> 
 	book: ["a book", "books"],
 };
 
+/** Quiet time after the last metadata cache change before the counts are read again. */
+const RECOUNT_DELAY_MS = 300;
+
 const FANTASY_NOTE = "Fantasy characters use this tag too.";
 const RESET_LABEL = "Restore the default tag";
 
@@ -90,6 +95,9 @@ export class EntityTagsSection {
 	/** Count read generation per kind: a stale read's result is dropped. */
 	private readonly countGen = new Map<TaggedEntityKind, number>();
 	private unsubscribe: (() => void) | null = null;
+	private cacheRef: EventRef | null = null;
+	/** Read every count again once the metadata cache has been quiet for a moment. */
+	private readonly recountAll = debounce(() => { for (const kind of KIND_ORDER) this.recount(kind); }, RECOUNT_DELAY_MS, true);
 
 	constructor(private readonly deps: EntityTagsSectionDeps) {}
 
@@ -97,6 +105,7 @@ export class EntityTagsSection {
 	render(container: HTMLElement): void {
 		this.host = container.createDiv({ cls: "sf-et-group" });
 		this.unsubscribe ??= this.deps.tags.onChange(() => this.refresh());
+		this.cacheRef ??= this.deps.app.metadataCache.on("changed", () => { this.recountAll(); });
 		this.refresh();
 	}
 
@@ -124,6 +133,9 @@ export class EntityTagsSection {
 	suspend(): void {
 		this.unsubscribe?.();
 		this.unsubscribe = null;
+		if (this.cacheRef !== null) this.deps.app.metadataCache.offref(this.cacheRef);
+		this.cacheRef = null;
+		this.recountAll.cancel();
 		for (const kind of KIND_ORDER) this.countGen.set(kind, (this.countGen.get(kind) ?? 0) + 1);
 	}
 

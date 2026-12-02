@@ -11,7 +11,7 @@
  * @ref PRD/F1-AC1, F1-AC4, F1-AC5, F1-AC6, F1-AC7, F3-AC3
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AbstractInputSuggest, App, Notice } from "obsidian";
+import { AbstractInputSuggest, App, Notice, TFile } from "obsidian";
 import { EntityTagsSection, type EntityTagsSectionDeps } from "../../src/settings/EntityTagsSection";
 import { EntityTagRegistry } from "../../src/tags/EntityTagRegistry";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags, type TaggedEntityKind } from "../../src/tags/entityTags";
@@ -45,6 +45,7 @@ function outcomeFor(plan: TagChangePlan, choice: TagChangeChoice): TagChangeOutc
 }
 
 interface World {
+	readonly app: App;
 	section: EntityTagsSection;
 	registry: EntityTagRegistry;
 	service: TagChangeService;
@@ -88,14 +89,15 @@ async function world(overrides: Partial<EntityTags> = {}, opts: { notes?: number
 	});
 	const carry = new Map<TaggedEntityKind, StillCarry | null>();
 	const stillCarry = vi.fn(async (kind: TaggedEntityKind) => carry.get(kind) ?? null);
+	const app = new App();
 	const deps: EntityTagsSectionDeps = {
-		app: new App(), tags: registry, changes: service, stillCarry, vaultTags: () => opts.vaultTags ?? [],
+		app, tags: registry, changes: service, stillCarry, vaultTags: () => opts.vaultTags ?? [],
 	};
 	const section = new EntityTagsSection(deps);
 	const root = document.body.createDiv();
 	section.render(root);
 	await flush();
-	return { section, registry, service, root, confirm, stillCarry, carry, completed, heal: () => { fail = undefined; } };
+	return { app, section, registry, service, root, confirm, stillCarry, carry, completed, heal: () => { fail = undefined; } };
 }
 
 const flush = async (): Promise<void> => {
@@ -515,6 +517,28 @@ describe("EntityTagsSection — the still-carry line (PRD F3-AC3, D2)", () => {
 		await commit(w, "Character", "people");
 		expect(w.stillCarry).toHaveBeenCalledWith("character");
 		expect(carryLine(w, "Character").textContent).toContain("2 notes still carry");
+	});
+
+	// Live run 7 (E5a): the count read right after a rename ran ahead of the metadata cache and
+	// kept saying "1 note still carries" although the rename had left none.
+	it("is read again once the metadata cache reports a changed note, and no longer after suspend", async () => {
+		const w = await world({ character: "people" });
+		w.carry.set("character", { tag: OLD, count: 1 });
+		w.section.refresh();
+		await flush();
+		expect(carryLine(w, "Character").textContent).toContain("1 note still carries");
+		const cache = w.app.metadataCache;
+
+		w.carry.set("character", { tag: OLD, count: 0 });
+		cache._trigger("changed", new TFile());
+		cache._trigger("changed", new TFile());
+		await vi.waitFor(() => { expect(carryLine(w, "Character").textContent).toBe(""); }, { timeout: 2000 });
+
+		w.section.suspend();
+		w.stillCarry.mockClear();
+		cache._trigger("changed", new TFile());
+		await new Promise((r) => setTimeout(r, 800));
+		expect(w.stillCarry).not.toHaveBeenCalled();
 	});
 
 	it("Rename them… requests old → current tag through the same dialog, then the line is read again", async () => {

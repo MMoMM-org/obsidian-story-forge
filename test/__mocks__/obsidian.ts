@@ -772,6 +772,18 @@ export class App {
 			if (idx !== -1) list.splice(idx, 1);
 			if (list.length === 0) this._eventRegistrations.delete(ref.e);
 		}),
+		/** Events.offref (obsidian.d.ts): drop the registration `ref` names. */
+		offref: vi.fn(function(
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			this: { _eventRegistrations: Map<string, Array<(...args: any[]) => any>> },
+			ref: MockEventRef,
+		): void {
+			const list = this._eventRegistrations.get(ref.e);
+			if (!list) return;
+			const idx = list.indexOf(ref.fn);
+			if (idx !== -1) list.splice(idx, 1);
+			if (list.length === 0) this._eventRegistrations.delete(ref.e);
+		}),
 		/** Trigger metadataCache event — fires only LIVE registrations. */
 		_trigger: function(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
