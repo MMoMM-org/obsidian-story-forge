@@ -4,7 +4,7 @@
  * @ref docs/XDD/specs/006-declarative-views/plan/phase-3.md (T3.3)
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { timelineModel, plotlineModel, statusTally, type SceneRow } from "workspace/workspaceModel";
 import { renderNavigator, type NavigatorData } from "workspace/renderNavigator";
@@ -107,5 +107,94 @@ describe("renderNavigator", () => {
 		renderNavigator(el, { actGroups: [], plotlineGroups: [], tally: {} }, { plotlineFilter: null }, expanded);
 		expect(el.querySelector(".sf-emptyline")).not.toBeNull();
 		expect(el.querySelector(".sf-nav-sc-row")).toBeNull();
+	});
+});
+
+// #42, spec 012 mockups N1–N4: the "Filter scenes…" box filters the scene rows.
+describe("renderNavigator — the scene filter (#42, spec 012)", () => {
+	const rows = [
+		row({ title: "The Extinguished Fire", act: 1, order: 1, when: "Night 1", status: "draft" }),
+		row({ title: "The Salty Gull", act: 1, order: 2, when: "Night 1", status: "draft" }),
+		row({ title: "The Black Cliffs", act: 1, order: 3, when: "Night 2", status: "outline" }),
+		row({ title: "The Signal Tower", act: 2, order: 4, when: "Night 3", status: "outline" }),
+		row({ title: "A Message in Salt", act: 2, order: 5, when: "", status: "outline" }),
+	];
+	const data = (): NavigatorData => dataFrom(rows, []);
+
+	function draw(text = "", onText = (_t: string): void => undefined): HTMLElement {
+		const el = host();
+		document.body.appendChild(el);
+		renderNavigator(el, data(), { plotlineFilter: null, text }, { ...expanded, onText });
+		return el;
+	}
+	const field = (el: HTMLElement): HTMLInputElement => el.querySelector<HTMLInputElement>(".sf-nav-filter input")!;
+	const type = (el: HTMLElement, value: string): void => {
+		field(el).value = value;
+		field(el).dispatchEvent(new Event("input", { bubbles: true }));
+	};
+	const shown = (el: HTMLElement): string[] =>
+		[...el.querySelectorAll<HTMLElement>(".sf-nav-sc-row")].filter((r) => !r.hidden).map((r) => r.querySelector("[data-sf-link]")?.textContent ?? "");
+	const actCounts = (el: HTMLElement): string[] =>
+		[...el.querySelectorAll<HTMLElement>(".sf-section")].filter((s) => s.querySelector("[data-sf-group-key^='act']") && !s.hidden)
+			.map((s) => s.querySelector(".sf-count")?.textContent ?? "");
+
+	it("N1: a real text field with the placeholder, no clear button while empty", () => {
+		const el = draw();
+		expect(field(el).placeholder).toBe("Filter scenes…");
+		expect(field(el).getAttribute("aria-label")).toBe("Filter scenes");
+		expect(el.querySelector<HTMLElement>(".sf-nav-filter-clear")?.hidden ?? true).toBe(true);
+		expect(shown(el)).toHaveLength(5);
+	});
+
+	it("N2: typing keeps only matching titles, case-insensitive, highlights the match and counts n of m", () => {
+		const onText = vi.fn();
+		const el = draw("", onText);
+		type(el, "salt");
+		expect(shown(el)).toEqual(["The Salty Gull", "A Message in Salt"]);
+		expect(actCounts(el)).toEqual(["1 of 3", "1 of 2"]);
+		expect([...el.querySelectorAll(".sf-nav-sc-row:not([hidden]) mark")].map((m) => m.textContent)).toEqual(["Salt", "Salt"]);
+		expect(onText).toHaveBeenLastCalledWith("salt");
+		expect(el.querySelector<HTMLElement>(".sf-nav-filter-clear")?.hidden).toBe(false);
+	});
+
+	it("N3: no match says so; the plotline list and progress stay", () => {
+		const el = draw();
+		type(el, "lighthouse");
+		expect(shown(el)).toEqual([]);
+		expect(el.querySelector(".sf-nav-nomatch")?.textContent).toBe("No scene matches “lighthouse”.");
+		expect(el.querySelector(".sf-nav-prog")).not.toBeNull();
+		expect(el.querySelectorAll(".sf-nav-pl-row").length).toBeGreaterThan(0);
+	});
+
+	it("N4: matches the when text and hides an act without a match", () => {
+		const el = draw();
+		type(el, "night 3");
+		expect(shown(el)).toEqual(["The Signal Tower"]);
+		expect(actCounts(el)).toEqual(["1 of 2"]);
+		expect(el.querySelector(".sf-nav-sc-row:not([hidden]) .sf-nav-when mark")?.textContent).toBe("Night 3");
+	});
+
+	it("draws with the text it is given (kept across a re-render)", () => {
+		const el = draw("gull");
+		expect(field(el).value).toBe("gull");
+		expect(shown(el)).toEqual(["The Salty Gull"]);
+	});
+
+	it("✕ and Escape clear the filter and show every scene again", () => {
+		const onText = vi.fn();
+		const el = draw("", onText);
+		type(el, "salt");
+		el.querySelector<HTMLElement>(".sf-nav-filter-clear")!.click();
+		expect(field(el).value).toBe("");
+		expect(shown(el)).toHaveLength(5);
+		expect(onText).toHaveBeenLastCalledWith("");
+		expect(el.querySelector<HTMLElement>(".sf-nav-nomatch")?.hidden ?? true).toBe(true);
+
+		type(el, "tower");
+		field(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		expect(field(el).value).toBe("");
+		expect(shown(el)).toHaveLength(5);
+		expect(actCounts(el)).toEqual(["3", "2"]);
+		expect(el.querySelectorAll(".sf-nav-sc-row mark")).toHaveLength(0);
 	});
 });

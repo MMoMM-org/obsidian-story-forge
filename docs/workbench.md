@@ -65,8 +65,13 @@ The Navigator is a compact scene browser for the book you're working on. Like th
 scene tabs, it follows the open note: a book or a plotline shows its scenes, and a scene shows
 the scenes of its book. Any other note shows every scene in the vault.
 
+- **Filter scenes…** shows only the scenes whose title or `when` text contains what you type,
+  ignoring case. The match is highlighted, and each act counts its matches ("1 of 3"). An act
+  without a match is hidden. Press **Escape** or select **✕** to clear it. The text stays while
+  the Workbench is open, also when you switch notes. The plotline list and the progress bar
+  still count every scene.
 - **Plotlines** lists each plotline with its scene count. Select a plotline to show only its
-  scenes, or **All** to show every scene again.
+  scenes, or **All** to show every scene again. The plotline and the typed text both apply.
 - Scenes are grouped by act, with their `order` number and `when` text. Select a group
   heading to fold it.
 - Select a scene's title to show it in the Codex tab (with the default Link click action).
