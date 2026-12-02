@@ -4,6 +4,8 @@
  * @ref docs/XDD/specs/006-declarative-views/plan/phase-3.md (T3.3)
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { timelineModel, plotlineModel, statusTally, type SceneRow } from "workspace/workspaceModel";
@@ -196,5 +198,16 @@ describe("renderNavigator — the scene filter (#42, spec 012)", () => {
 		expect(shown(el)).toHaveLength(5);
 		expect(actCounts(el)).toEqual(["3", "2"]);
 		expect(el.querySelectorAll(".sf-nav-sc-row mark")).toHaveLength(0);
+	});
+});
+
+// Live check of PR #73: jsdom applies no CSS, and `.sf-nav-sc-row` / `.sf-section` set `display:
+// flex`, which beats the UA's `[hidden] { display: none }`. Every hidden element must have a rule.
+describe("styles.css hides what the scene filter hides (#42)", () => {
+	const css = readFileSync(resolve(__dirname, "../../styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+	it.each([".sf-nav-sc-row", ".sf-section", ".sf-nav-nomatch", ".sf-nav-filter-clear"])("%s[hidden] is display: none", (cls) => {
+		const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) =>
+			(m[1] ?? "").split(",").map((sel) => sel.trim()).includes(`${cls}[hidden]`));
+		expect(rule?.[2]).toMatch(/display:\s*none/);
 	});
 });
