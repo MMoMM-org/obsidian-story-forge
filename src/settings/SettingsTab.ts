@@ -13,6 +13,8 @@ import {
 import { HeaderSection } from "./HeaderSection";
 import { LibrarySection } from "./LibrarySection";
 import { CardsSection } from "./CardsSection";
+import { EntityTagsSection, type EntityTagsSectionDeps } from "./EntityTagsSection";
+import { LibraryTagFields } from "./libraryTagField";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import type { ViewStore } from "store/ViewStore";
 import type { ConsentGate } from "consent/ConsentGate";
@@ -25,8 +27,11 @@ import { CollectionStore } from "library/collectionStore";
 import { createLibraryPort } from "library/settingsPort";
 import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
+import { createCardKindOf } from "codex/cards/shared";
+import type { EntityTags, TaggedEntityKind } from "tags/entityTags";
+import type { EntityTagSource } from "tags/EntityTagRegistry";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
-import type { StoryFilesHintKind } from "artifacts/storyFilesWiring";
+import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
 
 /** Callback injected from main.ts to remove a view's command palette entry on deletion. */
 export type RemoveCommandCallback = (viewId: string) => void;
@@ -40,9 +45,9 @@ export interface StoryFilesTabDeps {
 	getStatus: () => Promise<StoryFilesStatus>;
 	/** Open the setup dialog; `onClose` runs once it has closed. */
 	open: (onClose?: () => void) => void;
-	/** The Library hints' dismissals: S7a "Don't show again", R3 "Not now". */
-	isHintDismissed: (kind: StoryFilesHintKind) => boolean;
-	dismissHint: (kind: StoryFilesHintKind) => void;
+	/** The Library hints' dismissals: S7a "Don't show again", R3 "Not now" (with the status's pending retags). */
+	isHintDismissed: StoryFilesWiring["isHintDismissed"];
+	dismissHint: StoryFilesWiring["dismissHint"];
 }
 
 /** What the Library tab reads beyond the view store. Each member defaults to the plugin's own. */
@@ -52,12 +57,16 @@ export interface LibraryDeps {
 	notes?: () => readonly IndexedNote[];
 	/** The plugin's FileClass cache, so a Card preview draws its tile as the Anvil does. */
 	fileClasses?: FileClassSource;
+	/** The entity tags in use (spec 011), so a Card preview classifies as the Anvil does. Defaults to the plugin's registry. */
+	entityTags?: () => Readonly<EntityTags>;
 	/** The "What Story Forge can use…" link: opens the capability screen (T7.4). */
 	openCapabilities?: () => void;
 	/** "+ Browse repo…" (T7.2): opens the catalog. Absent, the button stays disabled. */
 	browseRepo?: () => void;
 	/** The Scope tab's Story files row and the Library hint (spec 010). Absent, the button stays disabled. */
 	storyFiles?: StoryFilesTabDeps;
+	/** The Scope tab's Entity tags group (spec 011 T8.4); the tab adds the app and the vault's tags. Absent, it is not drawn. */
+	entityTagFields?: Omit<EntityTagsSectionDeps, "app" | "vaultTags">;
 }
 
 /** L1: the three tabs, in order. */
@@ -76,6 +85,9 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly undo: UndoHistoryControl;
 	private readonly library: LibrarySection;
 	private readonly cards: CardsSection;
+	private readonly entityTagFields: EntityTagsSection | null;
+	/** The registry the Entity tags group follows; a change repaints the Library too (T8.5). */
+	private readonly tagSource: EntityTagSource | undefined;
 	private readonly openCapabilities: () => void;
 	private readonly storyFiles: StoryFilesTabDeps | undefined;
 	/** The Scope tab's status line and the Library hint's slot, from the last draw. */
@@ -107,12 +119,19 @@ export class SettingsTab extends PluginSettingTab {
 		this.undo = undo;
 		this.openCapabilities = library.openCapabilities ?? (() => {});
 		this.storyFiles = library.storyFiles;
-		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin));
+		const entityTags = library.entityTags ?? ((): Readonly<EntityTags> => plugin.entityTags.current());
+		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin), entityTags);
 		this.collections = collections;
 		const notes = library.notes ?? this.defaultNotes();
+		const vaultTags = (): string[] => notes().flatMap((n) => n.tags);
+		const tagDeps = library.entityTagFields;
+		this.tagSource = tagDeps?.tags;
+		this.entityTagFields = tagDeps ? new EntityTagsSection({ app, ...tagDeps, vaultTags }) : null;
+		const tagFields = tagDeps ? new LibraryTagFields({ app, changes: tagDeps.changes, vaultTags }) : undefined;
+		const openEntityTags = (kind: TaggedEntityKind): void => { void this.openTab("scope", { focus: kind }); };
 		const importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
 		this.cards = new CardsSection({
-			app, collections, notes, importFromVault,
+			app, collections, notes, importFromVault, kindOf: createCardKindOf(entityTags),
 			...(library.fileClasses ? { fileClasses: library.fileClasses } : {}),
 		});
 		this.library = new LibrarySection({
@@ -128,6 +147,7 @@ export class SettingsTab extends PluginSettingTab {
 			// T7.4 S5: a Dataview row's cause links to the same capability screen as the footer.
 			openCapabilities: () => this.openCapabilities(),
 			...(library.browseRepo ? { browseRepo: library.browseRepo } : {}),
+			...(tagFields ? { tagFields, openEntityTags } : {}),
 		});
 	}
 
@@ -142,6 +162,7 @@ export class SettingsTab extends PluginSettingTab {
 		this._unsubscribeStore = null;
 		this.library.suspend();
 		this.cards.suspend();
+		this.entityTagFields?.suspend();
 	}
 
 	/**
@@ -154,6 +175,8 @@ export class SettingsTab extends PluginSettingTab {
 		const repaint = (): void => { void this.library.refresh(); void this.cards.refresh(); };
 		const offs = [
 			this.collections.subscribe(repaint),
+			// A built-in's tag is its kind's entity tag: its panel and count follow a change (T8.5).
+			...(this.tagSource ? [this.tagSource.onChange(repaint)] : []),
 			this.store.subscribe(() => {
 				if (this.collections.writing) this.collections.noteDroppedSignal();
 				else repaint();
@@ -164,12 +187,14 @@ export class SettingsTab extends PluginSettingTab {
 
 	/**
 	 * Open a tab, optionally with one collection's configure panel expanded and its tag field
-	 * focused (the S98 "Change tag" deep link, P10).
+	 * focused (P10), or with one type's Entity tags field focused and its text selected (S98's
+	 * "Change tag" and E2a's "Scope › Entity tags" link; spec 011 E1d, PRD F1-AC3).
 	 */
-	async openTab(tab: SettingsTabId, opts: { configure?: string } = {}): Promise<void> {
+	async openTab(tab: SettingsTabId, opts: { configure?: string; focus?: TaggedEntityKind } = {}): Promise<void> {
 		this.active = tab;
 		if (opts.configure) this.library.expand(opts.configure);
 		await this.displayAsync();
+		if (opts.focus) this.entityTagFields?.focus(opts.focus);
 	}
 
 	/**
@@ -354,7 +379,8 @@ export class SettingsTab extends PluginSettingTab {
 					.setName("Keep undo history across restarts")
 					.setDesc(
 						"Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. " +
-							"It holds copies of field values from your notes and is meant to stay on this device; Obsidian Sync is not expected to transfer it, but this is not verified. Turning this off deletes the stored history.",
+							"It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the body text of your notes. " +
+							"It is meant to stay on this device; Obsidian Sync is not expected to transfer it, but this is not verified. Turning this off deletes the stored history.",
 					)
 					.addToggle((t) =>
 						t.setValue(this.plugin.settings.keepUndoHistory).onChange(async (value) => {
@@ -384,6 +410,8 @@ export class SettingsTab extends PluginSettingTab {
 	// ---------------------------------------------------------------------------
 
 	private _renderScopeSection(containerEl: HTMLElement): void {
+		// Spec 011 D7: first, because collections, views and story files all depend on it.
+		this.entityTagFields?.render(containerEl);
 		new SettingGroup(containerEl).setHeading("Vault folders")
 			.addSetting((setting) => {
 				setting
@@ -547,23 +575,23 @@ export class SettingsTab extends PluginSettingTab {
 		if (!deps) return;
 		if (status.kind === "none") {
 			if (deps.isHintDismissed("setup")) return;
-			this.drawStoryHint(slot, "setup", "Story files are not set up.",
+			this.drawStoryHint(slot, () => deps.dismissHint("setup"), "Story files are not set up.",
 				" Without them the editor shows no sections or option lists, and there are no templates for new scenes and entities.",
 				"Set up story files…", "Don't show again");
 		} else if (status.updates >= 1) {
-			if (deps.isHintDismissed("updates")) return;
+			if (deps.isHintDismissed("updates", status)) return;
 			const n = status.updates;
-			this.drawStoryHint(slot, "updates", `${n} story file ${n === 1 ? "update" : "updates"} available.`,
-				" This version of Story Forge ships newer FileClasses, templates or schema notes. Files you edited are left as they are.",
-				"Review updates…", "Not now");
+			const why = status.retags === n
+				? " Your entity tags changed, and these files still use the old tags."
+				: " This version of Story Forge ships newer FileClasses, templates or schema notes.";
+			this.drawStoryHint(slot, () => deps.dismissHint("updates", status), `${n} story file ${n === 1 ? "update" : "updates"} available.`,
+				`${why} Files you edited are left as they are.`, "Review updates…", "Not now");
 		}
 	}
 
 	private drawStoryHint(
-		slot: HTMLElement, kind: StoryFilesHintKind, lead: string, rest: string, openLabel: string, dismissLabel: string,
+		slot: HTMLElement, dismissHint: () => void, lead: string, rest: string, openLabel: string, dismissLabel: string,
 	): void {
-		const deps = this.storyFiles;
-		if (!deps) return;
 		const hint = slot.createDiv({ cls: "sf-story-nudge", attr: { role: "status" } });
 		const text = hint.createSpan({ cls: "sf-story-nudge-text" });
 		text.createEl("b", { text: lead });
@@ -573,7 +601,7 @@ export class SettingsTab extends PluginSettingTab {
 		open.addEventListener("click", () => this.openStoryFiles());
 		const dismiss = actions.createEl("button", { cls: "sf-lb-link", text: dismissLabel, attr: { type: "button" } });
 		dismiss.addEventListener("click", () => {
-			deps.dismissHint(kind);
+			dismissHint();
 			slot.empty();
 		});
 	}

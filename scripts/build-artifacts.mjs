@@ -10,12 +10,13 @@
  *   { version: "1", entries: [{ id, set, relPath, source, checksum, placeholders }] }
  *   - id:           "<set-prefix>/<relPath without .md>", prefixes fileclass | template | schema
  *                   (e.g. "fileclass/fc-scene", "template/scene", "schema/scene")
- *   - source:       UNRESOLVED text, folders as `{{sf:<name>}}` placeholders
+ *   - source:       UNRESOLVED text, folders as `{{sf:<folder>}}` and entity tags as
+ *                   `{{sf:tag.<kind>}}` placeholders (spec 011, ADR-58)
  *   - checksum:     "sha256:<hex>" over `source` via computeChecksum
  *   - placeholders: distinct placeholder names used in `source`
  * Dev-only vault files (Processes, CLAUDE.md, Bases, Scripts, dataview-views, the
  * Schema/<type>.json copies) are never rendered by schema-artifacts, hence never shipped.
- * An unknown `{{sf:…}}` placeholder fails the build.
+ * An unknown `{{sf:…}}` placeholder (including an unknown `tag.<kind>`) fails the build.
  *
  * @ref SDD/ADR-38
  */

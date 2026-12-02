@@ -17,7 +17,10 @@
  * @ref SDD/CON-8   — no `any`; unknown external shapes narrowed
  * @ref PRD/F3      — Codex collections, incl. "empty tag → misconfigured" AC
  * @ref docs/XDD/specs/008-codex-surface/solution.md:648-662 — Error Handling
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-57 case-insensitive matching
  */
+
+import { tagMatches } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -61,6 +64,14 @@ function isUnderExcludedFolder(path: string, excludedFolders: readonly string[])
 	return excludedFolders.some((folder) => path === folder || path.startsWith(`${folder}/`));
 }
 
+/**
+ * The note carries `tag` itself — compared case-insensitively, as Obsidian does
+ * (spec 011, ADR-57). A child tag (`<tag>/villain`) is not the tag.
+ */
+function carriesTag(note: IndexedNote, tag: string): boolean {
+	return note.tags.some((noteTag) => tagMatches(noteTag, tag) === "exact");
+}
+
 // ---------------------------------------------------------------------------
 // Resolver
 // ---------------------------------------------------------------------------
@@ -72,7 +83,8 @@ function isUnderExcludedFolder(path: string, excludedFolders: readonly string[])
  *   list — not an error, not a misconfiguration. There is simply nothing to show.
  * - Empty or whitespace-only tag: `"misconfigured"` — never falls through to
  *   listing every note.
- * - Otherwise: notes carrying the tag, minus any under an excluded folder.
+ * - Otherwise: notes carrying the tag (case-insensitively, ADR-57), minus any
+ *   under an excluded folder.
  */
 export function resolveCollection(
 	collectionId: string,
@@ -104,7 +116,7 @@ export function resolveCollection(
 	}
 
 	const notes = index.filter(
-		(note) => note.tags.includes(tag) && !isUnderExcludedFolder(note.path, settings.excludedFolders),
+		(note) => carriesTag(note, tag) && !isUnderExcludedFolder(note.path, settings.excludedFolders),
 	);
 
 	return { status: "resolved", notes };

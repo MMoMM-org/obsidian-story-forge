@@ -13,6 +13,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
@@ -88,7 +89,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Mara Stoneway"),
 						createMockFrontmatterLink("characters.0", "Mara Stoneway"),
@@ -145,7 +146,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("location", "Moonharbor Lighthouse"),
 					],
@@ -153,7 +154,7 @@ describe("buildBacklinks", () => {
 			}
 			if (f === portFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#canon/location" }],
+					tags: [createMockTagCache("#canon/location")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("world", "Moonharbor Lighthouse"),
 					],
@@ -202,7 +203,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [],
 				});
 			}
@@ -242,7 +243,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [],
 				});
 			}
@@ -275,7 +276,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Mara Stoneway"),
 					],
@@ -315,7 +316,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("first_appearance", "Tobias Ferro"),
 					],
@@ -355,7 +356,7 @@ describe("buildBacklinks", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [],
 				});
 			}

@@ -176,6 +176,12 @@ function installElementHelpers(): void {
 		this.appendChild(document.createTextNode(text));
 	};
 
+	// setText, as in obsidian.d.ts (Node.setText).
+	proto["setText"] = function (this: HTMLElement, val: string | DocumentFragment): void {
+		if (typeof val === "string") this.textContent = val;
+		else this.replaceChildren(val);
+	};
+
 	proto["empty"] = function (this: HTMLElement): void {
 		while (this.firstChild) this.removeChild(this.firstChild);
 	};
@@ -254,9 +260,23 @@ export type PluginManifest = {
 /** Matches the real Obsidian IconName type (a string alias). */
 export type IconName = string;
 
+/** Matches the real Obsidian Loc interface (0-based line, column and offset). */
+export interface Loc {
+	line: number;
+	col: number;
+	offset: number;
+}
+
+/** Matches the real Obsidian Pos interface. */
+export interface Pos {
+	start: Loc;
+	end: Loc;
+}
+
+/** Matches the real Obsidian TagCache (`tag` includes the `#`; `position` is required, as on CacheItem). */
 export interface TagCache {
 	tag: string;
-	position?: unknown;
+	position: Pos;
 }
 
 /** Matches the real Obsidian Reference interface. */
@@ -436,6 +456,8 @@ export class Component {
 type ActiveViewOfType = (<T>(type: abstract new (...args: any[]) => T) => T | null) & Mock;
 
 export class Workspace {
+	/** obsidian.d.ts `Workspace.containerEl` (0.9.7): the main window's workspace element. */
+	containerEl: HTMLElement = document.createElement("div");
 	/** Registered event name → callbacks (for test assertions). */
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	_eventRegistrations: Map<string, Array<(...args: any[]) => any>> = new Map();
@@ -750,6 +772,18 @@ export class App {
 			if (idx !== -1) list.splice(idx, 1);
 			if (list.length === 0) this._eventRegistrations.delete(ref.e);
 		}),
+		/** Events.offref (obsidian.d.ts): drop the registration `ref` names. */
+		offref: vi.fn(function(
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			this: { _eventRegistrations: Map<string, Array<(...args: any[]) => any>> },
+			ref: MockEventRef,
+		): void {
+			const list = this._eventRegistrations.get(ref.e);
+			if (!list) return;
+			const idx = list.indexOf(ref.fn);
+			if (idx !== -1) list.splice(idx, 1);
+			if (list.length === 0) this._eventRegistrations.delete(ref.e);
+		}),
 		/** Trigger metadataCache event — fires only LIVE registrations. */
 		_trigger: function(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -862,37 +896,51 @@ export class Modal {
 	/** obsidian.d.ts `Modal.titleEl`: the title slot `setTitle` fills, above `contentEl`. */
 	titleEl: HTMLElement;
 	contentEl: HTMLElement;
+	/**
+	 * Test hook: the ✕ Obsidian draws in every modal (`.modal-close-button`). Its click calls
+	 * `close()`, as Escape does in a vault; neither goes around a subclass's `close` override.
+	 */
+	readonly _closeButtonEl: HTMLElement;
 	constructor(app: App) {
 		this.app = app;
 		this.modalEl = document.createElement("div");
 		this.modalEl.className = "modal";
+		this._closeButtonEl = document.createElement("div");
+		this._closeButtonEl.className = "modal-close-button";
+		this._closeButtonEl.addEventListener("click", () => this.close());
+		this.modalEl.appendChild(this._closeButtonEl);
 		this.titleEl = document.createElement("div");
 		this.titleEl.className = "modal-title";
 		this.modalEl.appendChild(this.titleEl);
 		this.contentEl = augmentEl(document.createElement("div"));
 		this.contentEl.className = "modal-content";
 		this.modalEl.appendChild(this.contentEl);
+		// open/close are prototype methods, as in obsidian.d.ts, so a subclass can override them;
+		// the instance spies wrap the most-derived method, so tests can still assert on calls.
+		const self: Modal = this;
+		vi.spyOn(self, "open");
+		vi.spyOn(self, "close");
 	}
 	/** obsidian.d.ts `Modal.setTitle`: writes the title slot's text. */
 	setTitle(title: string): this {
 		this.titleEl.textContent = title;
 		return this;
 	}
-	open = vi.fn(() => {
+	open(): void {
 		// Mirror real Obsidian: mount the modal into document.body so tests can
 		// query the DOM to find buttons / text content.
 		document.body.appendChild(this.modalEl);
-		this.onOpen();
-	});
-	close = vi.fn(() => {
+		void this.onOpen();
+	}
+	close(): void {
 		this.onClose();
 		// Detach on close (mirrors real Obsidian teardown). A test may have
 		// mounted contentEl on its own; detach that too.
 		this.modalEl.remove();
 		if (this.contentEl.parentNode !== this.modalEl) this.contentEl.remove();
 		this._closeCallback?.();
-	});
-	onOpen(): void {}
+	}
+	onOpen(): Promise<void> | void {}
 	onClose(): void {}
 	private _closeCallback: (() => unknown) | null = null;
 	/** obsidian.d.ts `Modal.setCloseCallback` (since 1.10.0): runs once the modal has closed. */
@@ -933,25 +981,49 @@ export abstract class FuzzySuggestModal<T> extends Modal {
 
 export class Notice {
 	static _instances: Notice[] = [];
+	/**
+	 * Test-only: the document a new notice is shown in, as Obsidian shows it in the active window's
+	 * (a popout, or the settings window on 1.15). Default: the main document.
+	 */
+	static _activeDocument: Document | null = null;
+	/** obsidian.d.ts `Notice.containerEl` (1.8.7): the `.notice` element, in the window's `.notice-container`. */
+	containerEl: HTMLElement;
 	/** obsidian.d.ts `Notice.messageEl`: holds the message (the string, or the fragment's nodes). */
-	messageEl: HTMLElement = document.createElement("div");
+	messageEl: HTMLElement;
 	/** Test-only: the first constructor argument exactly as passed (a string or a fragment). */
 	readonly _message: string | DocumentFragment;
 	constructor(
 		message: string | DocumentFragment,
 		public timeout?: number,
 	) {
+		const doc = Notice._activeDocument ?? document;
+		let box = doc.body.querySelector(":scope > .notice-container");
+		if (box === null) {
+			box = doc.createElement("div");
+			box.className = "notice-container";
+			doc.body.appendChild(box);
+		}
+		this.containerEl = doc.createElement("div");
+		this.containerEl.className = "notice";
+		this.messageEl = doc.createElement("div");
+		this.messageEl.className = "notice-message";
+		this.containerEl.appendChild(this.messageEl);
+		box.appendChild(this.containerEl);
 		this._message = message;
 		if (typeof message === "string") this.messageEl.textContent = message;
 		else this.messageEl.append(message);
 		Notice._instances.push(this);
 	}
+	/** obsidian.d.ts `Notice.hide()`: a spy, so a test can see the notice was closed. */
+	hide = vi.fn((): void => undefined);
 	/** The message as text, read from `messageEl` now (it can be filled after construction). */
 	get message(): string {
 		return this.messageEl.textContent ?? "";
 	}
 	static _reset(): void {
+		for (const n of Notice._instances) n.containerEl.remove();
 		Notice._instances.length = 0;
+		Notice._activeDocument = null;
 	}
 }
 
@@ -959,12 +1031,18 @@ export class Setting {
 	settingEl = document.createElement("div");
 	nameEl = document.createElement("div");
 	descEl = augmentEl(document.createElement("div"));
+	/**
+	 * obsidian.d.ts `Setting.controlEl`: the row's control column. Only `addExtraButton` places into
+	 * it here; the other `add*` keep appending to `settingEl`, as this mock always has.
+	 */
+	controlEl = document.createElement("div");
 	private _containerEl: HTMLElement;
 
 	constructor(containerEl: HTMLElement) {
 		this._containerEl = containerEl;
 		this.settingEl.appendChild(this.nameEl);
 		this.settingEl.appendChild(this.descEl);
+		this.settingEl.appendChild(this.controlEl);
 		this._containerEl.appendChild(this.settingEl);
 	}
 
@@ -1003,6 +1081,45 @@ export class Setting {
 		const button = new ButtonComponent();
 		this.settingEl.appendChild(button.buttonEl);
 		cb(button);
+		return this;
+	});
+	/** obsidian.d.ts `Setting.addExtraButton`: an icon button in the control column. */
+	addExtraButton = vi.fn((cb: (button: ExtraButtonComponent) => void) => {
+		cb(new ExtraButtonComponent(this.controlEl));
+		return this;
+	});
+}
+
+/**
+ * ExtraButtonComponent (obsidian.d.ts): an icon button. Real DOM is a `div.clickable-icon
+ * .extra-setting-button` in the container; `setTooltip` sets its `aria-label`, as Obsidian's
+ * tooltips do. A click runs the `onClick` callback.
+ */
+export class ExtraButtonComponent {
+	extraSettingsEl: HTMLElement;
+	disabled = false;
+	_icon: string | null = null;
+	private _onClick?: () => void;
+
+	constructor(containerEl: HTMLElement) {
+		this.extraSettingsEl = containerEl.createDiv({ cls: "clickable-icon extra-setting-button" });
+		this.extraSettingsEl.addEventListener("click", () => { if (!this.disabled) this._onClick?.(); });
+	}
+
+	setIcon = vi.fn((icon: string) => {
+		this._icon = icon;
+		return this;
+	});
+	setTooltip = vi.fn((text: string) => {
+		this.extraSettingsEl.setAttribute("aria-label", text);
+		return this;
+	});
+	setDisabled = vi.fn((disabled: boolean) => {
+		this.disabled = disabled;
+		return this;
+	});
+	onClick = vi.fn((cb: () => void) => {
+		this._onClick = cb;
 		return this;
 	});
 }
@@ -2026,6 +2143,15 @@ export function createMockCachedMetadata(overrides?: Partial<{
 		frontmatter: overrides?.frontmatter ?? {},
 		frontmatterLinks: overrides?.frontmatterLinks,
 	};
+}
+
+/**
+ * Build a TagCache entry (`tag` includes the `#`). The real `position` is
+ * required, so a fixture places the token at `offset` on line 0.
+ */
+export function createMockTagCache(tag: string, offset = 0): TagCache {
+	const end = offset + tag.length;
+	return { tag, position: { start: { line: 0, col: offset, offset }, end: { line: 0, col: end, offset: end } } };
 }
 
 /**

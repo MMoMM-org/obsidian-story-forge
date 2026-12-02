@@ -34,7 +34,8 @@ If both switches are off, the row says "Shown nowhere. Turn on Anvil or Workbenc
 
 ### Built-in collections
 
-Story Forge ships four built-in collections. Each one selects notes by tag:
+Story Forge ships four built-in collections. Each one selects notes by its type's
+[entity tag](glossary.md#entity-tag):
 
 | Collection | Default tag |
 |------------|-------------|
@@ -46,8 +47,11 @@ Story Forge ships four built-in collections. Each one selects notes by tag:
 Built-ins start enabled and switched on for both the Anvil and the Workbench. In **Configure**
 you can change:
 
-- **Tag**: the tag the collection looks for. A leading `#` is dropped. Clear the field to go
-  back to the default tag.
+- **Tag**: the type's entity tag. It is the same setting as the type's field in **Scope ›
+  Entity tags**, and the panel links there. Story Forge uses this tag everywhere, not only in
+  this collection: changing it here opens the same dialog and changes the same tag. A leading
+  `#` is dropped. Clear the field to go back to the default tag. See
+  [Changing an entity tag](configuration.md#changing-an-entity-tag).
 - **Excluded folders**: by default **Same as Scope** is ticked, so the collection follows the
   excluded folders in the Scope tab. Untick it to give this collection its own
   comma-separated list.
@@ -205,7 +209,9 @@ Dataview entries say "Safe: declarative query, no code."
 ### Installing
 
 Press **Install**. The file is written to the folder set in **Folder for collections from the
-repo** (Settings › Library). The default is `00 Meta/Bases`, and the folder is created if it is
+repo** (Settings › Library). A Bases or Dataview entry is written with your current
+[entity tags](configuration.md#entity-tags), so "Characters by role" lists the notes with your
+Character tag. The default is `00 Meta/Bases`, and the folder is created if it is
 missing. Once installed, the window says "Installed to <path>. It is in Library › Collections."
 and the entry is marked **✓ Installed**. The collection is enabled at once.
 
@@ -217,6 +223,13 @@ When a newer version of an installed entry ships with Story Forge, the entry sho
 available**. Press **Update** (or **Review and update…** for DataviewJS). Update replaces the
 installed file with the new version and keeps your choices: enabled, the Anvil and Workbench
 switches, and the command.
+
+When you change an entity tag, installed collections that use it and that you have not edited
+are rewritten with the new tag as part of that change, if they are on the current catalog
+version. Older ones show **Update** instead. One you edited keeps the old tag, and the
+tag change dialog lists it. DataviewJS entries are never rewritten for a tag change, because
+that would change approved code. Collections you imported yourself are never changed: the dialog
+lists the ones whose query still selects the old tag, so you can edit them.
 
 ### When Story Forge refuses
 

@@ -32,8 +32,8 @@ const L12B: CapabilityFacts = {
 	fileClasses: { count: 9, folder: "00 Meta/FileClasses" },
 };
 
-const NOT_SET_UP: StoryFilesStatus = { kind: "none", short: "Not set up", line: "", tone: "off", updates: 0, missing: 0, setUp: 0, total: 27 };
-const ALL_SET_UP: StoryFilesStatus = { kind: "up-to-date", short: "27 set up", line: "", tone: "on", updates: 0, missing: 0, setUp: 27, total: 27 };
+const NOT_SET_UP: StoryFilesStatus = { kind: "none", short: "Not set up", line: "", tone: "off", updates: 0, retags: 0, retagChanges: [], missing: 0, setUp: 0, total: 27 };
+const ALL_SET_UP: StoryFilesStatus = { kind: "up-to-date", short: "27 set up", line: "", tone: "on", updates: 0, retags: 0, retagChanges: [], missing: 0, setUp: 27, total: 27 };
 
 function open(
 	mode: "first-run" | "settings",

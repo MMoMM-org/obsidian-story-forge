@@ -2,24 +2,42 @@
  * artifactTypes.ts — types and the closed placeholder list for shipped vault
  * artifacts (FileClasses, Templates, Schema reference).
  *
- * Imports nothing at runtime: Node scripts load this file through jiti, where
- * the tsconfig `baseUrl` imports (e.g. "types") do not resolve.
+ * Only relative imports: Node scripts load this file through jiti, where the
+ * tsconfig `baseUrl` imports (e.g. "types") do not resolve.
  *
  * @ref SDD/Data model — ArtifactIndex
  * @ref SDD/ADR-38 (closed placeholder list)
+ * @ref spec 011 SDD/ADR-58 (tag placeholders)
  */
 
-/** The closed list of placeholder names usable as `{{sf:<name>}}`. */
-export const ARTIFACT_PLACEHOLDERS = [
+import { KIND_ORDER, type EntityTags, type TaggedEntityKind } from "../tags/entityTags";
+
+/** Folder placeholders: `{{sf:<folder>}}`, one per artifact set. */
+export const FOLDER_PLACEHOLDERS = [
 	"fileClassesFolder",
 	"templatesFolder",
 	"schemaFolder",
 ] as const;
 
-export type ArtifactPlaceholder = (typeof ARTIFACT_PLACEHOLDERS)[number];
+export type FolderPlaceholder = (typeof FOLDER_PLACEHOLDERS)[number];
 
-/** Folder value for each placeholder. */
-export type ArtifactFolders = Record<ArtifactPlaceholder, string>;
+/** Tag placeholders: `{{sf:tag.<kind>}}`, one per tag-carrying entity kind. */
+export type TagPlaceholder = `tag.${TaggedEntityKind}`;
+
+export const TAG_PLACEHOLDERS: readonly TagPlaceholder[] = Object.freeze(
+	KIND_ORDER.map((kind): TagPlaceholder => `tag.${kind}`),
+);
+
+export type ArtifactPlaceholder = FolderPlaceholder | TagPlaceholder;
+
+/** The closed list of placeholder names usable as `{{sf:<name>}}`. */
+export const ARTIFACT_PLACEHOLDERS: readonly ArtifactPlaceholder[] = Object.freeze([
+	...FOLDER_PLACEHOLDERS,
+	...TAG_PLACEHOLDERS,
+]);
+
+/** Folder value for each folder placeholder. */
+export type ArtifactFolders = Record<FolderPlaceholder, string>;
 
 /**
  * Dev-vault defaults. `fileClassesFolder` equals DEFAULT_FILE_CLASSES_FOLDER in
@@ -31,7 +49,10 @@ export const DEFAULT_ARTIFACT_FOLDERS: ArtifactFolders = {
 	schemaFolder: "00 Meta/Schema",
 };
 
-export type ArtifactSet = "fileclasses" | "templates" | "schema";
+/** Every artifact set, in setup order. */
+export const ARTIFACT_SETS = ["fileclasses", "templates", "schema"] as const;
+
+export type ArtifactSet = (typeof ARTIFACT_SETS)[number];
 
 export interface ArtifactEntry {
 	id: string;
@@ -64,6 +85,11 @@ export interface ArtifactRecord {
 	params: ArtifactFolders;
 	/** Manifest version at write time (diagnostics only). */
 	pluginVersion: string;
+	/**
+	 * The full tag map the placeholders were resolved with (spec 011, ADR-59). Absent on records
+	 * written before spec 011: those read as DEFAULT_ENTITY_TAGS, the tags they were written with.
+	 */
+	tags: EntityTags;
 }
 
 /** Records keyed by artifact id. */
@@ -71,17 +97,31 @@ export type ArtifactRecords = Record<string, ArtifactRecord>;
 
 /**
  * Planned action for one artifact. "refused" is an addition to the SDD union:
- * an index entry whose checksum does not match its source (fail closed).
+ * an index entry whose checksum does not match its source (fail closed). "retag" (spec 011,
+ * ADR-59): source and file unchanged, but a tag the source uses differs from the record's.
  */
 export type PlanAction =
 	| "create"
 	| "up-to-date"
 	| "update"
+	| "retag"
 	| "skip-exists"
 	| "skip-edited"
 	| "missing"
 	| "unreadable"
 	| "refused";
+
+/** A tag a story file uses whose setting changed since it was written (spec 011, ADR-59). */
+export interface TagChange {
+	kind: TaggedEntityKind;
+	/** The tag the file was written with, without `#`. */
+	from: string;
+	/** The current tag, without `#`. */
+	to: string;
+}
+
+/** An update or a retag: rewrites a file Story Forge wrote, at its record path. */
+export const rewritesFile = (action: PlanAction): boolean => action === "update" || action === "retag";
 
 /** @ref SDD/Application Data Models — PlanItem */
 export interface PlanItem {
@@ -89,10 +129,18 @@ export interface PlanItem {
 	/** Target vault path (the record's path when a record exists). */
 	path: string;
 	action: PlanAction;
-	/** e.g. "setting now points to <folder>", a read failure, "checksum mismatch". */
+	/**
+	 * e.g. "setting now points to <folder>", a read failure, "checksum mismatch", or on a
+	 * skip-edited item kept by a tag change "still uses #<old tag>".
+	 */
 	note?: string;
 	/**
-	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders.
+	 * retag, or skip-edited kept by a tag change: each changed tag the file uses, in kind order —
+	 * the record's tag (`from`) and the current one (`to`).
+	 */
+	tagChanges?: readonly TagChange[];
+	/**
+	 * skip-exists only: the file's bytes equal the shipped copy resolved with the current folders and tags.
 	 * Shown in the dialog's reason line; it never makes Story Forge claim the file (ADR-41).
 	 */
 	sameContent?: boolean;

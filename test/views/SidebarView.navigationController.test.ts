@@ -31,6 +31,7 @@ import type { ConsentGate } from "consent/ConsentGate";
 import type { ViewRecord } from "store/types";
 import { makeDummyViewRecord } from "../helpers/viewFixtures";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -80,7 +81,7 @@ function registerCharacter(app: App, file: TFile): void {
 		p === file.path ? file : null,
 	) as unknown as App["vault"]["getAbstractFileByPath"];
 	app.metadataCache.getFileCache = vi.fn(() => ({
-		tags: [{ tag: "#canon/character" }],
+		tags: [createMockTagCache("#canon/character")],
 		frontmatter: {},
 	}));
 }
@@ -202,11 +203,11 @@ describe("SidebarView: open-note changes no panel's selected tab [PRD/F2 AC]", (
 	const s1 = createMockTFile({ basename: "Scene 1", path: "10 Manuscript/WoM/Scene 1.md" });
 
 	function tag(t: string): CachedMetadata {
-		return createMockCachedMetadata({ tags: [{ tag: t }] });
+		return createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 	}
 	function sceneCache(): CachedMetadata {
 		return createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter: { type: "scene", act: 1, order: 1, status: "draft", when: "Night 1" },
 			frontmatterLinks: [createMockFrontmatterLink("book", "Wardens of Moonharbor")],
 		});

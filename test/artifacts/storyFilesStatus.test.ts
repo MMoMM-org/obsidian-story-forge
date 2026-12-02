@@ -9,12 +9,13 @@ import { artifactIndex } from "artifacts/artifactIndex";
 import { readStoryFilesStatus, summarizeStoryFiles } from "artifacts/storyFilesStatus";
 import type { ArtifactEntry, ArtifactRecords, PlanAction, PlanItem } from "artifacts/artifactTypes";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 function item(id: string, set: ArtifactEntry["set"], action: PlanAction): PlanItem {
 	return { entry: { id, set, relPath: `${id}.md`, source: "", checksum: "", placeholders: [] }, path: `${id}.md`, action };
 }
 const rec = (ids: string[]): ArtifactRecords =>
-	Object.fromEntries(ids.map((id) => [id, { path: `${id}.md`, sourceChecksum: "sha256:" + "0".repeat(64), instanceChecksum: "sha256:" + "0".repeat(64), params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0" }]));
+	Object.fromEntries(ids.map((id) => [id, { path: `${id}.md`, sourceChecksum: "sha256:" + "0".repeat(64), instanceChecksum: "sha256:" + "0".repeat(64), params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0", tags: { ...DEFAULT_ENTITY_TAGS } }]));
 
 describe("summarizeStoryFiles", () => {
 	it("nothing set up", () => {
@@ -51,6 +52,33 @@ describe("summarizeStoryFiles", () => {
 		expect(both.line).toBe("2 updates available · 1 missing.");
 	});
 
+	it("a pending retag counts as an update (spec 011, ADR-59)", () => {
+		const plan = [item("a", "fileclasses", "up-to-date"), item("b", "fileclasses", "retag"), item("c", "templates", "update")];
+		const s = summarizeStoryFiles(plan, rec(["a", "b", "c"]));
+		expect(s).toMatchObject({ kind: "actions", short: "2 updates available", updates: 2 });
+	});
+
+	it("counts the retags among the updates apart, for the Library hint's wording (spec 011, T4.4)", () => {
+		const plan = [item("a", "fileclasses", "retag"), item("b", "fileclasses", "retag"), item("c", "templates", "update")];
+		const s = summarizeStoryFiles(plan, rec(["a", "b", "c"]));
+		expect(s).toMatchObject({ updates: 3, retags: 2 });
+		expect(summarizeStoryFiles([item("c", "templates", "update")], rec(["c"])).retags).toBe(0);
+	});
+
+	it("hands on the tag changes of the pending retags only, for the updates hint id (spec 011, T4.4)", () => {
+		const a = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" } as const;
+		const b = { kind: "location", from: DEFAULT_ENTITY_TAGS.location, to: "places" } as const;
+		const kept = { kind: "scene", from: DEFAULT_ENTITY_TAGS.scene, to: "beat" } as const;
+		const plan = [
+			{ ...item("a", "fileclasses", "retag"), tagChanges: [a] },
+			{ ...item("b", "templates", "retag"), tagChanges: [a, b] },
+			{ ...item("c", "templates", "skip-edited"), tagChanges: [kept] },
+			item("d", "schema", "update"),
+		];
+		expect(summarizeStoryFiles(plan, rec(["a", "b", "c", "d"])).retagChanges).toEqual([a, a, b]);
+		expect(summarizeStoryFiles([item("d", "schema", "update")], rec(["d"])).retagChanges).toEqual([]);
+	});
+
 	it("skip-exists (a file you own) does not count as set up", () => {
 		const s = summarizeStoryFiles([item("a", "fileclasses", "skip-exists")], {});
 		expect(s.kind).toBe("none");
@@ -61,7 +89,7 @@ describe("readStoryFilesStatus", () => {
 	it("reads the vault through the real index: an empty vault is not set up, and nothing is written", async () => {
 		const app = new App();
 		vi.mocked(app.vault.getAbstractFileByPath).mockReturnValue(null);
-		const s = await readStoryFilesStatus(app, artifactIndex, {}, DEFAULT_ARTIFACT_FOLDERS);
+		const s = await readStoryFilesStatus(app, artifactIndex, {}, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
 		expect(s).toMatchObject({ kind: "none", total: artifactIndex.entries.length });
 		expect(app.vault.getAbstractFileByPath).toHaveBeenCalled();
 		for (const fn of [app.vault.create, app.vault.modify, app.vault.process, app.vault.createFolder]) {
@@ -72,7 +100,7 @@ describe("readStoryFilesStatus", () => {
 	it("an unreadable path is not counted as set up and does not throw", async () => {
 		const app = new App();
 		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation(() => { throw new Error("boom"); });
-		const s = await readStoryFilesStatus(app, artifactIndex, {}, DEFAULT_ARTIFACT_FOLDERS);
+		const s = await readStoryFilesStatus(app, artifactIndex, {}, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
 		expect(s.kind).toBe("none");
 	});
 });

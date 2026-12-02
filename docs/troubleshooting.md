@@ -144,15 +144,68 @@ After a write, a longer notice lists what failed or was skipped. If it is cut of
 **You see:** an empty Codex page: "No characters found" (or locations, objects, lore) and "This
 collection looks for notes tagged … Nothing matched."
 
-**Why:** no note outside the excluded folders has the collection's tag.
+**Why:** no note outside the excluded folders has the type's entity tag.
 
-**Fix:** press **Change tag**. It opens the collection's settings with the **Tag** field ready, and
-a live count shows how many notes match. Also check **Excluded folders** in the Scope tab. **What
+**Fix:** press **Change tag**. It opens **Settings › Story Forge › Scope › Entity tags** with that
+type's field focused. Type the tag your notes use; see
+[Changing an entity tag](configuration.md#changing-an-entity-tag). Also check **Excluded
+folders** in the Scope tab. Library › Configure on the collection shows a live count of the notes
+that match. **What
 are FileClasses?** opens the metadata-menu documentation on FileClasses.
 
 If the page says "This collection has no tag configured, so nothing can be shown", the collection
 has no tag. Story Forge will not fall back to listing the whole vault. Set a tag in
 **Settings › Story Forge › Library › Configure**.
+
+### Entity tags
+
+These come from changing a tag in **Scope › Entity tags** or a built-in collection's **Tag**
+field. See [Changing an entity tag](configuration.md#changing-an-entity-tag).
+
+**The field refuses the tag.** The message under the field says why: another type already uses
+it, it is a parent or child of another type's tag (for example `canon` while Lore is
+`canon/lore`), or it is not a valid Obsidian tag. Nothing was saved. Choose another tag, or press
+Escape to go back to the tag in use.
+
+**Notes still carry the old tag.** The field says "N notes still carry #<old tag>" and that they
+are no longer tracked. Either you chose **Only change the setting**, or some notes were skipped
+during a rename. Those notes are no longer that type in the Workbench, the Anvil or the Codex.
+Select **Rename them…** next to the count to rename them now, or tag them by hand.
+
+**The notice names skipped notes.** A rename leaves a note as it is, and names it, when:
+
+- **it changed while the rename ran**, so the tag was no longer where Story Forge found it, or
+  the note was moved or deleted. Run **Rename them…** again;
+- **it could not be written**, for example because sync locked it or its frontmatter is
+  malformed. The note still carries the old tag. Fix the cause, then run **Rename them…** again;
+- **its `tags` Property was not updated**, because Obsidian's index of the note was out of date.
+  Run **Rename them…** again;
+- **it may be half-renamed**: something changed the note while it was being renamed, so Story
+  Forge could neither put it back nor record it for undo. Open the note and check its tags by
+  hand.
+
+The notice lists the first five notes by name and then how many more.
+
+**A story file or collection keeps the old tag.** You edited it since Story Forge wrote it, so
+Story Forge does not overwrite it. The tag change dialog lists it under **Keeps #<old tag>**, and
+**Set up story files** says it still uses the old tag. Change the tag in the file yourself, or move
+or rename your file and run **Set up story files** to get Story Forge's copy with the new tag. Your
+own imported collections are never changed: edit their query.
+
+**A story file could not be rewritten.** It counts as an update in the Scope tab status line and
+the Library hint. Run **Set up story files**; it writes the file with the current tag.
+
+**The editor lost its fields after a tag change.** A FileClass applies to notes by the tags in its
+`tagNames` list. Story Forge's FileClasses follow the tag when the story files are updated, and
+Metadata Menu reads the same files, so both pick the notes up again. If you edited a FileClass, it
+keeps the old tag: change its `tagNames` yourself, or see the entry above.
+
+**Undo refuses while a tag change runs.** Undo and redo do nothing until the change has
+finished, and a notice says so. Try again once the completion notice appears.
+
+**The change stopped early.** The field says why. If the setting was saved, the notes not yet
+renamed still carry the old tag; use **Rename them…**. If Obsidian closed during a rename, notes
+already renamed stay renamed and the rest show up in the "still carry" count.
 
 ### "Collection source missing or unreadable"
 
@@ -182,6 +235,9 @@ close (Got it, ✕ or Escape) is remembered.
 - **The history is gone after a restart.** Check **Keep undo history across restarts** in
   Settings › Behaviour. It is on by default.
 - **"Nothing to undo"**: there is no Story Forge change left to undo.
+- **Undoing a tag change left some notes as they are.** Notes you changed after the tag change are
+  not undone, so your later edits are kept. The notice names them. See
+  [Undoing a tag change](undo.md#undoing-a-tag-change).
 
 See [Undo](undo.md).
 

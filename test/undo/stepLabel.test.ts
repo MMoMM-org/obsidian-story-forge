@@ -16,7 +16,8 @@ const step = (files: Array<[string, FieldChange[]]>): Step => ({
 	id: "u-1-0",
 	at: 1,
 	persist: true,
-	files: files.map(([path, changes]) => ({ path, changes })),
+	policy: "overwrite",
+	entries: files.map(([path, changes]) => ({ kind: "field", path, changes })),
 });
 const statusStep = (): Step => step([[MARA, [change("status")]]]);
 const conflict = (key: string, path = MARA, written: Slot = present("dead"), found: Slot = present("missing")): ConflictReport => ({
@@ -77,9 +78,9 @@ describe("stepLabel", () => {
 });
 
 describe("summariseStep", () => {
-	it("reports the label and both counts", () => {
+	it("reports the step id, the label and both counts", () => {
 		const s = step([[MARA, [change("status")]], [SCENE4, [change("order"), change("status")]]]);
-		expect(summariseStep(s)).toEqual({ label: "3 changes in 2 notes", fieldCount: 3, noteCount: 2 });
+		expect(summariseStep(s)).toEqual({ id: "u-1-0", label: "3 changes in 2 notes", fieldCount: 3, noteCount: 2 });
 	});
 });
 
@@ -293,5 +294,24 @@ describe("unexpectedErrorNotice", () => {
 		expect(unexpectedErrorNotice("redo")).toBe(
 			"Couldn't redo: an unexpected error occurred. See the developer console for details.",
 		);
+	});
+});
+
+describe("outcomeNotice — skipped entries in a step without a label (spec 011; E6 wording, T6.3)", () => {
+	const skip = (name: string): { kind: "tokens"; name: string; reason: "changed" } => ({ kind: "tokens", name, reason: "changed" });
+
+	it("an apply that skipped entries names them on a line below the main sentence", () => {
+		expect(outcomeNotice(applied({ skipped: [skip(SCENE4)] }))).toBe("Undo: status in Mara Stoneway\n1 note left as it is because it changed afterwards: Scene 4");
+	});
+
+	it("an undo that skipped every entry says nothing was undone and names them, the setting by what it kept", () => {
+		const o: UndoOutcome = { kind: "skipped", direction: "undo", skipped: [skip(SCENE4), { kind: "setting", name: "entity tags setting", reason: "changed" }], vanishedPaths: [], changeCounts: {} };
+		expect(outcomeNotice(o)).toBe(
+			"Nothing to undo\n1 note left as it is because it changed afterwards: Scene 4\nThe entity tags setting was changed again since, so it stays as it is.",
+		);
+	});
+
+	it("a failed undo names its skipped entries too", () => {
+		expect(outcomeNotice(failed({ skipped: [skip(SCENE4)] }))).toContain("\n1 note left as it is because it changed afterwards: Scene 4");
 	});
 });

@@ -20,6 +20,7 @@
 import { implOf } from "../mockImpl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	Notice,
 	WorkspaceLeaf,
 	createMockCachedMetadata,
@@ -32,6 +33,7 @@ import { ANVIL_TABS } from "anvil/anvilTabs";
 import { InteractionHandler } from "workspace/interactionHandler";
 import type { PendingProbe, UndoDirection, UndoOutcome } from "undo/journalTypes";
 import { unexpectedErrorNotice } from "undo/stepLabel";
+import { fieldEntries } from "undo/journalEntries";
 import type { OwnedUndoJournal } from "undo/undoJournal";
 import { MARA, setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
 
@@ -79,10 +81,10 @@ function wireMetadata(app: App, paths: readonly string[]): TFile[] {
 	const book = files.find((f) => f.path === BOOK)!;
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) => {
 		const frontmatter = app.fileManager._getFrontmatter(f.path);
-		if (f.path === BOOK) return createMockCachedMetadata({ tags: [{ tag: "#planning/book" }], frontmatter });
+		if (f.path === BOOK) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")], frontmatter });
 		if (!f.path.startsWith("30 Scenes/")) return createMockCachedMetadata({ frontmatter });
 		return createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter,
 			frontmatterLinks: [createMockFrontmatterLink("book", "Book")],
 		});
@@ -180,7 +182,7 @@ function holdNextWrite(app: App, path: string, fail = false): { release: () => v
 	return { release: () => release() };
 }
 
-const stepPaths = (o: UndoOutcome): string[] => (o.kind === "applied" ? o.step.files.map((f) => f.path) : []);
+const stepPaths = (o: UndoOutcome): string[] => (o.kind === "applied" ? fieldEntries(o.step.entries).map((f) => f.path) : []);
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -222,7 +224,7 @@ describe("Traced walkthrough 1 — a RENUMBER drag, then undo inside the debounc
 		expect(stepPaths(o)).not.toContain(S2);
 		// Provisional wording; T5.1 updates it.
 		expect(a.h.notices).toEqual(["Undo: 4 changes in 3 notes"]);
-		expect(a.h.journal.peek()).toEqual({ undo: null, redo: { label: "4 changes in 3 notes", fieldCount: 4, noteCount: 3 } });
+		expect(a.h.journal.peek()).toEqual({ undo: null, redo: { id: expect.any(String), label: "4 changes in 3 notes", fieldCount: 4, noteCount: 3 } });
 		expect([a.h.fm(S2).order, a.h.fm(S5).order, a.h.fm(S9).order]).toEqual([10, 11, 20]);
 		expect([a.h.fm(S7).status, a.h.fm(S7).order]).toEqual(["draft", 30]);
 	});

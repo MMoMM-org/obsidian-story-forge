@@ -15,7 +15,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
-import { createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
+import { createMockTagCache, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
 import { AnvilView } from "anvil/AnvilView";
 
 function makeFixture(): { app: App } {
@@ -35,12 +35,12 @@ function makeFixture(): { app: App } {
 	};
 	const plotline = (name: string, folder = "20 Planning"): TFile =>
 		reg(name, `${folder}/${name}.md`, createMockCachedMetadata({
-			tags: [{ tag: "#planning/plotline" }],
+			tags: [createMockTagCache("#planning/plotline")],
 			frontmatter: { type: "plotline", name },
 		}));
 
 	const book = reg("Wardens of Moonharbor", "20 Planning/Wardens of Moonharbor.md",
-		createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] }));
+		createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] }));
 	plotline("The Dying Light");
 	plotline("The Warden's Oath");
 	plotline("The Drowned Bell"); // no scene is on it
@@ -49,7 +49,7 @@ function makeFixture(): { app: App } {
 	const scene = (n: number, plotlines: string[]): void => {
 		const path = `10 Manuscript/WoM/Scene ${n}.md`;
 		reg(`Scene ${n}`, path, createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter: { type: "scene", title: `Scene ${n}`, act: 1, order: n * 10, storyDay: n, status: "draft", when: `Night ${n}` },
 			frontmatterLinks: [
 				createMockFrontmatterLink("book", "Wardens of Moonharbor"),

@@ -48,11 +48,14 @@ import { basesCardEntry, type CardEntry, type CardRegistry, type CardRenderer } 
 import { buildCardWrapper, CARD_BODY_ATTR, NAVIGATION_HOST_ATTR } from "codex/cardWrapper";
 import { createLinkedImageResolver } from "panel/assetResolver";
 import { createCardTileField } from "codex/cardTileField";
+import { createCardKindOf } from "codex/cards/shared";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import { createNavigationController, type LinkClickAction } from "navigation/navigationController";
 import { walkTargetMarkers, type MarkerKindOf } from "navigation/domTargetWalk";
 import { linkContextMenuHandler } from "navigation/linkContextMenu";
 import { createMarkerKindOf, CARD_BASES_MARKERS } from "navigation/markerVocabulary";
+import type { EntityKind } from "scoping/NoteContext";
+import type { EntityTags } from "tags/entityTags";
 
 // Obsidian's popout-window-aware document — the mock polyfills this to
 // globalThis.document in jsdom test environments (see test/__mocks__/obsidian.ts).
@@ -85,6 +88,11 @@ export interface CardBasesViewDeps {
 	 * as the panel's does (T6.2b). Optional: absent, Cards use the shipped names.
 	 */
 	fileClasses?: FileClassCache;
+	/**
+	 * Reads the entity tags in use (the plugin's tag registry, spec 011), so a Card
+	 * classifies its entry as the panel does. A getter, read at draw time.
+	 */
+	getEntityTags: () => Readonly<EntityTags>;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,6 +131,9 @@ export class CardBasesView extends BasesView {
 	/** `deps.getLinkClickAction`, defaulted to `"drill"` — see that field's doc comment. */
 	private readonly getLinkClickAction: () => LinkClickAction;
 
+	/** The Cards' classifier over `deps.getEntityTags`, read live at every draw. */
+	private readonly kindOf: (entry: CardEntry) => EntityKind;
+
 	constructor(
 		viewId: string,
 		controller: QueryController,
@@ -134,6 +145,7 @@ export class CardBasesView extends BasesView {
 		this.containerEl = containerEl;
 		this.deps = deps;
 		this.getLinkClickAction = deps.getLinkClickAction ?? ((): LinkClickAction => "drill");
+		this.kindOf = createCardKindOf(deps.getEntityTags);
 		// CON-4: mark disposed when Obsidian unloads this Component.
 		this.register(() => { this.disposed = true; });
 		// Bases repaints for its query's results, and a FileClass is rarely one of
@@ -283,12 +295,13 @@ export class CardBasesView extends BasesView {
 			compact: false,
 			resolveAsset: createLinkedImageResolver(this.deps.app, cardEntry.path),
 			tileField,
+			kindOf: this.kindOf,
 		});
 	}
 
 	/** This pass's tile-field resolver, over the entries about to be drawn. */
 	private tileFieldFor(entries: readonly BasesEntry[]): (entry: CardEntry) => string | null {
 		const files = new Map(entries.map((e) => [e.file.path, e.file] as const));
-		return createCardTileField(this.deps.fileClasses, (path) => files.get(path) ?? null);
+		return createCardTileField(this.deps.fileClasses, (path) => files.get(path) ?? null, this.kindOf);
 	}
 }

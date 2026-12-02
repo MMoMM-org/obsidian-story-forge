@@ -20,6 +20,7 @@ import type { JournalStore } from "undo/journalTypes";
 import { commit, installWriteRecorder } from "inspector/frontmatterWriter";
 import type { JournalSnapshot } from "undo/journalTypes";
 import { unexpectedErrorNotice } from "undo/stepLabel";
+import { fieldEntries } from "undo/journalEntries";
 
 vi.mock("bases/BasesAdapter", () => ({
 	registerCodexView: vi.fn(() => false),
@@ -139,6 +140,21 @@ describe("onload — journal and recorder", () => {
 		await plugin.onload();
 		captured.deps?.notify("Undone: Mara");
 		expect(Notice._instances.map((n) => n.message)).toContain("Undone: Mara");
+	});
+
+	it("applies setting and managed entries to the plugin's own registry and stores (spec 011 T6.2)", async () => {
+		const { plugin } = await makePlugin();
+		await plugin.onload();
+		const targets = captured.deps?.targets;
+		expect(targets?.entityTags).toBe(plugin.entityTags);
+		await plugin.artifactStore.setRecord("fc", {
+			path: "fc.md", sourceChecksum: `sha256:${"a".repeat(64)}`, instanceChecksum: `sha256:${"b".repeat(64)}`,
+			params: { fileClassesFolder: "f", templatesFolder: "t", schemaFolder: "s" }, pluginVersion: "0", tags: plugin.entityTags.current(),
+		});
+		expect(targets?.managed.artifacts.checksumOf(await targets.managed.artifacts.get("fc"))).toBe(`sha256:${"b".repeat(64)}`);
+		const view = { provenance: "curated", enabled: true, installedSourceChecksum: `sha256:${"c".repeat(64)}` } as Awaited<ReturnType<typeof plugin.store.getViews>>[string];
+		vi.spyOn(plugin.store, "getViews").mockResolvedValue({ v: view });
+		expect(targets?.managed.views.checksumOf(await targets.managed.views.get("v"))).toBe(`sha256:${"c".repeat(64)}`);
 	});
 
 	it("load completes before onload returns, so a persistence toggle cannot overtake it", async () => {
@@ -309,6 +325,27 @@ describe("shutdown", () => {
 		expect(f.order).toEqual(["flush:start", "flush:end", "dispose"]);
 	});
 
+	// Live run 2026-12-01: emulating a phone reloads the plugin; the new instance read the file
+	// before the old one's last save reached it, and undo found an empty history. A plugin update
+	// or a disable/enable right after a change does the same.
+	it("a reloaded plugin reads the history only once the previous instance's save has settled", async () => {
+		const first = await makePlugin();
+		await first.plugin.onload();
+		const f = deferFlush();
+		first.plugin._runCleanup();
+		await new Promise((r) => setTimeout(r, 0));
+		captured.store.load.mockClear();
+		const second = await makePlugin();
+		let loaded = false;
+		const onload = second.plugin.onload().then(() => { loaded = true; });
+		await new Promise((r) => setTimeout(r, 0));
+		expect(captured.store.load).not.toHaveBeenCalled();
+		expect(loaded).toBe(false);
+		f.settle();
+		await onload;
+		expect(captured.store.load).toHaveBeenCalledTimes(1);
+	});
+
 	it("unload still disposes when the flush rejects", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const { plugin } = await makePlugin();
@@ -393,7 +430,7 @@ describe("shutdown settles pending gestures before the save (spec 009 T3.4)", ()
 	});
 
 	const persistedPaths = (s: JournalSnapshot | null): string[] =>
-		(s?.undo ?? []).flatMap((step) => step.files.map((f) => f.path));
+		(s?.undo ?? []).flatMap((step) => fieldEntries(step.entries).map((f) => f.path));
 
 	it("a pending Kanban write at unload is flushed into the group and reaches the persisted journal", async () => {
 		const log = storeLog();
@@ -595,5 +632,45 @@ describe("global undo keys (spec 009 T5.4, ADR-37, ADR-53)", () => {
 		press(document);
 		press(document);
 		expect(journal().undo).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("a tag change step through the existing triggers (spec 011 T6.3, ADR-65)", () => {
+	const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+	const CAST_LABEL = { kind: "retag", entityKind: "character", from: "canon/character", to: "cast" } as const;
+
+	/** A loaded plugin whose tags were changed to #cast in one labelled `skip-changed` step. */
+	async function pluginWithRetagStep(): Promise<{ plugin: Plugin; app: App; before: string }> {
+		const { plugin, app } = await makePlugin();
+		await plugin.onload();
+		const before = plugin.entityTags.current();
+		const after = { ...before, character: "cast" };
+		await plugin.entityTags.set(after);
+		journal().beginStep({ policy: "skip-changed", label: CAST_LABEL });
+		journal().recordEntry({ kind: "setting", key: "entityTags", before, after });
+		journal().commitStep();
+		return { plugin, app, before: before.character };
+	}
+
+	it("the undo command undoes it and names it in the notice", async () => {
+		const { plugin, before } = await pluginWithRetagStep();
+		plugin._commands.get("story-forge:undo-last-change")?.callback?.();
+		await tick();
+		expect(plugin.entityTags.current().character).toBe(before);
+		expect(Notice._instances.at(-1)?.messageEl.querySelector(".sf-undo-notice-head")?.textContent)
+			.toBe("Undid: change the character tag to #cast");
+	});
+
+	it("Mod+Z in the Anvil undoes it", async () => {
+		const { plugin, app, before } = await pluginWithRetagStep();
+		const { AnvilView: Anvil } = await import("anvil/AnvilView");
+		const containerEl = document.createElement("div");
+		document.body.appendChild(containerEl);
+		const host = { containerEl, undoKeyPolicy: (): "journal" => "journal" };
+		vi.mocked(app.workspace.getActiveViewOfType).mockImplementation(((type: unknown) => (type === Anvil ? host : null)) as never);
+		document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+		await tick();
+		expect(plugin.entityTags.current().character).toBe(before);
+		document.body.replaceChildren();
 	});
 });

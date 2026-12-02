@@ -10,11 +10,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	createMockCachedMetadata,
 	createMockTFile,
 } from "../__mocks__/obsidian";
 import { ScopingService } from "../../src/scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { isEntityKind, type EntityKind } from "../../src/scoping/NoteContext";
 
 describe("ScopingService.classify", () => {
@@ -23,7 +25,7 @@ describe("ScopingService.classify", () => {
 
 	beforeEach(() => {
 		app = new App();
-		service = new ScopingService(app);
+		service = new ScopingService(app, () => DEFAULT_ENTITY_TAGS);
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
 	});
 
@@ -33,7 +35,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "30 Canon/Mara.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/character" }],
+				tags: [createMockTagCache("#canon/character")],
 				frontmatter: {},
 			}),
 		);
@@ -44,7 +46,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "30 Canon/Lighthouse.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/location" }],
+				tags: [createMockTagCache("#canon/location")],
 				frontmatter: {},
 			}),
 		);
@@ -55,7 +57,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "30 Canon/Lens.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/object" }],
+				tags: [createMockTagCache("#canon/object")],
 				frontmatter: {},
 			}),
 		);
@@ -66,7 +68,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "30 Canon/Moonfire.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/lore" }],
+				tags: [createMockTagCache("#canon/lore")],
 				frontmatter: {},
 			}),
 		);
@@ -77,7 +79,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "10 Manuscript/Scene 1.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#manuscript/scene" }],
+				tags: [createMockTagCache("#manuscript/scene")],
 				frontmatter: {},
 			}),
 		);
@@ -88,7 +90,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "20 Planning/The Dying Light.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#planning/plotline" }],
+				tags: [createMockTagCache("#planning/plotline")],
 				frontmatter: {},
 			}),
 		);
@@ -99,7 +101,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "20 Planning/The Obsidian Eye.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#planning/book" }],
+				tags: [createMockTagCache("#planning/book")],
 				frontmatter: {},
 			}),
 		);
@@ -115,7 +117,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "20 Planning/Arc 1.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#planning/plotline" }],
+				tags: [createMockTagCache("#planning/plotline")],
 				frontmatter: {},
 			}),
 		);
@@ -128,7 +130,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "test.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/character" }],
+				tags: [createMockTagCache("#canon/character")],
 				frontmatter: { type: "scene" },
 			}),
 		);
@@ -142,7 +144,7 @@ describe("ScopingService.classify", () => {
 		const file = createMockTFile({ path: "30 Canon/entity.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#some/other-tag" }],
+				tags: [createMockTagCache("#some/other-tag")],
 				frontmatter: { type: "location" },
 			}),
 		);

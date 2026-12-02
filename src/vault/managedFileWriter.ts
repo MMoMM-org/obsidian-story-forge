@@ -28,7 +28,8 @@ export interface Written {
 /** What is at a path: a file's content, nothing, or a refusal (it cannot be read). */
 export type Existing = { content: string } | { absent: true } | { refusal: string };
 
-function messageOf(err: unknown): string {
+/** The message of a thrown value: an Error's message, anything else as a string. */
+export function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 

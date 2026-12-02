@@ -15,15 +15,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TFile } from "../__mocks__/obsidian";
 import type { RestoreFn } from "inspector/frontmatterWriter";
 import { outcomeNotice } from "undo/stepLabel";
-import type { FileChanges, UndoOutcome } from "undo/journalTypes";
+import type { FieldEntry, UndoOutcome } from "undo/journalTypes";
 import {
-	ABSENT, MARA, SCENE_4, SCENE_5, UNRELATED, fakeStore, present, setup, stepOf, teardownAndCheckUntouched,
+	ABSENT, MARA, SCENE_4, SCENE_5, UNRELATED, fakeStore, fieldsOf, present, setup, stepOf, teardownAndCheckUntouched,
 } from "./journalHarness";
 
 afterEach(teardownAndCheckUntouched);
 
-const change = (path: string, key: string, before: unknown, after: unknown): FileChanges =>
-	({ path, changes: [{ key, before: present(before), after: present(after) }] });
+const change = (path: string, key: string, before: unknown, after: unknown): FieldEntry =>
+	({ kind: "field", path, changes: [{ key, before: present(before), after: present(after) }] });
 
 /** A two-note step, as only a loaded journal can hold before groups (Phase 3) exist. */
 function twoNoteSetup(opts: { wrapRestore?: (real: RestoreFn) => RestoreFn } = {}) {
@@ -88,7 +88,7 @@ describe("UndoJournal — conflicts", () => {
 		expect(o).toMatchObject({ kind: "applied", conflicts: [{
 			path: MARA, key: "status", expected: present("alive"), found: present("missing"), written: present("dead"),
 		}] });
-		expect(h.lastSave().redo[0]!.files[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("missing") }]);
+		expect(fieldsOf(h.lastSave().redo[0]!)[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("missing") }]);
 		await h.journal.redo();
 		expect(h.fm(MARA).status).toBe("missing"); // not "alive"
 	});
@@ -100,12 +100,12 @@ describe("UndoJournal — conflicts", () => {
 		await h.journal.undo();
 		const redo = await h.journal.redo();
 		expect(redo).toMatchObject({ kind: "applied", conflicts: [] }); // found dead, expected dead
-		expect(h.lastSave().undo[0]!.files[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("missing") }]);
+		expect(fieldsOf(h.lastSave().undo[0]!)[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("missing") }]);
 		h.outsideEdit(MARA, { status: "lost" });
 		const undo = await h.journal.undo();
 		expect(undo).toMatchObject({ conflicts: [{ expected: present("missing"), found: present("lost"), written: present("dead") }] });
 		expect(h.fm(MARA).status).toBe("dead");
-		expect(h.lastSave().redo[0]!.files[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("lost") }]);
+		expect(fieldsOf(h.lastSave().redo[0]!)[0]!.changes).toEqual([{ key: "status", before: present("dead"), after: present("lost") }]);
 	});
 
 	it("a conflict on redo is written too, and undo restores what redo overwrote", async () => {
@@ -150,7 +150,7 @@ describe("UndoJournal — failures and vanished notes", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		const o = await h.journal.undo();
 		expect(o).toEqual({ kind: "failed", direction: "undo", step: before, vanishedPaths: [], changeCounts: { [MARA]: 1 } });
-		expect(h.journal.peek()).toEqual({ undo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 }, redo: null });
+		expect(h.journal.peek()).toEqual({ undo: { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 }, redo: null });
 		expect(h.fm(MARA).status).toBe("dead");
 		expect(h.store.saves).toHaveLength(saves); // no stack change, no save
 		expect(h.notices).toEqual(["Couldn't undo the change in Mara Stoneway. It stays on the undo stack; try again."]);
@@ -163,11 +163,11 @@ describe("UndoJournal — failures and vanished notes", () => {
 		await h.journal.load();
 		const o = await h.journal.undo();
 		expect(o).toMatchObject({ kind: "applied", failedPaths: [SCENE_4], vanishedPaths: [], changeCounts: { [SCENE_4]: 1, [SCENE_5]: 1 } });
-		expect((o as Extract<UndoOutcome, { kind: "applied" }>).step.files.map((f) => f.path)).toEqual([SCENE_5]);
+		expect(fieldsOf((o as Extract<UndoOutcome, { kind: "applied" }>).step).map((f) => f.path)).toEqual([SCENE_5]);
 		expect([h.fm(SCENE_4).order, h.fm(SCENE_5).order]).toEqual([20, 11]);
 		const saved = h.lastSave();
 		expect(saved.undo).toEqual([{ ...stepOf("multi", [change(SCENE_4, "order", 10, 20)]), at: saved.undo[0]!.at }]);
-		expect(saved.redo.map((s) => s.files.map((f) => f.path))).toEqual([[SCENE_5]]);
+		expect(saved.redo.map((s) => fieldsOf(s).map((f) => f.path))).toEqual([[SCENE_5]]);
 		expect(saved.redo[0]!.id).toBe("multi");
 	});
 
@@ -178,7 +178,7 @@ describe("UndoJournal — failures and vanished notes", () => {
 		const o = await h.journal.undo();
 		expect(o).toMatchObject({ kind: "applied", failedPaths: [], vanishedPaths: [SCENE_5] });
 		expect(h.fm(SCENE_4).order).toBe(10);
-		expect(h.lastSave()).toEqual({ undo: [], redo: [expect.objectContaining({ files: [change(SCENE_4, "order", 10, 20)] })] });
+		expect(h.lastSave()).toEqual({ undo: [], redo: [expect.objectContaining({ entries: [change(SCENE_4, "order", 10, 20)] })] });
 	});
 
 	it("a step whose every note is gone is dropped and gives `vanished`", async () => {
@@ -193,7 +193,7 @@ describe("UndoJournal — failures and vanished notes", () => {
 	});
 
 	it("counts the changes per note, so a vanished note with several changes reads \"its changes were\" (P10)", async () => {
-		const two: FileChanges = { path: SCENE_4, changes: [
+		const two: FieldEntry = { kind: "field", path: SCENE_4, changes: [
 			{ key: "order", before: present(10), after: present(20) },
 			{ key: "status", before: present("a"), after: present("b") },
 		] };
@@ -222,14 +222,14 @@ describe("UndoJournal — failures and vanished notes", () => {
 		h.removeNote(SCENE_5);
 		const o = await h.journal.undo();
 		expect(o).toMatchObject({
-			kind: "failed", step: { id: "multi", files: [change(SCENE_4, "order", 10, 20)] },
+			kind: "failed", step: { id: "multi", entries: [change(SCENE_4, "order", 10, 20)] },
 			vanishedPaths: [SCENE_5], changeCounts: { [SCENE_4]: 1, [SCENE_5]: 1 },
 		});
 		expect(outcomeNotice(o)).toBe(
 			"Couldn't undo the change in Scene 4. It stays on the undo stack; try again. " +
 				"Scene 5 no longer exists; its change was removed from the undo history.",
 		);
-		expect(h.lastSave().undo.map((s) => s.files.map((f) => f.path))).toEqual([[SCENE_4]]);
+		expect(h.lastSave().undo.map((s) => fieldsOf(s).map((f) => f.path))).toEqual([[SCENE_4]]);
 	});
 
 	it("a restore that answers the wrong number of slots counts as a failure", async () => {
@@ -282,8 +282,8 @@ describe("UndoJournal — the serialized queue", () => {
 		await h.write(MARA, "status", "dead");
 		await h.journal.undo();
 		expect(h.journal.peek()).toEqual({
-			undo: { label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
-			redo: { label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
+			undo: { id: expect.any(String), label: "mood in Scene 4", fieldCount: 1, noteCount: 1 },
+			redo: { id: expect.any(String), label: "status in Mara Stoneway", fieldCount: 1, noteCount: 1 },
 		});
 		expect(h.lastSave().undo).toHaveLength(1);
 		expect(h.fm(MARA).status).toBe("alive");
@@ -304,7 +304,7 @@ describe("UndoJournal — the serialized queue", () => {
 		await h.journal.redo();
 		const saved = h.lastSave();
 		expect(saved.redo).toEqual([]);
-		expect(saved.undo.map((s) => s.files[0]!.path)).toEqual([SCENE_4, MARA]);
+		expect(saved.undo.map((s) => fieldsOf(s)[0]!.path)).toEqual([SCENE_4, MARA]);
 	});
 });
 

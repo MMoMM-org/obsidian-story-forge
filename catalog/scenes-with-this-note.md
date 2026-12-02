@@ -12,7 +12,7 @@ it appears.
 
 ```dataview
 TABLE WITHOUT ID file.link AS Scene, storyDay AS "Story day", status AS Status, pov AS POV
-FROM #manuscript/scene
+FROM #{{sf:tag.scene}}
 WHERE contains(pov, this.file.link) OR contains(characters, this.file.link) OR contains(location, this.file.link) OR contains(plotlines, this.file.link)
 SORT storyDay ASC, file.name ASC
 ```

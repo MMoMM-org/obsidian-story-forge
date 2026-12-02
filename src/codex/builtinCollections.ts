@@ -1,8 +1,10 @@
 /**
  * builtinCollections — the four collections that ship with the plugin (PRD/F3).
- * Dependency-free so settings normalisation can know the ids without pulling in
- * the Codex tab's markup code.
+ * Free of runtime dependencies so settings normalisation can know the ids without
+ * pulling in the Codex tab's markup code.
  */
+
+import type { EntityTags, TaggedEntityKind } from "tags/entityTags";
 
 /** A collection as the tab renders it: a pill, a tag, and whether it is on. */
 export interface CodexCollection {
@@ -28,14 +30,32 @@ export interface CodexCollection {
 	readonly provenance?: "built-in" | "from-repo" | "imported";
 }
 
+/** A built-in collection as shipped: its id is the entity kind whose tag selects it. */
+export interface BuiltInCollectionDef {
+	/** The collection id, and the entity kind whose tag it follows (spec 011, ADR-56). */
+	readonly id: TaggedEntityKind;
+	/** Sentence-case pill label (obsidianmd UI-text rule). */
+	readonly label: string;
+}
+
 /**
- * The four collections that ship enabled (PRD/F3 AC). Tags match the seed
- * vault's canon vocabulary. Phase 7's Library replaces this default with the
- * store-backed list; until then it is what every host passes.
+ * The four collections that ship (PRD/F3 AC). No tag here: a built-in's tag is
+ * its kind's entity tag, read from the tag registry when a host draws it
+ * (spec 011, ADR-56), so changing the character tag moves Characters with it.
  */
-export const BUILT_IN_COLLECTIONS: readonly CodexCollection[] = [
-	{ id: "character", label: "Characters", tag: "canon/character", enabled: true },
-	{ id: "location", label: "Locations", tag: "canon/location", enabled: true },
-	{ id: "object", label: "Objects", tag: "canon/object", enabled: true },
-	{ id: "lore", label: "Lore", tag: "canon/lore", enabled: true },
-];
+export const BUILT_IN_COLLECTIONS: readonly BuiltInCollectionDef[] = Object.freeze([
+	{ id: "character", label: "Characters" },
+	{ id: "location", label: "Locations" },
+	{ id: "object", label: "Objects" },
+	{ id: "lore", label: "Lore" },
+]);
+
+/** The built-ins, enabled, each tagged with its kind's entity tag from `entityTags`. */
+export function builtInCollections(entityTags: Readonly<EntityTags>): CodexCollection[] {
+	return BUILT_IN_COLLECTIONS.map(({ id, label }) => ({ id, label, tag: entityTags[id], enabled: true }));
+}
+
+/** The entity kind a built-in collection follows, or null when `id` is not a built-in (spec 011, ADR-56). */
+export function builtInKindOf(id: string): TaggedEntityKind | null {
+	return BUILT_IN_COLLECTIONS.find((c) => c.id === id)?.id ?? null;
+}

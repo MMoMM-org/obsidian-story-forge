@@ -10,6 +10,7 @@
  */
 import type { Plugin } from "obsidian";
 import type { ViewStore } from "store/ViewStore";
+import type { EntityTagSource } from "tags/EntityTagRegistry";
 import type { PluginSettings } from "types/index";
 import { CollectionStore, type LibraryCollection } from "./collectionStore";
 import { createLibraryPort, type SettingsHost } from "./settingsPort";
@@ -24,7 +25,10 @@ export interface LibraryWiring {
 	snapshot(): readonly LibraryCollection[];
 	/** The built-ins only, with their own tag and excluded folders applied (what the Anvil shows today). */
 	builtIns(): readonly LibraryCollection[];
-	/** Fires after the snapshot has been rebuilt. Returns the unsubscribe function. */
+	/**
+	 * Fires after the snapshot has been rebuilt: after a Library or record write, and after an
+	 * entity tag change (the built-ins' tags are re-derived first). Returns the unsubscribe function.
+	 */
 	onChange(listener: () => void): () => void;
 }
 
@@ -72,16 +76,22 @@ function createSnapshot(collections: CollectionStore) {
 /**
  * Create the store, migrate, take the first snapshot and subscribe. Resolves once the first
  * snapshot is in, so a view built afterwards already has its collections.
- * Call after the settings are loaded: the port reads `plugin.settings`.
+ * Call after the settings are loaded: the port reads `plugin.settings`. `entityTags` is the
+ * plugin's tag registry: a built-in's tag is its kind's entity tag (spec 011, ADR-56), so a
+ * registry change rebuilds the snapshot and fires `onChange`, the one signal the views follow.
  */
-export async function wireLibrary(plugin: LibraryHost, views: ViewStore): Promise<LibraryWiring> {
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+export async function wireLibrary(
+	plugin: LibraryHost,
+	views: ViewStore,
+	entityTags: EntityTagSource,
+): Promise<LibraryWiring> {
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => entityTags.current());
 	await collections.migrate().catch(warn("the legacy views could not be migrated"));
 	const snap = createSnapshot(collections);
 	await snap.refresh().catch(warn("the collection list could not be read"));
 	const rebuild = (): void => { snap.refresh().catch(warn("the collection list could not be refreshed")); };
-	// Record writes the store did not make (an import) change the list too.
-	const unsubscribe = [collections.subscribe(rebuild), views.subscribe(rebuild)];
+	// Record writes the store did not make (an import) change the list too, and so does a tag change.
+	const unsubscribe = [collections.subscribe(rebuild), views.subscribe(rebuild), entityTags.onChange(rebuild)];
 	plugin.register(() => {
 		for (const off of unsubscribe) off();
 		snap.clear();

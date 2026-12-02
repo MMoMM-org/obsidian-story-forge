@@ -11,8 +11,8 @@ soon as you change them.
    first.
 
 Two places in Story Forge also take you there: **Manage in settings…** in the Anvil's
-**+ Collection** menu, and **Change tag** on an empty Codex page, which opens that collection's
-settings with the tag field ready.
+**+ Collection** menu, and **Change tag** on an empty Codex page. For a built-in collection,
+**Change tag** opens **Scope › Entity tags** with that type's tag field focused.
 
 <!-- screenshot: the Story Forge settings with the three tabs -->
 
@@ -28,7 +28,7 @@ The Library tab holds the Collections and Cards lists. They are described in ful
 | Collection enable checkbox | On for built-ins; on for anything you import or install | The [master switch](glossary.md#master-switch) for one collection. Off, the collection shows nowhere, whatever its Anvil and Workbench switches say. |
 | Anvil switch | On for built-ins and Bases collections; off for Dataview and DataviewJS | Shows the collection in the Anvil's Codex. |
 | Workbench switch | On for built-ins, Dataview and DataviewJS; off for Bases collections | Shows the collection in the Workbench. |
-| Tag (Configure, built-ins) | `canon/character`, `canon/location`, `canon/object`, `canon/lore` | The tag a built-in collection selects notes by. Clear it to restore the default. |
+| Tag (Configure, built-ins) | The entity tag of that type | The same setting as the type's field in [Scope › Entity tags](#entity-tags), shown here too. Story Forge uses it everywhere, not only in this collection. Changing it works exactly as it does there. |
 | Excluded folders › Same as Scope (Configure, built-ins) | On | Follows the Scope tab's excluded folders. Untick it to give this collection its own comma-separated list. The own list **replaces** the Scope list for this collection; it does not add to it. It starts as a copy of the Scope list, so to exclude one more folder, add it to the copy. |
 | Name (Configure, imported and repo) | The `sf-name` or the file name | The name shown in the Library, the Codex and the command palette. Clear it to use the file name. |
 | Add to command palette (Configure, Dataview and DataviewJS) | Off | Adds a command that opens the Workbench on this collection. |
@@ -39,6 +39,45 @@ The Library tab holds the Collections and Cards lists. They are described in ful
 ### Scope
 
 Scope is the settings tab that decides which notes Story Forge looks at.
+
+#### Entity tags
+
+The first group in Scope sets the tag that marks each entity type. Story Forge uses these tags
+everywhere: the Workbench, the Anvil, the Codex, the cards, the editor's FileClasses, the
+templates and the collections it installs from the repo.
+
+| Type | Default tag |
+|------|-------------|
+| Character | `canon/character` |
+| Location | `canon/location` |
+| Object | `canon/object` |
+| Lore | `canon/lore` |
+| Scene | `manuscript/scene` |
+| Plotline | `planning/plotline` |
+| Book | `planning/book` |
+
+- **One tag per type.** Fantasy characters have no tag of their own: they use the Character
+  tag.
+- **Case does not matter.** `People` and `people` are the same tag, as in Obsidian. The tag is
+  written as you typed it.
+- **Only the exact tag counts.** A note tagged only with a child tag, such as
+  `canon/character/villain`, is not a character.
+- **A changed field** shows the default in its description and a **Restore the default tag**
+  icon (↺). Select it, or clear the field and confirm, to go back to the default.
+- **A field commits** when you press Enter or leave it. A leading `#` is dropped. Escape puts
+  back the tag in use. The field suggests tags from your vault.
+
+Some tags are refused. The field says why, and nothing is saved:
+
+- a tag another type already uses;
+- a tag that is a parent or child of another type's tag, for example `canon` while Lore is
+  `canon/lore`. The message names the other type;
+- a tag that is not a valid Obsidian tag: spaces, characters Obsidian does not allow in tags,
+  a leading or trailing `/`, an empty level (`//`), or only digits.
+
+A valid new tag opens a dialog. See [Changing an entity tag](#changing-an-entity-tag).
+
+#### Other Scope settings
 
 | Name | Default | What it does |
 |------|---------|--------------|
@@ -63,14 +102,17 @@ Scope is the settings tab that decides which notes Story Forge looks at.
 
 The three story files folders (FileClasses, Templates and Schema reference) are also fields in
 the **Set up story files** dialog. A folder you change there is saved only when you confirm.
-They sit in two groups in the tab: **Vault folders** (FileClasses folder, Excluded folders) and
-**Story files** (Templates folder, Schema reference folder and the button).
+They sit in groups in the tab, after **Entity tags**: **Vault folders** (FileClasses folder,
+Excluded folders) and **Story files** (Templates folder, Schema reference folder and the
+button).
 
 If story files are not set up, the Library tab shows a hint, "Story files are not set up.", with
 **Set up story files…** and **Don't show again**. When updates are available, it shows
 "1 story file update available." (or "2 story file updates available.") with **Review updates…**
 and **Not now**. **Don't show again** hides the first hint for good. **Not now** hides the second
-until the next Story Forge version. Neither changes any file.
+until the next Story Forge version. Neither changes any file. Story files that still use an
+old entity tag, because rewriting them during a tag change failed, also count as updates here
+and in the Scope status line.
 
 ### Behaviour
 
@@ -85,10 +127,58 @@ until the next Story Forge version. Neither changes any file.
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| Keep undo history across restarts | On | Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. It holds copies of field values from your notes and is meant to stay on this device. Whether Obsidian Sync leaves it out has not been verified yet; see [Undo](undo.md#where-the-history-is-stored). Turning this off deletes the stored history. |
+| Keep undo history across restarts | On | Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the body text of your notes. It is meant to stay on this device. Whether Obsidian Sync leaves it out has not been verified yet; see [Undo](undo.md#where-the-history-is-stored). Turning this off deletes the stored history. |
 | Clear undo history | (button) | Empties undo and redo and deletes the stored history. Your notes are not changed. |
 
 See [Undo](undo.md) for how undo works.
+
+## Changing an entity tag
+
+Changing a tag in **Scope › Entity tags**, or in a built-in collection's **Tag** field in the
+Library, never takes effect by itself. Story Forge first opens a dialog, **Change the <type>
+tag**, that states what will happen. Its counts are taken when it opens.
+
+The dialog shows:
+
+- how many notes carry the old tag, and how many of them carry a child tag, with an
+  example such as `canon/character/villain` → `cast/villain` when one is written inline;
+- how many notes already carry the new tag. In that case renaming merges the old tag into the
+  new one, and those notes become this type too;
+- **Also updated**: the story files and the collections from the repo that will be rewritten with
+  the new tag. They are counts; **Show** lists them;
+- **Keeps #<old tag>**: the story files and repo collections you edited, which Story Forge leaves
+  as they are, and your own collections whose query still selects the old tag. Edit those
+  yourself.
+
+Choose one of:
+
+- **Rename in N notes**: saves the setting, then replaces the old tag with the new one in each
+  note's `tags` Property and in inline `#tags` in the note text, child tags included. Tags
+  inside code blocks, inline code, links and URLs are not changed, and neither is a tag that
+  only starts with the same text, such as `canon/characters`.
+- **Only change the setting**: saves the setting and changes no note. Notes that still carry the
+  old tag are no longer tracked. The field then says how many notes still carry the old tag,
+  with **Rename them…**, which opens the same dialog to rename them later. Story Forge remembers
+  the previous tag across restarts for this.
+- **Cancel**, Escape or ✕: nothing changes, not even the setting.
+
+With either choice, the story files and repo collections under **Also updated** are rewritten.
+If no note carries the old tag, the dialog only offers to change the tag. If no note, story
+file, repo collection or collection of yours mentions the old tag, there is no dialog.
+
+While the change runs, the dialog shows its progress. Keep Obsidian open until it finishes.
+Then a notice says what changed and names what was skipped and why. When there is something to undo, it has an
+**Undo** button, and it stays until you close it. The whole change, setting included, is one undo step: see
+[Undo](undo.md#undoing-a-tag-change).
+
+Story Forge's own story files and repo collections are never renamed as notes. They are
+rewritten from Story Forge's copy, and only if you have not edited them.
+
+If a change stops early, the field says why. When the setting was already saved, the notes not
+yet renamed still carry the old tag; use **Rename them…**. See
+[Troubleshooting](troubleshooting.md#entity-tags).
+
+Two changes in a row run one after the other.
 
 ## Tips
 

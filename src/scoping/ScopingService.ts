@@ -7,6 +7,9 @@
  * ADR-3: outgoing relations from frontmatter + frontmatterLinks only;
  *        resolvedLinks NOT used; backlinks seam empty in M1.
  * ADR-4: tag-first classification; frontmatter `type` as fallback.
+ * Spec 011 ADR-55: the entity tags come from a host-supplied getter (the
+ *        plugin's `EntityTagRegistry.current()`), read on every classify so a
+ *        renamed tag applies on the next resolve without rebuilding the service.
  */
 
 import { TFile, getAllTags, type App } from "obsidian";
@@ -17,6 +20,7 @@ import {
 	type ResolvedEntity,
 } from "./NoteContext";
 import { buildBacklinks } from "./reverseIndex";
+import type { EntityTags } from "../tags/entityTags";
 
 /** Strip Obsidian's leading `#` so a raw metadataCache tag matches `classifyEntityKind`'s unprefixed vocabulary. */
 function stripLeadingHash(tag: string): string {
@@ -28,7 +32,14 @@ function stripLeadingHash(tag: string): string {
 // ---------------------------------------------------------------------------
 
 export class ScopingService {
-	constructor(private readonly app: App) {}
+	/**
+	 * @param app - the Obsidian app; all vault access goes through its metadataCache.
+	 * @param tags - reads the entity tags in use; called per classification, never cached.
+	 */
+	constructor(
+		private readonly app: App,
+		private readonly tags: () => Readonly<EntityTags>,
+	) {}
 
 	// -------------------------------------------------------------------------
 	// classify
@@ -50,7 +61,7 @@ export class ScopingService {
 		if (!cache) return "unknown";
 
 		const tags = (getAllTags(cache) ?? []).map(stripLeadingHash);
-		return classifyEntityKind(tags, cache.frontmatter?.["type"]);
+		return classifyEntityKind(tags, cache.frontmatter?.["type"], this.tags());
 	}
 
 	// -------------------------------------------------------------------------

@@ -36,6 +36,7 @@ import {
 	normalizeSettings,
 } from "../../src/types/index";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 type RemoveCommandCallback = (viewId: string) => void;
 
@@ -95,6 +96,7 @@ function makePlugin(overrides: Partial<{
 		editorDock: "bottom" | "right";
 	};
 	saveSettings: Mock;
+	entityTags: { current(): Readonly<EntityTags> };
 } {
 	return {
 		app: makeApp(),
@@ -107,6 +109,7 @@ function makePlugin(overrides: Partial<{
 			editorDock: overrides.editorDock ?? DEFAULT_SETTINGS.editorDock,
 		},
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -362,6 +365,7 @@ describe("SettingsTab — Scope section", () => {
 			manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.5.7" },
 			settings: { linkClickAction: "drill", curatedBasesFolder: "00 Meta/Bases" },
 			saveSettings: vi.fn(async () => {}),
+			entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 		};
 		const tab = new SettingsTab(
 			app,
@@ -463,5 +467,46 @@ describe("normalizeSettings — settings saved before the two folder keys existe
 		expect(out).toMatchObject(legacy);
 		expect(out.templatesFolder).toBe("00 Meta/Templates");
 		expect(out.schemaFolder).toBe("00 Meta/Schema");
+	});
+});
+
+describe("normalizeSettings — entityTags (spec 011, ADR-55/56)", () => {
+	it("defaults to no overrides", () => {
+		expect(DEFAULT_SETTINGS.entityTags).toEqual({});
+		expect(normalizeSettings({}).entityTags).toEqual({});
+	});
+
+	it("keeps stored overrides, cleaned of a leading #", () => {
+		const out = normalizeSettings({ entityTags: { character: "people", scene: " #story/scene " } });
+		expect(out.entityTags).toEqual({ character: "people", scene: "story/scene" });
+	});
+
+	it("never invents overrides for defaults: a stored default, a blank, a non-string and an unknown kind are dropped", () => {
+		const out = normalizeSettings({
+			entityTags: { character: "canon/character", location: "  ", object: 7, "character-fantasy": "x", unknown: "y" },
+		});
+		expect(out.entityTags).toEqual({});
+	});
+
+	it("falls back to no overrides for a malformed value", () => {
+		for (const v of [null, "people", 3, ["people"]]) expect(normalizeSettings({ entityTags: v }).entityTags).toEqual({});
+	});
+
+	it("drops a stale builtInCollections[id].tag without error, keeping the other members (ADR-56)", () => {
+		const out = normalizeSettings({ builtInCollections: { character: { tag: "canon/person", anvil: false } } });
+		expect(out.builtInCollections).toEqual({ character: { anvil: false } });
+		expect(out.entityTags).toEqual({});
+	});
+});
+
+describe("normalizeSettings — previousEntityTags (spec 011 T8.4)", () => {
+	it("defaults to no record", () => {
+		expect(DEFAULT_SETTINGS.previousEntityTags).toEqual({});
+		expect(normalizeSettings({}).previousEntityTags).toEqual({});
+	});
+
+	it("keeps a stored record cleaned of '#', a default tag included; drops blanks and unknown kinds", () => {
+		const out = normalizeSettings({ previousEntityTags: { character: "#canon/character", scene: " ", unknown: "x" } });
+		expect(out.previousEntityTags).toEqual({ character: "canon/character" });
 	});
 });

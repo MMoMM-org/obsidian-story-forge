@@ -131,7 +131,7 @@ describe("AnvilViewOpts — grouped shape (spec 008 Phase 4 closeout)", () => {
 			const view = await openCodex(app);
 
 			expect(pillLabels(view)).toEqual(
-				BUILT_IN_COLLECTIONS.filter((c) => c.enabled).map((c) => c.label),
+				BUILT_IN_COLLECTIONS.map((c) => c.label),
 			);
 			expect(gridCardId(view)).toBe("hero");
 		});

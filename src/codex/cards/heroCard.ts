@@ -25,7 +25,7 @@
  * backlink/scene-count seam — and adding one would reopen T4.2's frozen
  * contract. Recorded as an owned gap for a later task, not stubbed here.
  *
- * Facts/relations come from `kindFields(entryKind(entry))` (`./shared`) — the
+ * Facts/relations come from `kindFields(deps.kindOf(entry))` (`./shared`) — the
  * same per-kind lists the panel renderers use. Only characters ship a
  * three-fact worked example in the mockup; other built-in kinds (location,
  * object, lore) apply the identical mechanical split (first two facts → the
@@ -43,7 +43,7 @@ import type { CardEntry, CardRenderDeps, CardRenderer } from "codex/cardRegistry
 import { kindTileEl, portraitTile } from "panel/components";
 import { kindFields } from "panel/kindFields";
 import type { EntityKind } from "scoping/NoteContext";
-import { entryKind, entryPills, linkDisplay, missBadge } from "./shared";
+import { entryPills, linkDisplay, missBadge } from "./shared";
 
 declare const activeDocument: Document;
 
@@ -58,7 +58,7 @@ export const heroCard: CardRenderer = {
 
 	render(entry: CardEntry, el: HTMLElement, deps: CardRenderDeps): void {
 		el.classList.add("sf-cx-hero");
-		const kind = entryKind(entry);
+		const kind = deps.kindOf(entry);
 
 		const tileField = deps.tileField(entry);
 		appendTile(el, entry, kind, tileField, (raw) => deps.resolveAsset(raw));

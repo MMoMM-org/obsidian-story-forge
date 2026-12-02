@@ -10,7 +10,8 @@ import { expect, vi } from "vitest";
 import { App, TFolder, createMockTFile, type TFile } from "../__mocks__/obsidian";
 import { commit, installWriteRecorder, type RestoreFn } from "inspector/frontmatterWriter";
 import { createUndoJournal, type OwnedUndoJournal } from "undo/undoJournal";
-import type { FileChanges, JournalGroup, JournalSnapshot, JournalStore, Slot, Step } from "undo/journalTypes";
+import { fieldEntries } from "undo/journalEntries";
+import type { FieldEntry, JournalGroup, JournalSnapshot, JournalStore, Slot, Step } from "undo/journalTypes";
 
 export const MARA = "20 Characters/Mara Stoneway.md";
 export const SCENE_4 = "30 Scenes/Scene 4.md";
@@ -42,8 +43,13 @@ export function fakeStore(initial: JournalSnapshot = EMPTY): FakeStore {
 }
 
 /** A step as the journal would hold it, for seeding a store. */
-export function stepOf(id: string, files: readonly FileChanges[]): Step {
-	return { id, at: 1, files, persist: true };
+export function stepOf(id: string, entries: readonly FieldEntry[]): Step {
+	return { id, at: 1, policy: "overwrite", entries, persist: true };
+}
+
+/** The step's `field` entries, typed, for tests that read keys and paths. */
+export function fieldsOf(step: Step): FieldEntry[] {
+	return fieldEntries(step.entries);
 }
 
 export interface Harness {

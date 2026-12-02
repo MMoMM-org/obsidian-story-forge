@@ -32,6 +32,7 @@ import {
 } from "../__mocks__/obsidian";
 import { CardBasesView, type CardBasesViewDeps } from "bases/CardBasesView";
 import { createCardRegistry, type CardEntry, type CardRegistry, type CardRenderer } from "codex/cardRegistry";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -99,6 +100,7 @@ function makeView(overrides?: Partial<CardBasesViewDeps>): {
 		registry: makeRegistry(),
 		cardId: "hero",
 		onEntryClick,
+		getEntityTags: () => DEFAULT_ENTITY_TAGS,
 		...overrides,
 	};
 	const view = new CardBasesView("story-forge-hero", controller, container, deps);

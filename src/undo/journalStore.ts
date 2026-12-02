@@ -1,22 +1,33 @@
 /**
- * journalStore — the `undo-journal.json` file (spec 009 T2.6, ADR-40, ADR-48).
+ * journalStore — the `undo-journal.json` file (spec 009 T2.6, ADR-40, ADR-48; v2: spec 011 ADR-63).
  *
- * The only writer of the file. Validates it strictly on load (any doubt means an
- * empty snapshot and one warning, never a throw), serialises steps with
- * `persist !== false` within a 1 MiB cap, and debounces saves by 1 s. A failed
- * read, write or remove is a warning: no throw crosses the journal boundary.
+ * The only writer of the file. Always writes version 2; reads version 1 too, as
+ * `overwrite` steps of `field` entries. Validation is strict but local: a file
+ * that is not JSON, has an unknown version, lacks a stack or repeats a step id
+ * gives an empty snapshot; a malformed entry is dropped on its own, and so is a
+ * malformed step or one left without entries. Either way one warning, never a
+ * throw. Serialises steps with `persist !== false` within a 1 MiB cap, and
+ * debounces saves by 1 s. A failed read, write or remove is a warning: no throw
+ * crosses the journal boundary.
  *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — Data Storage Changes, ADR-48
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — undo-journal.json v2, ADR-63, ADR-64
  */
 import { debounce, normalizePath } from "obsidian";
 import { fitsPersistLimit } from "undo/undoJournal";
-import type { FieldChange, FileChanges, JournalSnapshot, JournalStore, Slot, Step } from "undo/journalTypes";
+import { KIND_ORDER, type EntityTags, type TaggedEntityKind } from "tags/entityTags";
+import type {
+	Entry, FieldChange, FieldEntry, JournalSnapshot, JournalStore, ManagedEntry, SettingEntry, Slot, Step, StepLabel,
+	StepPolicy, TokenEdit, TokensEntry,
+} from "undo/journalTypes";
 
 /** The file may not exceed this many characters (ADR-48). */
 export const MAX_FILE_CHARS = 1_048_576;
 /** A save waits this long after the last change (ADR-48). */
 export const SAVE_DEBOUNCE_MS = 1_000;
-const FILE_VERSION = 1;
+const FILE_VERSION = 2;
+/** The spec 009 format, still read (ADR-63). */
+const V1 = 1;
 const EMPTY: JournalSnapshot = { undo: [], redo: [] };
 
 /** The part of `vault.adapter` (obsidian.d.ts DataAdapter) the store uses. */
@@ -98,8 +109,14 @@ async function loadFile(deps: JournalStoreDeps): Promise<JournalSnapshot> {
 	try {
 		if (!(await deps.adapter.exists(deps.path))) return EMPTY;
 		const parsed = parseFile(await deps.adapter.read(deps.path));
-		if (parsed !== null) return parsed;
-		console.warn("[StoryForge] Undo journal: the history file is invalid; starting with an empty history.");
+		if (parsed === null) {
+			console.warn("[StoryForge] Undo journal: the history file is invalid; starting with an empty history.");
+			return EMPTY;
+		}
+		if (parsed.dropped > 0) {
+			console.warn(`[StoryForge] Undo journal: dropped ${parsed.dropped} invalid part(s) of the history file; the rest is kept.`);
+		}
+		return parsed.snapshot;
 	} catch (err) {
 		console.warn("[StoryForge] Undo journal: couldn't read the history file; starting with an empty history.", err);
 	}
@@ -141,8 +158,28 @@ function takeWithin(budget: Budget, stack: readonly Step[]): Step[] {
 	return kept;
 }
 
+/** Fields are listed one by one, so nothing outside the file format reaches the file. */
 function persisted(step: Step): unknown {
-	return { id: step.id, at: step.at, files: step.files.map((f) => ({ path: f.path, changes: f.changes.map(persistedChange) })) };
+	const label = step.label === undefined ? {} : { label: persistedLabel(step.label) };
+	return { id: step.id, at: step.at, policy: step.policy, ...label, entries: step.entries.map(persistedEntry) };
+}
+
+function persistedLabel(l: StepLabel): unknown {
+	return { kind: l.kind, entityKind: l.entityKind, from: l.from, to: l.to };
+}
+
+function persistedEntry(e: Entry): unknown {
+	switch (e.kind) {
+		case "field":
+			return { kind: e.kind, path: e.path, changes: e.changes.map(persistedChange), ...(e.afterHash === undefined ? {} : { afterHash: e.afterHash }) };
+		case "tokens":
+			return { kind: e.kind, path: e.path, beforeHash: e.beforeHash, afterHash: e.afterHash, edits: e.edits.map((t) => ({ offset: t.offset, before: t.before, after: t.after })) };
+		case "setting":
+			return { kind: e.kind, key: e.key, before: pickTags(e.before), after: pickTags(e.after) };
+		case "managed":
+			// `?? null`: JSON drops an undefined property, and the reader requires both keys.
+			return { kind: e.kind, path: e.path, store: e.store, id: e.id, text: { before: e.text.before, after: e.text.after }, record: { before: e.record.before ?? null, after: e.record.after ?? null } };
+	}
 }
 
 function persistedChange(c: FieldChange): unknown {
@@ -153,54 +190,133 @@ function persistedSlot(s: Slot): unknown {
 	return s.present ? { v: s.value } : {};
 }
 
+function pickTags(tags: Readonly<EntityTags>): EntityTags {
+	return Object.fromEntries(KIND_ORDER.map((k) => [k, tags[k]])) as EntityTags;
+}
+
 // --- validating ----------------------------------------------------------
 
 type Json = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNonEmptyArray = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
+const isNonEmptyString = (v: unknown): v is string => typeof v === "string" && v !== "";
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+const isHash = (v: unknown): v is string => typeof v === "string" && SHA256_HEX.test(v);
+const POLICIES: readonly StepPolicy[] = ["overwrite", "skip-changed"];
+const STORES: readonly ManagedEntry["store"][] = ["artifacts", "views"];
 
-/** The snapshot, or null when the text is not a valid version-1 file. */
-function parseFile(text: string): JournalSnapshot | null {
+/** What a load kept, and how many entries and steps it dropped as malformed. */
+interface Parsed {
+	readonly snapshot: JournalSnapshot;
+	readonly dropped: number;
+}
+
+/** Counts what the readers drop, so `loadFile` can warn once. */
+interface Drops {
+	count: number;
+}
+
+/** The snapshot, or null when the text is not a version 1 or 2 file as a whole. */
+function parseFile(text: string): Parsed | null {
 	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
 	} catch {
 		return null;
 	}
-	if (!isObject(raw) || raw.version !== FILE_VERSION) return null;
+	if (!isObject(raw) || (raw.version !== FILE_VERSION && raw.version !== V1)) return null;
+	const readStep = raw.version === V1 ? parseV1Step : parseStep;
+	const drops: Drops = { count: 0 };
 	const ids = new Set<string>();
-	const undo = parseStack(raw.undo, ids);
-	const redo = parseStack(raw.redo, ids);
-	return undo === null || redo === null ? null : { undo, redo };
+	const undo = parseStack(raw.undo, ids, (s) => readStep(s, drops), drops);
+	const redo = parseStack(raw.redo, ids, (s) => readStep(s, drops), drops);
+	return undo === null || redo === null ? null : { snapshot: { undo, redo }, dropped: drops.count };
 }
 
-function parseStack(raw: unknown, ids: Set<string>): Step[] | null {
+/** The valid steps of a stack; null when it is not an array or repeats an id (the file is then not trusted). */
+function parseStack(raw: unknown, ids: Set<string>, readStep: (raw: unknown) => Step | null, drops: Drops): Step[] | null {
 	if (!Array.isArray(raw)) return null;
 	const steps: Step[] = [];
 	for (const item of raw) {
-		const step = parseStep(item);
-		if (step === null || ids.has(step.id)) return null;
+		const step = readStep(item);
+		if (step === null) {
+			drops.count += 1;
+			continue;
+		}
+		if (ids.has(step.id)) return null;
 		ids.add(step.id);
 		steps.push(step);
 	}
 	return steps;
 }
 
-function parseStep(raw: unknown): Step | null {
+/** The id and time every step has; null when either is malformed. */
+function stepShell(raw: unknown): { id: string; at: number; raw: Json } | null {
 	if (!isObject(raw) || typeof raw.id !== "string" || typeof raw.at !== "number" || !Number.isFinite(raw.at)) return null;
-	if (!isNonEmptyArray(raw.files)) return null;
-	const files = raw.files.map(parseFileChanges);
-	if (files.some((f) => f === null)) return null;
-	const loaded = files as FileChanges[];
-	return { id: raw.id, at: raw.at, files: loaded, persist: fitsPersistLimit(loaded) };
+	return { id: raw.id, at: raw.at, raw };
 }
 
-function parseFileChanges(raw: unknown): FileChanges | null {
-	if (!isObject(raw) || typeof raw.path !== "string" || raw.path === "" || !isNonEmptyArray(raw.changes)) return null;
+/** A v1 step: `files[]` become `field` entries, the policy is `overwrite` (ADR-63). */
+function parseV1Step(raw: unknown, drops: Drops): Step | null {
+	const shell = stepShell(raw);
+	if (shell === null) return null;
+	const files = Array.isArray(shell.raw.files) ? shell.raw.files : [];
+	const entries = keepValid(files.map(parseField), drops);
+	return withEntries(shell, "overwrite", undefined, entries);
+}
+
+function parseStep(raw: unknown, drops: Drops): Step | null {
+	const shell = stepShell(raw);
+	if (shell === null || !POLICIES.includes(shell.raw.policy as StepPolicy)) return null;
+	const label = shell.raw.label === undefined ? undefined : parseLabel(shell.raw.label);
+	if (label === null) return null;
+	const items = Array.isArray(shell.raw.entries) ? shell.raw.entries : [];
+	return withEntries(shell, shell.raw.policy as StepPolicy, label, keepValid(items.map(parseEntry), drops));
+}
+
+/** The step, or null when no entry survived (an empty step undoes nothing). */
+function withEntries(shell: { id: string; at: number }, policy: StepPolicy, label: StepLabel | undefined, entries: Entry[]): Step | null {
+	if (entries.length === 0) return null;
+	const labelled = label === undefined ? {} : { label };
+	return { id: shell.id, at: shell.at, policy, ...labelled, entries, persist: fitsPersistLimit(entries) };
+}
+
+function keepValid(entries: readonly (Entry | null)[], drops: Drops): Entry[] {
+	const kept = entries.filter((e): e is Entry => e !== null);
+	drops.count += entries.length - kept.length;
+	return kept;
+}
+
+function parseLabel(raw: unknown): StepLabel | null {
+	if (!isObject(raw) || raw.kind !== "retag" || !KIND_ORDER.includes(raw.entityKind as TaggedEntityKind)) return null;
+	if (!isNonEmptyString(raw.from) || !isNonEmptyString(raw.to)) return null;
+	return { kind: "retag", entityKind: raw.entityKind as TaggedEntityKind, from: raw.from, to: raw.to };
+}
+
+function parseEntry(raw: unknown): Entry | null {
+	if (!isObject(raw)) return null;
+	switch (raw.kind) {
+		case "field":
+			return parseField(raw);
+		case "tokens":
+			return parseTokens(raw);
+		case "setting":
+			return parseSetting(raw);
+		case "managed":
+			return parseManaged(raw);
+		default:
+			return null;
+	}
+}
+
+function parseField(raw: unknown): FieldEntry | null {
+	if (!isObject(raw) || !isNonEmptyString(raw.path) || !isNonEmptyArray(raw.changes)) return null;
+	if (raw.afterHash !== undefined && !isHash(raw.afterHash)) return null;
 	const changes = raw.changes.map(parseChange);
 	if (changes.some((c) => c === null)) return null;
-	return { path: raw.path, changes: changes as FieldChange[] };
+	const hash = raw.afterHash === undefined ? {} : { afterHash: raw.afterHash };
+	return { kind: "field", path: raw.path, changes: changes as FieldChange[], ...hash };
 }
 
 function parseChange(raw: unknown): FieldChange | null {
@@ -216,4 +332,41 @@ function parseSlot(raw: unknown): Slot | null {
 	const keys = Object.keys(raw);
 	if (keys.length === 0) return { present: false };
 	return keys.length === 1 && keys[0] === "v" ? { present: true, value: raw.v } : null;
+}
+
+function parseTokens(raw: Json): TokensEntry | null {
+	if (!isNonEmptyString(raw.path) || !isHash(raw.beforeHash) || !isHash(raw.afterHash) || !isNonEmptyArray(raw.edits)) return null;
+	const edits = raw.edits.map(parseTokenEdit);
+	if (edits.some((t) => t === null)) return null;
+	return { kind: "tokens", path: raw.path, beforeHash: raw.beforeHash, afterHash: raw.afterHash, edits: edits as TokenEdit[] };
+}
+
+function parseTokenEdit(raw: unknown): TokenEdit | null {
+	if (!isObject(raw) || !Number.isInteger(raw.offset) || (raw.offset as number) < 0) return null;
+	if (typeof raw.before !== "string" || typeof raw.after !== "string") return null;
+	return { offset: raw.offset as number, before: raw.before, after: raw.after };
+}
+
+function parseSetting(raw: Json): SettingEntry | null {
+	if (raw.key !== "entityTags") return null;
+	const before = parseTags(raw.before);
+	const after = parseTags(raw.after);
+	return before === null || after === null ? null : { kind: "setting", key: "entityTags", before, after };
+}
+
+/** Every tag kind as a non-empty string; other keys are not kept. */
+function parseTags(raw: unknown): EntityTags | null {
+	if (!isObject(raw) || !KIND_ORDER.every((k) => isNonEmptyString(raw[k]))) return null;
+	return pickTags(raw as EntityTags);
+}
+
+function parseManaged(raw: Json): ManagedEntry | null {
+	if (!isNonEmptyString(raw.path) || !STORES.includes(raw.store as ManagedEntry["store"]) || !isNonEmptyString(raw.id)) return null;
+	const { text, record } = raw;
+	if (!isObject(text) || (text.before !== null && typeof text.before !== "string") || typeof text.after !== "string") return null;
+	if (!isObject(record) || !("before" in record) || !("after" in record)) return null;
+	return {
+		kind: "managed", path: raw.path, store: raw.store as ManagedEntry["store"], id: raw.id,
+		text: { before: text.before, after: text.after }, record: { before: record.before, after: record.after },
+	};
 }

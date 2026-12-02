@@ -33,7 +33,7 @@ describe("inline styles (#49)", () => {
 
 	it("styles.css reads every custom property the renderers set", () => {
 		const css = readFileSync(join(ROOT, "styles.css"), "utf8");
-		for (const prop of ["--sf-dot-color", "--sf-ghost-x", "--sf-ghost-y", "--sf-nav-progress", "--sf-zoom"]) {
+		for (const prop of ["--sf-dot-color", "--sf-ghost-x", "--sf-ghost-y", "--sf-nav-progress", "--sf-tag-progress", "--sf-zoom"]) {
 			expect(css, prop).toContain(`var(${prop}`);
 		}
 	});

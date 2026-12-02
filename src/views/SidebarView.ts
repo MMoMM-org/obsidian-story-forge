@@ -27,6 +27,7 @@ import {
 import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID, ICON, DEBOUNCE_MS } from "pluginConstants";
 import { ScopingService } from "scoping/ScopingService";
 import { resolveWorkspaceScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
+import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { TRACKED_ENTITY_KINDS, type NoteContext, type EntityKind } from "scoping/NoteContext";
 import { CollapseStore } from "workspace/collapseStore";
 import { mapSceneRow } from "workspace/sceneMapper";
@@ -233,6 +234,10 @@ export class SidebarView extends ItemView {
 	// reassigns this.settings on load. Defaults to DEFAULT_EXCLUDED_FOLDERS when absent.
 	private readonly getExcludedFolders: () => readonly string[];
 
+	// Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
+	// into the view's ScopingService and resolveWorkspaceScope. Defaults to the shipped tags.
+	private readonly getEntityTags: () => Readonly<EntityTags>;
+
 	// T6.4: the plugin's FileClass cache, where the editor's fields come from.
 	private readonly fileClasses: FileClassCache | null;
 
@@ -270,6 +275,8 @@ export class SidebarView extends ItemView {
 	private _unsubscribeLibrary: (() => void) | null = null;
 	/** The built-ins' section-relevant state as last drawn, so a change that moves no section redraws nothing. */
 	private _sectionsKey = "";
+	/** The entity tags as last drawn (spec 011, T3.4): a change re-classifies whatever tab is shown. */
+	private _drawnTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
 
 	// M5: Navigator tab state. Collapse persists per (surface, scope, group) so it
 	// survives the follow re-render; the plotline filter narrows the scene list.
@@ -300,6 +307,8 @@ export class SidebarView extends ItemView {
 	 *   asks the editor whether the subject holds a draft or a write (ADR-39).
 	 * @param library - T7.1d3: the Library's snapshot and change signal. The view only reads
 	 *   (the shared `CollectionStore` stays behind `library.collections`; a click never writes).
+	 * @param getEntityTags - spec 011 T3.2: reads the entity tags in use, per classification.
+	 *   Defaults to DEFAULT_ENTITY_TAGS when absent (keeps existing constructor calls valid).
 	 */
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -314,9 +323,11 @@ export class SidebarView extends ItemView {
 		library?: Pick<LibraryWiring, "snapshot" | "onChange">,
 		/** T7.4 S1: called once at the end of `onOpen` — the host's capability-screen trigger. */
 		private readonly onOpened?: () => void,
+		getEntityTags?: () => Readonly<EntityTags>,
 	) {
 		super(leaf);
-		this.scoping = new ScopingService(this.app);
+		this.getEntityTags = getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
+		this.scoping = new ScopingService(this.app, this.getEntityTags);
 		this.registry = registry ?? null;
 		this.consentGate = consentGate ?? null;
 		this.nativeEngine = nativeEngine ?? null;
@@ -378,6 +389,7 @@ export class SidebarView extends ItemView {
 		}
 		this._followLibrary();
 		this._sectionsKey = this._sectionsSignature();
+		this._drawnTags = this.getEntityTags();
 
 		// Defer first resolve to layout-ready (ADR-5)
 		this.app.workspace.onLayoutReady(() => {
@@ -1336,9 +1348,27 @@ export class SidebarView extends ItemView {
 
 	/** T7.1d3: the Library changed (a switch, a checkbox, an import, a removal): rebuild the tabs live. */
 	private _onLibraryChange(): void {
+		const retagged = this._takeEntityTags();
+		// A tag change re-classifies the subject: resolve it again first, as a fallback below draws it.
+		if (retagged && this.subject.file) this._refreshContext(this.subject.file);
 		// A fallback has just redrawn the body from the new snapshot: its sections are already current.
 		if (this._refreshTabs(this.currentRecord)) this._sectionsKey = this._sectionsSignature();
+		else if (retagged) this._redrawRetagged();
 		else this._refreshSections();
+	}
+
+	/** True once when the entity tags moved since the last draw (the Library signals a tag change too). */
+	private _takeEntityTags(): boolean {
+		const tags = this.getEntityTags();
+		if (sameEntityTags(tags, this._drawnTags)) return false;
+		this._drawnTags = tags;
+		return true;
+	}
+
+	/** A tag change re-classifies every tab, not only the Codex sections: one redraw of the subject. */
+	private _redrawRetagged(): void {
+		this._sectionsKey = this._sectionsSignature();
+		if (this.subject.file) this._onSubjectChanged(this.subject.file);
 	}
 
 	/**
@@ -1532,7 +1562,9 @@ export class SidebarView extends ItemView {
 	 */
 	private _renderNavigatorTab(body: HTMLElement): void {
 		const activeFile = this.app.workspace.getActiveFile();
-		const { scope, scenes } = resolveWorkspaceScope(this.app, activeFile, this.getExcludedFolders());
+		const { scope, scenes } = resolveWorkspaceScope(
+			this.app, activeFile, this.getEntityTags, this.getExcludedFolders(),
+		);
 		this._navScopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 
 		const sourcePath = activeFile?.path ?? "";

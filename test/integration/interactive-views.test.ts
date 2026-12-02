@@ -25,6 +25,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -74,9 +75,9 @@ function makeFixture() {
 		if (linkName !== undefined) byLink.set(linkName, file);
 		return file;
 	};
-	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [{ tag: t }] });
+	const tag = (t: string): CachedMetadata => createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 	const plCache = (name: string): CachedMetadata =>
-		createMockCachedMetadata({ tags: [{ tag: "#planning/plotline" }], frontmatter: { type: "plotline", name } });
+		createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")], frontmatter: { type: "plotline", name } });
 
 	const book = reg(mk("Wardens of Moonharbor", "20 Planning/Wardens of Moonharbor.md"), tag("#planning/book"), "Wardens of Moonharbor");
 	reg(mk("The Dying Light", "20 Planning/The Dying Light.md"), plCache("The Dying Light"), "The Dying Light");
@@ -94,7 +95,7 @@ function makeFixture() {
 			createMockFrontmatterLink("book", "Wardens of Moonharbor"),
 			...o.plotlines.map((p, i) => createMockFrontmatterLink(`plotlines.${i}`, p)),
 		];
-		reg(file, createMockCachedMetadata({ tags: [{ tag: "#manuscript/scene" }], frontmatter: fm, frontmatterLinks: links }));
+		reg(file, createMockCachedMetadata({ tags: [createMockTagCache("#manuscript/scene")], frontmatter: fm, frontmatterLinks: links }));
 		// Seed the writable store so processFrontMatter mutations round-trip.
 		app.fileManager._setFrontmatter(path, { ...fm, plotlines: o.plotlines.map((p) => `[[${p}]]`) });
 		const edges: Record<string, number> = { [book.path]: 1 };

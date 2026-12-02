@@ -107,6 +107,22 @@ describe("buildArtifacts", () => {
 		await expect(buildArtifacts({ outDir: tmp(), schemaDir })).rejects.toThrow(/nope/);
 	});
 
+	it("fails the build on an unknown tag placeholder (spec 011, ADR-58)", async () => {
+		const schemaDir = tmp();
+		cpSync(SCHEMA_DIR, schemaDir, { recursive: true });
+		const p = join(schemaDir, "templates", "scene.md");
+		writeFileSync(p, `${readFileSync(p, "utf8")}\n#{{sf:tag.zine}}\n`);
+		await expect(buildArtifacts({ outDir: tmp(), schemaDir })).rejects.toThrow(/tag\.zine.*templates\/scene\.md/);
+	});
+
+	it("records the tag placeholders a source uses (spec 011, ADR-58)", async () => {
+		const index = await buildArtifacts({ outDir: tmp() });
+		const scene = index.entries.find((e) => e.id === "fileclass/fc-scene");
+		expect(scene?.placeholders).toEqual(
+			expect.arrayContaining(["tag.scene", "tag.book", "tag.character", "tag.location"]),
+		);
+	});
+
 	it("stays within the 200 KB size budget", async () => {
 		const out = tmp();
 		await buildArtifacts({ outDir: out });

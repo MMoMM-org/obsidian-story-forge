@@ -10,6 +10,7 @@ import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -22,6 +23,7 @@ async function render(): Promise<HTMLElement> {
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 	const none = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(app, plugin as never, store, {} as unknown as ConsentGate, {} as unknown as ViewImporter, () => {}, () => {}, none);

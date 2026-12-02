@@ -57,6 +57,6 @@
     { "name": "series", "type": "text",
       "description": "Text. The series this canon belongs to." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `canon/character` — this is how views and Bases select character notes. Add further tags freely." }
+      "description": "List. Always includes `{{sf:tag.character}}` — this is how views and Bases select character notes. Add further tags freely." }
   ]
 }

@@ -17,7 +17,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
-import { App, WorkspaceLeaf, TFile } from "obsidian";
+import { createMockTagCache, App, WorkspaceLeaf, TFile } from "obsidian";
 import { SidebarView, activateView, revealAndShowFile } from "views/SidebarView";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
@@ -105,7 +105,7 @@ function registerCharacter(app: App, file: TFile): void {
 		p === file.path ? file : null,
 	) as unknown as App["vault"]["getAbstractFileByPath"];
 	app.metadataCache.getFileCache = vi.fn(() => ({
-		tags: [{ tag: "#canon/character" }],
+		tags: [createMockTagCache("#canon/character")],
 		frontmatter: {},
 	}));
 }
@@ -579,7 +579,7 @@ describe("SidebarView: drill-in navigation", () => {
 		);
 		// metadataCache.getFileCache classifies target as character so drill succeeds.
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -900,7 +900,7 @@ describe("SidebarView: pinned divergence (S43)", () => {
 	it("shows the S43 pinned-divergence hint when the active note differs from the pinned subject", () => {
 		const pinned = makeMdFile("Mara Stoneway");
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -926,7 +926,7 @@ describe("SidebarView: pinned divergence (S43)", () => {
 	it("no divergence hint when the active note equals the pinned subject", () => {
 		const pinned = makeMdFile("Mara Stoneway");
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1006,7 +1006,7 @@ describe("SidebarView: showFile public seam (T3.1)", () => {
 		pv.subject = { file: from, source: "follow" };
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1025,7 +1025,7 @@ describe("SidebarView: showFile public seam (T3.1)", () => {
 		pv.subject = { file: from, source: "follow" };
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1045,7 +1045,7 @@ describe("SidebarView: showFile public seam (T3.1)", () => {
 		pv.subject = { file: from, source: "follow" };
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1065,7 +1065,7 @@ describe("SidebarView: showFile public seam (T3.1)", () => {
 		pv.subject = { file: from, source: "follow" };
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1087,7 +1087,7 @@ describe("SidebarView: showFile public seam (T3.1)", () => {
 		pv.subject = { file: from, source: "follow" };
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1176,7 +1176,7 @@ describe("revealAndShowFile helper (T3.1)", () => {
 		app.workspace.getLeavesOfType = vi.fn((_type: string) => [leafWithView]);
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 
@@ -1222,7 +1222,7 @@ describe("revealAndShowFile helper (T3.1)", () => {
 		});
 
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 

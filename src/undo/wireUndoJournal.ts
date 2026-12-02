@@ -5,12 +5,12 @@
  * Also wires the palette commands and the global Mod+Z handler (T5.4, ADR-37); the buttons and
  * settings UI take the returned journal.
  */
-import { Notice, type Plugin, type TAbstractFile, type Tasks } from "obsidian";
+import type { Plugin, TAbstractFile, Tasks } from "obsidian";
 // Relative: the bare `inspector/...` alias reads as Node's builtin to import/no-nodejs-modules.
 import { installWriteRecorder, type RestoreFn } from "../inspector/frontmatterWriter";
 import { createJournalStore, undoJournalPath } from "undo/journalStore";
-import type { UndoDirection } from "undo/journalTypes";
-import { reportRejectedUndo } from "undo/undoNotice";
+import type { UndoDirection, UndoTargets } from "undo/journalTypes";
+import { reportRejectedUndo, showUndoNotice } from "undo/undoNotice";
 import { createUndoJournal, type OwnedUndoJournal } from "undo/undoJournal";
 import { createUndoKeyHandler, type UndoKeyHost } from "undo/undoKeys";
 
@@ -39,6 +39,14 @@ function onceShutdown(journal: OwnedUndoJournal, uninstall: () => void): () => P
 		.catch(warn("the last save failed"))
 		.finally(() => { journal.dispose(); }));
 }
+
+/**
+ * The last instance's shutdown, shared across reloads: a plugin update, a disable/enable or the
+ * mobile emulation load a fresh copy of this module while the old one is still saving, and the
+ * fresh one must not read the file before that save lands (live run 2026-12-01).
+ */
+const PENDING_SHUTDOWN = Symbol.for("story-forge.undo-journal.shutdown");
+type ShutdownHolder = { [PENDING_SHUTDOWN]?: Promise<void> };
 
 /** ADR-53: a command this soon after a key trigger is the same keystroke reaching a user hotkey. */
 const KEY_COMMAND_GAP_MS = 100;
@@ -101,10 +109,13 @@ function registerVaultEvents(plugin: Plugin, journal: OwnedUndoJournal): void {
  * that toggles persistence (the settings tab, wired after this) can overtake the load.
  * Call after the settings are loaded: `persist` reads `settings.keepUndoHistory`.
  * `activeHost` names the Anvil or Workbench when it is the active view, for the Mod+Z handler.
+ * `targets` are the entity tag registry and the install-record stores that `setting` and `managed`
+ * entries are applied to (spec 011 T6.2).
  */
 export async function wireUndoJournal(
 	plugin: UndoWiringHost,
 	activeHost: () => UndoKeyHost | null,
+	targets: UndoTargets,
 ): Promise<OwnedUndoJournal> {
 	const { app } = plugin;
 	const store = createJournalStore({
@@ -120,11 +131,16 @@ export async function wireUndoJournal(
 		},
 		store,
 		persist: () => plugin.settings.keepUndoHistory,
-		notify: (message) => { new Notice(message); },
+		notify: (message) => { showUndoNotice(message); },
+		targets,
 	});
 	const handle = installWriteRecorder(app, journal);
 	restore = handle.restore;
-	const shutdown = onceShutdown(journal, () => { handle.uninstall(); });
+	// The main window, not activeWindow: it outlives the plugin, a popout may not.
+	const holder = window as unknown as ShutdownHolder;
+	const previous = holder[PENDING_SHUTDOWN];
+	const once = onceShutdown(journal, () => { handle.uninstall(); });
+	const shutdown = (): Promise<void> => (holder[PENDING_SHUTDOWN] = once());
 	// Obsidian's onunload is synchronous: settle, save and stop recording in the background.
 	plugin.register(() => { void shutdown(); });
 	// On quit the app waits for these tasks, so the last change reaches disk.
@@ -133,6 +149,7 @@ export async function wireUndoJournal(
 	const triggers = createTriggers(journal);
 	registerCommands(plugin, triggers.fromCommand);
 	registerUndoKeys(plugin, activeHost, triggers.fromKey);
+	await previous;
 	await journal.load().catch(warn("the stored history could not be read"));
 	return journal;
 }

@@ -7,6 +7,7 @@
 
 import type { PluginSettings } from "types/index";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
+import { normalizeEntityTags, type EntityTags } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -39,12 +40,22 @@ export interface ViewRecord {
    */
   catalogId?: string;
   /**
-   * Checksum of the whole file a catalog install wrote (T7.2, Dataview notes; a `.base` keeps it as
-   * `generated.instanceChecksum`). Update compares the file on disk with it, so an edit anywhere in
-   * the note — prose included — is not overwritten. Absent on older records: the query block is
-   * compared instead.
+   * Checksum of the whole file a catalog install wrote: since spec 011 (ADR-60) the text resolved
+   * with the entity tags, so it differs from the catalog checksum whenever a tag was resolved (an
+   * older `.base` keeps it as `generated.instanceChecksum`). Update compares the file on disk with
+   * it, so an edit anywhere in the note — prose included — is not overwritten. Absent on older
+   * Dataview records: the query block is compared instead.
    */
   installedSourceChecksum?: string;
+  /**
+   * Checksum of the unresolved catalog source a catalog install wrote (spec 011 ADR-60): which
+   * catalog version is installed. "Up to date" compares it with the index checksum, while
+   * `installedSourceChecksum` (the resolved file) answers "was it edited". Absent on records
+   * installed before it existed: `okayed.checksum` is compared instead.
+   */
+  catalogChecksum?: string;
+  /** The entity tags a catalog install resolved its file with (ADR-60). Absent: the shipped tags. */
+  installedParams?: { tags: EntityTags };
   /**
    * Palette command display name (optional). Distinct from `commandName`,
    * which is the sidebar tab label.
@@ -201,6 +212,12 @@ export function parseGenerated(raw: unknown): ViewRecord["generated"] | undefine
   };
 }
 
+/** `installedParams` with its tags normalised; undefined unless it holds a tags object. */
+export function parseInstalledParams(raw: unknown): ViewRecord["installedParams"] {
+  if (!isPlainObject(raw) || !isPlainObject(raw["tags"])) return undefined;
+  return { tags: normalizeEntityTags(raw["tags"]) };
+}
+
 /**
  * applyDefaults — fail-closed: any missing or malformed field gets a safe
  * default (disabled, not-consented, curated, bases engine).
@@ -234,6 +251,13 @@ export function applyDefaults(
   }
   if (typeof raw?.installedSourceChecksum === "string") {
     base.installedSourceChecksum = raw.installedSourceChecksum;
+  }
+  if (typeof raw?.catalogChecksum === "string") {
+    base.catalogChecksum = raw.catalogChecksum;
+  }
+  const installedParams = parseInstalledParams(raw?.installedParams);
+  if (installedParams !== undefined) {
+    base.installedParams = installedParams;
   }
   const generated = parseGenerated(raw?.generated);
   if (generated !== undefined) {

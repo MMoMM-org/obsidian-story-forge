@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { App, WorkspaceLeaf, TFile, augmentEl, Platform } from "obsidian";
+import { createMockTagCache, App, WorkspaceLeaf, TFile, augmentEl, Platform } from "obsidian";
 import { SidebarView } from "views/SidebarView";
 import { StubContextTab } from "views/StubContextTab";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
@@ -442,7 +442,7 @@ describe("SidebarView: null metadata cache routes to S9 (not S6)", () => {
 
 		// Now the cache becomes readable (a character note).
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 

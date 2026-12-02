@@ -45,6 +45,7 @@
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
+import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
 import {
 	timelineModel,
@@ -88,7 +89,7 @@ import { linkContextMenuHandler } from "navigation/linkContextMenu";
 import { isActivationKey, isHtmlElement } from "navigation/keyboardRouting";
 import { ANVIL_MARKERS, createMarkerKindOf } from "navigation/markerVocabulary";
 import {
-	BUILT_IN_COLLECTIONS,
+	builtInCollections,
 	CODEX_ADD_ATTR,
 	CODEX_CARD_BODY_ATTR,
 	CODEX_COLLECTION_ATTR,
@@ -120,6 +121,7 @@ import { resolveFileClassChain } from "fileclass/fileClassReader";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import { createLinkedImageResolver } from "panel/assetResolver";
 import { createCardTileField } from "codex/cardTileField";
+import { createCardKindOf } from "codex/cards/shared";
 import type { BasesCapability } from "bases/basesCapability";
 import { CollectionEmbed, type CollectionEmbedDeps } from "./collectionEmbed";
 
@@ -197,6 +199,12 @@ export interface AnvilViewOpts {
 		 * construction sites are unaffected.
 		 */
 		getExcludedFolders?: () => readonly string[];
+		/**
+		 * Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
+		 * into resolveWorkspaceScope and resolvePlotlineScope so the Timeline, Kanban and
+		 * Plotgrid pick scenes and plotlines by the configured tags. Defaults to the shipped tags.
+		 */
+		getEntityTags?: () => Readonly<EntityTags>;
 	};
 
 	/** Codex tab concerns: collection list, Card choice, tag settings (T4.1/T4.4/T4.6). */
@@ -204,7 +212,7 @@ export interface AnvilViewOpts {
 		/**
 		 * Reads the live Codex collection list (T4.1): the Library's Anvil pills
 		 * (`anvilPills`, T7.1d2); `subscribe` repaints on a change, so no reopen.
-		 * Defaults to `BUILT_IN_COLLECTIONS`.
+		 * Defaults to the built-ins, tagged with the entity tags in use (`builtInCollections`).
 		 */
 		getCollections?: () => readonly CodexCollection[];
 		/**
@@ -220,8 +228,9 @@ export interface AnvilViewOpts {
 		onCardSelect?: (collectionId: string, cardId: string) => void;
 		/**
 		 * Open Settings so the user can change a collection's tag (T4.6, S98's
-		 * "Change tag"). Defaults to a no-op. The real implementation deep-links to the Library tab
-		 * with that collection's configure panel open (T7.1d2, `openLibrarySettings`).
+		 * "Change tag"). Defaults to a no-op. The real implementation (`anvilCodexOpts`) opens a
+		 * built-in's field in Scope › Entity tags (spec 011 E1d) and any other collection's configure
+		 * panel in the Library tab (T7.1d2).
 		 */
 		onChangeTag?: (collectionId: string) => void;
 		/**
@@ -363,6 +372,7 @@ export class AnvilView extends ItemView {
 	private readonly getCardTitleOpensNote: () => boolean;
 	private readonly _drill: (file: TFile) => void;
 	private readonly getExcludedFolders: () => readonly string[];
+	private readonly getEntityTags: () => Readonly<EntityTags>;
 	private readonly getCollections: () => readonly CodexCollection[];
 	private readonly getCardByCollection: () => Readonly<Record<string, string>>;
 	private readonly onCardSelect: (collectionId: string, cardId: string) => void;
@@ -377,6 +387,8 @@ export class AnvilView extends ItemView {
 	/** Draws the shown collection when a query engine owns it (T7.1d2). */
 	private readonly _embed: CollectionEmbed | null;
 	private _offLibrary: (() => void) | null = null;
+	/** The entity tags as last drawn (spec 011, T3.4): a change re-renders whatever layout is shown. */
+	private _drawnTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
 	/** The collection the last Codex render showed, to tell when a Library write moved the selection. */
 	private _shownCollectionId: string | null = null;
 	private readonly getEditorDock: () => EditorDock;
@@ -409,7 +421,8 @@ export class AnvilView extends ItemView {
 		// wires it; that is what the seam is for.
 		this._drill = opts?.drill ?? ((): void => {});
 		this.getExcludedFolders = opts?.settings?.getExcludedFolders ?? ((): readonly string[] => DEFAULT_EXCLUDED_FOLDERS);
-		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => BUILT_IN_COLLECTIONS);
+		this.getEntityTags = opts?.settings?.getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
+		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => builtInCollections(this.getEntityTags()));
 		this.getCardByCollection = opts?.codex?.getCardByCollection ?? ((): Readonly<Record<string, string>> => ({}));
 		this.onCardSelect = opts?.codex?.onCardSelect ?? ((): void => {});
 		this.getBasesCapability = opts?.bases?.getCapability ?? ((): BasesCapability => "enabled");
@@ -596,6 +609,7 @@ export class AnvilView extends ItemView {
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => { this._onRenamed(file, oldPath); }));
 
 		this._syncToggle();
+		this._drawnTags = this.getEntityTags();
 		this._render();
 		// A Library write (enable, remove, a switch, an import) repaints the pills in place (T7.1d2).
 		this._offLibrary = this.subscribeToLibrary(() => { this._onLibraryChange(); });
@@ -614,9 +628,23 @@ export class AnvilView extends ItemView {
 	 * the shown one closes, as it does when the user switches pill.
 	 */
 	private _onLibraryChange(): void {
-		if (this._closed || this._layout !== "codex") return;
+		if (this._closed) return;
+		// A tag change is signalled here too: every layout re-classifies, through the path that keeps a draft.
+		if (this._takeEntityTags()) {
+			this._reconcile();
+			return;
+		}
+		if (this._layout !== "codex") return;
 		if (this._codexSelection.resolve(this.getCollections())?.id !== this._shownCollectionId) this._editor.close();
 		this._render();
+	}
+
+	/** True once when the entity tags moved since the last draw. */
+	private _takeEntityTags(): boolean {
+		const tags = this.getEntityTags();
+		if (sameEntityTags(tags, this._drawnTags)) return false;
+		this._drawnTags = tags;
+		return true;
 	}
 
 	async onClose(): Promise<void> {
@@ -1004,7 +1032,7 @@ export class AnvilView extends ItemView {
 
 		const f = this.app.workspace.getActiveFile();
 
-		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getExcludedFolders());
+		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getExcludedFolders());
 		this._scopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 		this._syncToggle();
 
@@ -1056,7 +1084,7 @@ export class AnvilView extends ItemView {
 			case "plotgrid": {
 				// Plotgrid is read-only: columns = all scope plotlines (persistent);
 				// rows = all scenes. No write deps — no app/component/onAfter needed.
-				const allPlotlines = resolvePlotlineScope(this.app, this.getExcludedFolders());
+				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getExcludedFolders());
 				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve));
 				break;
 			}
@@ -1170,6 +1198,7 @@ export class AnvilView extends ItemView {
 			if (!file) return null;
 			return this.app.metadataCache.getFileCache(file)?.frontmatter ?? null;
 		};
+		const kindOf = createCardKindOf(this.getEntityTags);
 		renderCodexTab(body, {
 			// S92/S99 draw the open entry as a selected card; the grid is the
 			// only place that cue can live (T5.1).
@@ -1183,7 +1212,8 @@ export class AnvilView extends ItemView {
 			excludedFolders: this.getExcludedFolders(),
 			frontmatterFor,
 			resolveAsset: (sourcePath, raw): string => createLinkedImageResolver(this.app, sourcePath)(raw),
-			tileField: createCardTileField(this.fileClasses, (path) => this._noteIndex?.fileFor(path) ?? null),
+			kindOf,
+			tileField: createCardTileField(this.fileClasses, (path) => this._noteIndex?.fileFor(path) ?? null, kindOf),
 			cardId: active ? this.getCardByCollection()[active.id] : undefined,
 			basesCapability: this.getBasesCapability(),
 			dismissedHints: this.getDismissedHints(),

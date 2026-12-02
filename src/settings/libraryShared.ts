@@ -23,6 +23,14 @@ export const ENGINE_LABEL: Record<ViewRecord["engine"], string> = {
 	dataviewjs: "DataviewJS",
 };
 
+/**
+ * Record `value` as the field's last committed value (`data-committed`): the Library holds a
+ * repaint back while a focused field differs from it, so a half-typed value is not wiped.
+ */
+export function markCommitted(input: HTMLInputElement, value: string): void {
+	input.dataset["committed"] = value;
+}
+
 /** The `data-focus` key of whatever has focus inside `host`, or `null`. */
 export function focusedKey(host: HTMLElement): string | null {
 	const el = activeDocument.activeElement;

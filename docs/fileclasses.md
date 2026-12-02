@@ -30,8 +30,14 @@ Story Forge's own FileClasses are eight: one for each of the seven entity types 
 **Set up story files**: see [Getting started](getting-started.md#set-up-story-files). It writes
 them into your FileClasses folder. You don't copy anything by hand.
 
-Story Forge's editor only reads FileClasses. It never edits them. The only time Story Forge
-writes a FileClass is **Set up story files**, when you confirm, and then only as described below.
+Story Forge's editor only reads FileClasses. It never edits them. Story Forge writes a
+FileClass only when you confirm **Set up story files**, or when you confirm an
+[entity tag change](configuration.md#changing-an-entity-tag), and then only as described below.
+
+Story Forge's FileClasses claim notes by your [entity tags](configuration.md#entity-tags) in
+their `tagNames`, and their relation fields offer notes by those tags too. A tag change rewrites
+the FileClasses you have not edited, so the editor and Metadata Menu keep finding your notes. A
+FileClass you edited keeps the old tag.
 
 ## Updating story files
 
@@ -121,8 +127,8 @@ For example, say some of your lore notes describe factions, and you want fields 
 3. On each faction note, add the Property `fileClass` with the value `fc-faction`.
 
 The editor now shows the Lore section first, then your Faction section marked `yours`. Your
-fields look and behave exactly like ours. The notes stay lore notes: they keep their
-`canon/lore` tag.
+fields look and behave exactly like ours. The notes stay lore notes: they keep their Lore
+tag (`canon/lore` by default).
 
 A FileClass sets the fields only. Which notes appear in a collection is decided by the
 collection's tag or query, which you manage in the [Library](library.md). The Workbench's

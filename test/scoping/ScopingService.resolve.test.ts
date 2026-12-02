@@ -18,6 +18,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
@@ -25,6 +26,7 @@ import {
 	type CachedMetadata,
 } from "../__mocks__/obsidian";
 import { ScopingService } from "../../src/scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import type { EntityKind, ResolvedEntity } from "../../src/scoping/NoteContext";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +35,7 @@ import type { EntityKind, ResolvedEntity } from "../../src/scoping/NoteContext";
 
 /** Build a tag-only CachedMetadata (for target entity files). */
 function cacheWithTag(tag: string): CachedMetadata {
-	return createMockCachedMetadata({ tags: [{ tag }] });
+	return createMockCachedMetadata({ tags: [createMockTagCache(tag)] });
 }
 
 // ---------------------------------------------------------------------------
@@ -46,7 +48,7 @@ describe("ScopingService.resolve", () => {
 
 	beforeEach(() => {
 		app = new App();
-		service = new ScopingService(app);
+		service = new ScopingService(app, () => DEFAULT_ENTITY_TAGS);
 		// Default: getFileCache returns null; getFirstLinkpathDest returns null
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
 		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockReturnValue(null);
@@ -89,7 +91,7 @@ describe("ScopingService.resolve", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatter: { type: "scene" },
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Mara Stoneway"),
@@ -170,7 +172,7 @@ describe("ScopingService.resolve", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("characters.0", "Alice"),
 						createMockFrontmatterLink("characters.1", "Bob"),
@@ -203,7 +205,7 @@ describe("ScopingService.resolve", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						// This link will resolve to null (ghost reference)
 						createMockFrontmatterLink("pov", "Ghost Character"),
@@ -263,11 +265,11 @@ describe("ScopingService.resolve", () => {
 		// Metadata: subject is a character; scene has frontmatterLinks pointing at the subject
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === subjectFile) {
-				return createMockCachedMetadata({ tags: [{ tag: "#canon/character" }] });
+				return createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")] });
 			}
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Mara Stoneway"),
 						createMockFrontmatterLink("characters.0", "Mara Stoneway"),
@@ -324,7 +326,7 @@ describe("ScopingService.resolve", () => {
 		const fm = { name: "Mara Stoneway", age: 19, role: "protagonist" };
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/character" }],
+				tags: [createMockTagCache("#canon/character")],
 				frontmatter: fm,
 			}),
 		);
@@ -351,7 +353,7 @@ describe("ScopingService.resolve", () => {
 		const file = createMockTFile({ path: "char.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#canon/character" }],
+				tags: [createMockTagCache("#canon/character")],
 				// no frontmatterLinks key
 			}),
 		);
@@ -370,7 +372,7 @@ describe("ScopingService.resolve", () => {
 		const file = createMockTFile({ path: "scene.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(
 			createMockCachedMetadata({
-				tags: [{ tag: "#manuscript/scene" }],
+				tags: [createMockTagCache("#manuscript/scene")],
 				frontmatterLinks: [],
 			}),
 		);
@@ -400,7 +402,7 @@ describe("ScopingService.resolve", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Target"),
 					],
@@ -431,7 +433,7 @@ describe("ScopingService.resolve", () => {
 		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
 			if (f === sceneFile) {
 				return createMockCachedMetadata({
-					tags: [{ tag: "#manuscript/scene" }],
+					tags: [createMockTagCache("#manuscript/scene")],
 					frontmatterLinks: [
 						createMockFrontmatterLink("pov", "Alice"),
 					],

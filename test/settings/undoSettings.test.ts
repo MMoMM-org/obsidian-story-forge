@@ -9,6 +9,7 @@ import { SettingsTab } from "../../src/settings/SettingsTab";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 afterEach(() => Notice._reset());
 
@@ -24,6 +25,7 @@ function makeTab(keepUndoHistory = true) {
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.5.7" },
 		settings,
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 	const undo = { setPersistence: vi.fn(async () => {}), clear: vi.fn(async () => {}) };
 	const tab = new SettingsTab(
@@ -68,7 +70,8 @@ describe("SettingsTab — Undo history section", () => {
 		const root = await render(makeTab().tab);
 		expect(row(root, KEEP).textContent).toContain(
 			"Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. " +
-			"It holds copies of field values from your notes and is meant to stay on this device; Obsidian Sync is not expected to transfer it, but this is not verified. Turning this off deletes the stored history.",
+			"It holds copies of field values from your notes, the tags it renamed and hashes of note text, but never the body text of your notes. " +
+			"It is meant to stay on this device; Obsidian Sync is not expected to transfer it, but this is not verified. Turning this off deletes the stored history.",
 		);
 		expect(row(root, CLEAR).textContent).toContain(
 			"Empties undo and redo and deletes the stored history. Your notes are not changed.",

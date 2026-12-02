@@ -5,17 +5,14 @@
  * A `CardRenderer` only ever sees a `CardEntry` (ADR-30) — no `App`, no
  * collection id, no declared "reads:" list (the S104 mockup rejects both a
  * `reads:` declaration and a heuristic that guesses from an empty-looking
- * grid: "a whole column of markings is self-explanatory"). So a built-in Card
- * that wants the same per-kind fact/relation lists the panel renderers use
- * (`panel/kindFields.ts`) has to classify the entry's kind from the one thing
- * it *can* read — its own `tags` (and `type`) properties — rather than being
- * told. That is `entryKind` below: a thin adapter onto
- * `scoping/NoteContext.ts`'s `classifyEntityKind`, the ONE tag→kind mapping
- * (ADR-4) — not a second copy of it. A second copy is exactly what this file
- * shipped with originally, and it had already drifted from
- * `ScopingService.classify`: this file's copy had no `type`-field fallback,
- * so a note classifiable only via frontmatter `type` classified as
- * `"unknown"` here while `ScopingService` correctly resolved its real kind.
+ * grid). A built-in Card that wants the same per-kind fact/relation lists the
+ * panel renderers use (`panel/kindFields.ts`) asks the host for the entry's
+ * kind through `CardRenderDeps.kindOf` (spec 011, ADR-55): the host knows the
+ * entity tags in use, the Card does not. `createCardKindOf` below is what every
+ * host builds that function with — a thin adapter onto `scoping/NoteContext.ts`'s
+ * `classifyEntityKind`, the ONE tag→kind mapping (ADR-4), so the hosts and
+ * `ScopingService.classify` cannot drift apart (an earlier private copy here had
+ * no `type`-field fallback and did).
  *
  * `missBadge` is the other shared piece: the PRD/F4 "absent property" marking
  * (mockup `.miss`, S91/S97/S104) — a red tint plus a visible label plus a
@@ -32,32 +29,37 @@
  * @ref src/panel/kindFields.ts — the per-kind fact/relation lists reused here
  * @ref src/scoping/NoteContext.ts — classifyEntityKind, the single source of
  *      truth for the tag→kind mapping (ADR-4), shared with ScopingService
+ * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — CardRenderDeps.kindOf
  */
 
 import type { CardEntry } from "codex/cardRegistry";
 import { wikilinkTarget } from "panel/assetResolver";
 import { humanizeFieldLabel } from "panel/components";
 import { classifyEntityKind, type EntityKind } from "scoping/NoteContext";
+import type { EntityTags } from "tags/entityTags";
 
 declare const activeDocument: Document;
 
 // ---------------------------------------------------------------------------
-// entryKind — classify from the entry's own tags (+ type fallback)
+// createCardKindOf — the host's kindOf, over the entity tags in use
 // ---------------------------------------------------------------------------
 
 /**
- * Classify an entry's `EntityKind` from its own `tags` property, falling back
- * to a `type` property the same way `ScopingService.classify` does (ADR-4) —
- * both key off `classifyEntityKind`, so the two cannot independently drift.
+ * Build a host's `CardRenderDeps.kindOf`: classify an entry from its own `tags`
+ * property, falling back to a `type` property the same way
+ * `ScopingService.classify` does (ADR-4).
  *
- * A tag (and `type`) none of the built-in collections use (a user's own
- * collection, e.g. `canon/creature`) classifies as `"unknown"` — for which
- * `kindFields` returns empty fact/relation lists, so a Card degrades to
- * image + name rather than marking a wall of fields that were never going
- * to apply.
+ * `getEntityTags` is read on every call, never captured, so a Card drawn after
+ * the writer changes a tag classifies by the new one.
+ *
+ * A tag (and `type`) no entity kind uses (a user's own collection, e.g.
+ * `canon/creature`) classifies as `"unknown"` — for which `kindFields` returns
+ * empty fact/relation lists, so a Card degrades to image + name rather than
+ * marking a wall of fields that were never going to apply.
  */
-export function entryKind(entry: CardEntry): EntityKind {
-	return classifyEntityKind(entry.field("tags").items, entry.field("type").text);
+export function createCardKindOf(getEntityTags: () => Readonly<EntityTags>): (entry: CardEntry) => EntityKind {
+	return (entry: CardEntry): EntityKind =>
+		classifyEntityKind(entry.field("tags").items, entry.field("type").text, getEntityTags());
 }
 
 // ---------------------------------------------------------------------------

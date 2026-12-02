@@ -23,6 +23,7 @@ import type {
 	PlanItem,
 } from "../../src/artifacts/artifactTypes";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 import { computeChecksum } from "../../src/consent/checksum";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
@@ -95,7 +96,8 @@ beforeEach(async () => {
 	await store.load();
 });
 
-const run = (plan: PlanItem[]) => executePlan(plan, folders, { app, store, pluginVersion: VERSION });
+const run = (plan: PlanItem[], tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS) =>
+	executePlan(plan, { folders, tags }, { app, store, pluginVersion: VERSION });
 
 /** Records as persisted in data.json (not the in-memory cache). */
 async function persisted(): Promise<Record<string, ArtifactRecord>> {
@@ -118,7 +120,7 @@ describe("executePlan — writes and records", () => {
 		expect(result).toEqual({ written: ["Story/Classes/fc-a.md"], skipped: [], failed: [] });
 		expect(mem.folders.has("Story")).toBe(true);
 		expect(mem.folders.has("Story/Classes")).toBe(true);
-		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(resolvePlaceholders(SOURCE, folders));
+		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(resolvePlaceholders(SOURCE, { folders, tags: DEFAULT_ENTITY_TAGS }));
 		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(RESOLVED);
 	});
 
@@ -132,6 +134,7 @@ describe("executePlan — writes and records", () => {
 			instanceChecksum: await computeChecksum(RESOLVED),
 			params: folders,
 			pluginVersion: VERSION,
+			tags: DEFAULT_ENTITY_TAGS,
 		});
 	});
 
@@ -141,7 +144,7 @@ describe("executePlan — writes and records", () => {
 		const c = await entry("fc-c.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-b.md", OLD_RESOLVED);
-		const old = { path: "", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" };
+		const old = { path: "", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } };
 		await store.setRecord(b.id, { ...old, path: "Story/Classes/fc-b.md" });
 		await store.setRecord(c.id, { ...old, path: "Story/Classes/fc-c.md" });
 
@@ -175,7 +178,7 @@ describe("executePlan — writes and records", () => {
 
 	it("writes a missing item at its record path, not the current folder", async () => {
 		const e = await entry("fc-a.md");
-		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 		const result = await run([item(e, "missing", "setting now points to Story/Classes", "Old/fc-a.md")]);
 
 		expect(result.written).toEqual(["Old/fc-a.md"]);
@@ -192,7 +195,7 @@ describe("executePlan — folders named in content", () => {
 		const e = await entry("fc-a.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-a.md", OLD_RESOLVED);
-		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: OTHER, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: OTHER, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 
 		const result = await run([item(e, "update")]);
 
@@ -203,7 +206,7 @@ describe("executePlan — folders named in content", () => {
 
 	it("a missing item resolves with the record's params and keeps them in the new record", async () => {
 		const e = await entry("fc-a.md");
-		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: OTHER, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: OTHER, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 
 		const result = await run([item(e, "missing", undefined, "Old/fc-a.md")]);
 
@@ -218,6 +221,109 @@ describe("executePlan — folders named in content", () => {
 
 		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(RESOLVED);
 		expect((await persisted())[e.id]?.params).toEqual(folders);
+	});
+});
+
+describe("executePlan — tags named in content (spec 011, ADR-59)", () => {
+	const TAGGED = "---\ntagNames: [{{sf:tag.character}}]\n---\nsee {{sf:schemaFolder}}\n";
+	const PEOPLE: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+	const WITH_PEOPLE = "---\ntagNames: [people]\n---\nsee Story/Schema\n";
+
+	it("a create item resolves with the tags it is given and records the full tag map", async () => {
+		const e = await entry("fc-a.md", "fileclasses", TAGGED);
+		await run([item(e, "create")], PEOPLE);
+
+		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(WITH_PEOPLE);
+		const rec = (await persisted())[e.id];
+		expect(rec?.tags).toEqual(PEOPLE);
+		expect(rec?.instanceChecksum).toBe(await computeChecksum(WITH_PEOPLE));
+	});
+
+	it("an update resolves with the tags it is given, not the record's, and records them", async () => {
+		const e = await entry("fc-a.md", "fileclasses", TAGGED);
+		addFolders("Story/Classes");
+		mem.files.set("Story/Classes/fc-a.md", OLD_RESOLVED);
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
+
+		await run([item(e, "update")], PEOPLE);
+
+		expect(mem.files.get("Story/Classes/fc-a.md")).toBe(WITH_PEOPLE);
+		expect((await persisted())[e.id]?.tags).toEqual(PEOPLE);
+	});
+
+	it("a missing item resolves with the tags it is given and records them", async () => {
+		const e = await entry("fc-a.md", "fileclasses", TAGGED);
+		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
+
+		await run([item(e, "missing", undefined, "Old/fc-a.md")], PEOPLE);
+
+		expect(mem.files.get("Old/fc-a.md")).toBe(WITH_PEOPLE);
+		expect((await persisted())[e.id]?.tags).toEqual(PEOPLE);
+	});
+});
+
+describe("executePlan — retag (spec 011, ADR-59)", () => {
+	const TAGGED = "---\ntagNames: [{{sf:tag.character}}]\n---\nsee {{sf:schemaFolder}}\n";
+	const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema" };
+	const PATH = "Old/Classes/fc-a.md";
+	const OLD_TAG = "---\ntagNames: [canon/character]\n---\nsee Old/Schema\n";
+	const NEW_TAG = "---\ntagNames: [cast]\n---\nsee Old/Schema\n";
+
+	async function recorded(): Promise<ArtifactEntry> {
+		const e = await entry("fc-a.md", "fileclasses", TAGGED);
+		addFolders("Old/Classes");
+		mem.files.set(PATH, OLD_TAG);
+		await store.setRecord(e.id, { path: PATH, sourceChecksum: e.checksum, instanceChecksum: await computeChecksum(OLD_TAG), params: OTHER, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
+		return e;
+	}
+
+	it("rewrites a retag item at its record path with the record's folders and the current tags", async () => {
+		const e = await recorded();
+
+		const result = await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect(result).toEqual({ written: [PATH], skipped: [], failed: [] });
+		expect(mem.files.get(PATH)).toBe(NEW_TAG);
+	});
+
+	it("records the new tags, the record's folders and the new instance checksum", async () => {
+		const e = await recorded();
+
+		await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect((await persisted())[e.id]).toEqual({
+			path: PATH,
+			sourceChecksum: e.checksum,
+			instanceChecksum: await computeChecksum(NEW_TAG),
+			params: OTHER,
+			pluginVersion: VERSION,
+			tags: CAST,
+		});
+	});
+
+	it("does not replace a file edited since planning (retag re-verified)", async () => {
+		const e = await recorded();
+		mem.files.set(PATH, "my own edit\n");
+
+		const result = await run([item(e, "retag", undefined, PATH)], CAST);
+
+		expect(result).toEqual({ written: [], failed: [], skipped: [{ path: PATH, reason: editedRefusal(PATH, "Not updated") }] });
+		expect(mem.files.get(PATH)).toBe("my own edit\n");
+		expect((await persisted())[e.id]?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+	});
+});
+
+describe("executePlan — an edited file kept by a tag change (spec 011, T4.4)", () => {
+	it("skips it and says it keeps the old tag", async () => {
+		const e = await entry("edited.md");
+		const kept: PlanItem = { ...item(e, "skip-edited"), tagChanges: [{ kind: "character", from: "canon/character", to: "cast" }] };
+
+		const result = await run([kept]);
+
+		expect(result.skipped).toEqual([
+			{ path: "Story/Classes/edited.md", reason: `${editedRefusal("Story/Classes/edited.md", "Not updated")} It keeps #canon/character.` },
+		]);
 	});
 });
 
@@ -301,7 +407,7 @@ describe("executePlan — skipped items", () => {
 		const e = await entry("fc-a.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-a.md", "edited after planning");
-		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 
 		const result = await run([item(e, "update")]);
 
@@ -356,7 +462,7 @@ describe("executePlan — failures", () => {
 		const e = await entry("fc-a.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-a.md", OLD_RESOLVED);
-		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 		port.failNextSave = true;
 
 		const result = await run([item(e, "update")]);
@@ -427,7 +533,7 @@ describe("executePlan — failures", () => {
 		const e = await entry("fc-a.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-a.md", OLD_RESOLVED);
-		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 		const process = implOf(vi.mocked(app.vault.process))!;
 		vi.mocked(app.vault.process).mockImplementationOnce(async (f, fn) => {
 			mem.files.set(f.path, "raced in");
@@ -446,7 +552,7 @@ describe("executePlan — failures", () => {
 		const e = await entry("fc-a.md");
 		addFolders("Story/Classes");
 		mem.files.set("Story/Classes/fc-a.md", OLD_RESOLVED);
-		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 		const process = implOf(vi.mocked(app.vault.process))!;
 		vi.mocked(app.vault.process)
 			.mockImplementationOnce(async (f, fn) => {
@@ -466,7 +572,7 @@ describe("executePlan — failures", () => {
 	it("a missing item whose own parent folder cannot be created fails with a folder reason; its set's other items proceed", async () => {
 		const lost = await entry("fc-lost.md");
 		const ok = await entry("fc-ok.md");
-		await store.setRecord(lost.id, { path: "Old/Sub/fc-lost.md", sourceChecksum: lost.checksum, instanceChecksum: lost.checksum, params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(lost.id, { path: "Old/Sub/fc-lost.md", sourceChecksum: lost.checksum, instanceChecksum: lost.checksum, params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 		mem.files.set("Old", "a file where the folder should be");
 
 		const result = await run([item(lost, "missing", undefined, "Old/Sub/fc-lost.md"), item(ok, "create")]);
@@ -480,7 +586,7 @@ describe("executePlan — failures", () => {
 
 	it("creates no configured folder when the only item is a missing one elsewhere", async () => {
 		const e = await entry("fc-a.md");
-		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(e.id, { path: "Old/fc-a.md", sourceChecksum: e.checksum, instanceChecksum: e.checksum, params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 
 		const result = await run([item(e, "missing", undefined, "Old/fc-a.md")]);
 
@@ -494,7 +600,7 @@ describe("executePlan — failures", () => {
 		addFolders("Story", "Elsewhere");
 		mem.files.set("Story/Classes", "a file where the folder should be");
 		mem.files.set("Elsewhere/fc-upd.md", OLD_RESOLVED);
-		await store.setRecord(upd.id, { path: "Elsewhere/fc-upd.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" });
+		await store.setRecord(upd.id, { path: "Elsewhere/fc-upd.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } });
 
 		const result = await run([item(fresh, "create"), item(upd, "update", undefined, "Elsewhere/fc-upd.md")]);
 
@@ -506,7 +612,7 @@ describe("executePlan — failures", () => {
 
 	it("fails an update whose file vanished since planning, recording nothing", async () => {
 		const e = await entry("fc-a.md");
-		const rec = { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0" };
+		const rec = { path: "Story/Classes/fc-a.md", sourceChecksum: `sha256:${"0".repeat(64)}`, instanceChecksum: await computeChecksum(OLD_RESOLVED), params: folders, pluginVersion: "0.1.0", tags: { ...DEFAULT_ENTITY_TAGS } };
 		await store.setRecord(e.id, rec);
 
 		const result = await run([item(e, "update")]);

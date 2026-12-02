@@ -28,6 +28,7 @@ import "../../__mocks__/obsidian";
 import { nativeCardEntry, type CardEntry, type CardRenderDeps } from "codex/cardRegistry";
 import { nativeTileField } from "codex/cardTileField";
 import { heroCard } from "codex/cards/heroCard";
+import { defaultKindOf, kindOfWith } from "../../helpers/cardKind";
 
 const PATH = "30 Canon/31 Characters/Mara Stoneway.md";
 const LOCATION_PATH = "30 Canon/32 Locations/Moonharbor.md";
@@ -47,7 +48,8 @@ function getDeps(overrides?: Partial<CardRenderDeps>): CardRenderDeps {
 			return node;
 		},
 		resolveAsset: (raw: string): string => raw,
-		tileField: nativeTileField,
+		kindOf: defaultKindOf,
+		tileField: nativeTileField(defaultKindOf),
 		...overrides,
 	};
 }
@@ -308,5 +310,25 @@ describe("heroCard [PRD/F4] — S91 structure", () => {
 		const facts = factsLine(el);
 		expect(facts?.querySelectorAll(".sf-cx-hero-fact-v")[0]?.textContent).toBe("harbour");
 		expect(facts?.querySelector(".sf-cx-miss b")?.textContent).toBe("region");
+	});
+});
+
+describe("heroCard — the kind comes from the host's kindOf (spec 011 F2-AC2)", () => {
+	const people = kindOfWith({ character: "people" });
+	const fm = { tags: ["people"], role: "Protagonist", allies: ["[[Tobias Ferro]]"] };
+
+	it("draws a `people` note's facts and relations when the host's character tag is `people`", () => {
+		const el = render(getEntry(fm), { kindOf: people, tileField: nativeTileField(people) });
+
+		expect(factsLine(el)?.textContent).toContain("Protagonist");
+		const pills = Array.from(pillRow(el)?.querySelectorAll(".sf-cx-relpill") ?? []).map((p) => p.textContent);
+		expect(pills).toContain("Tobias Ferro");
+	});
+
+	it("draws the same note as a bare name under the shipped tags", () => {
+		const el = render(getEntry(fm));
+
+		expect(factsLine(el)).toBeNull();
+		expect(pillRow(el)).toBeNull();
 	});
 });

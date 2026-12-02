@@ -24,6 +24,6 @@
     { "name": "series", "type": "text",
       "description": "Text. The series this book belongs to." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `planning/book` — how views and Bases select book notes." }
+      "description": "List. Always includes `{{sf:tag.book}}` — how views and Bases select book notes." }
   ]
 }

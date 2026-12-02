@@ -1,5 +1,6 @@
 import { BUILT_IN_COLLECTIONS } from "codex/builtinCollections";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
 	/** ADR-5: link-click action; modifier-click inverts. Default: "drill". */
@@ -75,10 +76,22 @@ export interface PluginSettings {
 	 * Per-built-in-collection state of the Library (spec 008 F7, P1/P10), keyed by the
 	 * built-in id (`character`, `location`, …). Operational state (CON-2). Every member is
 	 * optional: an absent id or member means "the shipped default" (enabled, shown on both
-	 * surfaces, default tag, excluded folders same as Scope). The switch values are kept
-	 * while `enabled` is false.
+	 * surfaces, excluded folders same as Scope). The switch values are kept while `enabled`
+	 * is false. A built-in's tag is its kind's entity tag, never stored here (spec 011, ADR-56).
 	 */
 	builtInCollections: Record<string, BuiltInCollectionOverride>;
+	/**
+	 * The entity tags the user changed (spec 011, ADR-55), keyed by kind, without a leading
+	 * `#`. Partial: an absent kind means its shipped default, and a default is never written
+	 * here. Read through `EntityTagRegistry`, which derives the full seven-kind map.
+	 */
+	entityTags: EntityTagOverrides;
+	/**
+	 * The tag each kind had before its last change (spec 011 T8.4, mockup E1b): what the Entity
+	 * tags row counts as "still carry" and offers to rename. Operational state, written on every
+	 * registry change; it survives a restart and an interrupted rename.
+	 */
+	previousEntityTags: PreviousEntityTags;
 	/**
 	 * Ids of built-in Cards the user disabled (F7). Hero is the fallback Card and is never
 	 * honoured here (P19). Default `[]`: every Card is available.
@@ -97,8 +110,6 @@ export interface BuiltInCollectionOverride {
 	enabled?: boolean;
 	anvil?: boolean;
 	workbench?: boolean;
-	/** Replaces the default tag (no leading `#`). */
-	tag?: string;
 	/** Own excluded-folder list; absent means "same as Scope" (P10). */
 	excludedFolders?: string[];
 }
@@ -136,6 +147,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	dismissedHints: [],
 	keepUndoHistory: true,
 	builtInCollections: {},
+	entityTags: {},
+	previousEntityTags: {},
 	disabledCards: [],
 	libraryMigratedCount: 0,
 };
@@ -286,14 +299,13 @@ function isRecordObject(v: unknown): v is Record<string, unknown> {
 	return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+/** Copies the known members only, so a stale `tag` from before spec 011 is dropped (ADR-56, no migration). */
 function normalizeOverride(v: unknown): BuiltInCollectionOverride {
 	if (!isRecordObject(v)) return {};
 	const out: BuiltInCollectionOverride = {};
 	if (typeof v.enabled === "boolean") out.enabled = v.enabled;
 	if (typeof v.anvil === "boolean") out.anvil = v.anvil;
 	if (typeof v.workbench === "boolean") out.workbench = v.workbench;
-	const tag = typeof v.tag === "string" ? v.tag.trim().replace(/^#+/, "").trim() : "";
-	if (tag.length > 0) out.tag = tag;
 	if (isExcludedFolders(v.excludedFolders)) out.excludedFolders = [...v.excludedFolders];
 	return out;
 }
@@ -352,6 +364,9 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		dismissedHints: normalizeDismissedHints(stored.dismissedHints),
 		keepUndoHistory: typeof stored.keepUndoHistory === "boolean" ? stored.keepUndoHistory : DEFAULT_SETTINGS.keepUndoHistory,
 		builtInCollections: normalizeBuiltInCollections(stored.builtInCollections),
+		// Normalised on its own: builtInCollections keys by collection id, entityTags by kind (spec 011).
+		entityTags: toEntityTagOverrides(stored.entityTags),
+		previousEntityTags: normalizePreviousEntityTags(stored.previousEntityTags),
 		disabledCards: normalizeDisabledCards(stored.disabledCards),
 		libraryMigratedCount: normalizeLibraryMigratedCount(stored.libraryMigratedCount),
 	};

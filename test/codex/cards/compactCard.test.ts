@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import "../../__mocks__/obsidian";
 import { nativeCardEntry, type CardEntry, type CardRenderDeps } from "codex/cardRegistry";
 import { nativeTileField } from "codex/cardTileField";
+import { defaultKindOf } from "../../helpers/cardKind";
 import { compactCard } from "codex/cards/compactCard";
 
 const PATH = "30 Canon/31 Characters/Mara Stoneway.md";
@@ -28,7 +29,7 @@ function getDeps(compact = false): CardRenderDeps {
 			return node;
 		},
 		resolveAsset: (raw: string): string => raw,
-		tileField: nativeTileField,
+		kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 	};
 }
 

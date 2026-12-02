@@ -197,8 +197,8 @@ describe.each(DIRECTIONS)("pending work — %s", (dir) => {
 describe.each(DIRECTIONS)("pending work on a step with several notes — %s", (dir) => {
 	function twoNotes(): Harness {
 		const files = [
-			{ path: SCENE_4, changes: [{ key: "order", before: present(10), after: present(20) }] },
-			{ path: SCENE_5, changes: [{ key: "order", before: present(11), after: present(30) }] },
+			{ kind: "field" as const, path: SCENE_4, changes: [{ key: "order", before: present(10), after: present(20) }] },
+			{ kind: "field" as const, path: SCENE_5, changes: [{ key: "order", before: present(11), after: present(30) }] },
 		];
 		const snapshot = dir === "undo" ? { undo: [stepOf("multi", files)], redo: [] } : { undo: [], redo: [stepOf("multi", files)] };
 		return setup({ [SCENE_4]: { order: dir === "undo" ? 20 : 10 }, [SCENE_5]: { order: dir === "undo" ? 30 : 11 } }, { store: fakeStore(snapshot) });

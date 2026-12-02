@@ -4,12 +4,12 @@
  * width (mockup S95) and a scanning list view in the Anvil alike.
  *
  * @ref docs/XDD/specs/008-codex-surface/requirements.md — Feature F4
- * @ref src/codex/cards/shared.ts — entryKind, fieldChip (the shared PRD/F4 vocabulary)
+ * @ref src/codex/cards/shared.ts — fieldChip (the shared PRD/F4 vocabulary)
  */
 
 import type { CardEntry, CardRenderDeps, CardRenderer } from "codex/cardRegistry";
 import { kindFields } from "panel/kindFields";
-import { entryKind, fieldChip } from "./shared";
+import { fieldChip } from "./shared";
 
 /** Fewer facts than Hero — one line, no room for a third. */
 const COMPACT_FACT_CAP = 2;
@@ -23,7 +23,7 @@ export const compactCard: CardRenderer = {
 
 		el.appendChild(deps.nameEl(entry));
 
-		const { facts } = kindFields(entryKind(entry));
+		const { facts } = kindFields(deps.kindOf(entry));
 		for (const id of facts.slice(0, COMPACT_FACT_CAP)) {
 			el.appendChild(fieldChip(entry, id));
 		}

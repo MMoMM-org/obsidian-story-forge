@@ -74,6 +74,32 @@ describe("resolveCollection — tag matching", () => {
 	});
 });
 
+describe("resolveCollection — tag case (spec 011, ADR-57)", () => {
+	it("matches a note tag that differs from the collection's tag only in case", () => {
+		const notes = [makeNote({ path: "Characters/Mara.md", tags: ["Canon/Character"] })];
+
+		const result = resolveCollection("character", makeCollections(), makeSettings(), notes);
+
+		expect(result).toEqual({ status: "resolved", notes });
+	});
+
+	it("matches when the collection's tag carries the capitals", () => {
+		const notes = [makeNote({ path: "Characters/Mara.md", tags: ["people"] })];
+
+		const result = resolveCollection("character", makeCollections({ character: { tag: "People" } }), makeSettings(), notes);
+
+		expect(result).toEqual({ status: "resolved", notes });
+	});
+
+	it("still matches the whole tag only, never a longer one sharing its start", () => {
+		const notes = [makeNote({ path: "Characters/Mara.md", tags: ["Canon/Characters"] })];
+
+		const result = resolveCollection("character", makeCollections(), makeSettings(), notes);
+
+		expect(result).toEqual({ status: "resolved", notes: [] });
+	});
+});
+
 // ---------------------------------------------------------------------------
 // Folder exclusion
 // ---------------------------------------------------------------------------

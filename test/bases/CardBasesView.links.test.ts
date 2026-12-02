@@ -13,6 +13,7 @@ import { QueryController, BasesEntry, BasesQueryResult, App, TFile } from "../__
 import { CardBasesView } from "bases/CardBasesView";
 import { createCardRegistry, type CardEntry, type CardRenderer } from "codex/cardRegistry";
 import { entryPills } from "codex/cards/shared";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 const MARA = "Characters/Mara.md";
 const TOBIAS = "Characters/Tobias Ferro.md";
@@ -56,6 +57,7 @@ function setup(allies: string[]): {
 		registry: createCardRegistry(pillCard()),
 		cardId: "hero",
 		onEntryClick,
+		getEntityTags: () => DEFAULT_ENTITY_TAGS,
 	});
 	const entry = new BasesEntry();
 	entry.file = file(MARA);

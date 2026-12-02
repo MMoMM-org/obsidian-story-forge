@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import "../../__mocks__/obsidian";
 import { basesCardEntry, nativeCardEntry, type CardEntry, type CardRenderer } from "codex/cardRegistry";
 import { nativeTileField } from "codex/cardTileField";
+import { defaultKindOf } from "../../helpers/cardKind";
 import { buildCardWrapper } from "codex/cardWrapper";
 import { entryPills } from "codex/cards/shared";
 import { walkTargetMarkers } from "navigation/domTargetWalk";
@@ -34,7 +35,7 @@ function nativeWrapper(value: unknown): HTMLElement {
 	return buildCardWrapper(nativeCardEntry(PATH, { allies: value }), pillCard("allies"), {
 		compact: false,
 		resolveAsset: (raw) => raw,
-		tileField: nativeTileField,
+		kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 	});
 }
 
@@ -78,7 +79,7 @@ describe("entryPills — Bases backend (Value.toString display form)", () => {
 			{ file: { path: PATH }, getValue: () => ({ toString: (): string => display }) },
 			{ allies: display },
 		);
-		return buildCardWrapper(entry, pillCard("allies"), { compact: false, resolveAsset: (r) => r, tileField: nativeTileField });
+		return buildCardWrapper(entry, pillCard("allies"), { compact: false, resolveAsset: (r) => r, kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf) });
 	}
 
 	it("stamps a pill whose display form still carries its brackets", () => {

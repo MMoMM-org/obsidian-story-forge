@@ -11,7 +11,7 @@
  */
 import { implOf } from "../mockImpl";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { App, MarkdownRenderer, Menu, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type TFile } from "obsidian";
+import { createMockTagCache, App, MarkdownRenderer, Menu, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type TFile } from "obsidian";
 import type { AnvilView } from "anvil/AnvilView";
 import { computeChecksum } from "consent/checksum";
 import { SettingsTab } from "settings/SettingsTab";
@@ -71,8 +71,8 @@ async function load(): Promise<Session> {
 	app.workspace.getActiveFile = vi.fn(() => MARA);
 	// The Workbench follows Mara, whose ally is a character: the Codex tab's Characters section.
 	const caches = new Map<TFile, ReturnType<typeof createMockCachedMetadata>>([
-		[MARA, createMockCachedMetadata({ tags: [{ tag: "#canon/character" }], frontmatterLinks: [createMockFrontmatterLink("allies.0", "Tobias Ferro")] })],
-		[TOBIAS, createMockCachedMetadata({ tags: [{ tag: "#canon/character" }] })],
+		[MARA, createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")], frontmatterLinks: [createMockFrontmatterLink("allies.0", "Tobias Ferro")] })],
+		[TOBIAS, createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")] })],
 	]);
 	const getCache = implOf(vi.mocked(app.metadataCache.getFileCache));
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) => caches.get(f) ?? getCache?.(f) ?? null);
@@ -183,10 +183,10 @@ describe("the deep links into the Library tab", () => {
 		expect(open).toHaveBeenCalledWith("library", {});
 	});
 
-	it("S98's 'Change tag' opens the Library tab on that collection's configure panel", async () => {
+	it("S98's 'Change tag' in an empty built-in opens Scope › Entity tags with that kind focused (spec 011 E1d)", async () => {
 		const open = vi.spyOn(SettingsTab.prototype, "openTab").mockResolvedValue(undefined);
 		const { anvil } = await load();
 		click(anvil.contentEl.querySelector("[data-sf-cx-change-tag]"));
-		expect(open).toHaveBeenCalledWith("library", { configure: "character" });
+		expect(open).toHaveBeenCalledWith("scope", { focus: "character" });
 	});
 });

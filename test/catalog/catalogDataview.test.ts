@@ -25,6 +25,9 @@ import { extractQueryBlocks } from "import/queryBlocks";
 import { validateBasesConfig } from "bases/basesConfig";
 import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
+import { resolvePlaceholders } from "artifacts/resolvePlaceholders";
+import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 type BuildCatalog = (opts: { catalogDir: string; outDir: string }) => Promise<CatalogIndex>;
 
@@ -99,6 +102,14 @@ function shipped(): Record<string, string> {
 	return Object.fromEntries(readdirSync(join(REPO_ROOT, "catalog")).map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]));
 }
 
+/**
+ * A shipped source as it installs with the default tags. Catalog sources carry
+ * `{{sf:tag.<kind>}}` (spec 011 T5.1), and a schema's `tag` is the default tag.
+ */
+function withDefaultTags(source: string): string {
+	return resolvePlaceholders(source, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
+}
+
 function readSchemas(): Array<{ tag: string; fields: Array<{ name: string }> }> {
 	return readdirSync(join(REPO_ROOT, "schema"))
 		.filter((f) => f.endsWith(".json"))
@@ -168,7 +179,7 @@ describe("the shipped catalog/", () => {
 		const bases = index.entries.filter((e) => e.engine === "bases");
 		expect(bases.length).toBeGreaterThan(0);
 		for (const entry of bases) {
-			const config = parseYaml(entry.source) as unknown;
+			const config = parseYaml(withDefaultTags(entry.source)) as unknown;
 			expect(validateBasesConfig(config).ok, `${entry.id} validates`).toBe(true);
 			const { tags, includesFolder } = filterTerms(config);
 			expect(includesFolder, `${entry.id} selects by folder`).toBe(false);
@@ -191,7 +202,7 @@ describe("the shipped catalog/", () => {
 			.filter((f) => f.endsWith(".json"))
 			.map((f) => JSON.parse(readFileSync(join(REPO_ROOT, "schema", f), "utf8")) as { tag: string; fields: Array<{ name: string }> });
 		for (const entry of index.entries.filter((e) => e.engine === "dataview-dql")) {
-			const query = extractQueryBlocks(entry.source)[0]!.body;
+			const query = extractQueryBlocks(withDefaultTags(entry.source))[0]!.body;
 			const tag = /FROM #([\w/-]+)/.exec(query)?.[1];
 			const schema = schemas.find((s) => s.tag === tag);
 			expect(schema, `${entry.id} reads a tag no schema declares`).toBeDefined();

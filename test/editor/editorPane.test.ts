@@ -29,6 +29,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
+	createMockTagCache,
 	createMockCachedMetadata,
 	createMockFrontmatterLink,
 	createMockTFile,
@@ -56,12 +57,12 @@ function canon(kind: string, extra?: Record<string, unknown>): CachedMetadata {
 }
 
 function tagged(t: string): CachedMetadata {
-	return createMockCachedMetadata({ tags: [{ tag: t }] });
+	return createMockCachedMetadata({ tags: [createMockTagCache(t)] });
 }
 
 function sceneCache(order: number): CachedMetadata {
 	return createMockCachedMetadata({
-		tags: [{ tag: "#manuscript/scene" }],
+		tags: [createMockTagCache("#manuscript/scene")],
 		frontmatter: { type: "scene", act: 1, order, status: "draft", when: "Night 1" },
 		frontmatterLinks: [
 			createMockFrontmatterLink("book", "Wardens of Moonharbor"),

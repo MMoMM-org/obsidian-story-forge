@@ -54,7 +54,7 @@ fields:
   - name: related
     type: MultiFile
     options:
-      dvQueryString: dv.pages("#canon")
+      dvQueryString: dv.pages("#canon/character or #canon/location or #canon/object or #canon/lore")
     path: ""
     id: r-related
   - name: first_appearance

@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { App, WorkspaceLeaf, TFile } from "obsidian";
+import { createMockTagCache, App, WorkspaceLeaf, TFile } from "obsidian";
 import { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 import type { NoteContext } from "scoping/NoteContext";
@@ -159,7 +159,7 @@ describe("SidebarView: pin toggle", () => {
 		const file = makeMdFile("Pinned Note");
 		// Set up a resolved context
 		app.metadataCache.getFileCache = vi.fn(() => ({
-			tags: [{ tag: "#canon/character" }],
+			tags: [createMockTagCache("#canon/character")],
 			frontmatter: {},
 		}));
 		(view as unknown as { subject: { file: TFile | null; source: string } }).subject = {

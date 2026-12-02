@@ -10,7 +10,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "obsidian";
+import { App, wireMemoryVault } from "obsidian";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 import type { StoryForgeData } from "store/types";
 import type { StoryFilesTabDeps } from "settings/SettingsTab";
 
@@ -28,9 +29,8 @@ vi.mock("settings/SettingsTab", async (importOriginal) => {
 
 type Plugin = InstanceType<typeof import("main").default>;
 
-async function makePlugin(): Promise<{ plugin: Plugin; app: App }> {
+async function makePlugin(app = new App()): Promise<{ plugin: Plugin; app: App }> {
 	const { default: StoryForgePlugin } = await import("main");
-	const app = new App();
 	app.workspace.getActiveFile = vi.fn(() => null);
 	const plugin = new StoryForgePlugin(app) as Plugin;
 	let data: StoryForgeData = {} as StoryForgeData;
@@ -117,5 +117,22 @@ describe("main.ts — Set up story files (S1c)", () => {
 		deps.dismissHint("setup");
 		expect(deps.isHintDismissed("setup")).toBe(true);
 		expect(plugin.settings.dismissedHints).toContain("story-files-not-set-up");
+	});
+
+	it("the dialog writes the story files with the entity tags in force (spec 011, ADR-59)", async () => {
+		const app = new App();
+		const mem = wireMemoryVault(app);
+		const { plugin } = await makePlugin(app);
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		plugin._commands.get("story-forge:set-up-story-files")?.callback?.();
+		const primary = await vi.waitFor(() => {
+			const b = dialog()?.querySelector<HTMLButtonElement>(".sf-picker-foot button.mod-cta");
+			if (!b || b.disabled) throw new Error("no enabled primary button yet");
+			return b;
+		});
+		primary.click();
+		await vi.waitFor(() => expect(dialog()).toBeNull());
+		await vi.waitFor(() => expect(mem.files.get("00 Meta/FileClasses/fc-character.md")).toContain("- people"));
+		expect(plugin.artifactStore.get("fileclass/fc-character")?.tags.character).toBe("people");
 	});
 });

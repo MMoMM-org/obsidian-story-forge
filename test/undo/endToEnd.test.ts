@@ -15,6 +15,7 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	createMockTagCache,
 	App,
 	Notice,
 	WorkspaceLeaf,
@@ -106,9 +107,9 @@ function wireMetadata(app: App, files: Map<string, TFile>): void {
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) => {
 		if (!files.has(f.path)) return null;
 		const frontmatter = app.fileManager._getFrontmatter(f.path);
-		if (f.path === BOOK) return createMockCachedMetadata({ tags: [{ tag: "#planning/book" }], frontmatter });
+		if (f.path === BOOK) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")], frontmatter });
 		return createMockCachedMetadata({
-			tags: [{ tag: "#manuscript/scene" }],
+			tags: [createMockTagCache("#manuscript/scene")],
 			frontmatter,
 			frontmatterLinks: [createMockFrontmatterLink("book", "Book")],
 		});

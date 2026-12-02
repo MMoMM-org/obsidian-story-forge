@@ -26,6 +26,7 @@ import { computeChecksum } from "../../src/consent/checksum";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
 import { sentenceCaseViolations } from "../helpers/sentenceCase";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -83,6 +84,7 @@ async function record(path: string, sourceText: string, instanceText: string, pa
 		instanceChecksum: await computeChecksum(instanceText),
 		params: { ...params },
 		pluginVersion: "0.1.0",
+		tags: { ...DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -93,6 +95,7 @@ let settings: StoryFilesSettings;
 let saveFolders: ReturnType<typeof vi.fn<(folders: ArtifactFolders) => Promise<void>>>;
 let addExcludedFolder: ReturnType<typeof vi.fn<(folder: string) => Promise<void>>>;
 let port: Port;
+let tags: EntityTags;
 let modal: StoryFilesModal | null;
 
 beforeEach(async () => {
@@ -109,6 +112,7 @@ beforeEach(async () => {
 		settings = { ...settings, excludedFolders: [...settings.excludedFolders, folder] };
 	});
 	port = fakePort();
+	tags = { ...DEFAULT_ENTITY_TAGS };
 	modal = null;
 });
 
@@ -128,6 +132,7 @@ function deps(): StoryFilesDeps {
 		store,
 		index,
 		pluginVersion: VERSION,
+		tags: () => tags,
 	};
 }
 
@@ -373,6 +378,17 @@ describe("StoryFilesModal — cancel and folder change", () => {
 		expect(saveFolders).toHaveBeenCalledWith({ ...DEFAULTS, templatesFolder: "Writing/Templates" });
 		expect(mem.files.has("Writing/Templates/t-a.md")).toBe(true);
 		expect(mem.files.has("00 Meta/Templates/t-a.md")).toBe(false);
+	});
+
+	it("confirm writes with the tags read when the dialog opened and records them (spec 011)", async () => {
+		index.entries[0] = await entry("fileclasses", "fc-a.md", "---\ntagNames: [{{sf:tag.character}}]\n---\n");
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		await open();
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "later" };
+		await confirm();
+		expect(mem.files.get("00 Meta/FileClasses/fc-a.md")).toBe("---\ntagNames: [people]\n---\n");
+		const saved = (port.data as { artifacts: Record<string, ArtifactRecord> }).artifacts;
+		expect(saved["fileclasses/fc-a.md"]?.tags).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
 	});
 
 	it("confirm without a folder change saves no setting", async () => {
@@ -658,6 +674,60 @@ describe("StoryFilesModal — setting now points elsewhere (S3, D8)", () => {
 		);
 		expect(setEl("fileclasses").querySelector(".sf-story-moved")).toBeNull();
 		expect($(".sf-story-file", rowEl("00 Meta/Templates/t-a.md")).textContent).toBe("t-a.md");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Tag change (spec 011, ADR-59, T4.4): retag rows and edited files kept by a tag change
+// ---------------------------------------------------------------------------
+
+describe("StoryFilesModal — tag change (spec 011)", () => {
+	const TAGGED = "---\ntags: {{sf:tag.character}}\n---\n";
+	const WRITTEN = "---\ntags: canon/character\n---\n";
+	const FC_A = "00 Meta/FileClasses/fc-a.md";
+	const FC_B = "00 Meta/FileClasses/fc-b.md";
+	const KEPT =
+		"Not updated: 00 Meta/FileClasses/fc-b.md was edited after it was installed, and updating would overwrite those edits. It keeps #canon/character.";
+
+	/** fc-a and fc-b use the character tag, written with the default; fc-b was edited since. */
+	beforeEach(async () => {
+		const tagged = async (relPath: string): Promise<ArtifactEntry> =>
+			({ ...(await entry("fileclasses", relPath, TAGGED)), placeholders: ["tag.character"] });
+		index = { ...index, entries: [await tagged("fc-a.md"), await tagged("fc-b.md"), ...index.entries.slice(2)] };
+		const [fcA, fcB] = index.entries as [ArtifactEntry, ArtifactEntry];
+		mem.files.set(FC_A, WRITTEN);
+		mem.files.set(FC_B, "my edits");
+		port = fakePort({
+			artifacts: {
+				[fcA.id]: await record(FC_A, TAGGED, WRITTEN),
+				[fcB.id]: await record(FC_B, TAGGED, WRITTEN),
+			},
+		});
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	});
+
+	it("lists a retag as a ticked update whose reason line names the tag change", async () => {
+		await open();
+		expect(actOf(FC_A)).toBe("Update");
+		expect(rowBox(FC_A)?.checked).toBe(true);
+		expect(whyOf(FC_A)).toBe("The character tag changed to #cast.");
+		expect(chips("fileclasses")).toContain("1 tag update");
+	});
+
+	it("lists an edited file as keeping the old tag", async () => {
+		await open();
+		expect(actOf(FC_B)).toBe("Not updated");
+		expect(rowBox(FC_B)).toBeNull();
+		expect(whyOf(FC_B)).toBe(KEPT);
+	});
+
+	it("rewrites the retag with the current tag and names the kept file in the notice", async () => {
+		await open();
+		await confirm();
+		expect(mem.files.get(FC_A)).toBe("---\ntags: cast\n---\n");
+		expect(mem.files.get(FC_B)).toBe("my edits");
+		const lines = [...Notice._instances[0]!.messageEl.querySelectorAll(".sf-story-notice-line")].map((e) => e.textContent);
+		expect(lines).toContain(KEPT);
 	});
 });
 

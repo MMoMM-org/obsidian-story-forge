@@ -20,6 +20,7 @@
 import type { App, TFile } from "obsidian";
 import type { FieldChange, JournalGroup, Slot } from "../undo/journalTypes";
 import { slotOf, slotsEqual } from "../undo/yamlValue";
+import { isFrontmatterTagKey, requireTagArgument, tagMatches, tagSuffix } from "../tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -288,6 +289,112 @@ export function commit(
 }
 
 // ---------------------------------------------------------------------------
+// Tag rename (spec 011, ADR-61)
+// ---------------------------------------------------------------------------
+
+/** A tag without its leading `#`s and surrounding space. */
+function bareTag(value: string): string {
+	return value.trim().replace(/^#+/, "");
+}
+
+/** One tag value after the rename, and whether the rename produced it. */
+interface RenamedValue {
+	readonly value: unknown;
+	readonly renamed: boolean;
+}
+
+/** Rename one value: exact → `to`, child → `to` + the suffix as written; anything else as it was. */
+function renameValue(value: unknown, from: string, to: string): RenamedValue {
+	if (typeof value !== "string") return { value, renamed: false };
+	const suffix = tagSuffix(bareTag(value), from);
+	if (suffix === null) return { value, renamed: false };
+	return { value: to + suffix, renamed: true };
+}
+
+/** Lower-cased bare form, the dedupe key; null for non-strings (never deduped). */
+function dedupeKey(value: unknown): string | null {
+	return typeof value === "string" ? bareTag(value).toLowerCase() : null;
+}
+
+/** Drop later duplicates, but only within a group the rename touched (a merge), case-insensitively. */
+function dedupeMerged(values: readonly RenamedValue[]): unknown[] {
+	const merged = new Set(values.filter((v) => v.renamed).map((v) => dedupeKey(v.value)));
+	const emitted = new Set<string>();
+	const out: unknown[] = [];
+	for (const { value } of values) {
+		const key = dedupeKey(value);
+		if (key !== null && merged.has(key)) {
+			if (emitted.has(key)) continue;
+			emitted.add(key);
+		}
+		out.push(value);
+	}
+	return out;
+}
+
+/** The list a key's value holds: a legacy string is split on commas and whitespace; else null. */
+function tagList(value: unknown): readonly unknown[] | null {
+	if (Array.isArray(value)) return value as unknown[];
+	if (typeof value === "string") return value.split(/[\s,]+/).filter((t) => t !== "");
+	return null;
+}
+
+/** Rename in one key; returns its change, or null when nothing matched (the key is not touched). */
+function renameInKey(fm: Record<string, unknown>, key: string, from: string, to: string): FieldChange | null {
+	const list = tagList(fm[key]);
+	if (list === null) return null;
+	const values = list.map((v) => renameValue(v, from, to));
+	if (!values.some((v) => v.renamed)) return null;
+	const before = slotOf(fm, key);
+	fm[key] = dedupeMerged(values);
+	return { key, before, after: slotOf(fm, key) };
+}
+
+/** The keys of `fm` Obsidian reads tags from (`tags` / `tag` in any case), spelled as in the note. */
+function tagKeysOf(fm: Readonly<Record<string, unknown>>): string[] {
+	return Object.keys(fm).filter(isFrontmatterTagKey);
+}
+
+/** True when some tag key of `fm` holds `from` or a child of it (same rules as the rename). */
+function holdsTag(fm: Readonly<Record<string, unknown>>, from: string): boolean {
+	const matches = (v: unknown): boolean => typeof v === "string" && tagMatches(bareTag(v), from) !== null;
+	return tagKeysOf(fm).some((key) => tagList(fm[key])?.some(matches) ?? false);
+}
+
+/** False only when a metadata cache exists and shows no match; no cache means "maybe" (the file decides). */
+function mayHoldTag(app: App, file: TFile, from: string): boolean {
+	const cache = app.metadataCache.getFileCache(file);
+	if (cache === null) return true;
+	return holdsTag(cache.frontmatter ?? {}, from);
+}
+
+/**
+ * Rename the entity tag `from` to `to` in `file`'s tag keys (`tags` / legacy `tag`, any casing) in one
+ * processFrontMatter: exact and child values, the child suffix as written, a case-insensitive dedupe
+ * where the rename merged into an existing tag, non-string entries left in place, never a `#` written.
+ * A changed legacy string is written back as a list. Returns one change per changed key, spelled as in
+ * the note, or null when nothing matched. When the metadata cache shows no match, processFrontMatter is
+ * not called at all; the callback stays the authority, so when the cache lags (shows a match the file no
+ * longer has) the result is still null and no value changes, but Obsidian may still write the file back.
+ * NOT recorded: the caller puts the changes into its explicit `skip-changed` step (ADR-64). A
+ * processFrontMatter rejection (e.g. YAMLParseError) reaches the caller.
+ */
+export async function renameTags(app: App, file: TFile, from: string, to: string): Promise<readonly FieldChange[] | null> {
+	const oldTag = requireTagArgument(from, "old", "renameTags");
+	const newTag = requireTagArgument(to, "new", "renameTags");
+	if (!mayHoldTag(app, file, oldTag)) return null;
+	const changes: FieldChange[] = [];
+	await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+		changes.length = 0; // a repeated callback must not duplicate changes
+		for (const key of tagKeysOf(fm)) {
+			const change = renameInKey(fm, key, oldTag, newTag);
+			if (change !== null) changes.push(change);
+		}
+	});
+	return changes.length > 0 ? changes : null;
+}
+
+// ---------------------------------------------------------------------------
 // Journal hook (spec 009, ADR-44 / ADR-45)
 // ---------------------------------------------------------------------------
 
@@ -306,9 +413,14 @@ export interface WriteRecorder {
 export interface RestoreOp {
 	readonly key: string;
 	readonly target: Slot;
+	/** Write only if every op that names one finds it (spec 011 `skip-changed`); else nothing is written. */
+	readonly expected?: Slot;
 }
 
-/** One processFrontMatter: per op, read what is there, then write the target. Not recorded. */
+/**
+ * One processFrontMatter: read what is there for every op, then write the targets, unless an op's
+ * `expected` is not what was found (then none is written). Returns the found slots. Not recorded.
+ */
 export type RestoreFn = (file: TFile, ops: readonly RestoreOp[]) => Promise<readonly Slot[]>;
 
 /** The one active recorder; module state, so tests must uninstall. */
@@ -347,13 +459,16 @@ function report(path: string, changes: readonly FieldChange[], group: JournalGro
 	}
 }
 
+const ABSENT_SLOT: Slot = { present: false };
+
 function makeRestore(app: App): RestoreFn {
 	return async (file, ops) => {
 		const found: Slot[] = [];
 		await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 			found.length = 0; // a repeated callback must not duplicate slots
+			for (const op of ops) found.push(slotOf(fm, op.key));
+			if (ops.some((op, i) => op.expected !== undefined && !slotsEqual(found[i] ?? ABSENT_SLOT, op.expected))) return;
 			for (const op of ops) {
-				found.push(slotOf(fm, op.key));
 				if (op.target.present) fm[op.key] = op.target.value;
 				else delete fm[op.key];
 			}

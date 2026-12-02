@@ -28,25 +28,28 @@ import { attachFolderSuggest } from "settings/suggesters";
 import { isExcluded } from "scoping/workspaceScope";
 import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeTemplatesFolder } from "types/index";
 import type { PluginSettings } from "types/index";
-import { editedRefusal, parentFolderOf, readExisting } from "../vault/managedFileWriter";
+import { normalizeEntityTags, type EntityTags } from "../tags/entityTags";
+import { parentFolderOf, readExisting } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
-import type {
-	ArtifactEntry,
-	ArtifactFileRead,
-	ArtifactFolders,
-	ArtifactIndex,
-	ArtifactPlaceholder,
-	ArtifactSet,
-	PlanAction,
-	PlanItem,
+import {
+	rewritesFile,
+	type ArtifactEntry,
+	type ArtifactFileRead,
+	type ArtifactFolders,
+	type ArtifactIndex,
+	type FolderPlaceholder,
+	type ArtifactSet,
+	type PlanAction,
+	type PlanItem,
 } from "./artifactTypes";
 import { executePlan, type ExecutePlanResult, type PlanOutcome } from "./executePlan";
 import { planSetup, targetPathOf } from "./planSetup";
 import { normalizeFolder } from "./resolvePlaceholders";
 import { composeNotice, damagedRefusal, type PlannedWrite } from "./storyFilesNotice";
+import { editedItemRefusal, retagReason } from "./storyFilesReasons";
 
 /** The settings the dialog reads. */
-export type StoryFilesSettings = Pick<PluginSettings, ArtifactPlaceholder | "excludedFolders">;
+export type StoryFilesSettings = Pick<PluginSettings, FolderPlaceholder | "excludedFolders">;
 
 export interface StoryFilesDeps {
 	app: App;
@@ -59,9 +62,14 @@ export interface StoryFilesDeps {
 	store: ArtifactStore;
 	index: ArtifactIndex;
 	pluginVersion: string;
+	/**
+	 * The entity tags in force (spec 011). Read once when the dialog opens: its plans and its
+	 * confirm use that one map, so what it writes is what it showed.
+	 */
+	tags: () => Readonly<EntityTags>;
 }
 
-const SETS: readonly { set: ArtifactSet; name: string; key: ArtifactPlaceholder }[] = [
+const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder }[] = [
 	{ set: "fileclasses", name: "FileClasses", key: "fileClassesFolder" },
 	{ set: "templates", name: "Templates", key: "templatesFolder" },
 	{ set: "schema", name: "Schema reference", key: "schemaFolder" },
@@ -70,7 +78,7 @@ const SETS: readonly { set: ArtifactSet; name: string; key: ArtifactPlaceholder 
 const INSTALLED = "Not installed";
 
 /** The settings fields' normalisers: an emptied or malformed field falls back to the default folder. */
-const NORMALIZE: Record<ArtifactPlaceholder, (v: unknown) => string> = {
+const NORMALIZE: Record<FolderPlaceholder, (v: unknown) => string> = {
 	fileClassesFolder: normalizeFileClassesFolder,
 	templatesFolder: normalizeTemplatesFolder,
 	schemaFolder: normalizeSchemaFolder,
@@ -83,6 +91,8 @@ type Kind = "create" | "update" | "ok" | "skip" | "bad" | "missing";
 const ACTION: Record<PlanAction, { label: string; chip: string; kind: Kind }> = {
 	create: { label: "Create", chip: "create", kind: "create" },
 	update: { label: "Update", chip: "update", kind: "update" },
+	// Shown like an update until T4.4 gives it its own reason line (spec 011, ADR-59).
+	retag: { label: "Update", chip: "tag update", kind: "update" },
 	"up-to-date": { label: "Up to date", chip: "up to date", kind: "ok" },
 	"skip-edited": { label: "Not updated", chip: "edited", kind: "skip" },
 	"skip-exists": { label: "Already there", chip: "already there", kind: "ok" },
@@ -92,10 +102,10 @@ const ACTION: Record<PlanAction, { label: string; chip: string; kind: Kind }> = 
 };
 
 /** Chip order: what is written, then what stays, then what needs you. */
-const CHIP_ORDER: readonly PlanAction[] = ["create", "update", "up-to-date", "skip-exists", "skip-edited", "missing", "unreadable", "refused"];
+const CHIP_ORDER: readonly PlanAction[] = ["create", "update", "retag", "up-to-date", "skip-exists", "skip-edited", "missing", "unreadable", "refused"];
 
-const writes = (a: PlanAction): boolean => a === "create" || a === "update" || a === "missing";
-const opensSet = (a: PlanAction): boolean => a !== "create" && a !== "update" && a !== "up-to-date";
+const writes = (a: PlanAction): boolean => rewritesFile(a) || a === "create" || a === "missing";
+const opensSet = (a: PlanAction): boolean => !rewritesFile(a) && a !== "create" && a !== "up-to-date";
 
 /** Dimmed rows: nothing to write and nothing that needs you (Up to date, Already there, R1). */
 const dims = (a: PlanAction): boolean => a === "up-to-date" || a === "skip-exists";
@@ -141,6 +151,7 @@ interface SetView {
 
 export class StoryFilesModal extends Modal {
 	private folders: ArtifactFolders;
+	private readonly tags: EntityTags;
 	private readonly saved: ArtifactFolders;
 	private plan = new Map<ArtifactSet, PlanItem[]>();
 	private readonly ticked = new Set<string>();
@@ -162,6 +173,7 @@ export class StoryFilesModal extends Modal {
 		const s = deps.settings();
 		this.saved = { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
 		this.folders = { ...this.saved };
+		this.tags = normalizeEntityTags(deps.tags());
 	}
 
 	onOpen(): void {
@@ -191,7 +203,7 @@ export class StoryFilesModal extends Modal {
 	};
 
 	private async _planSets(sets: readonly ArtifactSet[]): Promise<Map<ArtifactSet, PlanItem[]>> {
-		const items = await planSetup(this.deps.index, this.deps.store.all(), this.readFile, { ...this.folders }, sets);
+		const items = await planSetup(this.deps.index, this.deps.store.all(), this.readFile, { folders: { ...this.folders }, tags: this.tags }, sets);
 		const out = new Map<ArtifactSet, PlanItem[]>();
 		for (const set of sets) out.set(set, this._ordered(items.filter((i) => i.entry.set === set)));
 		return out;
@@ -202,10 +214,10 @@ export class StoryFilesModal extends Modal {
 		return [...items].sort((a, b) => rowGroup(a.action) - rowGroup(b.action) || readmeFirst(a) - readmeFirst(b));
 	}
 
-	/** Default ticks for a set's items: create and update ticked, missing unticked (F4.5). */
+	/** Default ticks for a set's items: create, update and retag ticked, missing unticked (F4.5). */
 	private _tickDefaults(items: readonly PlanItem[]): void {
 		for (const item of items) {
-			if (item.action === "create" || item.action === "update") this.ticked.add(item.entry.id);
+			if (item.action === "create" || rewritesFile(item.action)) this.ticked.add(item.entry.id);
 			else this.ticked.delete(item.entry.id);
 		}
 	}
@@ -282,7 +294,7 @@ export class StoryFilesModal extends Modal {
 		this._refresh();
 	}
 
-	private _keyOf(set: ArtifactSet): ArtifactPlaceholder {
+	private _keyOf(set: ArtifactSet): FolderPlaceholder {
 		return SETS.find((s) => s.set === set)!.key;
 	}
 
@@ -504,8 +516,13 @@ export class StoryFilesModal extends Modal {
 						: "Your own file, different from Story Forge's copy. Story Forge never overwrites it.",
 				});
 				return;
+			case "retag":
+				if (item.tagChanges !== undefined && item.tagChanges.length > 0) {
+					row.createDiv({ cls: "sf-story-why", text: retagReason(item.tagChanges) });
+				}
+				return;
 			case "skip-edited":
-				row.createDiv({ cls: "sf-story-why", text: editedRefusal(item.path, "Not updated") });
+				row.createDiv({ cls: "sf-story-why", text: editedItemRefusal(item, "Not updated") });
 				return;
 			case "missing": {
 				const why = row.createDiv({ cls: "sf-story-why" });
@@ -587,7 +604,7 @@ export class StoryFilesModal extends Modal {
 		const btn = this.primaryBtn;
 		if (!btn) return;
 		const items = this._tickedItems();
-		const updates = items.filter((i) => i.action === "update").length;
+		const updates = items.filter((i) => rewritesFile(i.action)).length;
 		const creates = items.length - updates;
 		if (items.length === 0) btn.textContent = "Nothing to set up";
 		else if (updates === 0) btn.textContent = `Set up ${plural(creates, "file", "files")}`;
@@ -595,7 +612,7 @@ export class StoryFilesModal extends Modal {
 		else btn.textContent = `Set up and update ${plural(items.length, "file", "files")}`;
 		btn.disabled = items.length === 0 || this.pending > 0 || this.busy;
 		if (this.cancelBtn) this.cancelBtn.disabled = this.busy;
-		const needsFolder = items.some((i) => i.action !== "update" && !this._folderExists(parentFolderOf(i.path)));
+		const needsFolder = items.some((i) => !rewritesFile(i.action) && !this._folderExists(parentFolderOf(i.path)));
 		this.asideEl?.toggle(needsFolder);
 	}
 
@@ -628,7 +645,7 @@ export class StoryFilesModal extends Modal {
 				return;
 			}
 		}
-		const result = await executePlan(items, folders, { app: this.app, store: this.deps.store, pluginVersion: this.deps.pluginVersion });
+		const result = await executePlan(items, { folders, tags: this.tags }, { app: this.app, store: this.deps.store, pluginVersion: this.deps.pluginVersion });
 		this.close();
 		showResult(result, items, refusals);
 	}
@@ -655,7 +672,7 @@ export class StoryFilesModal extends Modal {
 	private _noticeReason(item: PlanItem): string | undefined {
 		switch (item.action) {
 			case "skip-edited":
-				return editedRefusal(item.path, "Not updated");
+				return editedItemRefusal(item, "Not updated");
 			case "unreadable":
 				return this._readRefusal(item);
 			case "refused":
@@ -672,7 +689,7 @@ export class StoryFilesModal extends Modal {
 
 function showResult(result: ExecutePlanResult, items: readonly PlanItem[], planSkips: readonly PlanOutcome[]): void {
 	const planned = new Map<string, PlannedWrite>(
-		items.map((i) => [i.path, { set: i.entry.set, update: i.action === "update", folder: folderOfRecord(i) }]),
+		items.map((i) => [i.path, { set: i.entry.set, update: rewritesFile(i.action), folder: folderOfRecord(i) }]),
 	);
 	const notice = composeNotice(result, planned, planSkips);
 	for (const line of notice.debug) console.debug(line);

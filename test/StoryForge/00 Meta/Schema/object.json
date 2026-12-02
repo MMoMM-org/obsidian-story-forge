@@ -24,6 +24,6 @@
     { "name": "image", "type": "media",
       "description": "Media. Optional `[[wikilink]]` to the thumbnail image with its full vault path (e.g. `[[Images/Moonharbor Lighthouse.svg]]`), which Meta Bind's image view needs — a link, so it survives a rename. Rendered only when set, like a character's `portrait`; a bare vault path or URL still displays." },
     { "name": "tags", "type": "tags",
-      "description": "List. Always includes `canon/object` — how views and Bases select object notes." }
+      "description": "List. Always includes `{{sf:tag.object}}` — how views and Bases select object notes." }
   ]
 }

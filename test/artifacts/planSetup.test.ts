@@ -7,7 +7,9 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { planSetup } from "../../src/artifacts/planSetup";
+import { planSetup, targetPathOf } from "../../src/artifacts/planSetup";
+import { artifactIndex } from "../../src/artifacts/artifactIndex";
+import { resolvePlaceholders, type PlaceholderValues } from "../../src/artifacts/resolvePlaceholders";
 import { computeChecksum } from "../../src/consent/checksum";
 import type {
 	ArtifactEntry,
@@ -18,13 +20,17 @@ import type {
 	ArtifactRecords,
 	ArtifactSet,
 	PlanAction,
+	PlanItem,
 } from "../../src/artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
 	templatesFolder: "Story/Templates",
 	schemaFolder: "Story/Schema",
 };
+
+const values = { folders, tags: DEFAULT_ENTITY_TAGS };
 
 const ALL_SETS: ArtifactSet[] = ["fileclasses", "templates", "schema"];
 
@@ -59,6 +65,7 @@ async function record(
 		instanceChecksum: await computeChecksum(writtenBytes),
 		params: folders,
 		pluginVersion: "0.1.0",
+		tags: { ...DEFAULT_ENTITY_TAGS },
 	};
 }
 
@@ -139,7 +146,7 @@ describe("planSetup decision table", () => {
 			: {};
 		const { readFile } = fakeVault(file ? { [TARGET]: file } : {});
 
-		const plan = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const plan = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(plan).toHaveLength(1);
 		expect(plan[0]?.action).toBe(action);
@@ -150,7 +157,7 @@ describe("planSetup decision table", () => {
 	it("reports the read failure reason on an unreadable item", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: { kind: "unreadable", reason: "EACCES" } });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item?.note).toContain("EACCES");
 	});
 });
@@ -159,37 +166,48 @@ describe("planSetup edge cases", () => {
 	it("never claims a file it did not write, even with identical bytes (PRD Rule 2)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item?.action).toBe("skip-exists");
 	});
 
 	it("marks a skip-exists file whose bytes equal the resolved shipped copy as sameContent (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: true });
 	});
 
 	it("marks a skip-exists file with other bytes as not sameContent (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(EDITED) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: false });
 	});
 
 	it("compares with the resolved copy, not the raw source with its placeholders (R1)", async () => {
 		const e = await entry();
 		const { readFile } = fakeVault({ [TARGET]: content(SOURCE) });
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 		expect(item).toMatchObject({ action: "skip-exists", sameContent: false });
+	});
+
+	it("compares with the shipped copy resolved with the tags it is given (spec 011)", async () => {
+		const source = "---\ntagNames: [{{sf:tag.character}}]\n---\n";
+		const e = await entry({ source, placeholders: ["tag.character"] });
+		const people = { folders, tags: { ...DEFAULT_ENTITY_TAGS, character: "people" } };
+		const { readFile } = fakeVault({ [TARGET]: content("---\ntagNames: [people]\n---\n") });
+		const [withPeople] = await planSetup(index(e), {}, readFile, people, ALL_SETS);
+		const [withDefaults] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
+		expect(withPeople).toMatchObject({ action: "skip-exists", sameContent: true });
+		expect(withDefaults).toMatchObject({ action: "skip-exists", sameContent: false });
 	});
 
 	it("sets sameContent only on skip-exists items", async () => {
 		const e = await entry();
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED) };
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [upToDate] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
-		const [created] = await planSetup(index(e), {}, fakeVault({}).readFile, folders, ALL_SETS);
+		const [upToDate] = await planSetup(index(e), records, readFile, values, ALL_SETS);
+		const [created] = await planSetup(index(e), {}, fakeVault({}).readFile, values, ALL_SETS);
 		expect(upToDate).not.toHaveProperty("sameContent");
 		expect(created).not.toHaveProperty("sameContent");
 	});
@@ -200,7 +218,7 @@ describe("planSetup edge cases", () => {
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED, oldPath) };
 		const { readFile, reads } = fakeVault({ [oldPath]: content(RESOLVED) });
 
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(item?.path).toBe(oldPath);
 		expect(item?.action).toBe("up-to-date");
@@ -214,7 +232,7 @@ describe("planSetup edge cases", () => {
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED, oldPath) };
 		const { readFile } = fakeVault({});
 
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 
 		expect(item?.action).toBe("missing");
 		expect(item?.path).toBe(oldPath);
@@ -224,7 +242,7 @@ describe("planSetup edge cases", () => {
 		const e = await entry();
 		const records = { [e.id]: await record(e, SOURCE, RESOLVED) };
 		const { readFile } = fakeVault({ [TARGET]: content(RESOLVED) });
-		const [item] = await planSetup(index(e), records, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), records, readFile, values, ALL_SETS);
 		expect(item?.note).toBeUndefined();
 	});
 
@@ -234,7 +252,7 @@ describe("planSetup edge cases", () => {
 		const sch = await entry({ id: "schema/character.md", set: "schema", relPath: "character.md" });
 		const { readFile, reads } = fakeVault({});
 
-		const plan = await planSetup(index(fc, tpl, sch), {}, readFile, folders, ["templates"]);
+		const plan = await planSetup(index(fc, tpl, sch), {}, readFile, values, ["templates"]);
 
 		expect(plan.map((i) => i.entry.id)).toEqual(["templates/character.md"]);
 		expect(plan[0]?.path).toBe("Story/Templates/character.md");
@@ -245,7 +263,7 @@ describe("planSetup edge cases", () => {
 		const sch = await entry({ id: "schema/sub/a.md", set: "schema", relPath: "sub/a.md" });
 		const { readFile } = fakeVault({});
 		const messy: ArtifactFolders = { ...folders, schemaFolder: " /Story//Schema/ " };
-		const [item] = await planSetup(index(sch), {}, readFile, messy, ALL_SETS);
+		const [item] = await planSetup(index(sch), {}, readFile, { folders: messy, tags: DEFAULT_ENTITY_TAGS }, ALL_SETS);
 		expect(item?.path).toBe("Story/Schema/sub/a.md");
 	});
 
@@ -253,10 +271,104 @@ describe("planSetup edge cases", () => {
 		const e = await entry({ checksum: await computeChecksum("something else") });
 		const { readFile, reads } = fakeVault({});
 
-		const [item] = await planSetup(index(e), {}, readFile, folders, ALL_SETS);
+		const [item] = await planSetup(index(e), {}, readFile, values, ALL_SETS);
 
 		expect(item?.action).toBe("refused");
 		expect(item?.note).toBe("checksum mismatch");
 		expect(reads).toEqual([]);
+	});
+});
+
+describe("planSetup retag (spec 011, ADR-59)", () => {
+	const DEFAULTS = { folders, tags: { ...DEFAULT_ENTITY_TAGS } };
+	const CAST = { folders, tags: { ...DEFAULT_ENTITY_TAGS, character: "cast" } };
+
+	function shipped(id: string): ArtifactEntry {
+		const found = artifactIndex.entries.find((e) => e.id === id);
+		if (found === undefined) throw new Error(`no index entry ${id}`);
+		return found;
+	}
+
+	/** A record of `e` written at its target with `written` (defaults: the tags it was resolved with). */
+	async function recordOf(e: ArtifactEntry, written: string, sourceChecksum = e.checksum): Promise<ArtifactRecords> {
+		return {
+			[e.id]: {
+				path: targetPathOf(e, folders),
+				sourceChecksum,
+				instanceChecksum: await computeChecksum(written),
+				params: folders,
+				pluginVersion: "0.1.0",
+				tags: { ...DEFAULT_ENTITY_TAGS },
+			},
+		};
+	}
+
+	/** Plan `e` with `values`, its file holding `text` (default: the copy written with default tags). */
+	async function planOne(e: ArtifactEntry, values: PlaceholderValues, text?: string, records?: ArtifactRecords): Promise<PlanItem | undefined> {
+		const written = resolvePlaceholders(e.source, DEFAULTS);
+		const { readFile } = fakeVault({ [targetPathOf(e, folders)]: content(text ?? written) });
+		const [item] = await planSetup(index(e), records ?? (await recordOf(e, written)), readFile, values, ALL_SETS);
+		return item;
+	}
+
+	it("plans a retag for an unedited fc-scene when the character tag changed", async () => {
+		const item = await planOne(shipped("fileclass/fc-scene"), CAST);
+		expect(item?.action).toBe("retag");
+		expect(item?.path).toBe(targetPathOf(shipped("fileclass/fc-scene"), folders));
+		expect(item?.note).toBeUndefined();
+	});
+
+	it("keeps an edited fc-scene and says it still uses the old tag", async () => {
+		const item = await planOne(shipped("fileclass/fc-scene"), CAST, "my own edit\n");
+		expect(item).toMatchObject({ action: "skip-edited", note: "still uses #canon/character" });
+	});
+
+	it("names every changed tag an edited file still uses", async () => {
+		const values = { folders, tags: { ...DEFAULT_ENTITY_TAGS, character: "cast", location: "places" } };
+		const item = await planOne(shipped("fileclass/fc-scene"), values, "my own edit\n");
+		expect(item?.note).toBe("still uses #canon/character and #canon/location");
+	});
+
+	it("names the changed tags of a retag, old and current, in kind order (spec 011, T4.4)", async () => {
+		const values = { folders, tags: { ...DEFAULT_ENTITY_TAGS, location: "places", character: "cast" } };
+		const item = await planOne(shipped("fileclass/fc-scene"), values);
+		expect(item?.tagChanges).toEqual([
+			{ kind: "character", from: "canon/character", to: "cast" },
+			{ kind: "location", from: "canon/location", to: "places" },
+		]);
+	});
+
+	it("names the changed tags an edited file keeps (spec 011, T4.4)", async () => {
+		const item = await planOne(shipped("fileclass/fc-scene"), CAST, "my own edit\n");
+		expect(item?.tagChanges).toEqual([{ kind: "character", from: "canon/character", to: "cast" }]);
+	});
+
+	it("leaves template/entity-lore up to date: it uses none of the changed tags", async () => {
+		const e = shipped("template/entity-lore");
+		expect(e.placeholders).not.toContain("tag.character");
+		const item = await planOne(e, CAST);
+		expect(item?.action).toBe("up-to-date");
+	});
+
+	it("treats a case-only change as a change", async () => {
+		const values = { folders, tags: { ...DEFAULT_ENTITY_TAGS, character: "Canon/Character" } };
+		const item = await planOne(shipped("fileclass/fc-scene"), values);
+		expect(item?.action).toBe("retag");
+	});
+
+	it("plans up-to-date when the current tags equal the record's", async () => {
+		const item = await planOne(shipped("fileclass/fc-scene"), DEFAULTS);
+		expect(item?.action).toBe("up-to-date");
+	});
+
+	it("plans an update, not a retag, when the shipped source changed too", async () => {
+		const e = shipped("fileclass/fc-scene");
+		const written = resolvePlaceholders(e.source, DEFAULTS);
+		const records = await recordOf(e, written, `sha256:${"0".repeat(64)}`);
+		expect((await planOne(e, CAST, written, records))?.action).toBe("update");
+		const edited = await planOne(e, CAST, "my own edit\n", records);
+		expect(edited?.action).toBe("skip-edited");
+		expect(edited?.note).toBeUndefined();
+		expect(edited?.tagChanges).toBeUndefined();
 	});
 });

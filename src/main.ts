@@ -20,14 +20,21 @@ import { CatalogService } from "catalog/CatalogService";
 import { BrowseOfficialModal } from "catalog/BrowseOfficialModal";
 import type { CollectionParams } from "library/baseGenerator";
 import type { CatalogIndex } from "catalog/catalogTypes";
+import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
 import { wireUndoJournal } from "undo/wireUndoJournal";
 import { wireLibrary, type LibraryWiring } from "library/wireLibrary";
-import { openLibrarySettings } from "library/openLibrary";
+import { openLibrarySettings, openPluginSettings } from "library/openLibrary";
 import { buildAnvilCodexOpts } from "anvil/anvilCodexOpts";
 import { ArtifactStore } from "artifacts/ArtifactStore";
 import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
 import type { ArtifactIndex } from "artifacts/artifactTypes";
+import { EntityTagRegistry } from "tags/EntityTagRegistry";
+import { countStillCarrying, trackPreviousEntityTags } from "tags/previousEntityTags";
+import { tagChangeDialog } from "tags/TagChangeModal";
+import { showTagChangeNotice } from "tags/tagChangeNotice";
+import type { TagChangeService } from "tags/TagChangeService";
+import { wireTagChanges } from "tags/wireTagChanges";
 import catalogIndexRaw from "../dist/catalog-index.json";
 
 // The bundled catalog-index.json is built by `catalog:build` before esbuild
@@ -49,12 +56,25 @@ export default class StoryForgePlugin extends Plugin {
 		load: () => this.loadData() as Promise<unknown>,
 		save: (d: unknown) => this.saveData(d),
 	});
+	/**
+	 * The one entity-tag source (spec 011, ADR-55): every host reads tags through it. It reads
+	 * `settings.entityTags` live, so it is usable once `loadSettings` has run, before anything else.
+	 */
+	readonly entityTags: EntityTagRegistry = new EntityTagRegistry({
+		read: () => this.settings.entityTags,
+		save: async (entityTags) => {
+			this.settings = { ...this.settings, entityTags };
+			await this.saveSettings();
+		},
+	});
 	/** Install records for the shipped vault artifacts (spec 010, ADR-40). Reading only: nothing here writes a vault file. */
 	readonly artifactStore: ArtifactStore = new ArtifactStore(this.dataFile);
 	/** The artifact index bundled into main.js (ADR-38): what can be set up, with no network. */
 	readonly artifactIndex: ArtifactIndex = artifactIndex;
 	/** The one shared Library: collection store, change signal and a synchronous snapshot (T7.1d1). */
 	library!: LibraryWiring;
+	/** Spec 011 T8.2 (ADR-66): every tag field changes an entity tag through `request`, one at a time. */
+	tagChanges!: TagChangeService;
 
 	/** Tracks which view-ids have a registered command-palette entry. */
 	readonly _commandIds: Set<string> = new Set();
@@ -65,12 +85,22 @@ export default class StoryForgePlugin extends Plugin {
 
 		await this.loadSettings();
 
+		// Spec 011 T8.4: remember each kind's tag before a change, for the Entity tags row's
+		// "N notes still carry <old tag>" line and its Rename them… (mockup E1b, D2).
+		this.register(trackPreviousEntityTags(this.entityTags, {
+			read: () => this.settings.previousEntityTags,
+			save: async (previousEntityTags) => {
+				this.settings = { ...this.settings, previousEntityTags };
+				await this.saveSettings();
+			},
+		}));
+
 		// Spec 010 (CON-4): load the install records only. Nothing is set up unasked.
 		await this.artifactStore.load();
 
 		// The Library (T7.1d1): one CollectionStore for the settings tab and both hosts.
 		// `migrate()` runs here, once, after the data is loaded and before any view renders.
-		this.library = await wireLibrary(this, this.store);
+		this.library = await wireLibrary(this, this.store, this.entityTags);
 
 		// The one FileClass cache (T6.4): every consumer below reads through it, so
 		// a scan is shared and a FileClass change reaches all of them at once.
@@ -96,6 +126,8 @@ export default class StoryForgePlugin extends Plugin {
 			store: this.artifactStore,
 			index: this.artifactIndex,
 			pluginVersion: this.manifest.version,
+			// Spec 011 (ADR-59): story files are written with the tags in force, read at call time.
+			tags: () => this.entityTags.current(),
 		});
 		this.addCommand(storyFiles.command);
 
@@ -117,7 +149,10 @@ export default class StoryForgePlugin extends Plugin {
 		// only while one of them is the active view (ADR-37).
 		const journal = await wireUndoJournal(this, () =>
 			this.app.workspace.getActiveViewOfType(AnvilView)
-			?? this.app.workspace.getActiveViewOfType(SidebarView));
+			?? this.app.workspace.getActiveViewOfType(SidebarView), {
+			entityTags: this.entityTags,
+			managed: { artifacts: artifactRecordTarget(this.artifactStore), views: viewRecordTarget(this.store) },
+		});
 
 		// Construct the shared engine infrastructure injected into SidebarView
 		// and SettingsTab. Registry starts empty; populated in onLayoutReady and
@@ -168,6 +203,7 @@ export default class StoryForgePlugin extends Plugin {
 				journal,
 				this.library,
 				capabilities.onViewOpened,
+				() => this.entityTags.current(),
 			),
 		);
 
@@ -192,6 +228,7 @@ export default class StoryForgePlugin extends Plugin {
 						getLinkClickAction: () => this.settings.linkClickAction,
 						getCardTitleOpensNote: () => this.settings.cardTitleOpensNote,
 						getExcludedFolders: () => this.settings.excludedFolders,
+						getEntityTags: () => this.entityTags.current(),
 					},
 					editor: {
 						// ADR-33: the dock is a persisted setting, changed only by the
@@ -221,6 +258,7 @@ export default class StoryForgePlugin extends Plugin {
 							void this.saveSettings();
 						},
 						openLibrary: (opts) => { openLibrarySettings(this.app, this.manifest.id, settingsTab, opts); },
+						openEntityTags: (kind) => { openPluginSettings(this.app, this.manifest.id, settingsTab, "scope", { focus: kind }); },
 					}),
 					bases: {
 						// T4.6, ADR-36. Reads the cached registration outcome
@@ -266,6 +304,7 @@ export default class StoryForgePlugin extends Plugin {
 			this,
 			() => this.settings.linkClickAction,
 			fileClasses,
+			() => this.entityTags.current(),
 		);
 
 		// T2.3 (spec 008, PRD F1): the single entry point into the Anvil, opened with
@@ -317,16 +356,34 @@ export default class StoryForgePlugin extends Plugin {
 		// T7.2, by the Library's "+ Browse repo…". CatalogService receives the bundled
 		// catalog-index.json (static import, no fetch), built by catalog:build before esbuild
 		// bundles main.ts. It is built per open so an install follows the current "Folder for
-		// collections from the repo" setting (P2). Curated files are installed verbatim (T7.3).
+		// collections from the repo" setting (P2). Curated files are installed with their tag
+		// placeholders resolved against the current entity tags (spec 011 ADR-60).
+		const catalogService = (): CatalogService => new CatalogService(catalogIndex, {
+			app: this.app,
+			gate,
+			store: this.store,
+			curatedBasesFolder: this._getCuratedBasesFolder(),
+			tags: () => this.entityTags.current(),
+		});
 		const browseRepo = (): void => {
-			const catalogService = new CatalogService(catalogIndex, {
-				app: this.app,
-				gate,
-				store: this.store,
-				curatedBasesFolder: this._getCuratedBasesFolder(),
-			});
-			new BrowseOfficialModal(this.app, catalogService, this.store).open();
+			new BrowseOfficialModal(this.app, catalogService(), this.store).open();
 		};
+
+		// Spec 011 T8.2, T8.3: tag changes, serialised and applied setting-first as one undo step
+		// (ADR-66), through the tag change dialog (it shows the progress) and the completion notice.
+		this.tagChanges = wireTagChanges({
+			app: this.app,
+			registry: this.entityTags,
+			journal,
+			artifactStore: this.artifactStore,
+			artifactIndex: this.artifactIndex,
+			viewStore: this.store,
+			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
+			pluginVersion: this.manifest.version,
+			catalog: catalogService,
+			confirm: tagChangeDialog(this.app),
+			completed: (outcome) => { showTagChangeNotice(journal, outcome, this.app.workspace.containerEl.ownerDocument); },
+		});
 
 		this.addCommand({
 			id: "browse-official",
@@ -381,7 +438,21 @@ export default class StoryForgePlugin extends Plugin {
 			this._removeViewCommand.bind(this),
 			journal,
 			// T7.4: "What Story Forge can use…" opens the capability screen (Close only).
-			{ fileClasses, collections: this.library.collections, openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles },
+			{
+				fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(),
+				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles,
+				// Spec 011 T8.4: the Scope tab's Entity tags group (mockup E1).
+				entityTagFields: {
+					tags: this.entityTags,
+					changes: this.tagChanges,
+					stillCarry: (kind) => countStillCarrying(this.app, kind, {
+						tags: () => this.entityTags.current(),
+						previous: () => this.settings.previousEntityTags,
+						artifactRecords: () => this.artifactStore.all(),
+						views: () => this.store.getViews(),
+					}),
+				},
+			},
 		);
 		this.addSettingTab(settingsTab);
 	}

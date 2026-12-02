@@ -7,7 +7,7 @@
  * stale render is visible.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App, Plugin, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata, type TFile } from "obsidian";
+import { createMockTagCache, App, Plugin, WorkspaceLeaf, createMockCachedMetadata, createMockFrontmatterLink, createMockTFile, type CachedMetadata, type TFile } from "obsidian";
 import { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 import { workbenchTabs } from "library/collectionStore";
@@ -19,6 +19,8 @@ import { createFileClassCache } from "fileclass/fileClassVault";
 import type { QueryEngine, EngineRegistry } from "engines/QueryEngine";
 import type { ConsentGate } from "consent/ConsentGate";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { EntityTagRegistry } from "tags/EntityTagRegistry";
 
 const MARA = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/31 Characters/Mara Stoneway.md" });
 
@@ -63,6 +65,10 @@ interface World {
 	readonly library: LibraryWiring;
 	readonly subscribers: { count: number };
 	readonly engineSeen: string[];
+	/** The plugin's tag registry: the one source the Library and the view read. */
+	readonly tags: EntityTagRegistry;
+	/** While `hold` is pending a tag save has written the overrides but not yet notified. */
+	readonly tagSave: { hold: Promise<void> | null };
 	open(): Promise<SidebarView>;
 }
 
@@ -74,10 +80,18 @@ afterEach(async () => {
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0)); };
 
-async function makeWorld(views: Record<string, ViewRecord> = standardViews(), vault?: Vault): Promise<World> {
+async function makeWorld(
+	views: Record<string, ViewRecord> = standardViews(),
+	vault?: Vault,
+	initialTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS,
+): Promise<World> {
+	let storedTags: unknown = { ...initialTags };
+	const tagSave: { hold: Promise<void> | null } = { hold: null };
+	const tags = new EntityTagRegistry({ read: () => storedTags, save: async (o) => { storedTags = o; await tagSave.hold; } });
+	const entityTags = (): Readonly<EntityTags> => tags.current();
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
-		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [{ tag: "#canon/character" }], frontmatter: {} }));
+		vault?.notes.get(f) ?? createMockCachedMetadata({ tags: [createMockTagCache("#canon/character")], frontmatter: {} }));
 	if (vault) wireVault(app, vault);
 	app.workspace.getActiveFile = vi.fn(() => MARA);
 	let data: StoryForgeData = { views: structuredClone(views), settings: { ...DEFAULT_SETTINGS } };
@@ -87,7 +101,7 @@ async function makeWorld(views: Record<string, ViewRecord> = standardViews(), va
 	};
 	const store = new ViewStore(port);
 	const host: LibraryHost = Object.assign(new Plugin(app), { settings: normalizeSettings({}), saveSettings: async (): Promise<void> => {} });
-	const library = await wireLibrary(host, store);
+	const library = await wireLibrary(host, store, tags);
 	const subscribers = { count: 0 };
 	const engineSeen: string[] = [];
 	const engine = (kind: QueryEngine["kind"]): QueryEngine => ({
@@ -100,7 +114,7 @@ async function makeWorld(views: Record<string, ViewRecord> = standardViews(), va
 	const stub = { kind: "native", teardown: vi.fn(), render: vi.fn(async (_v: unknown, _c: unknown, el: HTMLElement) => { el.textContent = "native"; }) } as unknown as NativeScopingEngine;
 	const native = vault ? new NativeScopingEngine(app, undefined, () => library.snapshot()) : stub;
 	return {
-		app, views: store, library, subscribers, engineSeen,
+		app, views: store, library, subscribers, engineSeen, tags, tagSave,
 		open: async () => {
 			const leaf = new WorkspaceLeaf();
 			leaf.app = app;
@@ -114,7 +128,7 @@ async function makeWorld(views: Record<string, ViewRecord> = standardViews(), va
 				},
 			};
 			const fileClasses = vault?.fileClasses ? createFileClassCache(app, () => DEFAULT_FILE_CLASSES_FOLDER, () => {}) : undefined;
-			const view = new SidebarView(leaf, registry, gate, native, store, () => "drill", undefined, fileClasses, undefined, counted);
+			const view = new SidebarView(leaf, registry, gate, native, store, () => "drill", undefined, fileClasses, undefined, counted, undefined, entityTags);
 			opened.push(view);
 			await view.onOpen();
 			await settle();
@@ -350,7 +364,7 @@ const FC = note("fc-character", DEFAULT_FILE_CLASSES_FOLDER);
 const FILES = [MARA, TOBIAS, ELKE, HARBOR, SEAL, OATH, SCENE, FC];
 
 const cache = (tag: string, links: Array<[string, string]> = []): CachedMetadata =>
-	createMockCachedMetadata({ tags: [{ tag }], frontmatter: {}, frontmatterLinks: links.map(([k, l]) => createMockFrontmatterLink(k, l)) });
+	createMockCachedMetadata({ tags: [createMockTagCache(tag)], frontmatter: {}, frontmatterLinks: links.map(([k, l]) => createMockFrontmatterLink(k, l)) });
 
 function maraVault(over: Array<[TFile, CachedMetadata]> = []): Vault {
 	const notes = new Map<TFile, CachedMetadata>([
@@ -472,11 +486,13 @@ describe("the Codex tab's sections", () => {
 	});
 
 	it("follow the built-in's own tag: a note outside it moves out of the section, not out of the panel", async () => {
-		const w = await makeWorld({}, maraVault([[ELKE, cache("#cast")]]));
-		const view = await w.open();
-
-		await w.library.collections.configureBuiltIn("character", { tag: "cast" });
-		await settle();
+		// The Characters built-in's tag is the character entity tag (spec 011, ADR-56): `cast` here.
+		const cast: Readonly<EntityTags> = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+		const vault = maraVault([
+			[MARA, cache("#cast", [["allies.0", "Tobias Ferro"], ["family.0", "Elke Stoneway"]])],
+			[ELKE, cache("#Cast")],
+		]);
+		const view = await (await makeWorld({}, vault, cast)).open();
 
 		const drawn = sections(view);
 		expect(drawn.find((s) => s.label === "Characters")?.rows).toEqual([["Elke Stoneway", "family"]]);
@@ -518,6 +534,132 @@ describe("the Codex tab's sections", () => {
 		const relationships = [...view.contentEl.querySelectorAll<HTMLElement>(".sf-section")].find((e) => e.querySelector(".sf-sec-label")?.textContent === "Relationships");
 		expect(relationships?.querySelectorAll(".sf-unres")).toHaveLength(1);
 		expect(sections(view).find((s) => s.label === "Characters")?.rows).toEqual([["Tobias Ferro", "allies"]]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 4b · an entity tag change re-classifies live, once (spec 011 T3.4, PRD F2-AC5)
+// ---------------------------------------------------------------------------
+
+/** The `.sf-body` redraws: every draw of the subject empties it first. */
+function countRedraws(view: SidebarView): { readonly count: number } {
+	const bodyEl = view.contentEl.querySelector<HTMLElement>(".sf-body");
+	if (!bodyEl) throw new Error("no .sf-body");
+	const spy = vi.spyOn(bodyEl, "empty");
+	return { get count() { return spy.mock.calls.length; } };
+}
+
+const CAST: Readonly<EntityTags> = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+
+describe("an entity tag change", () => {
+	/** Mara is a character under both maps; Tobias only under the default one, Elke only under `cast`. */
+	function castVault(): Vault {
+		const mara = createMockCachedMetadata({
+			tags: [createMockTagCache("#canon/character"), createMockTagCache("#cast")],
+			frontmatter: {},
+			frontmatterLinks: [createMockFrontmatterLink("allies.0", "Tobias Ferro"), createMockFrontmatterLink("family.0", "Elke Stoneway")],
+		});
+		return maraVault([[MARA, mara], [ELKE, cache("#cast")]]);
+	}
+	const characters = (v: SidebarView): string[] | undefined =>
+		sections(v).find((s) => s.label === "Characters")?.rows.map((r) => r[0]);
+
+	it("re-classifies the Codex sections without a reopen, in one redraw", async () => {
+		const w = await makeWorld({}, castVault());
+		const view = await w.open();
+		expect(characters(view)).toEqual(["Tobias Ferro"]);
+		const redraws = countRedraws(view);
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+		expect(sections(view).find((s) => s.label === "Relationships")?.rows.map((r) => r[0])).toEqual(["Tobias Ferro"]);
+		expect(redraws.count).toBe(1);
+	});
+
+	it("redraws a collection tab too, once, though no section changed", async () => {
+		const w = await makeWorld();
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		const drawn = w.engineSeen.length;
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(w.engineSeen.slice(drawn)).toEqual(["90 Views/Skills.md"]);
+	});
+
+	it("waits while a field holds a draft, then redraws once with the new tags when it is saved", async () => {
+		const vault: Vault = { ...castVault(), notes: new Map([...castVault().notes, [FC, editableVault().notes.get(FC)!]]), fileClasses: true };
+		const w = await makeWorld({}, vault);
+		const view = await w.open();
+		view.toggleEditMode();
+		await settle();
+		const age = (): HTMLInputElement => {
+			const input = view.contentEl.querySelector<HTMLInputElement>('[data-sf-inspector-input="age"]');
+			if (!input) throw new Error("no age field");
+			return input;
+		};
+		const typed = age();
+		typed.value = "41";
+		typed.dispatchEvent(new Event("input", { bubbles: true }));
+		const redraws = countRedraws(view);
+
+		await w.tags.set(CAST);
+		await settle();
+		expect(age()).toBe(typed);
+		expect(age().value).toBe("41");
+		expect(redraws.count).toBe(0);
+
+		view.contentEl.querySelector<HTMLElement>('[data-sf-inspector-commit="age"]')?.click();
+		await settle();
+		expect(redraws.count).toBe(1);
+
+		view.toggleEditMode();
+		await settle();
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+	});
+
+	it("re-classifies the Codex it falls back to when the same change removes the shown tab", async () => {
+		// Mara is a character only under `cast`: the Codex drawn after the change must know it.
+		const links: Array<[string, string]> = [["allies.0", "Tobias Ferro"], ["family.0", "Elke Stoneway"]];
+		const w = await makeWorld(standardViews(), maraVault([[MARA, cache("#cast", links)], [ELKE, cache("#cast")]]));
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		const redraws = countRedraws(view);
+
+		// The tags are saved but not yet signalled when the Library write lands: one signal carries both.
+		let release = (): void => {};
+		w.tagSave.hold = new Promise<void>((r) => { release = r; });
+		const tagged = w.tags.set(CAST);
+		await w.library.collections.setSurface("skills", "workbench", false);
+		await settle();
+		release();
+		await tagged;
+		await settle();
+
+		expect(labels(view)).not.toContain("Skills");
+		expect(view.contentEl.querySelector(".sf-badge")?.textContent).toBe("character");
+		expect(characters(view)).toEqual(["Elke Stoneway"]);
+		expect(redraws.count).toBe(1);
+	});
+
+	it("reaches a closed view no more", async () => {
+		const w = await makeWorld();
+		const view = await w.open();
+		click(tab(view, "Skills"));
+		await settle();
+		await view.onClose();
+		const drawn = w.engineSeen.length;
+
+		await w.tags.set(CAST);
+		await settle();
+
+		expect(w.subscribers.count).toBe(0);
+		expect(w.engineSeen).toHaveLength(drawn);
 	});
 });
 

@@ -19,11 +19,13 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { App, TFile, QueryController, BasesEntry, BasesQueryResult } from "../__mocks__/obsidian";
-import { renderCodexTab, CodexSelectionStore, BUILT_IN_COLLECTIONS } from "codex/codexTab";
+import { renderCodexTab, CodexSelectionStore, builtInCollections } from "codex/codexTab";
 import { CODEX_CARD_REGISTRY } from "codex/builtinCards";
 import { nativeTileField } from "codex/cardTileField";
+import { defaultKindOf } from "../helpers/cardKind";
 import { createCardRegistry, type CardEntry, type CardRenderer } from "codex/cardRegistry";
 import { CardBasesView, type CardBasesViewDeps } from "bases/CardBasesView";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // A single fake Card, shared by both paths. It only reads `nameEl` and one
@@ -68,11 +70,11 @@ function renderThroughCodex(): HTMLElement {
 
 	const container = document.createElement("div");
 	renderCodexTab(container, {
-		collections: BUILT_IN_COLLECTIONS,
+		collections: builtInCollections(DEFAULT_ENTITY_TAGS),
 		selection: new CodexSelectionStore(),
 		index: [{ path: PATH, tags: ["canon/character"] }],
 		excludedFolders: [],
-		tileField: nativeTileField,
+		kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		cardId,
 		frontmatterFor: (path: string): Record<string, unknown> | null =>
 			path === PATH ? FRONTMATTER : null,
@@ -103,6 +105,7 @@ function renderThroughBases(): HTMLElement {
 		registry,
 		cardId,
 		onEntryClick: (): void => {},
+		getEntityTags: () => DEFAULT_ENTITY_TAGS,
 	};
 	const view = new CardBasesView("story-forge-test", new QueryController(), container, deps);
 

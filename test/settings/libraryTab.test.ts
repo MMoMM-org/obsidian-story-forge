@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { App, Notice, TFile } from "../__mocks__/obsidian";
+import { AbstractInputSuggest, App, Notice, TFile } from "../__mocks__/obsidian";
 import { SettingsTab, type LibraryDeps } from "../../src/settings/SettingsTab";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "../../src/store/types";
@@ -17,6 +17,11 @@ import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { IndexedNote } from "../../src/codex/collectionResolver";
 import { CollectionStore } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
+import { EntityTagRegistry } from "../../src/tags/EntityTagRegistry";
+import { TagChangeService } from "../../src/tags/TagChangeService";
+import type { TagChangeChoice, TagChangeOutcome } from "../../src/tags/applyTagChange";
+import type { TagChangePlan } from "../../src/tags/planTagChange";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
 import { DEFAULT_SETTINGS, LIBRARY_MIGRATED_HINT_ID, type PluginSettings } from "../../src/types/index";
 
@@ -84,6 +89,40 @@ interface WorldOptions {
 	/** Decision the gate returns for a record, by source path; the default is "consented". */
 	decisions?: Record<string, ConsentDecision["status"]>;
 	notes?: IndexedNote[];
+	entityTags?: Readonly<EntityTags>;
+	/** Notes a tag change plan finds: above zero the dialog (`confirm`) is asked. */
+	planNotes?: number;
+	/** The apply throws this message, after saving the tag when `afterSave` (E1f). */
+	fail?: { readonly message: string; readonly afterSave: boolean };
+	/** Leave the Entity tags wiring out: the host has no tag change service. */
+	noTagChanges?: boolean;
+}
+
+function outcomeOf(plan: TagChangePlan, choice: TagChangeChoice): TagChangeOutcome {
+	return {
+		kind: plan.kind, from: plan.from, to: plan.to, choice, stepId: null, renamed: [], skipped: [], halfRenamed: [],
+		tagsPropertyNotUpdated: [], stillCarry: 0, storyFiles: { written: [], skipped: [], failed: [] }, catalog: { updated: [], skipped: [] },
+	};
+}
+
+/** The real registry and TagChangeService; plan, dialog and apply are its boundaries (spec 011 T8.5). */
+function makeTagChanges(opts: WorldOptions) {
+	let stored: unknown = { ...opts.entityTags };
+	const registry = new EntityTagRegistry({ read: () => stored, save: async (o) => { stored = o; } });
+	const confirm = vi.fn(async (): Promise<TagChangeChoice | null> => "setting-only");
+	const service = new TagChangeService({
+		registry,
+		plan: async (kind, from, to) => ({
+			kind, from, to, notes: [], noteCount: opts.planNotes ?? 0, childCount: 0, mergeCount: 0, storyFiles: [], catalog: [], ownCollections: [],
+		}),
+		confirm,
+		apply: async (plan, choice) => {
+			if (opts.fail === undefined || opts.fail.afterSave) await registry.set({ ...registry.current(), [plan.kind]: plan.to });
+			if (opts.fail !== undefined) throw new Error(opts.fail.message);
+			return outcomeOf(plan, choice);
+		},
+	});
+	return { registry, service, confirm };
 }
 
 function makeWorld(opts: WorldOptions = {}) {
@@ -100,7 +139,8 @@ function makeWorld(opts: WorldOptions = {}) {
 		settings: { ...DEFAULT_SETTINGS, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const { registry, service, confirm } = makeTagChanges(opts);
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => registry.current());
 	const gate = {
 		evaluate: vi.fn(async (r: ViewRecord): Promise<ConsentDecision> => {
 			const status = opts.decisions?.[r.source] ?? "consented";
@@ -114,13 +154,17 @@ function makeWorld(opts: WorldOptions = {}) {
 	const removeCommand = vi.fn();
 	const openCapabilities = vi.fn();
 	const browseRepo = vi.fn();
-	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, openCapabilities, browseRepo };
+	const deps: LibraryDeps = {
+		collections, notes: () => opts.notes ?? NOTES, openCapabilities, browseRepo,
+		...(opts.noTagChanges ? {} : { entityTagFields: { tags: registry, changes: service, stillCarry: async () => null } }),
+	};
 	const noUndo = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(
 		app, plugin as never, views, gate as unknown as ConsentGate, importer as unknown as ViewImporter, registerCommand, removeCommand, noUndo, deps,
 	);
 	return {
 		tab, app, plugin, views, collections, gate, importer, registerCommand, removeCommand, openCapabilities, browseRepo,
+		registry, service, confirm,
 		stored: () => data.views ?? {},
 	};
 }
@@ -137,6 +181,7 @@ async function open(opts: WorldOptions = {}): Promise<World & { root: HTMLElemen
 afterEach(() => {
 	document.body.innerHTML = "";
 	Notice._reset();
+	AbstractInputSuggest._byInput.clear();
 });
 
 // ---------------------------------------------------------------------------
@@ -476,18 +521,6 @@ describe("L3a · a built-in", () => {
 		expect(q(loc, ".sf-lb-count")?.classList.contains("is-warn")).toBe(false);
 	});
 
-	it("strips a leading # from the typed tag, saves it, and refreshes the count", async () => {
-		const w = await open();
-		const panel = await configure(w.root, "character");
-		const input = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		input.value = "#canon/location";
-		input.dispatchEvent(new Event("change", { bubbles: true }));
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
-		const again = q<HTMLInputElement>(item(w.root, "character"), "input[aria-label='Tag for Characters']")!;
-		expect(again.value).toBe("canon/location");
-		expect(text(q(item(w.root, "character"), ".sf-lb-count"))).toContain("1 note matches");
-	});
-
 	it("unchecking 'Same as Scope' reveals a list prefilled with Scope's, saved on change, and the count follows", async () => {
 		const w = await open();
 		const panel = await configure(w.root, "character");
@@ -517,6 +550,212 @@ describe("L3a · a built-in", () => {
 		expect(text(panel)).toContain("Selection is by tag; folders only ever exclude.");
 		expect(text(panel)).toContain("A built-in can be disabled but not removed or renamed.");
 		expect(q(panel, "input[aria-label='Name']")).toBeNull();
+	});
+});
+
+describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", () => {
+	const tagField = (root: ParentNode, label = "Characters"): HTMLInputElement =>
+		q<HTMLInputElement>(root, `input[aria-label='Tag for ${label}']`)!;
+	const tagMessage = (root: ParentNode): HTMLElement => q<HTMLElement>(item(root, "character"), ".sf-et-refusal")!;
+	async function commit(input: HTMLInputElement, value: string): Promise<void> {
+		input.value = value;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		await flush();
+		await flush();
+	}
+	const keydown = (el: HTMLElement, key: string): KeyboardEvent => {
+		const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+		el.dispatchEvent(e);
+		return e;
+	};
+
+	it("shows the character entity tag, editable, with the 'used everywhere' sentence (F1-AC2)", async () => {
+		const w = await open({ entityTags: { ...DEFAULT_ENTITY_TAGS, character: "people" } });
+		const panel = await configure(w.root, "character");
+		const input = tagField(panel);
+		expect(input.value).toBe("people");
+		expect(input.readOnly).toBe(false);
+		expect(text(q(panel, ".sf-lb-desc"))).toBe("This is the character tag Story Forge uses everywhere. Also in Scope › Entity tags.");
+	});
+
+	it("names each built-in's own kind in the sentence", async () => {
+		const w = await open();
+		const nouns: Array<[string, string]> = [["location", "location"], ["object", "object"], ["lore", "lore"]];
+		for (const [id, noun] of nouns) {
+			const panel = await configure(w.root, id);
+			expect(text(q(panel, ".sf-lb-desc"))).toBe(`This is the ${noun} tag Story Forge uses everywhere. Also in Scope › Entity tags.`);
+		}
+	});
+
+	it("offers the vault's tags, as the Entity tags field does", async () => {
+		const notes: IndexedNote[] = [{ path: "a.md", tags: ["people"] }, { path: "b.md", tags: ["places"] }];
+		const w = await open({ notes });
+		const input = tagField(await configure(w.root, "character"));
+		input.value = "pe";
+		expect(await AbstractInputSuggest._byInput.get(input)?._suggest()).toEqual(["people"]);
+	});
+
+	it("commits through TagChangeService.request(kind, raw, 'configure'), never through the collection store", async () => {
+		const w = await open();
+		const request = vi.spyOn(w.service, "request");
+		const configureBuiltIn = vi.spyOn(w.collections, "configureBuiltIn");
+		const panel = await configure(w.root, "character");
+		await commit(tagField(panel), "cast");
+		expect(request).toHaveBeenCalledWith("character", "cast", "configure");
+		expect(w.registry.current().character).toBe("cast");
+		expect(configureBuiltIn).not.toHaveBeenCalled();
+		expect(w.plugin.settings.builtInCollections).toEqual({});
+	});
+
+	it("after a change the field and the count line read the new tag from the registry", async () => {
+		const notes: IndexedNote[] = [
+			{ path: "30 Canon/Characters/Mara.md", tags: ["cast"] },
+			{ path: "30 Canon/Characters/Tobias.md", tags: ["cast"] },
+			{ path: "30 Canon/Characters/Ilse.md", tags: ["canon/character"] },
+		];
+		const w = await open({ notes });
+		const panel = await configure(w.root, "character");
+		expect(text(q(panel, ".sf-lb-count"))).toBe("1 note matches: tagged canon/character, outside 00 Meta.");
+		await commit(tagField(panel), "cast");
+		await vi.waitFor(() => expect(text(q(item(w.root, "character"), ".sf-lb-count"))).toBe("2 notes match: tagged cast, outside 00 Meta."));
+		expect(tagField(w.root).value).toBe("cast");
+	});
+
+	it("follows a change made elsewhere (the Scope group) while the panel is open", async () => {
+		const w = await open();
+		await configure(w.root, "character");
+		await w.registry.set({ ...w.registry.current(), character: "people" });
+		await flush();
+		await vi.waitFor(() => expect(tagField(w.root).value).toBe("people"));
+		expect(text(q(item(w.root, "character"), ".sf-lb-count"))).toBe("No notes match this tag.");
+	});
+
+	it("Enter commits once, even when the change event follows", async () => {
+		const w = await open({ planNotes: 2 });
+		let answer: (c: TagChangeChoice | null) => void = () => {};
+		w.confirm.mockImplementation(() => new Promise((r) => { answer = r; }));
+		const request = vi.spyOn(w.service, "request");
+		const panel = await configure(w.root, "character");
+		const input = tagField(panel);
+		input.value = "cast";
+		const e = keydown(input, "Enter");
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		await flush();
+		expect(e.defaultPrevented).toBe(true);
+		expect(request).toHaveBeenCalledTimes(1);
+		answer("rename");
+		await flush();
+	});
+
+	it("keeps the typed text while the dialog is open and shows the tag in force after Cancel (T8.4 decision)", async () => {
+		const w = await open({ planNotes: 3 });
+		let answer: (c: TagChangeChoice | null) => void = () => {};
+		w.confirm.mockImplementation(() => new Promise((r) => { answer = r; }));
+		const panel = await configure(w.root, "character");
+		await commit(tagField(panel), "cast");
+		expect(w.confirm).toHaveBeenCalledTimes(1);
+		expect(tagField(w.root).value).toBe("cast");
+		answer(null);
+		await flush();
+		await flush();
+		expect(tagField(w.root).value).toBe("canon/character");
+		expect(text(tagMessage(w.root))).toBe("");
+		expect(w.registry.current().character).toBe("canon/character");
+	});
+
+	it("after Cancel a focused field showing the tag in force does not hold back the next repaint", async () => {
+		const w = await open({ planNotes: 3 });
+		let answer: (c: TagChangeChoice | null) => void = () => {};
+		w.confirm.mockImplementation(() => new Promise((r) => { answer = r; }));
+		const input = tagField(await configure(w.root, "character"));
+		input.focus();
+		await commit(input, "cast");
+		answer(null);
+		await flush();
+		await flush();
+		expect(document.activeElement).toBe(tagField(w.root));
+		expect(tagField(w.root).value).toBe("canon/character");
+		await w.registry.set({ ...w.registry.current(), character: "people" });
+		await vi.waitFor(() => expect(tagField(w.root).value).toBe("people"));
+	});
+
+	it("shows a refusal under the field as in E1c: polite live region, typed text kept, nothing saved, no dialog", async () => {
+		const w = await open({ planNotes: 3 });
+		const panel = await configure(w.root, "character");
+		const input = tagField(panel);
+		await commit(input, "canon/location");
+		const msg = tagMessage(w.root);
+		expect(text(msg)).toBe("Location already uses canon/location. Each type needs its own tag.");
+		expect(msg.getAttribute("role")).toBe("status");
+		expect(msg.getAttribute("aria-live")).toBe("polite");
+		expect(tagField(w.root).value).toBe("canon/location");
+		expect(tagField(w.root).getAttribute("aria-invalid")).toBe("true");
+		expect(tagField(w.root).classList.contains("is-invalid")).toBe(true);
+		expect(w.confirm).not.toHaveBeenCalled();
+		expect(w.registry.current().character).toBe("canon/character");
+	});
+
+	it("keeps a refusal across a repaint of the list", async () => {
+		const w = await open();
+		const panel = await configure(w.root, "character");
+		await commit(tagField(panel), "canon/location");
+		await w.collections.setScope([]);
+		await flush();
+		expect(tagField(w.root).value).toBe("canon/location");
+		expect(text(tagMessage(w.root))).toBe("Location already uses canon/location. Each type needs its own tag.");
+	});
+
+	it("Escape puts the tag in force back and clears the refusal", async () => {
+		const w = await open();
+		const panel = await configure(w.root, "character");
+		const input = tagField(panel);
+		await commit(input, "canon/location");
+		const e = keydown(tagField(w.root), "Escape");
+		expect(e.defaultPrevented).toBe(true);
+		expect(tagField(w.root).value).toBe("canon/character");
+		expect(text(tagMessage(w.root))).toBe("");
+		expect(tagField(w.root).hasAttribute("aria-invalid")).toBe(false);
+	});
+
+	it("forgets a refusal when the tab is hidden: reopening shows the tag in force and no message", async () => {
+		const w = await open();
+		await commit(tagField(await configure(w.root, "character")), "canon/location");
+		expect(text(tagMessage(w.root))).toBe("Location already uses canon/location. Each type needs its own tag.");
+		w.tab.hide();
+		await w.tab.displayAsync();
+		// The row's configure panel stays open across a reopen; only the tag field's state is dropped.
+		const panel = q(item(w.root, "character"), "[role=region]")!;
+		expect(tagField(panel).value).toBe("canon/character");
+		expect(text(tagMessage(w.root))).toBe("");
+		expect(tagField(panel).hasAttribute("aria-invalid")).toBe(false);
+	});
+
+	it("shows a failed change under the field as in E1f, with the tag in force", async () => {
+		const w = await open({ fail: { message: "Disk full.", afterSave: false } });
+		const panel = await configure(w.root, "character");
+		await commit(tagField(panel), "cast");
+		expect(text(tagMessage(w.root))).toBe("The tag could not be changed: disk full. Nothing was changed.");
+		expect(tagField(w.root).value).toBe("canon/character");
+	});
+
+	it("'Scope › Entity tags' opens Scope with the Character field focused and selected (E1d)", async () => {
+		const w = await open();
+		const panel = await configure(w.root, "character");
+		await click(button(panel, "Scope › Entity tags"));
+		await flush();
+		expect(panelOf(w.root, "scope").hidden).toBe(false);
+		const focused = document.activeElement as HTMLInputElement | null;
+		expect(focused?.getAttribute("aria-label")).toBe("Character tag");
+		expect([focused?.selectionStart, focused?.selectionEnd]).toEqual([0, "canon/character".length]);
+	});
+
+	it("without a tag change service the field is read-only and nothing is written", async () => {
+		const w = await open({ noTagChanges: true });
+		const panel = await configure(w.root, "character");
+		const input = tagField(panel);
+		expect(input.readOnly).toBe(true);
+		await commit(input, "cast");
+		expect(w.registry.current().character).toBe("canon/character");
 	});
 });
 
@@ -1028,7 +1267,11 @@ describe("sentence case in the rendered text (test 10)", () => {
 	it("has no mid-sentence capital outside the mockup's proper nouns", async () => {
 		const strings = await everything();
 		// "Set up story files…" is the command's name, quoted in the Scope tab descriptions (spec 010 S1a).
-		const labels = ["Relationship web", "Organizations", "Creatures", "Characters", "Skills", "Locations", "Objects", "Lore", "Set up story files…"];
+		// "Scope › Entity tags" is a settings path, tab › group heading, quoted in E2a (spec 011).
+		const labels = [
+			"Relationship web", "Organizations", "Creatures", "Characters", "Skills", "Locations", "Objects", "Lore", "Set up story files…",
+			"Scope › Entity tags",
+		];
 		const offenders = strings.flatMap((t) => sentenceCaseViolations(t, labels).map((w) => `${w} in "${t}"`));
 		expect(offenders).toEqual([]);
 	});
@@ -1047,15 +1290,20 @@ describe("sentence case in the rendered text (test 10)", () => {
 // ---------------------------------------------------------------------------
 
 describe("editing inside a configure panel", () => {
-	it("keeps focus on a live control after a field is committed and focus moves on", async () => {
-		const w = await open();
+	/** A built-in with an own folder list: its editable text field (the Tag field is read-only). */
+	async function ownList(): Promise<{ w: Awaited<ReturnType<typeof open>>; panel: HTMLElement; list: HTMLInputElement }> {
+		const w = await open({ settings: { builtInCollections: { character: { excludedFolders: ["Drafts"] } } } });
 		const panel = await configure(w.root, "character");
-		const tag = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		tag.focus();
-		tag.value = "canon/location";
-		tag.dispatchEvent(new Event("change", { bubbles: true }));
+		return { w, panel, list: q<HTMLInputElement>(panel, "input[aria-label='Excluded folders for Characters']")! };
+	}
+
+	it("keeps focus on a live control after a field is committed and focus moves on", async () => {
+		const { w, panel, list } = await ownList();
+		list.focus();
+		list.value = "Archive";
+		list.dispatchEvent(new Event("change", { bubbles: true }));
 		q<HTMLInputElement>(panel, "input[type=checkbox]")!.focus(); // the Tab that caused the change
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
+		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.excludedFolders).toEqual(["Archive"]));
 		await flush();
 		const active = document.activeElement as HTMLElement;
 		expect(active).not.toBe(document.body);
@@ -1065,15 +1313,13 @@ describe("editing inside a configure panel", () => {
 	});
 
 	it("keeps focus in the field itself when nothing else took it", async () => {
-		const w = await open();
-		const panel = await configure(w.root, "character");
-		const tag = q<HTMLInputElement>(panel, "input[aria-label='Tag for Characters']")!;
-		tag.focus();
-		tag.value = "canon/location";
-		tag.dispatchEvent(new Event("change", { bubbles: true }));
-		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.tag).toBe("canon/location"));
+		const { w, list } = await ownList();
+		list.focus();
+		list.value = "Archive";
+		list.dispatchEvent(new Event("change", { bubbles: true }));
+		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.excludedFolders).toEqual(["Archive"]));
 		await flush();
-		expect((document.activeElement as HTMLElement).dataset["focus"]).toBe("tag:character");
+		expect((document.activeElement as HTMLElement).dataset["focus"]).toBe("folders:character");
 	});
 
 	/** Focus a name field, type without committing, then let another source repaint the list. */

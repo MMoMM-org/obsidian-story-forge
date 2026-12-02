@@ -15,6 +15,7 @@ import { App, WorkspaceLeaf, TFile, createMockCachedMetadata, createMockDataview
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { StoryForgeData } from "store/types";
 import { EngineRegistry } from "engines/QueryEngine";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // Mock registerCodexView so we can assert call counts + simulate Bases availability
 vi.mock("bases/BasesAdapter", () => ({
@@ -131,6 +132,8 @@ describe("StoryForgePlugin — settings persistence across reload", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
+				previousEntityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(stored);
@@ -175,6 +178,8 @@ describe("StoryForgePlugin — clobber guards", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
+				previousEntityTags: {},
 			},
 			views: { "view-1": makeViewRecord() },
 		};
@@ -211,6 +216,8 @@ describe("StoryForgePlugin — clobber guards", () => {
 				builtInCollections: {},
 				disabledCards: [],
 				libraryMigratedCount: 0,
+				entityTags: {},
+				previousEntityTags: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(existingData);
@@ -677,7 +684,7 @@ describe("StoryForgePlugin T2.3 — Bases availability capture", () => {
 		// The second argument is a getter closure, not the setting's value at
 		// onload time — asserted by calling it below after changing the setting,
 		// mirroring the same getLinkClickAction wiring SidebarView/AnvilView get.
-		expect(registerCodexView).toHaveBeenCalledWith(plugin, expect.any(Function), expect.any(Object));
+		expect(registerCodexView).toHaveBeenCalledWith(plugin, expect.any(Function), expect.any(Object), expect.any(Function));
 
 		const call = vi.mocked(registerCodexView).mock.calls[0];
 		if (!call) throw new Error("registerCodexView was never called");
@@ -698,6 +705,13 @@ describe("StoryForgePlugin T2.3 — Bases availability capture", () => {
 		expect(fileClasses.lookup.getFileClassFrontmatter("fc-x")).toBeUndefined();
 		plugin.settings = { ...plugin.settings, fileClassesFolder: "Elsewhere" };
 		expect(fileClasses.lookup.getFileClassFrontmatter("fc-x")).toEqual({ fields: [] });
+
+		// Spec 011 T3.3: Cards in a `.base` classify by the plugin's entity tags, read live.
+		const getEntityTags = call[3];
+		if (!getEntityTags) throw new Error("registerCodexView was called without the entity tag getter");
+		expect(getEntityTags().character).toBe("canon/character");
+		plugin.settings = { ...plugin.settings, entityTags: { character: "people" } };
+		expect(getEntityTags().character).toBe("people");
 	});
 
 	it("registerCodexView is NOT called again when the late-join dataview:api-ready fires", async () => {
@@ -944,7 +958,7 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		expect(typeof deps.openCapabilities).toBe("function");
 	});
 
-	it("the Anvil reads built-ins with the Library's own tag and folders, live", async () => {
+	it("the Anvil reads built-ins with the shipped tag (a stale stored tag is ignored, ADR-56) and the Library's folders, live", async () => {
 		const blob = { data: { settings: { builtInCollections: { character: { tag: "canon/person", excludedFolders: ["Drafts"] } } } } as unknown as StoryForgeData };
 		const { plugin, app } = await makePersistentPlugin(blob);
 		await plugin.onload();
@@ -953,11 +967,11 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		const factory = plugin.registerView.mock.calls.find((c: unknown[]) => c[0] === WORKSPACE_VIEW_TYPE)?.[1] as (l: WorkspaceLeaf) => { getCollections(): { id: string; tag: string; excludedFolders?: string[] }[] };
 		const view = factory(leaf);
 
-		expect(view.getCollections().find((c) => c.id === "character")).toMatchObject({ tag: "canon/person", excludedFolders: ["Drafts"] });
+		expect(view.getCollections().find((c) => c.id === "character")).toMatchObject({ tag: "canon/character", excludedFolders: ["Drafts"] });
 
-		await plugin.library.collections.configureBuiltIn("character", { tag: "canon/hero" });
+		await plugin.library.collections.configureBuiltIn("character", { excludedFolders: ["Archive"] });
 		await new Promise((r) => setTimeout(r, 0)); // the snapshot is rebuilt right after the signal
-		expect(view.getCollections().find((c) => c.id === "character")?.tag).toBe("canon/hero");
+		expect(view.getCollections().find((c) => c.id === "character")?.excludedFolders).toEqual(["Archive"]);
 	});
 
 	it("the Anvil still shows only the built-ins (the pills change in d2), even with a migrated view in the Library", async () => {
@@ -1094,4 +1108,79 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		expect(spy).toHaveBeenCalledTimes(1);
 	});
 
+});
+
+// ---------------------------------------------------------------------------
+// Spec 011 T2.3 — the one EntityTagRegistry (ADR-55)
+// ---------------------------------------------------------------------------
+
+describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () => {
+	async function loaded(data: StoryForgeData) {
+		const { plugin } = await makePlugin();
+		let blob = structuredClone(data);
+		plugin.loadData.mockImplementation(async () => structuredClone(blob));
+		plugin.saveData.mockImplementation(async (d: unknown) => { blob = structuredClone(d as StoryForgeData); });
+		await plugin.onload();
+		return { plugin, persisted: () => blob };
+	}
+
+	it("is one instance for the plugin's lifetime and reads the stored overrides", async () => {
+		const { plugin } = await loaded({ settings: { entityTags: { character: "people" } } as unknown as StoryForgeData["settings"] });
+		const registry = plugin.entityTags;
+		expect(registry.current()).toEqual({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		await plugin.loadSettings();
+		expect(plugin.entityTags).toBe(registry);
+	});
+
+	it("reads the live settings, not a copy captured at load", async () => {
+		const { plugin } = await loaded({});
+		plugin.settings = { ...plugin.settings, entityTags: { lore: "world" } };
+		expect(plugin.entityTags.current().lore).toBe("world");
+	});
+
+	it("persists only the overrides into data.json settings, keeping the other settings", async () => {
+		const { plugin, persisted } = await loaded({ settings: { fileClassesFolder: "Keep/Me" } as unknown as StoryForgeData["settings"] });
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		expect(persisted().settings?.entityTags).toEqual({ scene: "story/scene" });
+		expect(persisted().settings?.fileClassesFolder).toBe("Keep/Me");
+		expect(plugin.settings.entityTags).toEqual({ scene: "story/scene" });
+	});
+
+	// T3.2: both views classify through the registry, read per call (never a captured map).
+	it.each([SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE])("hands the %s view a live getter on the registry", async (type) => {
+		const { plugin } = await loaded({});
+		const factory = plugin.registerView.mock.calls.find((c: unknown[]) => c[0] === type)?.[1] as (l: WorkspaceLeaf) => unknown;
+		const view = factory(new WorkspaceLeaf()) as { getEntityTags: () => Readonly<Record<string, string>> };
+		expect(view.getEntityTags()).toEqual(DEFAULT_ENTITY_TAGS);
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
+		expect(view.getEntityTags().scene).toBe("story/scene");
+	});
+
+	// T3.3: a built-in collection's tag is its kind's entity tag (ADR-56), read from the registry.
+	it("hands the Library the registry, so a built-in shows its kind's entity tag", async () => {
+		const { plugin } = await loaded({});
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		const character = (await plugin.library.collections.collections()).find((c) => c.id === "character");
+		expect(character?.tag).toBe("people");
+	});
+
+	// T3.4: the Library follows the registry, so a change fires the one signal the views repaint on.
+	it("signals a Library change once per registry change, with the built-ins re-derived", async () => {
+		const { plugin } = await loaded({});
+		const seen: Array<string | undefined> = [];
+		plugin.library.onChange(() => { seen.push(plugin.library.builtIns().find((c) => c.id === "character")?.tag); });
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		for (let i = 0; i < 20; i++) await new Promise<void>((r) => setTimeout(r, 0));
+		expect(seen).toEqual(["people"]);
+	});
+
+	// T3.3: the Library's Card preview classifies by the same registry.
+	it("hands the settings tab a live getter on the registry", async () => {
+		settingsTabArgs.calls.length = 0;
+		const { plugin } = await loaded({});
+		const deps = settingsTabArgs.calls.at(-1)?.[8] as { entityTags?: () => Readonly<Record<string, string>> };
+		expect(deps.entityTags?.()).toEqual(DEFAULT_ENTITY_TAGS);
+		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, character: "people" });
+		expect(deps.entityTags?.().character).toBe("people");
+	});
 });

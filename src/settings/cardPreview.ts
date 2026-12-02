@@ -9,7 +9,7 @@
  */
 
 import type { App } from "obsidian";
-import type { CardRegistry } from "codex/cardRegistry";
+import type { CardEntry, CardRegistry } from "codex/cardRegistry";
 import { nativeCardEntry } from "codex/cardRegistry";
 import { buildCardWrapper, CARD_BODY_ATTR, CARD_NAME_ATTR, CARD_TITLE_ATTR } from "codex/cardWrapper";
 import { createCardTileField } from "codex/cardTileField";
@@ -17,6 +17,7 @@ import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
 import type { LibraryCard, LibraryCollection } from "library/collectionStore";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import { createLinkedImageResolver } from "panel/assetResolver";
+import type { EntityKind } from "scoping/NoteContext";
 
 export interface PreviewHost {
 	readonly app: App;
@@ -24,6 +25,8 @@ export interface PreviewHost {
 	readonly notes: () => readonly IndexedNote[];
 	/** The plugin's FileClass cache, so the tile follows the Media field as in the Anvil. Absent: the shipped names. */
 	readonly fileClasses?: FileClassSource;
+	/** The Card's classifier by the entity tags in use (`CardRenderDeps.kindOf`), so the preview classifies as the Anvil does. */
+	readonly kindOf: (entry: CardEntry) => EntityKind;
 }
 
 /** What one open preview shows: the Card, the collections it can sample, and which is chosen. */
@@ -117,7 +120,8 @@ function drawInert(note: IndexedNote, card: LibraryCard, host: PreviewHost): HTM
 	const el = buildCardWrapper(nativeCardEntry(note.path, frontmatter), host.registry.resolve(card.id), {
 		compact: false,
 		resolveAsset: createLinkedImageResolver(app, note.path),
-		tileField: createCardTileField(host.fileClasses, (path) => app.vault.getFileByPath(path)),
+		tileField: createCardTileField(host.fileClasses, (path) => app.vault.getFileByPath(path), host.kindOf),
+		kindOf: host.kindOf,
 	});
 	makeInert(el);
 	return el;

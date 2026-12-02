@@ -18,7 +18,7 @@ import { MARA, setup, teardownAndCheckUntouched } from "./journalHarness";
 
 afterEach(teardownAndCheckUntouched);
 
-const summary = (label: string) => ({ label, fieldCount: 1, noteCount: 1 });
+const summary = (label: string) => ({ id: "u-1-0", label, fieldCount: 1, noteCount: 1 });
 const peekOf = (undo: string | null, redo: string | null): StackPeek => ({
 	undo: undo === null ? null : summary(undo),
 	redo: redo === null ? null : summary(redo),

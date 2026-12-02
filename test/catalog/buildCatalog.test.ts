@@ -20,12 +20,13 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { writeFileSync, mkdirSync, rmSync, existsSync, readdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { computeChecksum } from "consent/checksum";
 import { validateBasesConfig } from "bases/basesConfig";
 import { parse as parseYaml } from "yaml";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
 // Import the build core under test.
@@ -42,7 +43,7 @@ let buildCatalog: (opts: { catalogDir: string; outDir: string }) => Promise<Cata
 interface CatalogEntry {
 	id: string;
 	name: string;
-	engine: "bases";
+	engine: "bases" | "dataview-dql" | "dataviewjs";
 	source: string;
 	checksum: string;
 	description?: string;
@@ -317,5 +318,86 @@ describe("buildCatalog — empty catalog dir", () => {
 			rmSync(tmpCatalog, { recursive: true, force: true });
 			rmSync(outDir, { recursive: true, force: true });
 		}
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Suite D — tag placeholders (spec 011 T5.1, ADR-62, AC "Drift and build")
+//
+// Catalog sources may name `{{sf:tag.<kind>}}`; nothing else in `{{sf:…}}` is
+// resolvable at install. A DataviewJS entry may not carry a tag placeholder:
+// substituting into consented code would need fresh consent.
+// ---------------------------------------------------------------------------
+
+const PLACEHOLDER_BASE = 'filters: file.hasTag("{{sf:tag.character}}")\nviews:\n  - type: table\n    name: Placeholder\n';
+
+function dataviewNote(lang: "dataview" | "dataviewjs", body: string): string {
+	return `---\nsf-version: 1\nsf-name: Note\n---\n\n\`\`\`${lang}\n${body}\n\`\`\`\n`;
+}
+
+/** Build a temp catalog holding exactly `files`; returns the index or the rejection. */
+async function buildFiles(files: Record<string, string>): Promise<CatalogIndex> {
+	await loadBuildModule();
+	const tmpCatalog = makeTempDir("placeholder-catalog");
+	const outDir = makeTempDir("placeholder-out");
+	try {
+		for (const [name, text] of Object.entries(files)) writeFileSync(join(tmpCatalog, name), text, "utf8");
+		return await buildCatalog({ catalogDir: tmpCatalog, outDir });
+	} finally {
+		rmSync(tmpCatalog, { recursive: true, force: true });
+		rmSync(outDir, { recursive: true, force: true });
+	}
+}
+
+describe("buildCatalog — tag placeholders (spec 011 T5.1)", () => {
+	it("accepts a .base with a tag placeholder and keeps the source unresolved", async () => {
+		const index = await buildFiles({ "placeholder.base": PLACEHOLDER_BASE });
+		expect(index.entries[0]!.source).toBe(PLACEHOLDER_BASE);
+		expect(index.entries[0]!.checksum).toBe(await computeChecksum(PLACEHOLDER_BASE));
+	});
+
+	it("accepts a DQL note with a tag placeholder", async () => {
+		const note = dataviewNote("dataview", "LIST FROM #{{sf:tag.scene}}");
+		const index = await buildFiles({ "dql.md": note });
+		expect(index.entries[0]).toMatchObject({ engine: "dataview-dql", source: note });
+	});
+
+	it("rejects an unknown placeholder name, naming the file and the name", async () => {
+		await expect(buildFiles({ "bad.base": PLACEHOLDER_BASE.replace("tag.character", "tag.villain") }))
+			.rejects.toThrow(/bad\.base.*tag\.villain/);
+	});
+
+	it("rejects a folder placeholder: a catalog install resolves tags only", async () => {
+		const note = dataviewNote("dataview", 'LIST FROM "{{sf:fileClassesFolder}}"');
+		await expect(buildFiles({ "folder.md": note })).rejects.toThrow(/folder\.md.*fileClassesFolder/);
+	});
+
+	it("refuses a tag placeholder in a DataviewJS entry (ADR-62)", async () => {
+		const note = dataviewNote("dataviewjs", 'dv.list(dv.pages("#{{sf:tag.character}}").file.name)');
+		await expect(buildFiles({ "code.md": note })).rejects.toThrow(/code\.md.*DataviewJS.*tag placeholder/);
+	});
+
+	it("still builds a DataviewJS entry with no placeholder", async () => {
+		const note = dataviewNote("dataviewjs", 'dv.list(dv.pages("#mine").file.name)');
+		const index = await buildFiles({ "code.md": note });
+		expect(index.entries[0]!.engine).toBe("dataviewjs");
+	});
+});
+
+describe("the shipped catalog/ (spec 011 T5.1)", () => {
+	const CATALOG_DIR = join(REPO_ROOT, "catalog");
+	const sources = (): Array<[string, string]> =>
+		readdirSync(CATALOG_DIR).map((f) => [f, readFileSync(join(CATALOG_DIR, f), "utf8")]);
+
+	it("names no default entity tag, in any casing", () => {
+		for (const [file, text] of sources()) {
+			for (const tag of Object.values(DEFAULT_ENTITY_TAGS)) {
+				expect(text.toLowerCase().includes(tag.toLowerCase()), `${file} names ${tag}`).toBe(false);
+			}
+		}
+	});
+
+	it("selects by tag placeholders", () => {
+		for (const [file, text] of sources()) expect(text, file).toMatch(/\{\{sf:tag\.\w+\}\}/);
 	});
 });

@@ -30,6 +30,7 @@ import { ArtifactStore } from "../../src/artifacts/ArtifactStore";
 import type { ArtifactEntry, ArtifactFileRead, ArtifactFolders, ArtifactIndex, PlanAction } from "../../src/artifacts/artifactTypes";
 import { planSetup, targetPathOf } from "../../src/artifacts/planSetup";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 import { openStoryFiles, type StoryFilesModal } from "../../src/artifacts/StoryFilesModal";
 import { computeChecksum } from "../../src/consent/checksum";
 import { buildFieldModel } from "../../src/editor/fieldModel";
@@ -157,7 +158,7 @@ const primary = (): HTMLButtonElement => $<HTMLButtonElement>(".sf-picker-foot b
 const rowEl = (path: string): HTMLElement => $(`.sf-story-row[data-path="${path}"]`);
 
 /** Open the dialog over `index` with a store freshly loaded from data.json (a plugin start). */
-async function openDialog(index: ArtifactIndex): Promise<ArtifactStore> {
+async function openDialog(index: ArtifactIndex, tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<ArtifactStore> {
 	const store = new ArtifactStore(createDataFile(port));
 	await store.load();
 	let settings = { ...DEFAULTS, excludedFolders: ["00 Meta"] };
@@ -169,6 +170,7 @@ async function openDialog(index: ArtifactIndex): Promise<ArtifactStore> {
 		store,
 		index,
 		pluginVersion: VERSION,
+		tags: () => ({ ...tags }),
 	});
 	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(3));
 	await vi.waitFor(() => expect(primary().disabled).toBe(false));
@@ -186,8 +188,8 @@ async function confirm(): Promise<string[]> {
 }
 
 /** Set up all three sets through the dialog, as a first-time user does. */
-async function setUpAll(): Promise<string[]> {
-	await openDialog(artifactIndex);
+async function setUpAll(tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<string[]> {
+	await openDialog(artifactIndex, tags);
 	expect(primary().textContent).toBe(`Set up ${artifactIndex.entries.length} files`);
 	return confirm();
 }
@@ -227,7 +229,7 @@ describe("story files end to end — set up all in a fresh vault", () => {
 
 		for (const entry of artifactIndex.entries) {
 			const path = targetPathOf(entry, DEFAULTS);
-			const expected = resolvePlaceholders(entry.source, DEFAULTS);
+			const expected = resolvePlaceholders(entry.source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS });
 			expect(mem.files.get(path), path).toBe(expected);
 			expect(expected).not.toContain("{{sf:");
 			const record = records.get(entry.id)!;
@@ -236,8 +238,29 @@ describe("story files end to end — set up all in a fresh vault", () => {
 			expect(record.instanceChecksum).toBe(await computeChecksum(expected));
 			expect(record.params).toEqual(DEFAULTS);
 			expect(record.pluginVersion).toBe(VERSION);
+			expect(record.tags).toEqual(DEFAULT_ENTITY_TAGS);
 		}
 		expect(mem.files.size).toBe(artifactIndex.entries.length);
+	});
+
+	it("with character = people, writes FileClasses that use people and records the full tag map (spec 011, F4-AC1)", async () => {
+		const tags: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people" };
+		await setUpAll(tags);
+
+		const character = mem.files.get(pathOf("fileclass/fc-character"))!;
+		expect(cacheOf(character).frontmatter?.["tagNames"]).toEqual(["people"]);
+		const scene = mem.files.get(pathOf("fileclass/fc-scene"))!;
+		expect(scene).toContain('dv.pages("#people")');
+		expect(scene).not.toContain(DEFAULT_ENTITY_TAGS.character);
+
+		const records = new ArtifactStore(createDataFile(port));
+		await records.load();
+		for (const entry of artifactIndex.entries) {
+			expect(mem.files.get(targetPathOf(entry, DEFAULTS)), entry.id).toBe(resolvePlaceholders(entry.source, { folders: DEFAULTS, tags }));
+			expect(records.get(entry.id)?.tags, entry.id).toEqual(tags);
+		}
+		const saved = (port.data as { artifacts: Record<string, { tags: unknown }> }).artifacts;
+		expect(Object.keys(saved["fileclass/fc-scene"]!.tags as object)).toHaveLength(7);
 	});
 
 	it("writes nothing outside the three folders", async () => {
@@ -326,7 +349,7 @@ describe("story files end to end — a plugin update", () => {
 		await userChanges();
 		const next = await updatedIndex();
 		const store = new ArtifactStore(createDataFile(port));
-		const plan = await planSetup(next, await store.load(), readFile, DEFAULTS, ALL_SETS);
+		const plan = await planSetup(next, await store.load(), readFile, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }, ALL_SETS);
 
 		const expected = (id: string): PlanAction =>
 			id === CHANGED_ID ? "update" : id === EDITED_ID ? "skip-edited" : id === DELETED_ID ? "missing" : "up-to-date";
@@ -357,8 +380,8 @@ describe("story files end to end — a plugin update", () => {
 		// Exactly the update and the set-up-again file were written.
 		const { files } = writtenPaths();
 		expect(files.sort()).toEqual([pathOf(CHANGED_ID), pathOf(DELETED_ID)].sort());
-		expect(mem.files.get(pathOf(CHANGED_ID))).toBe(resolvePlaceholders(next.entries.find((e) => e.id === CHANGED_ID)!.source, DEFAULTS));
-		expect(mem.files.get(pathOf(DELETED_ID))).toBe(resolvePlaceholders(entryOf(DELETED_ID).source, DEFAULTS));
+		expect(mem.files.get(pathOf(CHANGED_ID))).toBe(resolvePlaceholders(next.entries.find((e) => e.id === CHANGED_ID)!.source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }));
+		expect(mem.files.get(pathOf(DELETED_ID))).toBe(resolvePlaceholders(entryOf(DELETED_ID).source, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }));
 		expect(mem.files.get(pathOf(EDITED_ID))).toBe(editedBytes);
 		for (const [path, text] of before) {
 			if (path !== pathOf(CHANGED_ID)) expect(mem.files.get(path), path).toBe(text);
@@ -379,5 +402,43 @@ describe("story files end to end — a plugin update", () => {
 			"Skipped (1):",
 			editedRefusal(pathOf(EDITED_ID), "Not updated"),
 		]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 4. A tag change → retag (spec 011, ADR-59)
+// ---------------------------------------------------------------------------
+
+describe("story files end to end — a tag change", () => {
+	const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
+	const KEPT_ID = "fileclass/fc-scene";
+	const usesCharacter = (e: ArtifactEntry): boolean => e.placeholders.includes("tag.character");
+
+	it("rewrites the unedited files that use the changed tag, keeps the edited one, and records the new tags", async () => {
+		await setUpAll();
+		const editedBytes = `${mem.files.get(pathOf(KEPT_ID))!}\nmy own note\n`;
+		mem.files.set(pathOf(KEPT_ID), editedBytes);
+		const before = new Map(mem.files);
+		const retagged = artifactIndex.entries.filter((e) => usesCharacter(e) && e.id !== KEPT_ID);
+		expect(retagged.length).toBeGreaterThan(1);
+		vi.mocked(app.vault.create).mockClear();
+		vi.mocked(app.vault.process).mockClear();
+
+		const store = await openDialog(artifactIndex, CAST);
+		for (const e of retagged) expect($<HTMLInputElement>(".sf-story-row-cb", rowEl(pathOf(e.id))).checked, e.id).toBe(true);
+		expect(primary().textContent).toBe(`Update ${retagged.length} files`);
+		await confirm();
+
+		expect(writtenPaths().files.sort()).toEqual(retagged.map((e) => pathOf(e.id)).sort());
+		await store.load();
+		for (const e of retagged) {
+			expect(mem.files.get(pathOf(e.id)), e.id).toBe(resolvePlaceholders(e.source, { folders: DEFAULTS, tags: CAST }));
+			expect(store.get(e.id)?.tags, e.id).toEqual(CAST);
+		}
+		expect(mem.files.get(pathOf(KEPT_ID))).toBe(editedBytes);
+		expect(store.get(KEPT_ID)?.tags).toEqual(DEFAULT_ENTITY_TAGS);
+		for (const e of artifactIndex.entries.filter((x) => !usesCharacter(x))) {
+			expect(mem.files.get(pathOf(e.id)), e.id).toBe(before.get(pathOf(e.id)));
+		}
 	});
 });

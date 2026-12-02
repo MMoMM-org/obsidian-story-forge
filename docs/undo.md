@@ -1,7 +1,7 @@
 # Undo
 
-Story Forge keeps an undo history of the field changes it writes to your notes. It is separate
-from Obsidian's own undo in the note editor.
+Story Forge keeps an undo history of the field changes it writes to your notes, and of the
+entity tag changes you confirm. It is separate from Obsidian's own undo in the note editor.
 
 ## Undo and redo
 
@@ -26,7 +26,8 @@ globally, it also takes over Obsidian's editor undo and redo, so only do that if
 ## What is undone
 
 - **Only Story Forge's own writes are undone.** That means changes from the Anvil's editor
-  pane, the Workbench's edit mode and moves on the Board. A Board move that also renumbers
+  pane, the Workbench's edit mode, moves on the Board and
+  [entity tag changes](#undoing-a-tag-change). A Board move that also renumbers
   other cards is one step. Hand edits in the note, scripts, other plugins and sync changes are
   not undone; use the editor's own undo for those.
 - **Values are restored, not formatting.** Undo puts the earlier value back. It does not
@@ -39,10 +40,33 @@ globally, it also takes over Obsidian's editor undo and redo, so only do that if
 - **Links go stale.** A link stored in the history (a `[[wikilink]]` value) still points at the
   old name if its target is renamed afterwards.
 
+## Undoing a tag change
+
+A confirmed [entity tag change](configuration.md#changing-an-entity-tag) is one undo step: the
+setting, every renamed note and every story file and repo collection it rewrote. Undo it with
+the **Undo** button in its completion notice, or the usual buttons, keys and command. The notice
+stays until you close it, or until the change is undone another way.
+
+- **Undo changes note text, but only the tags.** Undoing a rename puts the old tag back in the
+  `tags` Property and in the inline `#tags` it renamed. No other text in the note is touched, though Obsidian may re-lay out the frontmatter block when it writes the `tags` Property.
+- **Notes you changed since are left as they are.** If a note was edited after the tag change,
+  undo does not touch it, so your edit is kept, and the notice names it. The same goes for a
+  story file or collection that changed since. The rest is undone.
+- **A note is undone whole or not at all.** Its `tags` Property and its inline tags are never
+  left half undone.
+- **A newer change on top.** The notice's **Undo** button undoes only its own tag change. If you
+  made another Story Forge change since, it asks you to undo that one first.
+- **Not while it runs.** Undo and redo are refused while a tag change is still running.
+- **Redo** applies the tag change again, with the same rules.
+
 ## Where the history is stored
 
-- **The history holds copies of field values from your notes.** It keeps up to 50 undo and 50
-  redo steps.
+- **The history holds copies of field values from your notes.** For a tag change it also holds
+  the entity tag setting, the tags it renamed with their positions in the note, SHA-256 hashes
+  (fingerprints) of the note text before and after, and copies of the story files and repo
+  collections Story Forge rewrote. Those are Story Forge's own files. **It never holds the body
+  text of your notes.** The hashes only let undo check that a note has not changed since; the text
+  cannot be read back from them. It keeps up to 50 undo and 50 redo steps.
 - It is stored in `undo-journal.json` in the plugin folder inside your vault's config folder,
   usually `.obsidian/plugins/story-forge/undo-journal.json`.
 - **If you back up your vault with git**, keep that file out of it: add

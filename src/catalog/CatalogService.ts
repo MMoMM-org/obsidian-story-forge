@@ -7,18 +7,25 @@
  *
  * Install order (SDD Runtime View — curated-install algorithm):
  *   1. VERIFY      — computeChecksum(entry.source) vs entry.checksum; fail-closed
- *                    on mismatch (nothing written, reason surfaced).
- *   2. MATERIALISE — write raw .base YAML into curatedBasesFolder,
+ *                    on mismatch (nothing written, reason surfaced). The index
+ *                    checksums the UNRESOLVED source (spec 011 ADR-60).
+ *   1b. RESOLVE    — replace the source's `{{sf:tag.<kind>}}` with the tags in
+ *                    force (`deps.tags`, the registry's `current()`); fail-closed
+ *                    on anything that is not a tag placeholder.
+ *   2. MATERIALISE — write the resolved .base YAML into curatedBasesFolder,
  *                    normalizePath'd; create folder on demand. The vault file is
  *                    the single copy of the YAML.
  *   3. PERSIST     — store.setRecord with engine:"bases", kind:"collection",
  *                    source:<vault path — NOT the YAML>, provenance:"curated",
  *                    okayed:{checksum} and installedSourceChecksum, both over the
- *                    bytes written. Since T7.3 (reduced) there is no `generated`
- *                    block: a curated `.base` is installed verbatim and nothing
- *                    regenerates it from settings; it changes only by Update or
- *                    by the user in Bases. Records installed earlier still carry
- *                    `generated` and keep working (ConsentGate, `installedPath`).
+ *                    resolved bytes written, plus catalogChecksum (the unresolved
+ *                    source: which catalog version) and installedParams.tags.
+ *                    Since T7.3 (reduced) there is no `generated` block: nothing
+ *                    regenerates a curated `.base` from settings; it changes only
+ *                    by Update or by the user in Bases. Records installed earlier
+ *                    still carry `generated` and keep working (ConsentGate,
+ *                    `installedPath`). Records without catalogChecksum compare
+ *                    their catalog version through okayed (`isCurrentInstall`).
  *   If PERSIST fails after MATERIALISE, the write is undone (a new file trashed, a
  *   replaced one restored) so no partial state is left. An Update replaces the
  *   stale record in place and refuses when the user edited the installed file
@@ -29,8 +36,8 @@
  *   (ConsentGate._evaluateBasesRecord) checksummed the STORE's copy while
  *   the removed Open Codex command opened the VAULT file — editing the rendered file was invisible.
  *   The vault file is now the single artifact; `record.source` is its path, and
- *   `record.installedSourceChecksum` is the checksum of the bytes actually
- *   written, so Update can detect a hand-edit against what is really on disk.
+ *   `record.installedSourceChecksum` is the checksum of the (resolved) bytes
+ *   actually written, so Update can detect a hand-edit against what is really on disk.
  *
  * The renderer half of ADR-35 (closed in T7.1): BasesFenceEngine branches on
  * `kind` and reads the vault file for a kind:"collection" record, so the path
@@ -42,6 +49,9 @@
  *   in the union. Routing through toRecord() would either (a) require lying about
  *   the engine or (b) require touching src/import/* in a way that risks T4.3
  *   regressions. Writing directly is the minimal, correct path.
+ *
+ * Spec 011 T5.3: `planRetag` / `retag` rewrite unedited installs whose used tag changed (ADR-60,
+ * mirroring ADR-59 for story files), and hand the journal a `managed` entry per rewritten file.
  *
  * T7.2: the catalog also emits curated Dataview notes (engine "dataview-dql" /
  * "dataviewjs"), installed by `_installDataviewEntry` into the same folder. An
@@ -60,10 +70,15 @@ import { computeChecksum } from "consent/checksum";
 import type { ViewStore } from "store/ViewStore";
 import { defaultSurfaces, type ViewRecord } from "store/types";
 import type { ConsentGate } from "consent/ConsentGate";
-import { installedChecksum } from "catalog/catalogTypes";
+import { isCurrentInstall } from "catalog/catalogTypes";
 import type { BasesCatalogEntry, CatalogEntry, CatalogIndex, DataviewCatalogEntry } from "catalog/catalogTypes";
 import { extractQueryBlocks } from "import/queryBlocks";
-import { checkOccupied, editedRefusal, readExisting, undo, write, type Written } from "vault/managedFileWriter";
+import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
+import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
+import { checkOccupied, editedRefusal, messageOf, readExisting, undo, write, type Written } from "vault/managedFileWriter";
+import type { ManagedEntry, ManagedEntrySink } from "undo/journalTypes";
+
+export type { ManagedEntry } from "undo/journalTypes";
 
 // ---------------------------------------------------------------------------
 // Public result type
@@ -72,6 +87,38 @@ import { checkOccupied, editedRefusal, readExisting, undo, write, type Written }
 export type InstallResult =
 	| { ok: true; path?: string }
 	| { ok: false; reason: string };
+
+/** One install a tag change touches (SDD `TagChangePlan.catalog`). */
+export interface CatalogRetagItem {
+	viewId: string;
+	path: string;
+	action: "retag" | "skip-edited";
+}
+
+/** Where `retag` hands its journal entries (`managed` entries of the undo journal v2, ADR-63). */
+export type { ManagedEntrySink };
+
+/** What `retag` did: rewritten installs, and the ones it left alone with why. */
+export interface CatalogRetagResult {
+	updated: { viewId: string; path: string }[];
+	skipped: { path: string; reason: string }[];
+}
+
+/** Why `retag` left an item alone. Write and persist failures carry the error after a colon. */
+const RETAG_SKIP = {
+	edited: "edited",
+	missing: "missing",
+	stale: "no longer a retag",
+	write: "write failed",
+} as const;
+
+/** A planned retag, checked again just before writing it. */
+interface RetagCheck {
+	record: ViewRecord;
+	entry: BasesCatalogEntry | DataviewCatalogEntry;
+	resolved: Resolved;
+	content: string;
+}
 
 // ---------------------------------------------------------------------------
 // Deps interface
@@ -87,6 +134,14 @@ type Lookup =
 interface Installed {
 	whole?: string | undefined;
 	queryBlock?: string | undefined;
+}
+
+/** An entry's source resolved with the tags in force: what an install writes, and what it records. */
+interface Resolved {
+	text: string;
+	/** Checksum of `text`: the file on disk, so "was it edited" (`installedSourceChecksum`). */
+	checksum: string;
+	tags: EntityTags;
 }
 
 /** The stale Dataview record's installed checksums. */
@@ -117,6 +172,7 @@ const RAW = {
 	checksum: "checksum mismatch",
 	queryChecksum: "query checksum mismatch",
 	materialise: "materialise failed",
+	resolve: "resolve failed",
 	persist: "persist failed",
 	storeRead: "store read failed",
 	consentDeclined: "consent declined",
@@ -191,12 +247,35 @@ function keepUserChoices(fresh: ViewRecord, stale: ViewRecord): ViewRecord {
 	};
 }
 
+/**
+ * Does `entry` use a tag (a `{{sf:tag.<kind>}}` placeholder) that `tags` gives differently from
+ * `record`'s `installedParams.tags` (absent: the shipped tags)? Case-sensitive, over normalised
+ * maps, as `planSetup`'s `changedTagsOf` (ADR-59).
+ */
+function usesChangedTag(entry: CatalogEntry, record: ViewRecord, tags: Readonly<EntityTags>): boolean {
+	const used = placeholdersIn(entry.source);
+	const recorded = normalizeEntityTags(record.installedParams?.tags);
+	const current = normalizeEntityTags(tags);
+	return KIND_ORDER.some((kind) => used.includes(`tag.${kind}`) && recorded[kind] !== current[kind]);
+}
+
+/** Hand `entry` to the journal sink; a failing sink must not turn a done rewrite into a skip. */
+function journal(sink: ManagedEntrySink, entry: ManagedEntry): void {
+	try {
+		sink(entry);
+	} catch (err) {
+		console.debug("[StoryForge] CatalogService: journal sink failed", entry.path, err);
+	}
+}
+
 export interface CatalogServiceDeps {
 	app: App;
 	gate: ConsentGate;
 	store: ViewStore;
 	/** Vault folder where curated .base files are materialised. Default "00 Meta/Bases". */
 	curatedBasesFolder: string;
+	/** The entity tags in force (`registry.current()`), read per install. Absent: the shipped tags. */
+	tags?: () => Readonly<EntityTags>;
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +340,142 @@ export class CatalogService {
 		}
 	}
 
+	/**
+	 * The installs a change to `tags` touches (spec 011 ADR-60, mirroring ADR-59 for story files):
+	 * a catalog install whose catalog version is unchanged (`catalogChecksum` equals the index
+	 * entry's; a moved-on version is an Update instead) and whose source uses a tag that differs,
+	 * case-sensitively, from the one its record was written with. Unedited → `retag`; edited or
+	 * unreadable → `skip-edited`. Left out: legacy records without `catalogChecksum`, DataviewJS
+	 * installs (ADR-62: rewriting them would change code the user consented to), and installs
+	 * whose file is gone. Writes nothing; a store read failure rejects.
+	 */
+	async planRetag(tags: Readonly<EntityTags>): Promise<CatalogRetagItem[]> {
+		const items: CatalogRetagItem[] = [];
+		for (const [viewId, record] of Object.entries(await this.deps.store.getViews())) {
+			const target = this._retagTarget(record, tags);
+			if (target === null) continue;
+			const action = await this._retagAction(target.path, record);
+			if (action !== null) items.push({ viewId, path: target.path, action });
+		}
+		return items;
+	}
+
+	/**
+	 * Rewrite the `retag` items with `tags` (SDD Primary Flow 6.4): each is checked again just
+	 * before writing (still a retag, source verified, file unedited), written through the Vault API,
+	 * and its record updated in place (catalog version and user choices kept). `sink` gets one
+	 * `managed` entry per rewritten file. An item that fails is skipped with its reason, its file and
+	 * record as they were (it stays a pending retag), and the others go on. Never throws.
+	 */
+	async retag(items: readonly CatalogRetagItem[], tags: Readonly<EntityTags>, sink: ManagedEntrySink): Promise<CatalogRetagResult> {
+		const result: CatalogRetagResult = { updated: [], skipped: [] };
+		for (const item of items) {
+			const reason = item.action === "retag" ? await this._retagOne(item, tags, sink) : RETAG_SKIP.edited;
+			if (reason === null) result.updated.push({ viewId: item.viewId, path: item.path });
+			else result.skipped.push({ path: item.path, reason });
+		}
+		return result;
+	}
+
+	// ---------------------------------------------------------------------------
+	// Private — retag (spec 011 T5.3)
+	// ---------------------------------------------------------------------------
+
+	/** `record`'s catalog entry and file when a change to `tags` makes it a retag candidate; else null. */
+	private _retagTarget(record: ViewRecord, tags: Readonly<EntityTags>): { entry: CatalogEntry; path: string } | null {
+		const entry = this.index.entries.find((e) => e.id === record.catalogId);
+		if (entry === undefined || entry.engine === "dataviewjs") return null;
+		if (record.catalogChecksum === undefined || record.catalogChecksum !== entry.checksum) return null;
+		if (record.installedSourceChecksum === undefined) return null;
+		if (!usesChangedTag(entry, record, tags)) return null;
+		const path = installedPath(record, this._targetPath(entry, entry.engine === "bases" ? "base" : "md"));
+		return { entry, path };
+	}
+
+	/** `retag` when the file at `path` is what `record` installed, `skip-edited` when not; null when it is gone. */
+	private async _retagAction(path: string, record: ViewRecord): Promise<CatalogRetagItem["action"] | null> {
+		const read = await readExisting(this.deps.app, path, REFUSED_PREFIX.update);
+		if ("absent" in read) return null;
+		if ("refusal" in read) return "skip-edited";
+		return (await computeChecksum(read.content)) === record.installedSourceChecksum ? "retag" : "skip-edited";
+	}
+
+	/** Retag one item; null when done, else why it was skipped. */
+	private async _retagOne(item: CatalogRetagItem, tags: Readonly<EntityTags>, sink: ManagedEntrySink): Promise<string | null> {
+		try {
+			const check = await this._checkRetag(item, tags);
+			return "reason" in check ? check.reason : await this._applyRetag(item, check, sink);
+		} catch (err) {
+			return messageOf(err);
+		}
+	}
+
+	/** The planned item checked again: still a retag of the same file, source intact, file unedited. */
+	private async _checkRetag(item: CatalogRetagItem, tags: Readonly<EntityTags>): Promise<RetagCheck | { reason: string }> {
+		const record = (await this.deps.store.getViews())[item.viewId];
+		const target = record === undefined ? null : this._retagTarget(record, tags);
+		if (record === undefined || target === null || target.path !== item.path) return { reason: RETAG_SKIP.stale };
+		const entry = target.entry;
+		const mismatch = await this._verifySource(entry);
+		if (mismatch !== null) return { reason: mismatch };
+		const resolved = await this._resolve(entry, tags);
+		if ("reason" in resolved) return resolved;
+		const read = await readExisting(this.deps.app, item.path, REFUSED_PREFIX.update);
+		if ("refusal" in read) return { reason: read.refusal };
+		if ("absent" in read) return { reason: RETAG_SKIP.missing };
+		if ((await computeChecksum(read.content)) !== record.installedSourceChecksum) return { reason: RETAG_SKIP.edited };
+		return { record, entry, resolved, content: read.content };
+	}
+
+	/**
+	 * Write the resolved text, update the record, journal the change. The new record is computed
+	 * before the write, so nothing that can fail runs between the write and the restore. A file that
+	 * changed between the check and the write gets its content back and is reported edited; one
+	 * deleted in between is trashed again and reported missing; a record that cannot be saved has
+	 * its file restored.
+	 */
+	private async _applyRetag(item: CatalogRetagItem, check: RetagCheck, sink: ManagedEntrySink): Promise<string | null> {
+		const after = await this._retaggedRecord(check, item.path);
+		let written: Written;
+		try {
+			written = await this._materialise(check.resolved.text, item.path);
+		} catch (err) {
+			return `${RETAG_SKIP.write}: ${messageOf(err)}`;
+		}
+		if (written.previous !== check.content) {
+			await this._undoWrite(written);
+			return written.previous === null ? RETAG_SKIP.missing : RETAG_SKIP.edited;
+		}
+		try {
+			await this.deps.store.setRecord(item.viewId, after);
+		} catch (err) {
+			await this._undoWrite(written);
+			return `${RAW.persist}: ${messageOf(err)}`;
+		}
+		journal(sink, {
+			kind: "managed", path: written.path, store: "views", id: item.viewId,
+			text: { before: written.previous, after: check.resolved.text },
+			record: { before: check.record, after },
+		});
+		return null;
+	}
+
+	/** The record after a retag: new okayed, file checksum and tags; catalog version and user choices kept. */
+	private async _retaggedRecord(check: RetagCheck, path: string): Promise<ViewRecord> {
+		const { entry, resolved, record } = check;
+		const okayed = entry.engine === "bases"
+			? { version: 1, checksum: resolved.checksum }
+			: await this._dataviewApproval(entry, resolved.text, path);
+		return { ...record, okayed, ...this._installedVersions(entry.checksum, resolved) };
+	}
+
+	/** Fail closed on a damaged bundled source, as install does. */
+	private async _verifySource(entry: CatalogEntry): Promise<string | null> {
+		if (entry.engine !== "bases") return this._verifyDataview(entry);
+		const computed = await computeChecksum(entry.source);
+		return computed === entry.checksum ? null : `${RAW.checksum}: expected ${entry.checksum}, got ${computed}`;
+	}
+
 	// ---------------------------------------------------------------------------
 	// Private — bases install path
 	// ---------------------------------------------------------------------------
@@ -275,11 +490,11 @@ export class CatalogService {
 	 *
 	 * Duplicate detection matches on rec.catalogId === entry.id — the stable slug,
 	 * mirroring BrowseOfficialModal's own installed-record lookup (which pairs the
-	 * same catalogId match with an okayed.checksum comparison to tell "up to date"
-	 * apart from "update available" — F7). The paired checksum comparison is what
-	 * keeps BrowseOfficialModal's "Update" affordance working: it also calls
-	 * install() on the same entry.id, and a stale record (okayed.checksum !==
-	 * entry.checksum) is updated in place under its own id (T7.2) rather than
+	 * same catalogId match with `isCurrentInstall` to tell "up to date" apart from
+	 * "update available" — F7). The paired version comparison is what keeps
+	 * BrowseOfficialModal's "Update" affordance working: it also calls install()
+	 * on the same entry.id, and a stale record (not `isCurrentInstall`) is
+	 * updated in place under its own id (T7.2) rather than
 	 * being reported as an already-installed duplicate. Records persisted before
 	 * catalogId existed (pre-T4.5) have none; for those we fall back to the
 	 * legacy source === source comparison.
@@ -294,6 +509,10 @@ export class CatalogService {
 			};
 		}
 
+		// 1b. RESOLVE the tag placeholders with the tags in force (ADR-60).
+		const resolved = await this._resolve(entry, this._tagsInForce());
+		if ("reason" in resolved) return { ok: false, reason: resolved.reason };
+
 		// 2. Duplicate / stale check (see the method docstring and `_findInstalled`).
 		const found = await this._findInstalled(entry);
 		if (found.state === "up-to-date" || found.state === "failed") return found.result;
@@ -303,15 +522,15 @@ export class CatalogService {
 			? await this._editedRefusal(path, {
 				whole: stale.record.installedSourceChecksum ?? stale.record.generated?.instanceChecksum ?? stale.record.okayed?.checksum,
 			})
-			: await this._occupiedRefusal(path, entry);
+			: await this._occupiedRefusal(path, resolved.text);
 		if (refusal !== null) return refusal;
 
-		// 3. MATERIALISE: write the .base YAML file into the vault folder.
+		// 3. MATERIALISE: write the resolved .base YAML file into the vault folder.
 		let written: Written;
 		try {
-			written = await this._materialise(entry, path);
+			written = await this._materialise(resolved.text, path);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.materialise}: ${msg}` };
 		}
 		const writtenPath = written.path;
@@ -319,14 +538,14 @@ export class CatalogService {
 		// 4. PERSIST: write ViewRecord (ADR-35 shape). On failure, undo the write
 		// (remove a new file, restore a replaced one).
 		//
-		// T7.3 (reduced): the file is installed verbatim and nothing regenerates it, so the
-		// record carries no `generated` block. `computed` (from VERIFY) is the checksum of
-		// entry.source — the bytes `_materialise` wrote — so it is both the consent token and
-		// the whole-file checksum Update compares the file on disk with.
+		// T7.3 (reduced): nothing regenerates the file, so the record carries no `generated`
+		// block. ADR-60: `resolved.checksum` is over the bytes `_materialise` wrote, so it is both
+		// the consent token and the whole-file checksum Update compares the file on disk with;
+		// `computed` (from VERIFY, the unresolved source) is the catalog version.
 		const record: ViewRecord = {
 			provenance: "curated",
 			enabled: true,
-			okayed: { version: 1, checksum: computed },
+			okayed: { version: 1, checksum: resolved.checksum },
 			// ADR-35: source is the vault PATH, not the YAML — the vault file is
 			// the single copy (closes the double-copy defect).
 			source: writtenPath,
@@ -338,7 +557,7 @@ export class CatalogService {
 			// catalogId is the stable entry slug — never changes for an existing entry,
 			// survives catalog renames. Used by BrowseOfficialModal for update detection.
 			catalogId: entry.id,
-			installedSourceChecksum: computed,
+			...this._installedVersions(computed, resolved),
 			...(entry.description !== undefined ? { description: entry.description } : {}),
 		};
 
@@ -363,26 +582,28 @@ export class CatalogService {
 	private async _installDataviewEntry(entry: DataviewCatalogEntry): Promise<InstallResult> {
 		const mismatch = await this._verifyDataview(entry);
 		if (mismatch !== null) return { ok: false, reason: mismatch };
+		const resolved = await this._resolve(entry, this._tagsInForce());
+		if ("reason" in resolved) return { ok: false, reason: resolved.reason };
 		const found = await this._findInstalled(entry);
 		if (found.state === "up-to-date" || found.state === "failed") return found.result;
 		const stale = found.state === "stale" ? found : null;
 		const path = stale ? installedPath(stale.record, this._targetPath(entry, "md")) : this._targetPath(entry, "md");
 		const refusal = stale
 			? await this._editedRefusal(path, installedOf(stale.record))
-			: await this._occupiedRefusal(path, entry);
+			: await this._occupiedRefusal(path, resolved.text);
 		if (refusal !== null) return refusal;
 
-		const okayed = await this._dataviewApproval(entry, path);
+		const okayed = await this._dataviewApproval(entry, resolved.text, path);
 		if (okayed === null) return { ok: false, reason: RAW.consentDeclined };
 
 		let written: Written;
 		try {
-			written = await this._materialise(entry, path);
+			written = await this._materialise(resolved.text, path);
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.materialise}: ${msg}` };
 		}
-		return this._persist(stale, this._dataviewRecord(entry, path, okayed), written);
+		return this._persist(stale, this._dataviewRecord(entry, path, okayed, resolved), written);
 	}
 
 	/** Fail closed: the note's bytes and its one query block must match what the catalog recorded. */
@@ -399,11 +620,14 @@ export class CatalogService {
 		return null;
 	}
 
-	/** DQL: approved by provenance. DataviewJS: the full consent modal, before any write. */
-	private async _dataviewApproval(entry: DataviewCatalogEntry, path: string): Promise<{ version: number; checksum: string } | null> {
-		if (entry.engine === "dataview-dql") return { version: entry.version, checksum: entry.queryChecksum };
-		// Safe: _verifyDataview (run first) refused any source without exactly one query block.
-		const query = extractQueryBlocks(entry.source)[0]!;
+	/**
+	 * DQL: approved by provenance, with the checksum ConsentGate computes from the written (resolved)
+	 * note's block. DataviewJS: the full consent modal over that block, before any write.
+	 */
+	private async _dataviewApproval(entry: DataviewCatalogEntry, text: string, path: string): Promise<{ version: number; checksum: string } | null> {
+		// Safe: _resolve (run first) refused any resolved note without exactly one query block.
+		const query = extractQueryBlocks(text)[0]!;
+		if (entry.engine === "dataview-dql") return { version: entry.version, checksum: await computeChecksum(query.body) };
 		return this.deps.gate.requestConsentForQuery({
 			engine: entry.engine,
 			name: entry.name,
@@ -414,7 +638,7 @@ export class CatalogService {
 		});
 	}
 
-	private _dataviewRecord(entry: DataviewCatalogEntry, path: string, okayed: { version: number; checksum: string }): ViewRecord {
+	private _dataviewRecord(entry: DataviewCatalogEntry, path: string, okayed: { version: number; checksum: string }, resolved: Resolved): ViewRecord {
 		return {
 			provenance: "curated",
 			enabled: true,
@@ -426,7 +650,7 @@ export class CatalogService {
 			kind: "collection",
 			surfaces: defaultSurfaces(entry.engine),
 			catalogId: entry.id,
-			installedSourceChecksum: entry.checksum,
+			...this._installedVersions(entry.checksum, resolved),
 			...(entry.description !== undefined ? { description: entry.description } : {}),
 		};
 	}
@@ -436,8 +660,37 @@ export class CatalogService {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Is `entry` installed? "up-to-date" when a record of it holds its current checksum
-	 * (`installedChecksum`); "stale" (with that record's id) when a record of it holds an older
+	 * Resolve `entry`'s tag placeholders with the tags in force (ADR-60). Fails closed, without
+	 * throwing, on a placeholder that is not a tag, an empty tag, or a resolved Dataview note that
+	 * no longer has exactly one query block.
+	 */
+	private async _resolve(entry: CatalogEntry, inForce: Readonly<EntityTags>): Promise<Resolved | { reason: string }> {
+		const tags: EntityTags = { ...inForce };
+		let text: string;
+		try {
+			text = resolveTagPlaceholders(entry.source, tags);
+		} catch (err) {
+			return { reason: `${RAW.resolve}: ${messageOf(err)}` };
+		}
+		if (entry.engine !== "bases" && extractQueryBlocks(text).length !== 1) {
+			return { reason: `${RAW.resolve}: the resolved note has no single query block` };
+		}
+		return { text, checksum: await computeChecksum(text), tags };
+	}
+
+	/** The tags an install resolves with: the registry's, else the shipped ones. */
+	private _tagsInForce(): Readonly<EntityTags> {
+		return this.deps.tags?.() ?? DEFAULT_ENTITY_TAGS;
+	}
+
+	/** What a record says it installed: the catalog version, the file on disk, and the tags. */
+	private _installedVersions(catalogChecksum: string, resolved: Resolved): Pick<ViewRecord, "catalogChecksum" | "installedSourceChecksum" | "installedParams"> {
+		return { catalogChecksum, installedSourceChecksum: resolved.checksum, installedParams: { tags: resolved.tags } };
+	}
+
+	/**
+	 * Is `entry` installed? "up-to-date" when a record of it holds its current version
+	 * (`isCurrentInstall`); "stale" (with that record's id) when a record of it holds an older
 	 * one, so Update replaces that record in place; "none" otherwise. Match by catalogId when the
 	 * record has one; fall back to source equality only for pre-T4.5 records that predate it.
 	 */
@@ -446,17 +699,16 @@ export class CatalogService {
 		try {
 			existing = await this.deps.store.getViews();
 		} catch (err) {
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { state: "failed", result: { ok: false, reason: `${RAW.storeRead}: ${msg}` } };
 		}
-		const current = installedChecksum(entry);
 		for (const [id, rec] of Object.entries(existing)) {
 			if (rec.catalogId === undefined) {
 				if (rec.source === entry.source) return { state: "up-to-date", result: UP_TO_DATE };
 				continue;
 			}
 			if (rec.catalogId !== entry.id) continue;
-			if (rec.okayed?.checksum === current) return { state: "up-to-date", result: UP_TO_DATE };
+			if (isCurrentInstall(rec, entry)) return { state: "up-to-date", result: UP_TO_DATE };
 			return { state: "stale", id, record: rec };
 		}
 		return { state: "none" };
@@ -479,12 +731,13 @@ export class CatalogService {
 
 	/**
 	 * Refuse a fresh install onto a file the catalog did not write (no record of it): it would be
-	 * overwritten. A file with exactly the entry's bytes is the same install with a lost record,
-	 * and is adopted (`adoptIdentical`, the catalog's rule only). The entry's bytes were verified
-	 * against its checksum before this runs. Checked before any consent modal.
+	 * overwritten. A file with exactly the bytes the install would write (`text`, the resolved
+	 * source) is the same install with a lost record, and is adopted (`adoptIdentical`, the catalog's
+	 * rule only). The entry's source was verified against its checksum before this runs. Checked
+	 * before any consent modal.
 	 */
-	private async _occupiedRefusal(path: string, entry: CatalogEntry): Promise<InstallResult | null> {
-		const refusal = await checkOccupied(this.deps.app, path, entry.source, REFUSED_PREFIX.install, { adoptIdentical: true });
+	private async _occupiedRefusal(path: string, text: string): Promise<InstallResult | null> {
+		const refusal = await checkOccupied(this.deps.app, path, text, REFUSED_PREFIX.install, { adoptIdentical: true });
 		return refusal === null ? null : { ok: false, reason: refusal };
 	}
 
@@ -500,7 +753,7 @@ export class CatalogService {
 			await this.deps.store.setRecord(id, merged);
 		} catch (err) {
 			await this._undoWrite(written);
-			const msg = err instanceof Error ? err.message : String(err);
+			const msg = messageOf(err);
 			return { ok: false, reason: `${RAW.persist}: ${msg}` };
 		}
 		return { ok: true, path: written.path };
@@ -520,15 +773,15 @@ export class CatalogService {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Write an entry (`.base` or, T7.2, a Dataview `.md`) to `filePath` through `managedFileWriter`
+	 * Write an entry's resolved `text` (`.base` or, T7.2, a Dataview `.md`) to `filePath` through `managedFileWriter`
 	 * (Vault API, ADR-41), remembering what was there before so `_persist` can undo the write.
 	 * `write` creates every missing folder level of `filePath` first.
 	 *
 	 * Throws on any vault error — the callers (_installBasesEntry, _installDataviewEntry) catch and
 	 * return { ok:false }.
 	 */
-	private async _materialise(entry: CatalogEntry, filePath: string): Promise<Written> {
-		return write(this.deps.app, filePath, entry.source);
+	private async _materialise(text: string, filePath: string): Promise<Written> {
+		return write(this.deps.app, filePath, text);
 	}
 
 	/** Where `entry` is written: `<curatedBasesFolder>/<id>.<extension>`. */

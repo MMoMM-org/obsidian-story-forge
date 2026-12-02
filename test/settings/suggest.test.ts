@@ -12,7 +12,9 @@ import type { ViewImporter } from "../../src/import/ViewImporter";
 import type { IndexedNote } from "../../src/codex/collectionResolver";
 import { CollectionStore } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
+import { attachTagSuggest } from "../../src/settings/suggesters";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 const NOTES: IndexedNote[] = [
 	{ path: "30 Canon/Characters/Mara.md", tags: ["canon/character", "draft"] },
 	{ path: "30 Canon/Places/Harbor.md", tags: ["canon/location"] },
@@ -31,7 +33,7 @@ async function open() {
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => DEFAULT_ENTITY_TAGS);
 	const none = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(app, plugin as never, views, {} as unknown as ConsentGate, {} as unknown as ViewImporter, () => {}, () => {}, none, {
 		collections, notes: () => NOTES,
@@ -64,39 +66,40 @@ async function configureCharacter(root: HTMLElement): Promise<HTMLElement> {
 afterEach(() => { document.body.innerHTML = ""; Notice._reset(); AbstractInputSuggest._byInput.clear(); });
 
 describe("tag suggester (L3a)", () => {
-	it("is attached to the Tag field and offers vault tags without '#', filtered by the typed text", async () => {
-		const { root } = await open();
-		const tag = input(await configureCharacter(root), '[aria-label="Tag for Characters"]');
-		const s = suggesterOn(tag)!;
+	it("offers vault tags without '#', filtered by the typed text", async () => {
+		const field = document.body.createEl("input");
+		attachTagSuggest(new App(), field, () => NOTES.flatMap((n) => n.tags));
+		const s = suggesterOn(field)!;
 		expect(s).toBeDefined();
-		tag.value = "";
+		field.value = "";
 		expect(await s._suggest()).toEqual(["canon/character", "canon/location", "draft"]);
-		tag.value = "#LOC";
+		field.value = "#LOC";
 		expect(await s._suggest()).toEqual(["canon/location"]);
-		tag.value = "zzz";
+		field.value = "zzz";
 		expect(await s._suggest()).toEqual([]);
 	});
 
-	it("commits a chosen tag through configureBuiltIn", async () => {
-		const { root, collections } = await open();
-		const spy = vi.spyOn(collections, "configureBuiltIn");
-		const tag = input(await configureCharacter(root), '[aria-label="Tag for Characters"]');
-		suggesterOn(tag)!.selectSuggestion("canon/location", new MouseEvent("click"));
-		await flush();
-		expect(tag.value).toBe("canon/location");
-		expect(spy).toHaveBeenCalledWith("character", { tag: "canon/location" });
-		const stored = (await collections.collections()).find((c) => c.id === "character");
-		expect(stored?.tag).toBe("canon/location");
+	// Live run 2026-12-01 (E2a): focusing a field that holds "people" opened a list of just "people".
+	it("leaves out the tag the field already holds, in any case, so a field showing its tag offers nothing new", async () => {
+		const field = document.body.createEl("input");
+		attachTagSuggest(new App(), field, () => ["people", "people/minor", "draft"]);
+		const s = suggesterOn(field)!;
+		field.value = "People";
+		expect(await s._suggest()).toEqual(["people/minor"]);
+		field.value = "#people/minor";
+		expect(await s._suggest()).toEqual([]);
 	});
 
-	it("still saves a custom typed tag", async () => {
+	it("is not attached to a built-in's Tag field, which is read-only until it edits the entity tag (spec 011, T8.5)", async () => {
 		const { root, collections } = await open();
 		const spy = vi.spyOn(collections, "configureBuiltIn");
 		const tag = input(await configureCharacter(root), '[aria-label="Tag for Characters"]');
+		expect(tag.readOnly).toBe(true);
+		expect(suggesterOn(tag)).toBeUndefined();
 		tag.value = "my/own-tag";
 		tag.dispatchEvent(new Event("change", { bubbles: true }));
 		await flush();
-		expect(spy).toHaveBeenCalledWith("character", { tag: "my/own-tag" });
+		expect(spy).not.toHaveBeenCalled();
 	});
 });
 

@@ -18,6 +18,7 @@ import type { IndexedNote } from "../../src/codex/collectionResolver";
 import { CollectionStore, type LibraryCard } from "../../src/library/collectionStore";
 import { createLibraryPort } from "../../src/library/settingsPort";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
+import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
 
 // ---------------------------------------------------------------------------
@@ -87,10 +88,10 @@ function makeWorld(opts: WorldOptions = {}) {
 		settings: { ...DEFAULT_SETTINGS, cardByCollection: { character: "isekai" }, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 	};
-	const collections = new CollectionStore(createLibraryPort(views, plugin));
+	const collections = new CollectionStore(createLibraryPort(views, plugin), () => DEFAULT_ENTITY_TAGS);
 	const gate = { evaluate: vi.fn(async () => ({ status: "consented" })), requestConsent: vi.fn(), requestReConsent: vi.fn() };
 	const importFromVault = vi.fn();
-	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, openCapabilities: vi.fn() };
+	const deps: LibraryDeps = { collections, notes: () => opts.notes ?? NOTES, entityTags: () => DEFAULT_ENTITY_TAGS, openCapabilities: vi.fn() };
 	const noUndo = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(
 		app, plugin as never, views, gate as unknown as ConsentGate, { scanVault: vi.fn(async () => []) } as unknown as ViewImporter, vi.fn(), vi.fn(), noUndo, deps,
@@ -591,13 +592,13 @@ describe("focus and stale reads", () => {
 // ---------------------------------------------------------------------------
 
 describe("the Cards list follows a built-in collection change (T7.1d1)", () => {
-	it("a tag change made from the Collections list shows in the open preview, with no reselect", async () => {
+	it("a folder change made from the Collections list shows in the open preview, with no reselect", async () => {
 		const w = await open();
 		const r = await preview(w.slot, "hero");
 		await sampleFrom(r, "character");
 		expect(text(region(w.slot, "hero")!.querySelector(".sf-cx-name"))).toBe("Mara");
 
-		await w.collections.configureBuiltIn("character", { tag: "canon/nobody" });
+		await w.collections.configureBuiltIn("character", { excludedFolders: ["00 Meta", "30 Canon/Characters"] });
 		await flush();
 
 		expect(text(region(w.slot, "hero")!.querySelector(".sf-lb-prev-body"))).toContain("Characters has no entries yet");

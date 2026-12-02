@@ -4,14 +4,18 @@
  * Operational state (CON-5): not a ViewRecord, so the Library and ConsentGate never see it, and
  * not a setting. Reads and writes go through the plugin's shared DataFile queue, so they cannot
  * lose a concurrent settings or view write. Malformed entries are dropped on read (guard per
- * field, like normalizeSettings); a missing key equals {}.
+ * field, like normalizeSettings); a missing key equals {}. A record's `tags` never drops it: an
+ * absent, partial or malformed map reads as the default tags per kind (spec 011, ADR-59), and
+ * every written record carries all seven kinds.
  *
  * @ref SDD/ADR-40
  * @ref SDD/Data Storage Changes
+ * @ref spec 011 SDD/ADR-59
  */
 
 import type { DataFile } from "store/dataFileQueue";
-import { ARTIFACT_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords } from "./artifactTypes";
+import { normalizeEntityTags } from "../tags/entityTags";
+import { FOLDER_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords } from "./artifactTypes";
 
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 
@@ -19,12 +23,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** The folder values; extra keys are ignored (not carried over), a missing or non-string folder drops it. */
 function parseParams(raw: unknown): ArtifactRecord["params"] | undefined {
 	if (!isPlainObject(raw)) return undefined;
-	const keys = Object.keys(raw);
-	if (keys.length !== ARTIFACT_PLACEHOLDERS.length) return undefined;
 	const out: Partial<ArtifactRecord["params"]> = {};
-	for (const name of ARTIFACT_PLACEHOLDERS) {
+	for (const name of FOLDER_PLACEHOLDERS) {
 		const value = raw[name];
 		if (typeof value !== "string") return undefined;
 		out[name] = value;
@@ -42,7 +45,7 @@ export function parseArtifactRecord(raw: unknown): ArtifactRecord | undefined {
 	if (typeof pluginVersion !== "string") return undefined;
 	const params = parseParams(raw["params"]);
 	if (params === undefined) return undefined;
-	return { path, sourceChecksum, instanceChecksum, params, pluginVersion };
+	return { path, sourceChecksum, instanceChecksum, params, pluginVersion, tags: normalizeEntityTags(raw["tags"]) };
 }
 
 /** Keep the well-formed entries of a raw `artifacts` value; anything else reads as {}. */
@@ -80,7 +83,7 @@ export class ArtifactStore {
 	}
 
 	async setRecord(id: string, record: ArtifactRecord): Promise<void> {
-		await this.mutate((records) => { records[id] = record; });
+		await this.mutate((records) => { records[id] = { ...record, tags: normalizeEntityTags(record.tags) }; });
 	}
 
 	/** Removes the record; an absent id is a no-op (the save still runs). */

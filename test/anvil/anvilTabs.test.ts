@@ -17,7 +17,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
-import { createMockCachedMetadata, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
+import { createMockTagCache, createMockCachedMetadata, createMockTFile, type CachedMetadata } from "../__mocks__/obsidian";
 import { AnvilView } from "anvil/AnvilView";
 import { ANVIL_TABS, ANVIL_TAB_LABEL, isAnvilTab } from "anvil/anvilTabs";
 
@@ -26,7 +26,7 @@ function makeFixture(): { app: App; book: TFile } {
 	const app = new App();
 	const book = createMockTFile({ basename: "Wardens of Moonharbor", path: "20 Planning/Wardens of Moonharbor.md" });
 	const caches = new Map<TFile, CachedMetadata>([
-		[book, createMockCachedMetadata({ tags: [{ tag: "#planning/book" }] })],
+		[book, createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")] })],
 	]);
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => caches.get(f) ?? null);
 	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation(() => null);
