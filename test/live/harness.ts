@@ -17,6 +17,7 @@ import path from "node:path";
 import { CdpClient, fetchJson, listTargets, type CdpTarget } from "./cdp";
 import { PLUGIN_ID, type LiveConfig } from "./config";
 import { Driver, PAUSE } from "./driver";
+import { lit } from "./page";
 import { guard } from "./emergency";
 import { buildLaunchArgs, obsidianVersionFrom, versionMismatch } from "./launchArgs";
 import { runLog, type RunLog } from "./runLog";
@@ -83,7 +84,7 @@ async function connectPage(port: number): Promise<CdpClient> {
 const READY = `(() => typeof app !== "undefined" && app.workspace?.layoutReady === true)()`;
 /** Fallback when the user agent has no `obsidian/x.y.z`: the version the main process reports. */
 const APP_VERSION = `(() => { try { return require("electron").ipcRenderer.sendSync("version") ?? null; } catch { return null; } })()`;
-const LOADED = `(() => app.plugins?.plugins?.[${JSON.stringify(PLUGIN_ID)}]?._loaded === true)()`;
+const LOADED = `(() => app.plugins?.plugins?.[${lit(PLUGIN_ID)}]?._loaded === true)()`;
 
 /**
  * Leave restricted mode for the temp vault: `localStorage["enable-plugin-<appId>"]` plus a reload;
@@ -101,7 +102,7 @@ async function enablePlugin(cdp: CdpClient, log: RunLog): Promise<void> {
 		log.line("[live] plugin enabled via localStorage enable-plugin-<appId> + reload");
 		return;
 	}
-	await cdp.evaluate(`(async () => { await app.plugins.setEnable(true); await app.plugins.enablePluginAndSave(${JSON.stringify(PLUGIN_ID)}); return true; })()`);
+	await cdp.evaluate(`(async () => { await app.plugins.setEnable(true); await app.plugins.enablePluginAndSave(${lit(PLUGIN_ID)}); return true; })()`);
 	await waitFor("the plugin via setEnable", async () => ((await cdp.evaluate<boolean>(LOADED)) ? true : null), 15_000);
 	log.line("[live] plugin enabled via app.plugins.setEnable + enablePluginAndSave");
 }

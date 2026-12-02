@@ -66,7 +66,7 @@ async function enterOverriddenRow(d: Driver): Promise<void> {
 	const carry = await untilCarry(d, "character", "still carry #canon/character");
 	check(/^\d+ notes? still carr(y|ies) #canon\/character and (is|are) no longer tracked as characters?\. Rename them…$/.test(carry), `E1b still-carry line reads "${carry}"`);
 	const row = await d.run<{ reset: boolean; desc: string }>(`
-const row = __find(${JSON.stringify(SEL.row("character"))});
+const row = __find(${lit(SEL.row("character"))});
 return { reset: !!row?.querySelector('[aria-label="Restore the default tag"]'), desc: __text(row?.querySelector(".setting-item-description")) };`);
 	check(row.reset, "E1b: the overridden Character row has no Restore the default tag icon");
 	check(row.desc.includes("Default: canon/character"), `E1b: Character description reads "${row.desc}"`);
@@ -80,7 +80,7 @@ return { reset: !!row?.querySelector('[aria-label="Restore the default tag"]'), 
  */
 async function checkNarrowFieldsFillRows(d: Driver): Promise<void> {
 	const short = await d.run<string[] | null>(`
-const group = __find(${JSON.stringify(SEL.group)});
+const group = __find(${lit(SEL.group)});
 if (!group || group.clientWidth > 440) return null;
 return __all(".sf-et-row").filter(__visible).flatMap((row) => {
 	const input = row.querySelector('input[type="text"]'); if (!input) return [];
@@ -101,7 +101,7 @@ return __all(".sf-et-row").filter(__visible).flatMap((row) => {
  */
 async function checkFooterOnScreen(d: Driver, id: string): Promise<void> {
 	const off = await d.run<string[]>(`
-const modal = __find(${JSON.stringify(SEL.dialog)});
+const modal = __find(${lit(SEL.dialog)});
 const box = modal?.getBoundingClientRect();
 return __all(".sf-tag-foot button").filter(__visible).flatMap((b) => {
 	const r = b.getBoundingClientRect();
@@ -192,7 +192,7 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 				const got = await untilRefusal(d, kind);
 				check(want.test(got), `E1c ${kind} "${value}": refusal reads "${got}"`);
 			}
-			check(!(await d.run<boolean>(`return !!__find(${JSON.stringify(SEL.dialog)});`)), "E1c: a refusal opened the dialog");
+			check(!(await d.run<boolean>(`return !!__find(${lit(SEL.dialog)});`)), "E1c: a refusal opened the dialog");
 		},
 		leave: closeSettingsOnly,
 	},
@@ -333,7 +333,7 @@ return box ? [...box.querySelectorAll(".modal-close-button, svg.lucide-x, .lucid
 			check(!(await d.run<boolean>(`return __all(".sf-tag-foot button").some(__visible);`)), "E4a: buttons while applying");
 		},
 		async after(d) {
-			check(await d.run<boolean>(`return !!__find(${JSON.stringify(SEL.applying)});`), "E4a: the rename finished before the capture; raise the bulk count");
+			check(await d.run<boolean>(`return !!__find(${lit(SEL.applying)});`), "E4a: the rename finished before the capture; raise the bulk count");
 		},
 		async leave(d) {
 			await d.untilNotice("Character tag changed to #cast", 600_000);

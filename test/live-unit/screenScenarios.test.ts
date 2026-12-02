@@ -28,6 +28,9 @@ describe("parseMockupStates", () => {
 		const one = `<figcaption><b>E9a · One.</b> text <span class="mk-tag prop">proposed</span></figcaption>`;
 		expect(parseMockupStates(`<p><b>E8a · not a caption</b></p>${one}`)).toEqual([{ id: "E9a", title: "One", refs: [] }]);
 		expect(() => parseMockupStates(one + one)).toThrow(/E9a appears twice/);
+		// CodeQL (PR #69): one pass of tag removal can leave a tag built from the pieces.
+		const [state] = parseMockupStates(`<figcaption><b>E9b · A <<i>script> tag <span class="mk-tag sdd">D<<b>x>1</span></b></figcaption>`);
+		expect(state?.title).not.toMatch(/[<>]/);
 	});
 });
 

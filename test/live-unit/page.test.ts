@@ -3,7 +3,7 @@
  * string. `globalThis.__laidOut` stands in for layout (jsdom has none).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clickEl, exists, focusInfo, noticeTexts, openOverlays, snippet, textsOf, typeInto } from "../live/page";
+import { clickEl, exists, focusInfo, lit, noticeTexts, openOverlays, snippet, textsOf, typeInto } from "../live/page";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
 
@@ -93,5 +93,20 @@ describe("noticeTexts and openOverlays", () => {
 	it("names open modals by title", async () => {
 		document.body.innerHTML = `<div class="modal"><div class="modal-title">Change the character tag</div></div><div class="menu"></div>`;
 		expect(await run(openOverlays())).toEqual({ modals: ["Change the character tag"], prompts: [], menus: 1, notices: 0 });
+	});
+});
+
+// CodeQL (PR #69): a value put into evaluated code must not carry `<`, `>` or a line terminator raw.
+describe("lit", () => {
+	it("reads back as the same value, with no raw <, > or line separators in the code", async () => {
+		const tricky = { s: "</script><b>a\u2028b\u2029c\n\t\0\b\f\r", n: 3, list: ["x", null] };
+		const code = lit(tricky);
+		expect(code).not.toMatch(/[<>\u2028\u2029\n\r\t\0\b\f]/);
+		expect(await run<unknown>(code)).toEqual(tricky);
+	});
+
+	it("keeps undefined as the expression undefined", async () => {
+		expect(lit(undefined)).toBe("undefined");
+		expect(await run<unknown>(lit(undefined))).toBeUndefined();
 	});
 });

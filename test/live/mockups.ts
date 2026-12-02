@@ -20,8 +20,14 @@ export interface MockupState {
 const CAPTION = /<figcaption>\s*<b>\s*([A-Z]\d+[a-z])\s*·\s*([\s\S]*?)<\/b>([\s\S]*?)<\/figcaption>/g;
 const REF = /<span class="mk-tag sdd">([\s\S]*?)<\/span>/g;
 
+/** Plain text of `html`: tags removed until none is left, then any stray angle bracket. */
 function stripTags(html: string): string {
-	return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+	let text = html;
+	for (let prev = ""; prev !== text;) {
+		prev = text;
+		text = text.replace(/<[^>]*>/g, "");
+	}
+	return text.replace(/[<>]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Every state in document order. Throws on a duplicate id. */

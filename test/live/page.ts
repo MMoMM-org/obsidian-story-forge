@@ -43,9 +43,19 @@ const __key = (el, key) => {
 };
 `;
 
-/** JSON-encode a value for use inside a snippet. */
+const UNSAFE_IN_CODE: Readonly<Record<string, string>> = {
+	"<": "\\u003C", ">": "\\u003E", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t",
+	"\0": "\\0", "\u2028": "\\u2028", "\u2029": "\\u2029",
+};
+
+/**
+ * JSON-encode a value for use inside a snippet (code evaluated over CDP). `<`, `>` and line
+ * terminators are escaped, so no value can end a string or a script it is placed in.
+ */
 export function lit(v: unknown): string {
-	return JSON.stringify(v);
+	const json = JSON.stringify(v) as string | undefined;
+	if (json === undefined) return "undefined";
+	return json.replace(/[<>\b\f\n\r\t\0\u2028\u2029]/g, (c) => UNSAFE_IN_CODE[c] ?? c);
 }
 
 /** Wrap a body (that may `return` / `await`) into an expression with the prelude. */
