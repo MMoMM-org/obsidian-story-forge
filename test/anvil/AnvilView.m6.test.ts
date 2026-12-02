@@ -364,3 +364,60 @@ describe("AnvilView M6 — write-error surface (ADR-24)", () => {
 		expect(Notice._instances[0]!.message).toContain("Couldn't write");
 	});
 });
+
+// #32 (spec 008 F2): a click anywhere on a Kanban card inspects its scene, not only on the title.
+describe("AnvilView M6 — a Kanban card body inspects the scene (#32)", () => {
+	let fx: ReturnType<typeof makeFixture>;
+	let view: AnvilView;
+	let drill: ReturnType<typeof vi.fn<(file: TFile) => void>>;
+
+	beforeEach(async () => {
+		Notice._reset();
+		fx = makeFixture();
+		drill = vi.fn<(file: TFile) => void>();
+		const leaf = new WorkspaceLeaf();
+		(leaf as unknown as { app: App }).app = fx.app;
+		view = new AnvilView(leaf, { settings: { getLinkClickAction: () => "drill" }, drill });
+		await view.onOpen();
+		document.body.appendChild(view.contentEl);
+		view.setLayout("kanban");
+	});
+
+	const cardOf = (path: string): HTMLElement => {
+		const card = body(view).querySelector<HTMLElement>(`.sf-kb-card[data-sf-card-path="${path}"]`);
+		if (!card) throw new Error(`no Kanban card for ${path}`);
+		return card;
+	};
+	// jsdom has no PointerEvent; the handler reads only button and the coordinates. Move and up
+	// are dispatched on the window, where the handler listens (ADR-15).
+	const pointer = (type: string, el: EventTarget, x: number): void => {
+		el.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 }));
+	};
+
+	it("a click on the card's meta row inspects the scene", () => {
+		click(cardOf(fx.s1.path).querySelector(".sf-kb-card-meta"));
+		expect(drill).toHaveBeenCalledTimes(1);
+		expect(drill.mock.calls[0]?.[0]).toBe(fx.s1);
+	});
+
+	it("Enter on the focused card inspects the scene (keyboard parity)", () => {
+		const card = cardOf(fx.s1.path);
+		card.focus();
+		card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+		expect(drill).toHaveBeenCalledTimes(1);
+		expect(drill.mock.calls[0]?.[0]).toBe(fx.s1);
+	});
+
+	it("the click that ends a drag does not inspect", () => {
+		const card = cardOf(fx.s1.path);
+		Object.defineProperty(activeDocument, "elementFromPoint", { value: () => card, configurable: true, writable: true });
+		pointer("pointerdown", card, 0);
+		pointer("pointermove", window, 40);
+		pointer("pointerup", window, 40);
+		click(card);
+		expect(drill).not.toHaveBeenCalled();
+		// The next plain click inspects again.
+		click(cardOf(fx.s1.path).querySelector(".sf-kb-card-meta"));
+		expect(drill).toHaveBeenCalledTimes(1);
+	});
+});

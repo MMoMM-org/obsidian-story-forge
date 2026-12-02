@@ -103,6 +103,9 @@ without a plotline appear under "Unassigned" at the end. Click a group heading t
 The Board shows scenes in columns by `status`: **idea**, **outline**, **draft**,
 **revised**, **done** and **final**. Scenes without a status go in a "No status" column.
 
+**Click a card to open its scene in the editor pane.** A click anywhere on the card does this,
+as does Enter on a focused card. A drag does not count as a click.
+
 **The Board writes to your notes.** Drag a scene card to another column, or to another place
 in a column, and Story Forge updates the scene's `status` and `order` Properties. Sometimes
 other cards in the column need new `order` numbers to make room. When that happens, those
