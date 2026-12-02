@@ -71,6 +71,44 @@ return { reset: !!row?.querySelector('[aria-label="Restore the default tag"]'), 
 	check(row.reset, "E1b: the overridden Character row has no Restore the default tag icon");
 	check(row.desc.includes("Default: canon/character"), `E1b: Character description reads "${row.desc}"`);
 	check((await fieldValue(d, "character")) === PEOPLE, "E1b: the Character field does not show people");
+	await checkNarrowFieldsFillRows(d);
+}
+
+/**
+ * Narrow group (phone, 400 px): each tag field spans its row, only the reset icon beside it
+ * (user decision 2026-12-02 after live run 6, amending E1e's 150 px: "manuscript/scen…" was cut).
+ */
+async function checkNarrowFieldsFillRows(d: Driver): Promise<void> {
+	const short = await d.run<string[] | null>(`
+const group = __find(${JSON.stringify(SEL.group)});
+if (!group || group.clientWidth > 440) return null;
+return __all(".sf-et-row").filter(__visible).flatMap((row) => {
+	const input = row.querySelector('input[type="text"]'); if (!input) return [];
+	const cs = getComputedStyle(row);
+	const left = row.getBoundingClientRect().left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+	const right = row.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+	const reset = row.querySelector('[aria-label="Restore the default tag"]');
+	const room = right - left - (reset && __visible(reset) ? reset.getBoundingClientRect().width + 16 : 0);
+	const w = input.getBoundingClientRect().width;
+	return w >= room - 4 ? [] : [input.getAttribute("aria-label") + ": " + Math.round(w) + " of " + Math.round(room) + " px"];
+});`);
+	if (short !== null) check(short.length === 0, `narrow tag fields do not span their rows: ${JSON.stringify(short)}`);
+}
+
+/**
+ * The dialog's buttons stay in view while its body scrolls (user decision 2026-12-02 after live
+ * run 6: on the phone, E3d's "Rename in 7 notes" was below the fold).
+ */
+async function checkFooterOnScreen(d: Driver, id: string): Promise<void> {
+	const off = await d.run<string[]>(`
+const modal = __find(${JSON.stringify(SEL.dialog)});
+const box = modal?.getBoundingClientRect();
+return __all(".sf-tag-foot button").filter(__visible).flatMap((b) => {
+	const r = b.getBoundingClientRect();
+	const bottom = Math.min(window.innerHeight, box ? box.bottom : window.innerHeight);
+	return r.top >= 0 && r.bottom <= bottom + 1 ? [] : [__text(b) + ": " + Math.round(r.top) + "–" + Math.round(r.bottom) + " px, visible to " + Math.round(bottom)];
+});`);
+	check(off.length === 0, `${id}: dialog buttons below the fold: ${JSON.stringify(off)}`);
 }
 
 async function onlySetting(d: Driver, kind: Kind, to: string): Promise<void> {
@@ -183,6 +221,7 @@ export const SCENARIOS: Readonly<Record<string, ScreenScenario>> = {
 			await d.type(SEL.field("lore"), "canon", "enter");
 			const got = await untilRefusal(d, "lore");
 			check(got.startsWith("canon is a parent of the "), `E1e lore refusal reads "${got}"`);
+			await checkNarrowFieldsFillRows(d);
 		},
 		leave: closeSettingsOnly,
 	},
@@ -258,6 +297,7 @@ const dot = document.createRange(); dot.setStart(fine.firstChild, 0); dot.setEnd
 return Math.round(dot.getBoundingClientRect().left - r.getBoundingClientRect().right);
 });`);
 			check(gaps.length > 0 && gaps.every((g) => g >= 2), `E3d: no space between an own collection's name and its path: gaps ${JSON.stringify(gaps)} px`);
+			await checkFooterOnScreen(d, "E3d");
 		},
 		leave: cancelDialog,
 	},
@@ -270,6 +310,7 @@ return Math.round(dot.getBoundingClientRect().left - r.getBoundingClientRect().r
 			await commitTag(d, "character", NEW_CHARACTER_TAG);
 			const v = await untilDialog(d);
 			check((v.buttons[v.buttons.length - 1] ?? "").startsWith("Rename in "), `E3e: the primary is not last: ${JSON.stringify(v.buttons)}`);
+			await checkFooterOnScreen(d, "E3e");
 		},
 		leave: cancelDialog,
 	},

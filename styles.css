@@ -5343,13 +5343,19 @@ body {
 	background: var(--interactive-accent);
 }
 
-/* E3e: at 400 px the footer wraps; the primary stays last. */
+/* E3e: at 400 px the footer wraps; the primary stays last. The footer stays in view while
+ * a long body scrolls (phone, E3d; user decision 2026-12-02). */
 .sf-tag-foot {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 	justify-content: flex-end;
 	margin-top: 12px;
+	padding-block: 8px;
+	background: var(--modal-background, var(--background-primary));
 }
 
 /* ===========================================================================
@@ -5397,8 +5403,16 @@ body {
 	text-decoration: underline;
 }
 
+/* Narrow (phone, 400 px): the field takes its own line and the row's width, so a tag shows
+ * in full (user decision 2026-12-02, amending E1e's 150 px). */
 @container (max-width: 440px) {
+	.sf-et-row .setting-item-control {
+		flex-basis: 100%;
+	}
+
 	.sf-et-row .setting-item-control input[type="text"] {
-		width: 150px;
+		flex: 1 1 auto;
+		width: auto;
+		min-width: 0;
 	}
 }
