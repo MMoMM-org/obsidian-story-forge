@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Navigator scene filter mockups (spec 012, #42)</title>
+<style>
+  :root{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    /* status badges (map: draft→amber, outline→blue, written/final→green) */
+    --st-draft:#e0a34a; --st-outline:#5b8bd0; --st-written:#6ac47a;
+    /* plotline palette (per-tag colours, like StoryLine's dots/lanes) */
+    --pl-dying:#d9a441;   /* The Dying Light  */
+    --pl-oath:#5b8bd0;    /* The Warden's Oath */
+    --pl-shadow:#b06a86;  /* Shadow Trade      */
+    --pl-unres:#7a6a55;   /* unresolved lane   */
+    --pl-none:#6b6b6b;    /* Unassigned        */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:96ch}
+  .sub code,.legend code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .legend{color:var(--muted);font-size:12.5px;max-width:96ch;margin:0 0 10px}
+  .legend b{color:var(--text)}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:96ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  table.inv{border-collapse:collapse;font-size:12.5px;margin:0 0 8px}
+  table.inv th,table.inv td{border:1px solid var(--border);padding:4px 10px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--faint);font-weight:600}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start}
+  figure{margin:0}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:40px;max-width:60ch}
+  figcaption b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--faint);margin-top:7px;max-width:64ch}
+  .note b{color:var(--muted)}
+  .sd{color:var(--st-draft)} .so{color:var(--st-outline)} .sw{color:var(--st-written)}
+
+  /* ---- generic view shell (Obsidian leaf) ---- */
+  .view{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border)}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 9px;border-radius:6px;color:var(--muted);cursor:pointer}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .vhead .sp{flex:1}
+  .icons{display:flex;gap:6px}
+  .icons span{width:20px;height:20px;display:grid;place-items:center;border-radius:4px;color:var(--faint);font-size:12px}
+  .icons span.on{color:var(--accent)}
+
+  /* ================= NAVIGATOR (sidebar, next to Context) ================= */
+  .nav{width:290px}
+  .nav .filter{display:flex;align-items:center;gap:6px;margin:8px 10px 6px;padding:5px 9px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:7px;color:var(--faint);font-size:12px}
+  .nav .filter .sort{margin-left:auto;color:var(--faint)}
+  .nsec{border-top:1px solid var(--border)}
+  .nsec-head{display:flex;align-items:center;gap:6px;padding:6px 11px;cursor:pointer;
+    font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .nsec-head .chev{width:9px;color:var(--faint)}
+  .nsec-head .n{margin-left:auto;color:var(--faint);font-weight:600}
+  .pl{max-height:150px;overflow:auto;padding:0 0 4px}
+  .pl-row{display:flex;align-items:center;gap:9px;padding:3px 12px;font-size:12.5px;cursor:pointer}
+  .pl-row:hover{background:var(--hover)}
+  .pl-row.sel{background:var(--panel-2)}
+  .pl-row .cnt{margin-left:auto;color:var(--faint);font-size:11px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+  .dot.dying{background:var(--pl-dying)} .dot.oath{background:var(--pl-oath)}
+  .dot.shadow{background:var(--pl-shadow)} .dot.none{background:var(--pl-none)}
+  .dot.unres{background:transparent;box-shadow:0 0 0 1.5px var(--pl-unres)}
+  .dot.all{background:#8a8a8a}
+  .agrp-head{display:flex;align-items:center;gap:6px;padding:5px 11px;cursor:pointer;
+    font-size:12px;font-weight:700;color:var(--text);border-top:1px solid var(--border)}
+  .agrp-head .chev{width:9px;color:var(--faint)}
+  .agrp-head .n{margin-left:auto;color:var(--faint);font-size:10px;background:var(--panel-2);border-radius:8px;padding:0 7px;font-weight:600}
+  .sc-row{display:grid;grid-template-columns:9px 16px 1fr auto;align-items:center;gap:8px;
+    padding:4px 12px 4px 16px;font-size:12.5px;cursor:pointer}
+  .sc-row:hover{background:var(--hover)}
+  .sc-row .idx{color:var(--faint);font-size:11px;text-align:right}
+  .sc-row .ti{color:var(--link);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-row.sel .ti{color:#fff}
+  .sc-row .meta{color:var(--faint);font-size:10.5px;white-space:nowrap}
+  .prog{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--faint)}
+  .nav .filter input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;font-size:12px;padding:0}
+  .nav .filter input::placeholder{color:var(--faint)}
+  .nav .filter.foc{border-color:var(--accent)}
+  .nav .filter .clr{margin-left:auto;color:var(--muted);cursor:pointer;font-size:11px;padding:0 2px}
+  .sc-row .ti mark{background:rgba(124,108,240,.35);color:inherit;border-radius:2px;padding:0 1px}
+  .nempty{padding:6px 14px 10px;font-size:12px;color:var(--muted)}
+  .rule{font-size:11.5px;color:var(--muted);max-width:96ch;margin:4px 0}
+</style>
+</head>
+<body>
+<h1>Navigator scene filter (#42)</h1>
+<p class="sub">The Workbench Navigator's "Filter scenes…" box (S59, spec 006) was drawn but never built: it is a
+<code>div</code> you cannot type into. These states make it a real filter. Everything else in the Navigator stays as
+S59 draws it. The sort icon ⇅ from S59 is <b>not</b> part of this change (no sort exists yet); it is left out.</p>
+<div class="banner"><b>Rules shown in these states</b>
+<p class="rule">• Typing filters the scene rows at once. A scene matches when its <b>title</b> or its <b>when</b> text contains the
+typed text, ignoring case. The matched part is highlighted.</p>
+<p class="rule">• An act with no matching scene is hidden. An act with matches shows "<b>n of m</b>" in its count.</p>
+<p class="rule">• The Plotlines list and the progress bar are not filtered: they still describe every scene in scope.
+A plotline picked in the list and the typed text both apply.</p>
+<p class="rule">• <b>✕</b> or <b>Escape</b> in the box clears it. The text stays while the Workbench is open, also when the active note
+changes; it is not saved across restarts (operational, not story data).</p>
+<p class="rule">• Nothing is written: the filter only hides rows.</p>
+</div>
+<h2>States</h2>
+<div class="gallery">
+<figure><figcaption><b>N1 · Idle.</b> As S59, but the box is a real text field with the placeholder <i>Filter scenes…</i>. No ✕ while it is empty.</figcaption><div class="view nav"><div class="vhead"><div class="tabs"><span>Context</span><span class="sel">Navigator</span></div>
+        <div class="sp"></div><div class="icons"><span>⚲</span><span title="pin">📌</span></div></div><div class="filter">🔍 <input placeholder="Filter scenes…" aria-label="Filter scenes"></div><div class="nsec"><div class="nsec-head"><span class="chev">▾</span> Plotlines <span class="n">4</span></div><div class="pl"><div class="pl-row sel"><span class="dot all"></span> All <span class="cnt">6</span></div><div class="pl-row"><span class="dot dying"></span> The Dying Light <span class="cnt">4</span></div><div class="pl-row"><span class="dot oath"></span> The Warden's Oath <span class="cnt">2</span></div><div class="pl-row"><span class="dot shadow"></span> Shadow Trade <span class="cnt">0</span></div><div class="pl-row"><span class="dot none"></span> Unassigned <span class="cnt">1</span></div></div></div><div><div class="agrp-head"><span class="chev">▾</span> Act 1 <span class="n">3</span></div><div class="sc-row"><span class="dot dying"></span><span class="idx">1</span><span class="ti">The Extinguished Fire</span><span class="meta sd">Night 1</span></div><div class="sc-row"><span class="dot dying"></span><span class="idx">2</span><span class="ti">The Salty Gull</span><span class="meta sd">Night 1</span></div><div class="sc-row"><span class="dot dying"></span><span class="idx">3</span><span class="ti">The Black Cliffs</span><span class="meta so">Night 2</span></div><div class="agrp-head"><span class="chev">▾</span> Act 2 <span class="n">3</span></div><div class="sc-row"><span class="dot oath"></span><span class="idx">4</span><span class="ti">The Signal Tower</span><span class="meta so">Night 3</span></div><div class="sc-row"><span class="dot oath"></span><span class="idx">5</span><span class="ti">A Message in Salt</span><span class="meta so">—</span></div><div class="sc-row"><span class="dot none"></span><span class="idx">6</span><span class="ti">The Long Watch</span><span class="meta sd">Night 4</span></div></div><div class="prog">Progress <div class="bar"><i style="width:33%"></i></div> 2/6 drafted</div></div></figure>
+<figure><figcaption><b>N2 · Typing.</b> <i>salt</i> matches two titles. Each act shows only its matches and counts them as <i>1 of 3</i>; ✕ clears.</figcaption><div class="view nav"><div class="vhead"><div class="tabs"><span>Context</span><span class="sel">Navigator</span></div>
+        <div class="sp"></div><div class="icons"><span>⚲</span><span title="pin">📌</span></div></div><div class="filter foc">🔍 <input value="salt" aria-label="Filter scenes"><span class="clr" role="button" aria-label="Clear the filter" title="Clear the filter">✕</span></div><div class="nsec"><div class="nsec-head"><span class="chev">▾</span> Plotlines <span class="n">4</span></div><div class="pl"><div class="pl-row sel"><span class="dot all"></span> All <span class="cnt">6</span></div><div class="pl-row"><span class="dot dying"></span> The Dying Light <span class="cnt">4</span></div><div class="pl-row"><span class="dot oath"></span> The Warden's Oath <span class="cnt">2</span></div><div class="pl-row"><span class="dot shadow"></span> Shadow Trade <span class="cnt">0</span></div><div class="pl-row"><span class="dot none"></span> Unassigned <span class="cnt">1</span></div></div></div><div><div class="agrp-head"><span class="chev">▾</span> Act 1 <span class="n">1 of 3</span></div><div class="sc-row"><span class="dot dying"></span><span class="idx">2</span><span class="ti">The <mark>Salt</mark>y Gull</span><span class="meta sd">Night 1</span></div><div class="agrp-head"><span class="chev">▾</span> Act 2 <span class="n">1 of 3</span></div><div class="sc-row"><span class="dot oath"></span><span class="idx">5</span><span class="ti">A Message in <mark>Salt</mark></span><span class="meta so">—</span></div></div><div class="prog">Progress <div class="bar"><i style="width:33%"></i></div> 2/6 drafted</div></div></figure>
+<figure><figcaption><b>N3 · No match.</b> No title or <i>when</i> contains <i>lighthouse</i>. One line says so; the Plotlines list and the progress bar stay.</figcaption><div class="view nav"><div class="vhead"><div class="tabs"><span>Context</span><span class="sel">Navigator</span></div>
+        <div class="sp"></div><div class="icons"><span>⚲</span><span title="pin">📌</span></div></div><div class="filter foc">🔍 <input value="lighthouse" aria-label="Filter scenes"><span class="clr" role="button" aria-label="Clear the filter" title="Clear the filter">✕</span></div><div class="nsec"><div class="nsec-head"><span class="chev">▾</span> Plotlines <span class="n">4</span></div><div class="pl"><div class="pl-row sel"><span class="dot all"></span> All <span class="cnt">6</span></div><div class="pl-row"><span class="dot dying"></span> The Dying Light <span class="cnt">4</span></div><div class="pl-row"><span class="dot oath"></span> The Warden's Oath <span class="cnt">2</span></div><div class="pl-row"><span class="dot shadow"></span> Shadow Trade <span class="cnt">0</span></div><div class="pl-row"><span class="dot none"></span> Unassigned <span class="cnt">1</span></div></div></div><div class="nempty">No scene matches “lighthouse”.</div><div class="prog">Progress <div class="bar"><i style="width:33%"></i></div> 2/6 drafted</div></div></figure>
+<figure><figcaption><b>N4 · Matches the when text.</b> <i>night 3</i> matches the <i>when</i> of The Signal Tower; Act 1 has no match and is hidden.</figcaption><div class="view nav"><div class="vhead"><div class="tabs"><span>Context</span><span class="sel">Navigator</span></div>
+        <div class="sp"></div><div class="icons"><span>⚲</span><span title="pin">📌</span></div></div><div class="filter foc">🔍 <input value="night 3" aria-label="Filter scenes"><span class="clr" role="button" aria-label="Clear the filter" title="Clear the filter">✕</span></div><div class="nsec"><div class="nsec-head"><span class="chev">▾</span> Plotlines <span class="n">4</span></div><div class="pl"><div class="pl-row sel"><span class="dot all"></span> All <span class="cnt">6</span></div><div class="pl-row"><span class="dot dying"></span> The Dying Light <span class="cnt">4</span></div><div class="pl-row"><span class="dot oath"></span> The Warden's Oath <span class="cnt">2</span></div><div class="pl-row"><span class="dot shadow"></span> Shadow Trade <span class="cnt">0</span></div><div class="pl-row"><span class="dot none"></span> Unassigned <span class="cnt">1</span></div></div></div><div><div class="agrp-head"><span class="chev">▾</span> Act 2 <span class="n">1 of 3</span></div><div class="sc-row"><span class="dot oath"></span><span class="idx">4</span><span class="ti">The Signal Tower</span><span class="meta so"><mark>Night 3</mark></span></div></div><div class="prog">Progress <div class="bar"><i style="width:33%"></i></div> 2/6 drafted</div></div><div class="note">Matching <i>when</i> as well lets a writer find the scenes of one story day by its label.</div></figure>
+</div>
+</body>
+</html>
