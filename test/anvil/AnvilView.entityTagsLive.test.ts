@@ -104,6 +104,7 @@ async function makeWorld(app: App = makeApp()): Promise<World> {
 		gate: { evaluate: vi.fn(), requestConsent: vi.fn(), requestReConsent: vi.fn() },
 		createEngine: () => undefined,
 		getCardByCollection: () => ({}),
+		getDisabledCards: () => [],
 		onCardSelect: () => {},
 		openLibrary: () => {},
 		openEntityTags: () => {},

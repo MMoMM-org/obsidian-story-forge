@@ -185,6 +185,12 @@ export interface CodexTabOptions {
 	 * the choice, same as it already is for `selection`.
 	 */
 	readonly cardId?: string;
+	/**
+	 * Cards unticked in Settings › Library › Cards (`disabledCards`, #40): not offered in the
+	 * selector, and a collection set to one is drawn with the registry default (Hero, P19).
+	 * Optional: defaults to none disabled.
+	 */
+	readonly disabledCards?: readonly string[];
 	/** Workbench form: same markup, tighter density (S95). */
 	readonly compact?: boolean;
 	/**
@@ -298,10 +304,11 @@ export function renderCodexTab(container: HTMLElement, opts: CodexTabOptions): C
 	// The selector is meaningful only once a collection is active — it always
 	// resolves through the registry (Hero default, ADR-30), independent of
 	// whether the active collection currently has any notes to show with it.
-	const card = CODEX_CARD_REGISTRY.resolve(opts.cardId);
+	const disabled = opts.disabledCards ?? [];
+	const card = CODEX_CARD_REGISTRY.resolve(opts.cardId !== undefined && disabled.includes(opts.cardId) ? undefined : opts.cardId);
 	cats.appendChild(el("span", "sf-cx-cats-sp"));
 	// P8: a Dataview result is not a Cards row, so there is no Card to choose.
-	cats.appendChild(isDataview(active) ? message("sf-cx-src", "Drawn by Dataview") : renderCardSelector(card));
+	cats.appendChild(isDataview(active) ? message("sf-cx-src", "Drawn by Dataview") : renderCardSelector(card, disabled));
 
 	if (active.engine === undefined) renderBody(grid, active, card, opts);
 	else renderEngineBody(grid, active, card, opts);

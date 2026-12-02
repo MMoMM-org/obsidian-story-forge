@@ -190,6 +190,7 @@ async function makeWorld(opts: WorldOptions = {}): Promise<World> {
 			return engine;
 		},
 		getCardByCollection: () => host.settings.cardByCollection,
+		getDisabledCards: () => host.settings.disabledCards,
 		onCardSelect: (id, card) => { host.settings.cardByCollection = { ...host.settings.cardByCollection, [id]: card }; },
 		openLibrary: manage as (o?: { configure?: string }) => void,
 		openEntityTags: openTags as (kind: TaggedEntityKind) => void,
@@ -270,6 +271,21 @@ describe("a Library write", () => {
 		await w.library.collections.setEnabled("lore", true);
 		await settle();
 		expect(labels(view)).toContain("Lore");
+	});
+
+	// #40: unticking a Card in Settings › Library › Cards reaches the Anvil's Card picker.
+	it("drops a Card unticked in the Library from the picker, and its collection falls back to Hero", async () => {
+		const w = await makeWorld({ cardByCollection: { character: "table" } });
+		const view = await w.open();
+		const offered = (): string[] => [...body(view).querySelectorAll<HTMLElement>("[data-sf-card]")].map((o) => o.dataset.sfCard ?? "");
+		expect(offered()).toContain("table");
+		expect(body(view).querySelector(".sf-cx-cardsel-trigger b")?.textContent).toBe("Table");
+
+		await w.library.collections.setCardEnabled("table", false);
+		await settle();
+
+		expect(offered()).not.toContain("table");
+		expect(body(view).querySelector(".sf-cx-cardsel-trigger b")?.textContent).toBe("Hero");
 	});
 
 	it("stops listening once the view closes", async () => {

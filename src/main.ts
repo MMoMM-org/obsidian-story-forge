@@ -249,6 +249,7 @@ export default class StoryForgePlugin extends Plugin {
 						// The Anvil draws with engines of its own; the shared ones belong to the Workbench.
 						createEngine: (kind) => createEngineFor(this.app, kind, isBasesAvailable(this)),
 						getCardByCollection: () => this.settings.cardByCollection,
+						getDisabledCards: () => this.settings.disabledCards,
 						onCardSelect: (collectionId, cardId) => {
 							// Operational state (CON-2) — never written to a note's frontmatter.
 							this.settings = {
