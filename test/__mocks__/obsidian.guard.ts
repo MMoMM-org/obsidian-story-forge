@@ -42,6 +42,7 @@ import type {
 	SettingGroup,
 	AbstractInputSuggest,
 	PluginSettingTab,
+	SettingPage,
 	ButtonComponent,
 	ExtraButtonComponent,
 	ToggleComponent,
@@ -77,6 +78,7 @@ import type {
 	SettingGroup as MockSettingGroup,
 	AbstractInputSuggest as MockAbstractInputSuggest,
 	PluginSettingTab as MockPluginSettingTab,
+	SettingPage as MockSettingPage,
 	ButtonComponent as MockButtonComponent,
 	ExtraButtonComponent as MockExtraButtonComponent,
 	ToggleComponent as MockToggleComponent,
@@ -214,6 +216,7 @@ const _settingGroupOk: AssertNoFiction<MockSettingGroup, SettingGroup> = true;
 // The static test registry `_byInput` is `_`-prefixed and excluded; instances are checked by shape.
 const _inputSuggestOk: AssertNoFiction<MockAbstractInputSuggest<unknown>, AbstractInputSuggest<unknown>> = true;
 const _pluginSettingTabOk: AssertNoFiction<MockPluginSettingTabAllowlisted, PluginSettingTab> = true;
+const _settingPageOk: AssertNoFiction<MockSettingPage, SettingPage> = true;
 const _buttonComponentOk: AssertNoFiction<MockButtonComponent, ButtonComponent> = true;
 const _extraButtonComponentOk: AssertNoFiction<MockExtraButtonComponent, ExtraButtonComponent> = true;
 const _toggleComponentOk: AssertNoFiction<MockToggleComponent, ToggleComponent> = true;

@@ -1040,6 +1040,11 @@ export class Setting {
 
 	constructor(containerEl: HTMLElement) {
 		this._containerEl = containerEl;
+		// Obsidian's own classes, so code that finds a row by its name sees the real structure.
+		this.settingEl.className = "setting-item";
+		this.nameEl.className = "setting-item-name";
+		this.descEl.className = "setting-item-description";
+		this.controlEl.className = "setting-item-control";
 		this.settingEl.appendChild(this.nameEl);
 		this.settingEl.appendChild(this.descEl);
 		this.settingEl.appendChild(this.controlEl);
@@ -1151,6 +1156,19 @@ export class SettingGroup {
 		cb(new Setting(this.listEl));
 		return this;
 	}
+
+	addClass(...classes: string[]): this {
+		this._groupEl.addClass(...classes);
+		return this;
+	}
+
+	/** obsidian.d.ts `SettingGroup.addExtraButton`: an icon button in the group's heading. */
+	addExtraButton(cb: (component: ExtraButtonComponent) => unknown): this {
+		this._headingEl ??= this._groupEl.createDiv({ cls: "setting-item setting-item-heading" });
+		this._groupEl.insertBefore(this._headingEl, this.listEl);
+		cb(new ExtraButtonComponent(this._headingEl));
+		return this;
+	}
 }
 
 /**
@@ -1221,16 +1239,234 @@ function makeObsidianEl(tag = "div"): HTMLElement {
 	return augmentEl(document.createElement(tag));
 }
 
+// --- Declarative settings (obsidian.d.ts, since 1.13) ---
+
+/** A control as `SettingDefinitionControl.control` declares it; only the members the mock draws. */
+export interface MockSettingControl {
+	type: "toggle" | "dropdown" | "text" | "textarea" | "number" | "file" | "folder" | "slider" | "color" | "secret";
+	key: string;
+	defaultValue?: unknown;
+	placeholder?: string;
+	options?: Record<string, string>;
+	validate?: (value: never) => string | void | Promise<string | void>;
+	disabled?: boolean | (() => boolean);
+}
+
+/**
+ * One item of `getSettingDefinitions()`, loosely typed: the real union (`SettingDefinitionItem`) is
+ * checked by `npm run typecheck` against node_modules; under the test tsconfig "obsidian" is this
+ * file, so the shape here only has to accept what the plugin returns.
+ */
+export interface SettingDefinitionItem {
+	type?: "group" | "list" | "page";
+	name?: string;
+	desc?: string | DocumentFragment;
+	aliases?: string[];
+	searchable?: boolean | (() => boolean);
+	visible?: boolean | (() => boolean);
+	heading?: string;
+	cls?: string;
+	items?: SettingDefinitionItem[];
+	extraButtons?: ((component: ExtraButtonComponent) => unknown)[];
+	addItem?: { name: string; action: (el: HTMLElement) => void };
+	control?: MockSettingControl;
+	render?: (setting: Setting, group: SettingGroup) => void | (() => void);
+	action?: (el: HTMLElement, index: number) => void;
+	disabled?: boolean | (() => boolean);
+	page?: () => SettingPage;
+	displayValue?: string | (() => string);
+	status?: "warning" | null | (() => "warning" | null);
+}
+
+/** SettingPage (obsidian.d.ts, since 1.13): an imperatively drawn sub-page. */
+export abstract class SettingPage {
+	rootEl: HTMLElement = makeObsidianEl("div");
+	titlebarEl: HTMLElement;
+	containerEl: HTMLElement;
+	title = "";
+	constructor() {
+		this.rootEl.addClass("setting-page");
+		this.titlebarEl = this.rootEl.createDiv({ cls: "setting-page-titlebar" });
+		this.containerEl = this.rootEl.createDiv({ cls: "setting-page-content" });
+	}
+	abstract display(): void;
+	hide(): void {}
+}
+
+const evalFlag = <T>(v: T | (() => T) | undefined, fallback: T): T =>
+	v === undefined ? fallback : typeof v === "function" ? (v as () => T)() : v;
+
 export class PluginSettingTab {
 	app: App;
 	plugin: Plugin;
 	containerEl = makeObsidianEl("div");
+	icon = "";
+	settingItems: SettingDefinitionItem[] = [];
+	/** Test state: the open sub-page (null on the root page) and the render rows' cleanups. */
+	_page: SettingPage | null = null;
+	_cleanups: Array<() => void> = [];
+
 	constructor(app: App, plugin: Plugin) {
 		this.app = app;
 		this.plugin = plugin;
 	}
 	display() {}
 	hide() {}
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [];
+	}
+	update(): void {
+		this.settingItems = this.getSettingDefinitions();
+	}
+	getControlValue(key: string): unknown {
+		return (this.plugin as unknown as { settings?: Record<string, unknown> }).settings?.[key];
+	}
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const host = this.plugin as unknown as { settings?: Record<string, unknown> };
+		host.settings = { ...(host.settings ?? {}), [key]: value };
+		await this.plugin.saveData(host.settings);
+	}
+	refreshDomState(): void {}
+
+	// --- test helpers: what Obsidian's settings modal does with the definitions ---
+
+	/** Open the tab on its root page, as the settings modal does (`update()`, then draw). */
+	_render(): HTMLElement {
+		this._teardown();
+		this.update();
+		this.containerEl.empty();
+		this._drawItems(this.containerEl, this.settingItems);
+		return this.containerEl;
+	}
+
+	/** Select the root page's entry named `name` (searched through groups); returns the page. */
+	_openPage(name: string): SettingPage {
+		const def = this._findPage(this.settingItems, name);
+		if (!def) throw new Error(`mock settings: no page named "${name}"`);
+		this._teardown();
+		this.containerEl.empty();
+		const page = def.page ? def.page() : new ItemsPage(this, def.items ?? []);
+		page.title = def.name ?? "";
+		page.titlebarEl.textContent = page.title;
+		this.containerEl.appendChild(page.rootEl);
+		this._page = page;
+		page.display();
+		return page;
+	}
+
+	/** Close the settings modal (or switch tabs): the open page is hidden, then the tab. */
+	_close(): void {
+		this._teardown();
+		this.hide();
+	}
+
+	private _teardown(): void {
+		this._page?.hide();
+		this._page = null;
+		for (const fn of this._cleanups.splice(0)) fn();
+	}
+
+	private _findPage(items: readonly SettingDefinitionItem[], name: string): SettingDefinitionItem | undefined {
+		for (const item of items) {
+			if (item.type === "page" && item.name === name) return item;
+			if ((item.type === "group" || item.type === "list") && item.items) {
+				const found = this._findPage(item.items, name);
+				if (found) return found;
+			}
+		}
+		return undefined;
+	}
+
+	/** @internal used by the mock's pages too. */
+	_drawItems(host: HTMLElement, items: readonly SettingDefinitionItem[]): void {
+		let loose: SettingGroup | null = null;
+		for (const item of items) {
+			if (!evalFlag(item.visible, true)) continue;
+			if (item.type === "group" || item.type === "list") {
+				loose = null;
+				const group = new SettingGroup(host);
+				if (item.heading) group.setHeading(item.heading);
+				if (item.cls) group.addClass(item.cls);
+				for (const make of item.extraButtons ?? []) group.addExtraButton(make);
+				if (item.addItem) {
+					const add = item.addItem;
+					group.addExtraButton((b) => b.setIcon("plus").setTooltip(add.name).onClick(() => add.action(b.extraSettingsEl)));
+				}
+				(item.items ?? []).forEach((child, i) => this._drawOne(group, child, i));
+				continue;
+			}
+			loose ??= new SettingGroup(host);
+			this._drawOne(loose, item, 0);
+		}
+	}
+
+	private _drawOne(group: SettingGroup, item: SettingDefinitionItem, index: number): void {
+		if (!evalFlag(item.visible, true)) return;
+		group.addSetting((setting) => {
+			if (item.name !== undefined) setting.setName(item.name);
+			if (item.desc !== undefined) setting.setDesc(typeof item.desc === "string" ? item.desc : (item.desc.textContent ?? ""));
+			if (item.type === "page") {
+				setting.settingEl.addClass("mod-page-entry");
+				const value = evalFlag(item.displayValue, "");
+				if (value) setting.controlEl.createSpan({ cls: "setting-item-value", text: value });
+				if (evalFlag(item.status, null) === "warning") setting.settingEl.addClass("mod-warning");
+				setting.settingEl.addEventListener("click", () => { this._openPage(item.name ?? ""); });
+				return;
+			}
+			if (item.render) {
+				const cleanup = item.render(setting, group);
+				if (typeof cleanup === "function") this._cleanups.push(cleanup);
+				return;
+			}
+			if (item.action) {
+				const action = item.action;
+				setting.settingEl.addClass("mod-clickable");
+				setting.settingEl.addEventListener("click", () => action(setting.settingEl, index));
+				return;
+			}
+			if (item.control) this._drawControl(setting, item.control);
+		});
+	}
+
+	private _drawControl(setting: Setting, control: MockSettingControl): void {
+		const current = this.getControlValue(control.key) ?? control.defaultValue;
+		const commit = async (value: unknown): Promise<void> => {
+			const reason = control.validate ? await control.validate(value as never) : undefined;
+			setting.settingEl.querySelector(".setting-item-error")?.remove();
+			if (typeof reason === "string" && reason.length > 0) {
+				setting.settingEl.createDiv({ cls: "setting-item-error", text: reason });
+				return;
+			}
+			await this.setControlValue(control.key, value);
+		};
+		switch (control.type) {
+			case "toggle":
+				setting.addToggle((t) => t.setValue(Boolean(current)).onChange((v) => { void commit(v); }));
+				return;
+			case "dropdown":
+				setting.addDropdown((d) => {
+					for (const [value, label] of Object.entries(control.options ?? {})) d.addOption(value, label);
+					d.setValue(String(current ?? "")).onChange((v) => { void commit(v); });
+				});
+				return;
+			default:
+				setting.addText((t) => {
+					t.inputEl.dataset["control"] = control.type;
+					t.setPlaceholder(control.placeholder ?? "").setValue(String(current ?? "")).onChange((v) => { void commit(v); });
+				});
+		}
+	}
+}
+
+/** A declarative sub-page (`SettingDefinitionPage.items`), drawn by the mock's tab. */
+class ItemsPage extends SettingPage {
+	constructor(private readonly tab: PluginSettingTab, private readonly items: readonly SettingDefinitionItem[]) {
+		super();
+	}
+	display(): void {
+		this.containerEl.empty();
+		this.tab._drawItems(this.containerEl, this.items);
+	}
 }
 
 // --- UI Primitives ---
