@@ -159,4 +159,14 @@ describe("the panels with no built-in links to draw", () => {
 
 		expect(find(el, "Characters")?.rows).toEqual([["Tobias", "related"]]);
 	});
+
+	// #67: Mara links Jonas in significant_other and in friends. One row, every relation on the right,
+	// in the order the links come; the count is characters, not links (user decision 2026-12-03).
+	it("a note linked through two fields is listed once, with both relations", () => {
+		const el = draw("character", [out(TOBIAS, "character", "significant_other"), out(ELKE, "character", "family"), out(TOBIAS, "character", "friends")], [], collections());
+
+		expect(find(el, "Characters")?.rows).toEqual([["Tobias", "partner · friends"], ["Elke", "family"]]);
+		const head = [...el.querySelectorAll<HTMLElement>(".sf-section")].find((x) => x.querySelector(".sf-sec-label")?.textContent === "Characters");
+		expect(head?.querySelector(".sf-count")?.textContent).toBe("2");
+	});
 });
