@@ -81,7 +81,7 @@ not run and show **○ Not available on mobile**.
 
 metadata-menu is a community plugin. Story Forge never checks whether it is installed. It reads
 the FileClass files (`fc-*.md`) that metadata-menu uses, in the folder set in **Settings › Story
-Forge › Scope › FileClasses folder**.
+Forge › FileClasses folder**.
 
 **Story Forge's own FileClasses.** The **Set up story files** step (**Settings → Story Forge →
 Scope → Set up story files…**, or the same button on the capability screen) writes a FileClass for

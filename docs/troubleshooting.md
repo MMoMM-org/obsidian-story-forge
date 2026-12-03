@@ -128,7 +128,7 @@ folder and Story Forge could not read it. The dialog goes back to the folder it 
 **"Could not read the story files: <reason>"** The dialog could not read its plan. Close it and
 open it again.
 
-**"Could not check story files"** The status line in the Scope tab or the capability screen could
+**"Could not check story files"** The Story files status line in the settings or the capability screen could
 not read the state of the files. Open the dialog to try again; run
 [Debug information](#debug-information) if it keeps happening.
 
@@ -146,10 +146,10 @@ collection looks for notes tagged … Nothing matched."
 
 **Why:** no note outside the excluded folders has the type's entity tag.
 
-**Fix:** press **Change tag**. It opens **Settings › Story Forge › Scope › Entity tags** with that
-type's field focused. Type the tag your notes use; see
+**Fix:** press **Change tag**. It opens **Settings › Story Forge** with the **Entity tags** entry
+highlighted; select it, and that type's field is focused. Type the tag your notes use; see
 [Changing an entity tag](configuration.md#changing-an-entity-tag). Also check **Excluded
-folders** in the Scope tab. Library › Configure on the collection shows a live count of the notes
+folders** in the settings. Library › Configure on the collection shows a live count of the notes
 that match. **What
 are FileClasses?** opens the metadata-menu documentation on FileClasses.
 
@@ -159,7 +159,7 @@ has no tag. Story Forge will not fall back to listing the whole vault. Set a tag
 
 ### Entity tags
 
-These come from changing a tag in **Scope › Entity tags** or a built-in collection's **Tag**
+These come from changing a tag on the **Entity tags** page or a built-in collection's **Tag**
 field. See [Changing an entity tag](configuration.md#changing-an-entity-tag).
 
 **The field refuses the tag.** The message under the field says why: another type already uses
@@ -192,7 +192,7 @@ Story Forge does not overwrite it. The tag change dialog lists it under **Keeps 
 or rename your file and run **Set up story files** to get Story Forge's copy with the new tag. Your
 own imported collections are never changed: edit their query.
 
-**A story file could not be rewritten.** It counts as an update in the Scope tab status line and
+**A story file could not be rewritten.** It counts as an update in the Story files status line and
 the Library hint. Run **Set up story files**; it writes the file with the current tag.
 
 **The editor lost its fields after a tag change.** A FileClass applies to notes by the tags in its
@@ -233,7 +233,7 @@ close (Got it, ✕ or Escape) is remembered.
 - **"Save your edit first (<note>)"**: a field for that note still holds an edit that is not
   saved yet. Finish or leave the field, then undo again.
 - **The history is gone after a restart.** Check **Keep undo history across restarts** in
-  Settings › Behaviour. It is on by default.
+  Settings › Story Forge › Undo history. It is on by default.
 - **"Nothing to undo"**: there is no Story Forge change left to undo.
 - **Undoing a tag change left some notes as they are.** Notes you changed after the tag change are
   not undone, so your later edits are kept. The notice names them. See

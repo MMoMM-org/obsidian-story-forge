@@ -264,8 +264,8 @@ Open the Anvil's **Codex** tab, and you see your **Characters**, **Locations**, 
 <!-- screenshot: the Anvil Codex tab showing character cards, with the Workbench open beside it -->
 
 If a collection shows "No characters found", no note carries that type's tag. Use
-**Change tag**: it opens **Scope › Entity tags** with that type's field focused, so you can type
-the tag you use.
+**Change tag**: it opens Story Forge's settings with the **Entity tags** entry highlighted.
+Select it, and the page opens with that type's field focused, so you can type the tag you use.
 
 ## Next steps
 

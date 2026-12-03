@@ -4,7 +4,10 @@ The Library is where you decide what the Codex can show and how it draws it. Ope
 **Settings › Story Forge › Library**. It has two lists: **Collections** (what is shown) and
 **Cards** (how each entry is drawn).
 
-<!-- screenshot: the Library tab with the Collections list, the Cards list and the footer link -->
+The Library is a page of its own: select the **Library** entry on Story Forge's settings page.
+The entry shows how many collections and Cards you have.
+
+<!-- screenshot: the Library page with the Collections list, the Cards list and the footer link -->
 
 ## Collections
 
@@ -47,13 +50,14 @@ Story Forge ships four built-in collections. Each one selects notes by its type'
 Built-ins start enabled and switched on for both the Anvil and the Workbench. In **Configure**
 you can change:
 
-- **Tag**: the type's entity tag. It is the same setting as the type's field in **Scope ›
-  Entity tags**, and the panel links there. Story Forge uses this tag everywhere, not only in
+- **Tag**: the type's entity tag. It is the same setting as the type's field on the **Entity
+  tags** page, and the panel links there: the link highlights the Entity tags entry, and the
+  page opens with that type's field focused. Story Forge uses this tag everywhere, not only in
   this collection: changing it here opens the same dialog and changes the same tag. A leading
   `#` is dropped. Clear the field to go back to the default tag. See
   [Changing an entity tag](configuration.md#changing-an-entity-tag).
 - **Excluded folders**: by default **Same as Scope** is ticked, so the collection follows the
-  excluded folders in the Scope tab. Untick it to give this collection its own
+  **Excluded folders** setting on the main settings page. Untick it to give this collection its own
   comma-separated list.
 
 Under the fields a live count shows what matches, for example "3 notes match: tagged

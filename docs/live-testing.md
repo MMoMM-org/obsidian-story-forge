@@ -438,7 +438,7 @@ Status: ✅ verified by maintainer 2026-11-17 (README "Phase 7 complete", T7.5 w
 
 | Step | Expected | Coverage |
 |------|----------|----------|
-| H1. Settings: Library, Scope, Behaviour tabs; native setting groups | Every setting once, under its tab | AUTO — `test/settings/libraryTab.test.ts > places every pre-existing setting exactly once, under its mapped tab (L1c)` |
+| H1. Settings: root page with the Library and Entity tags pages; native setting groups (spec 013) | Every setting once, in the signed-off order | AUTO — `test/settings/libraryTab.test.ts > draws the header, then the settings and entries in the signed-off order, with no tab strip`; `test/settings/settingsGroups.test.ts > keeps every setting exactly once across the root and Library pages, and none outside a group on the root page` |
 | H2. Configure a built-in: tag suggester, "Same as Scope", own excluded folders with folder suggester, live count | As L3a; the checkbox stays (approved deviation) | PARTIAL — `test/settings/suggest.test.ts`; `test/settings/libraryTab.test.ts > unchecking 'Same as Scope' reveals a list…` |
 | H3. Cards list: Hero greyed and not disablable, Preview with Sample from | As L4/L5 | PARTIAL — `test/settings/libraryCards.test.ts > draws the Card being previewed, not always Hero (Table and Compact differ)` |
 | H4. "+ Import from vault…": a `.base`, a DQL note, a DataviewJS note, a broken file | One-click Import for Bases and DQL; "Review and import…" for DataviewJS; the broken one listed as "Can't import" with a fix line; the modal stays open with "✓ Imported" | PARTIAL — `test/import/ImportPickerModal.test.ts`; `test/import/importEngineCoverage.test.ts` |

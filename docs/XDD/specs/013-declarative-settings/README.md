@@ -49,3 +49,15 @@ by the tag change dialog.
 | 2026-12-03 | Library is a `page` (Collections, Cards, Collections from the repo) | Owner choice; keeps the nested configure panels off the root page |
 | 2026-12-03 | Entity tags is a `page` too: entry shows "All default" / "N changed" and a warning status while notes still carry an old tag | Owner: a tidier root page. Deviates from spec 011 E1d / PRD 011 F1-AC3: **Change tag** no longer focuses the field directly, it highlights the entry (#75) |
 | 2026-12-03 | Mockups D1–D8 signed off | Owner sign-off ("passt") |
+| 2026-12-03 | Library and Entity tags pages are custom `SettingPage`s drawn by the existing sections, not `items` | Keeps the signed-off rows (lists, configure panels, tag dialogs, live repaint) unchanged; a `list` of `render` rows cannot host the nested panels |
+| 2026-12-03 | Excluded folders is a `render` row with a text field, not a `text` control | A `text` control would lose the folder suggester that completes the comma-separated segment being typed |
+| 2026-12-03 | The Configure panel's link reads "Entity tags" instead of "Scope › Entity tags"; the checkbox still reads "Same as Scope" | The Scope tab is gone; the checkbox label is signed off in D4 and the docs say "Scope" is the Excluded folders setting |
+
+## Build log
+
+- 2026-12-03 — implemented on `feat/60-declarative-settings`: `SettingsTab.getSettingDefinitions()`
+  (root page D1), `DrawnPage` sub-pages for Library (D3, D4) and Entity tags (D8), entry summaries
+  and the warning status (D1, D2), `reveal()` deep links with the highlighted entry (D5, #75),
+  `icon = "hammer"`, `minAppVersion` 1.13.0. The test mock draws definitions and pages
+  (`_render`, `_openPage`, `_close`); `test/helpers/settingsPages.ts` opens them. New tests
+  mutation-checked (11 mutations, all killed). Live run in Obsidian pending.
