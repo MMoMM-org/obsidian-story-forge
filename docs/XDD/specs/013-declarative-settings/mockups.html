@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Declarative settings mockups (spec 013, #60)</title>
+<style>
+  /* Tokens and scaffolding copied from spec 011 mockups.html (itself from spec 010) (light default, dark behind
+   * [data-theme="dark"] and .th-dark). md- = Obsidian modal shell, set-/lb- = settings tab,
+   * notice = Obsidian notice. New classes use the et- prefix (entity tags). */
+  :root{
+    --bg:#ececec; --panel:#ffffff; --panel-2:#f5f5f6; --header:#fafafa;
+    --border:#e0e0e0; --border-2:#cfcfd4; --hover:#f0f0f2;
+    --text:#222222; --muted:#5c5c5c; --faint:#7d7d7d;
+    --accent:#8a5cf5; --link:#6b45d6;
+    --pill:#efeaff; --pill-text:#5f43b8;
+    --st-draft:#a85f00; --st-written:#1d8a44;
+    --shadow:0 3px 12px rgba(0,0,0,.10);
+    --miss-bg:rgba(200,40,40,.08); --miss-bd:rgba(200,40,40,.40); --miss-tx:#b02a2a;
+    --warn-bg:rgba(168,95,0,.08); --warn-bd:rgba(168,95,0,.35);
+    --mk-proposal:#a85f00;
+    --notice-bg:#2b2b2b; --notice-tx:#f2f2f2;
+    color-scheme:light;
+  }
+  [data-theme="dark"], .th-dark{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    --st-draft:#e0a34a; --st-written:#6ac47a;
+    --shadow:0 4px 14px rgba(0,0,0,.35);
+    --miss-bg:rgba(214,92,92,.15); --miss-bd:rgba(214,92,92,.42); --miss-tx:#e79a9a;
+    --warn-bg:rgba(224,163,74,.12); --warn-bd:rgba(224,163,74,.40);
+    --mk-proposal:#e0a34a;
+    --notice-bg:#3a3a3a; --notice-tx:#e8e8e8;
+    color-scheme:dark;
+  }
+  .th-dark{background:var(--bg);color:var(--text);padding:12px;border-radius:8px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:96ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:110ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  table.inv{border-collapse:collapse;font-size:12px;margin:0 0 8px}
+  table.inv th,table.inv td{border:1px solid var(--border);padding:4px 10px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--faint);font-weight:600}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start;margin-bottom:6px}
+  figure{margin:0;max-width:100%}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:40px;max-width:76ch}
+  figcaption b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--faint);margin-top:7px;max-width:76ch}
+  .note b{color:var(--muted)}
+  .mk-toggle{position:fixed;top:14px;right:18px;display:flex;border:1px solid var(--border-2);
+    border-radius:6px;overflow:hidden;background:var(--panel);z-index:20}
+  .mk-toggle button{border:0;background:transparent;color:var(--muted);padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .mk-toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .mk-open{border:1px solid var(--mk-proposal);border-left:4px solid var(--mk-proposal);background:var(--panel);
+    border-radius:6px;padding:12px 16px;margin:0 0 22px;max-width:110ch}
+  .mk-open h3{margin:0 0 6px;font-size:13px;color:var(--mk-proposal);text-transform:uppercase;letter-spacing:.04em}
+  .mk-open ol{margin:0 0 6px;padding-left:22px}
+  .mk-open li{margin:0 0 9px;color:var(--muted);font-size:12.5px}
+  .mk-open li b{color:var(--text)}
+  .mk-open li .rec{display:block;color:var(--text);margin-top:2px}
+  .mk-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:0 6px;border-radius:9px;vertical-align:middle;margin-left:4px}
+  .mk-tag.prop{color:var(--mk-proposal);border:1px solid var(--mk-proposal)}
+  .mk-tag.sdd{color:var(--st-written);border:1px solid var(--st-written)}
+  .mk-wrap{overflow-x:auto;max-width:100%}
+
+  /* Obsidian modal shell */
+  .md{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--border-2);border-radius:10px;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .md.nar{width:400px}
+  .md-head{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 4px}
+  .md-head .t{font-size:15px;font-weight:600;color:var(--text);margin:0}
+  .md-head .x{margin-left:auto;color:var(--faint);font-size:13px;cursor:pointer}
+  .md-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .btn{font:inherit;font-size:12px;border:1px solid var(--border-2);border-radius:5px;padding:4px 12px;
+    background:var(--panel);color:var(--text);cursor:pointer;white-space:nowrap}
+  .btn.cta{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn[disabled]{opacity:.45;cursor:default}
+
+  /* settings tab */
+  .view{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:var(--shadow)}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border)}
+  .brand{font-weight:700;font-size:13px;color:var(--text);padding-right:6px}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 9px;border-radius:6px;color:var(--muted)}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .set{width:560px;max-width:100%}
+  .set.nar{width:400px}
+  .set-grp{padding:12px 13px 4px;font-size:12.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
+  .set-grp.new, .set-sec.new{box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .set-grp.dim{color:var(--faint);font-weight:600}
+  .set-sec{padding:9px 13px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:2px 12px;align-items:center}
+  .set.nar .set-sec{grid-template-columns:minmax(0,1fr) 150px}
+  .set-sec h4{margin:0;font-size:12px;color:var(--text);font-weight:600}
+  .set-sec .d{font-size:10.5px;color:var(--faint);grid-column:1}
+  .set-sec .ctl{grid-column:2;grid-row:1/span 2}
+  .set-sec .msg{grid-column:1/-1;font-size:11px;margin-top:3px}
+  .lb-f{background:var(--panel);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;min-height:23px;
+    display:flex;align-items:center;gap:6px;color:var(--text);font-size:11.5px;overflow:hidden;white-space:nowrap}
+  .lb-f.ph{color:var(--faint)}
+  .set-sec .ctl{display:flex;align-items:center;gap:4px}
+  .set-sec .ctl .lb-f{flex:1}
+  .et-reset{width:23px;height:23px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;
+    color:var(--muted);font-size:13px;cursor:pointer;flex:none}
+  .et-reset:hover{background:var(--border-2);color:var(--text)}
+  .lb-f.foc{outline:2px solid var(--accent);outline-offset:1px}
+  .lb-f.bad{border-color:var(--miss-bd)}
+  .msg.err{color:var(--miss-tx)}
+  .msg.warn{color:var(--st-draft)}
+  .msg .lnk{color:var(--link);text-decoration:underline;cursor:pointer}
+  .lb-panel{margin:6px 13px 10px 34px;padding:9px 11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;display:grid;grid-template-columns:118px 1fr;gap:7px 10px;font-size:11px}
+  .lb-panel label{color:var(--faint);font-size:10.5px;align-self:center}
+  .lb-panel .full{grid-column:1/-1}
+  .lb-panel .lb-desc{color:var(--faint);font-size:10.5px}
+  .lb-panel .lb-desc.new{color:var(--text);background:var(--warn-bg);border-radius:3px;padding:1px 4px}
+  .lb-count{font-size:10.5px;color:var(--muted)}
+  .set-row{display:flex;gap:8px;align-items:center;padding:7px 13px;font-size:12px}
+  .set-row .cb{width:13px;height:13px;border-radius:3px;background:var(--accent);color:#fff;font-size:9px;display:inline-flex;align-items:center;justify-content:center}
+  .set-row .nm{font-weight:600}
+  .set-row .tagx{font-size:9.5px;border:1px solid var(--border-2);border-radius:9px;padding:0 6px;color:var(--muted)}
+  .set-row .sp{flex:1}
+  .set-row .act{font-size:11px;color:var(--link)}
+
+  /* E3 dialog body */
+  .et-body{padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
+  .et-chg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .et-tag{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--pill);color:var(--pill-text);
+    border-radius:10px;padding:1px 8px}
+  .et-tag.old{background:var(--panel-2);color:var(--muted);text-decoration:line-through}
+  .et-sec{border:1px solid var(--border);border-radius:8px;padding:8px 11px;display:flex;flex-direction:column;gap:4px}
+  .et-sec h5{margin:0;font-size:11px;color:var(--faint);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .et-line{color:var(--text)}
+  .et-line .n{font-weight:600}
+  .et-line.sub{color:var(--muted);font-size:11.5px;padding-left:12px}
+  .et-merge{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:6px;padding:6px 10px;font-size:12px}
+  .et-merge b{color:var(--st-draft)}
+  .et-tog{font-size:11px;color:var(--link);cursor:pointer}
+  .et-list{margin:2px 0 0;padding-left:16px;font-size:11.5px;color:var(--muted)}
+  .et-list li{margin:0}
+  .et-list code{font-size:11px}
+  .et-keep{color:var(--st-draft)}
+  .et-fine{font-size:11px;color:var(--faint)}
+  .et-prog{display:flex;flex-direction:column;gap:6px;padding:6px 0}
+  .et-bar{height:6px;border-radius:3px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden}
+  .et-bar i{display:block;height:100%;width:40%;background:var(--accent)}
+  .et-steps{margin:0;padding-left:0;list-style:none;font-size:12px}
+  .et-steps li::before{content:"○ ";color:var(--faint)}
+  .et-steps li.done::before{content:"✓ ";color:var(--st-written)}
+  .et-steps li.now{font-weight:600}
+  .et-steps li.now::before{content:"◐ ";color:var(--accent)}
+
+  /* notice */
+  .notice-stack{display:flex;flex-direction:column;gap:8px;align-items:flex-end;width:380px;max-width:100%}
+  .notice{background:var(--notice-bg);color:var(--notice-tx);border-radius:6px;padding:10px 14px;font-size:12.5px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);width:100%;line-height:1.45}
+  .notice .h{font-weight:600;display:block}
+  .notice .l{display:block;padding-left:10px;text-indent:-10px;font-size:12px;opacity:.92}
+  .notice .l::before{content:"• "}
+  .notice .acts{display:flex;gap:8px;margin-top:8px}
+  .notice .nb{font:inherit;font-size:11.5px;border:1px solid rgba(255,255,255,.35);background:transparent;color:var(--notice-tx);
+    border-radius:4px;padding:2px 10px;cursor:pointer}
+
+  @media (max-width:560px){ body{padding:16px} }
+
+  /* spec 013: declarative settings (Obsidian 1.13 page, group, list, page entry) */
+  .ds-shell{display:flex;width:760px;max-width:100%;background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:var(--shadow)}
+  .ds-nav{width:190px;flex:none;background:var(--header);border-right:1px solid var(--border);padding:10px 8px;font-size:12px;color:var(--muted)}
+  .ds-nav .srch{border:1px solid var(--border-2);border-radius:5px;padding:2px 7px;color:var(--faint);margin-bottom:10px;background:var(--panel)}
+  .ds-nav .srch.on{color:var(--text);outline:2px solid var(--accent);outline-offset:1px}
+  .ds-nav .cap{font-size:10.5px;color:var(--faint);margin:8px 4px 3px}
+  .ds-nav .it{padding:3px 6px;border-radius:5px}
+  .ds-nav .it.sel{background:var(--accent);color:#fff}
+  .ds-main{flex:1;min-width:0}
+  .ds-tbar{display:flex;align-items:center;gap:8px;padding:9px 13px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+  .ds-tbar .bk{color:var(--muted);font-weight:400}
+  .ds-head{padding:12px 13px;border-bottom:1px solid var(--border);font-size:12px}
+  .ds-head .nm{font-weight:700;font-size:13px}
+  .ds-head .v{color:var(--faint)} .ds-head a{color:var(--link)}
+  .ds-head .tl{color:var(--muted);margin-top:3px}
+  .ds-grp{padding:14px 13px 4px;font-size:12.5px;font-weight:700;color:var(--text)}
+  .ds-grp .plus{float:right;color:var(--muted);font-weight:400;border:1px solid var(--border-2);border-radius:4px;padding:0 6px;font-size:11px}
+  .ds-box{margin:4px 10px 8px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .ds-box .set-sec:last-child{border-bottom:none}
+  .ds-entry{display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid var(--border);cursor:pointer}
+  .ds-entry h4{margin:0;font-size:12px;font-weight:600}
+  .ds-entry .d{font-size:10.5px;color:var(--faint)}
+  .ds-entry .val{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+  .ds-entry .chev{color:var(--faint);font-size:15px}
+  .ds-entry.hl{outline:2px solid var(--accent);outline-offset:-2px;background:var(--hover)}
+  .ds-tog{width:28px;height:15px;border-radius:8px;background:var(--border-2);position:relative;display:inline-block}
+  .ds-tog.on{background:var(--accent)}
+  .ds-tog::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff}
+  .ds-tog.on::after{left:15px}
+  .ds-dd::after{content:" ▾";color:var(--faint)}
+  .ds-res{padding:8px 13px;border-bottom:1px solid var(--border);font-size:11px;color:var(--faint)}
+  .ds-row{display:flex;gap:8px;align-items:center;padding:7px 13px;font-size:12px;border-bottom:1px solid var(--border)}
+  .ds-row:last-child{border-bottom:none}
+  .ds-row .nm{font-weight:600} .ds-row .sp{flex:1}
+  .ds-row .tagx{font-size:9.5px;border:1px solid var(--border-2);border-radius:9px;padding:0 6px;color:var(--muted)}
+  .ds-row .act{font-size:11px;color:var(--link)}
+  .ds-row .sw{font-size:10.5px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
+  .ds-phone{width:380px}
+  .ds-phone .set-sec{grid-template-columns:1fr}
+  .ds-phone .set-sec .ctl{grid-column:1;grid-row:auto}
+</style>
+</head>
+<body>
+<h1>Settings › Story Forge on the declarative settings API (#60)</h1>
+<p class="sub">Obsidian 1.13's <code>getSettingDefinitions()</code> replaces the hand-built tab. The three-tab strip
+(Library · Scope · Behaviour) goes away: one root page, with the Library as the only sub-page (decision 2026-12-03).
+Every setting keeps its name, wording, stored key and value. Only the arrangement and the controls Obsidian draws change.</p>
+<div class="banner"><b>Rules shown in these states</b><br>
+• <b>Root page</b>: the brand header (<code>render</code>, not searchable), then the general settings without a heading,
+then the <b>Library</b> entry, then the groups <b>Entity tags</b>, <b>Vault folders</b>, <b>Story files</b>, <b>Undo history</b>.<br>
+• <b>Library</b> is a <code>page</code>; its entry shows "8 collections · 3 cards" (<code>displayValue</code>). Inside: <b>Collections</b> and
+<b>Cards</b> as lists drawn as today (rows, switches, Configure panel, Preview), the <b>+</b> of Collections is <i>Import from vault…</i>,
+then <b>Collections from the repo</b>.<br>
+• <b>Entity tags</b> rows keep their own behaviour (dialog on commit, refusal line, ↺, still-carry line): they are <code>render</code> rows.
+<b>Change tag</b> in the Codex still focuses its field directly.<br>
+• Folder settings use Obsidian's own folder control (📁); <b>Excluded folders</b> stays a comma-separated text field.<br>
+• Deep links into the Library (<b>Configure</b> from the Codex, P10) open the root page with the Library entry highlighted;
+the user opens it (#75). The sidebar entry gets an icon (<code>hammer</code>, Lucide).<br>
+• <code>minAppVersion</code> becomes 1.13.0; there is no fallback for older Obsidian.</div>
+
+<h2>Root page</h2>
+<div class="gallery">
+<figure><figcaption><b>D1 · Root page, light.</b> Header, the two general settings without a heading, the Library entry, then the four groups. The tab strip is gone.</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch">Search settings…</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar">Story Forge</div><div class="ds-head"><span class="nm">Story Forge</span> <span class="v">v0.3.0</span> · <a>Marcus Breiden</a> · <a>Documentation</a>
+<div class="tl">Shows your story's entities from frontmatter in the Anvil and the Workbench, which follows the active note.</div></div><div class="ds-box"><div class="set-sec"><h4>Link click action</h4><div class="d">What happens when you click a link to another entity. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="lb-f ds-dd">Inspect the linked note (show it in place)</span></div></div><div class="set-sec"><h4>Open note from card title</h4><div class="d">Clicking a card's title opens the note in a new tab. When off, it shows the note in the editor pane. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="ds-tog"></span></div></div></div><div class="ds-box"><div class="ds-entry"><div><h4>Library</h4><div class="d">Collections and Cards: what the Codex and the Workbench show, and how.</div></div><span class="val">8 collections · 3 cards</span><span class="chev">›</span></div></div><div class="ds-grp">Entity tags</div><div class="ds-box"><div class="set-sec"><h4>Character</h4><div class="d">Fantasy characters use this tag too.</div><div class="ctl"><div class="lb-f ">canon/character</div></div></div><div class="set-sec"><h4>Location</h4><div class="ctl"><div class="lb-f ">canon/location</div></div></div><div class="set-sec"><h4>Object</h4><div class="ctl"><div class="lb-f ">canon/object</div></div></div><div class="set-sec"><h4>Lore</h4><div class="ctl"><div class="lb-f ">canon/lore</div></div></div><div class="set-sec"><h4>Scene</h4><div class="ctl"><div class="lb-f ">manuscript/scene</div></div></div><div class="set-sec"><h4>Plotline</h4><div class="ctl"><div class="lb-f ">planning/plotline</div></div></div><div class="set-sec"><h4>Book</h4><div class="ctl"><div class="lb-f ">planning/book</div></div></div></div><div class="ds-grp">Vault folders</div><div class="ds-box"><div class="set-sec"><h4>FileClasses folder</h4><div class="d">Vault folder containing your FileClass definitions (fc-*.md). Default: 00 Meta/FileClasses.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/FileClasses</div></div></div><div class="set-sec"><h4>Excluded folders</h4><div class="d">Comma-separated vault folders left out of every collection and scope view. Default: 00 Meta.</div><div class="ctl"><div class="lb-f ">00 Meta</div></div></div></div><div class="ds-grp">Story files</div><div class="ds-box"><div class="set-sec"><h4>Templates folder</h4><div class="d">Where Set up story files… places the entity and scene templates. Default: 00 Meta/Templates.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Templates</div></div></div><div class="set-sec"><h4>Schema reference folder</h4><div class="d">Where Set up story files… places the notes that explain each story Property. Default: 00 Meta/Schema.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Schema</div></div></div><div class="set-sec"><h4>Set up story files</h4><div class="d">27 story files set up and up to date.</div><div class="ctl"><button class="btn">Set up story files…</button></div></div></div><div class="ds-grp">Undo history</div><div class="ds-box"><div class="set-sec"><h4>Keep undo history across restarts</h4><div class="d">Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. …</div><div class="ctl"><span class="ds-tog on"></span></div></div><div class="set-sec"><h4>Clear undo history</h4><div class="d">Empties undo and redo and deletes the stored history. Your notes are not changed.</div><div class="ctl"><button class="btn">Clear</button></div></div></div></div></div></div></figure>
+<div class="th-dark"><figure><figcaption><b>D2 · Root page, dark, Character overridden.</b> The Entity tags row works as signed off in spec 011 (E1b): Default line, ↺ and the still-carry line with Rename them….</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch">Search settings…</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar">Story Forge</div><div class="ds-head"><span class="nm">Story Forge</span> <span class="v">v0.3.0</span> · <a>Marcus Breiden</a> · <a>Documentation</a>
+<div class="tl">Shows your story's entities from frontmatter in the Anvil and the Workbench, which follows the active note.</div></div><div class="ds-box"><div class="set-sec"><h4>Link click action</h4><div class="d">What happens when you click a link to another entity. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="lb-f ds-dd">Inspect the linked note (show it in place)</span></div></div><div class="set-sec"><h4>Open note from card title</h4><div class="d">Clicking a card's title opens the note in a new tab. When off, it shows the note in the editor pane. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="ds-tog"></span></div></div></div><div class="ds-box"><div class="ds-entry"><div><h4>Library</h4><div class="d">Collections and Cards: what the Codex and the Workbench show, and how.</div></div><span class="val">8 collections · 3 cards</span><span class="chev">›</span></div></div><div class="ds-grp">Entity tags</div><div class="ds-box"><div class="set-sec"><h4>Character</h4><div class="d">Fantasy characters use this tag too. Default: canon/character</div><div class="ctl"><div class="lb-f ">people</div><span class="et-reset">↺</span></div><div class="msg warn">7 notes still carry #canon/character and are no longer tracked as characters. <span class="lnk">Rename them…</span></div></div><div class="set-sec"><h4>Location</h4><div class="ctl"><div class="lb-f ">canon/location</div></div></div><div class="set-sec"><h4>Object</h4><div class="ctl"><div class="lb-f ">canon/object</div></div></div><div class="set-sec"><h4>Lore</h4><div class="ctl"><div class="lb-f ">canon/lore</div></div></div><div class="set-sec"><h4>Scene</h4><div class="ctl"><div class="lb-f ">manuscript/scene</div></div></div><div class="set-sec"><h4>Plotline</h4><div class="ctl"><div class="lb-f ">planning/plotline</div></div></div><div class="set-sec"><h4>Book</h4><div class="ctl"><div class="lb-f ">planning/book</div></div></div></div><div class="ds-grp">Vault folders</div><div class="ds-box"><div class="set-sec"><h4>FileClasses folder</h4><div class="d">Vault folder containing your FileClass definitions (fc-*.md). Default: 00 Meta/FileClasses.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/FileClasses</div></div></div><div class="set-sec"><h4>Excluded folders</h4><div class="d">Comma-separated vault folders left out of every collection and scope view. Default: 00 Meta.</div><div class="ctl"><div class="lb-f ">00 Meta</div></div></div></div><div class="ds-grp">Story files</div><div class="ds-box"><div class="set-sec"><h4>Templates folder</h4><div class="d">Where Set up story files… places the entity and scene templates. Default: 00 Meta/Templates.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Templates</div></div></div><div class="set-sec"><h4>Schema reference folder</h4><div class="d">Where Set up story files… places the notes that explain each story Property. Default: 00 Meta/Schema.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Schema</div></div></div><div class="set-sec"><h4>Set up story files</h4><div class="d">27 story files set up and up to date.</div><div class="ctl"><button class="btn">Set up story files…</button></div></div></div><div class="ds-grp">Undo history</div><div class="ds-box"><div class="set-sec"><h4>Keep undo history across restarts</h4><div class="d">Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. …</div><div class="ctl"><span class="ds-tog on"></span></div></div><div class="set-sec"><h4>Clear undo history</h4><div class="d">Empties undo and redo and deletes the stored history. Your notes are not changed.</div><div class="ctl"><button class="btn">Clear</button></div></div></div></div></div></div></figure></div>
+</div>
+
+<h2>Library page</h2>
+<div class="gallery">
+<figure><figcaption><b>D3 · Library page.</b> Opened from the root entry; the titlebar goes back. Collections (with + for Import from vault…), Cards, and the repo folder. Rows and controls as today.</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch">Search settings…</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar"><span class=bk>‹</span> Library</div><div class="ds-grp">Collections <span class="plus" title="Import from vault…">+</span></div><div class="ds-box"><div class="ds-row"><span>☑</span><span class="nm">Characters</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Locations</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Objects</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Lore</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Characters by role</span><span class="tagx">from the repo</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">My villains</span><span class="tagx">imported</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure · Remove</span></div></div><div class="ds-grp">Cards</div><div class="ds-box"><div class="ds-row"><span>☑</span><span class="nm">Hero</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">used by 4 · Preview</span></div><div class="ds-row"><span>☑</span><span class="nm">Table</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">used by 1 · Preview</span></div><div class="ds-row"><span>☐</span><span class="nm">Compact</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">Preview</span></div></div><div class="ds-grp">Collections from the repo</div><div class="ds-box"><div class="set-sec"><h4>Folder for collections from the repo</h4><div class="d">Where Browse repo… places the .base files and Dataview notes it installs. Default: 00 Meta/Bases</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Bases</div></div></div></div></div></div></div></figure>
+<figure><figcaption><b>D4 · A collection's Configure panel open.</b> Unchanged from spec 008 L3a / spec 011 E2a, now inside the page.</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch">Search settings…</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar"><span class=bk>‹</span> Library</div><div class="ds-grp">Collections <span class="plus" title="Import from vault…">+</span></div><div class="ds-box"><div class="ds-row"><span>☑</span><span class="nm">Characters</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="lb-panel"><label>Tag</label><div class="lb-f ">canon/character</div><label>Excluded folders</label><div>☑ Same as Scope <span class="lb-count">(00 Meta)</span></div><label>Card</label><div>Hero</div></div><div class="ds-row"><span>☑</span><span class="nm">Locations</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Objects</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Lore</span><span class="tagx">built-in</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog on"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">Characters by role</span><span class="tagx">from the repo</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure</span></div><div class="ds-row"><span>☑</span><span class="nm">My villains</span><span class="tagx">imported</span><span class="sp"></span><span class="sw">Workbench <span class="ds-tog"></span></span><span class="sw">Anvil <span class="ds-tog on"></span></span><span class="act">Configure · Remove</span></div></div><div class="ds-grp">Cards</div><div class="ds-box"><div class="ds-row"><span>☑</span><span class="nm">Hero</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">used by 4 · Preview</span></div><div class="ds-row"><span>☑</span><span class="nm">Table</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">used by 1 · Preview</span></div><div class="ds-row"><span>☐</span><span class="nm">Compact</span><span class="tagx">built-in</span><span class="sp"></span><span class="act">Preview</span></div></div><div class="ds-grp">Collections from the repo</div><div class="ds-box"><div class="set-sec"><h4>Folder for collections from the repo</h4><div class="d">Where Browse repo… places the .base files and Dataview notes it installs. Default: 00 Meta/Bases</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Bases</div></div></div></div></div></div></div></figure>
+</div>
+
+<h2>Deep link and search</h2>
+<div class="gallery">
+<figure><figcaption><b>D5 · Configure from the Codex (#75).</b> Settings opens on the root page, scrolled to the Library entry, which is highlighted. One more click opens the page.</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch">Search settings…</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar">Story Forge</div><div class="ds-head"><span class="nm">Story Forge</span> <span class="v">v0.3.0</span> · <a>Marcus Breiden</a> · <a>Documentation</a>
+<div class="tl">Shows your story's entities from frontmatter in the Anvil and the Workbench, which follows the active note.</div></div><div class="ds-box"><div class="set-sec"><h4>Link click action</h4><div class="d">What happens when you click a link to another entity. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="lb-f ds-dd">Inspect the linked note (show it in place)</span></div></div><div class="set-sec"><h4>Open note from card title</h4><div class="d">Clicking a card's title opens the note in a new tab. When off, it shows the note in the editor pane. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="ds-tog"></span></div></div></div><div class="ds-box"><div class="ds-entry hl"><div><h4>Library</h4><div class="d">Collections and Cards: what the Codex and the Workbench show, and how.</div></div><span class="val">8 collections · 3 cards</span><span class="chev">›</span></div></div><div class="ds-grp">Entity tags</div><div class="ds-box"><div class="set-sec"><h4>Character</h4><div class="d">Fantasy characters use this tag too.</div><div class="ctl"><div class="lb-f ">canon/character</div></div></div><div class="set-sec"><h4>Location</h4><div class="ctl"><div class="lb-f ">canon/location</div></div></div><div class="set-sec"><h4>Object</h4><div class="ctl"><div class="lb-f ">canon/object</div></div></div><div class="set-sec"><h4>Lore</h4><div class="ctl"><div class="lb-f ">canon/lore</div></div></div><div class="set-sec"><h4>Scene</h4><div class="ctl"><div class="lb-f ">manuscript/scene</div></div></div><div class="set-sec"><h4>Plotline</h4><div class="ctl"><div class="lb-f ">planning/plotline</div></div></div><div class="set-sec"><h4>Book</h4><div class="ctl"><div class="lb-f ">planning/book</div></div></div></div><div class="ds-grp">Vault folders</div><div class="ds-box"><div class="set-sec"><h4>FileClasses folder</h4><div class="d">Vault folder containing your FileClass definitions (fc-*.md). Default: 00 Meta/FileClasses.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/FileClasses</div></div></div><div class="set-sec"><h4>Excluded folders</h4><div class="d">Comma-separated vault folders left out of every collection and scope view. Default: 00 Meta.</div><div class="ctl"><div class="lb-f ">00 Meta</div></div></div></div><div class="ds-grp">Story files</div><div class="ds-box"><div class="set-sec"><h4>Templates folder</h4><div class="d">Where Set up story files… places the entity and scene templates. Default: 00 Meta/Templates.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Templates</div></div></div><div class="set-sec"><h4>Schema reference folder</h4><div class="d">Where Set up story files… places the notes that explain each story Property. Default: 00 Meta/Schema.</div><div class="ctl"><div class="lb-f ">📁 00 Meta/Schema</div></div></div><div class="set-sec"><h4>Set up story files</h4><div class="d">27 story files set up and up to date.</div><div class="ctl"><button class="btn">Set up story files…</button></div></div></div><div class="ds-grp">Undo history</div><div class="ds-box"><div class="set-sec"><h4>Keep undo history across restarts</h4><div class="d">Stores the undo history in the plugin folder so you can still undo after restarting Obsidian. …</div><div class="ctl"><span class="ds-tog on"></span></div></div><div class="set-sec"><h4>Clear undo history</h4><div class="d">Empties undo and redo and deletes the stored history. Your notes are not changed.</div><div class="ctl"><button class="btn">Clear</button></div></div></div></div></div></div><div class="note">Until Obsidian can open a declarative page (#75).</div></figure>
+<figure><figcaption><b>D6 · Settings search “excluded”.</b> Obsidian's search finds the root row and, through an alias, the Library entry.</figcaption><div class="mk-wrap"><div class="ds-shell"><div class="ds-nav"><div class="srch on">excluded</div><div class="cap">Options</div><div class="it">General</div><div class="it">Appearance</div><div class="it">…</div><div class="cap">Community plugins</div><div class="it sel">🔨 Story Forge</div></div><div class="ds-main"><div class="ds-tbar">Search</div><div class="ds-res">2 results for “excluded”</div><div class="ds-box"><div class="set-sec"><h4>Excluded folders</h4><div class="d">Story Forge › Vault folders. Comma-separated vault folders left out of every collection and scope view. Default: 00 Meta.</div><div class="ctl"><div class="lb-f ">00 Meta</div></div></div><div class="ds-entry"><div><h4>Library</h4><div class="d">Story Forge. Each collection can have its own excluded folders (Configure).</div></div><span class="chev">›</span></div></div></div></div></div></figure>
+</div>
+
+<h2>Phone</h2>
+<div class="gallery">
+<figure><figcaption><b>D7 · Phone, root page (top).</b> Obsidian stacks label and control; the Library entry and the groups follow the same order.</figcaption><div class="mk-wrap"><div class="set ds-phone view"><div class="ds-tbar"><span class="bk">‹</span> Story Forge</div><div class="ds-head"><span class="nm">Story Forge</span> <span class="v">v0.3.0</span> · <a>Marcus Breiden</a> · <a>Documentation</a>
+<div class="tl">Shows your story's entities from frontmatter in the Anvil and the Workbench, which follows the active note.</div></div><div class="ds-box"><div class="set-sec"><h4>Link click action</h4><div class="d">What happens when you click a link to another entity. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="lb-f ds-dd">Inspect the linked note (show it in place)</span></div></div><div class="set-sec"><h4>Open note from card title</h4><div class="d">Clicking a card's title opens the note in a new tab. When off, it shows the note in the editor pane. Modifier-click (ctrl/cmd) inverts this choice.</div><div class="ctl"><span class="ds-tog"></span></div></div></div><div class="ds-box"><div class="ds-entry"><div><h4>Library</h4><div class="d">Collections and Cards: what the Codex and the Workbench show, and how.</div></div><span class="val">8 collections · 3 cards</span><span class="chev">›</span></div></div><div class="ds-grp">Entity tags</div><div class="ds-box"><div class="set-sec"><h4>Character</h4><div class="d">Fantasy characters use this tag too.</div><div class="ctl"><div class="lb-f ">canon/character</div></div></div><div class="set-sec"><h4>Location</h4><div class="ctl"><div class="lb-f ">canon/location</div></div></div><div class="set-sec"><h4>Object</h4><div class="ctl"><div class="lb-f ">canon/object</div></div></div><div class="set-sec"><h4>Lore</h4><div class="ctl"><div class="lb-f ">canon/lore</div></div></div><div class="set-sec"><h4>Scene</h4><div class="ctl"><div class="lb-f ">manuscript/scene</div></div></div><div class="set-sec"><h4>Plotline</h4><div class="ctl"><div class="lb-f ">planning/plotline</div></div></div><div class="set-sec"><h4>Book</h4><div class="ctl"><div class="lb-f ">planning/book</div></div></div></div></div></div></figure>
+</div>
+</body>
+</html>
