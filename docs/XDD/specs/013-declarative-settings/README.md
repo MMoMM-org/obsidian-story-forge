@@ -21,7 +21,7 @@ by the tag change dialog.
 | Library | Collections | list of collections, each with Workbench/Anvil switches, enable box, provenance, used-by, **Configure** panel (tag, excluded folders, "same as Scope"), Remove, Import | `LibrarySection` (447 lines) | `list` of `render` rows, or a `page` with a custom `SettingPage` |
 | Library | Cards | list of Cards with enable box, provenance, used-by, Preview, Sample from | `CardsSection` (251 lines) | `list` of `render` rows, or part of the Library page |
 | Library | Collections from the repo | Folder for collections from the repo | text + folder suggest | `control: folder` |
-| Scope | Entity tags | 7 tag fields: commit on Enter/blur → refusal line, tag-change dialog, ↺ reset, still-carry line with Rename them…, popover | `EntityTagsSection` (285 lines) | 7 `render` rows (a `control: text` cannot open the dialog or show the still-carry line) |
+| Scope | Entity tags | 7 tag fields: commit on Enter/blur → refusal line, tag-change dialog, ↺ reset, still-carry line with Rename them…, popover | `EntityTagsSection` (285 lines) | a `page` of 7 `render` rows (a `control: text` cannot open the dialog or show the still-carry line) |
 | Scope | Vault folders | FileClasses folder | text + folder suggest | `control: folder` |
 | Scope | Vault folders | Excluded folders (comma list) | text + multi-folder suggest | `render`, or a `list` with `addItem` + `onDelete` (changes the editing model) |
 | Scope | Story files | Templates folder, Schema reference folder | text + folder suggest + normalizer | `control: folder` with `validate` |
