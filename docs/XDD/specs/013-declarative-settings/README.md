@@ -48,3 +48,4 @@ by the tag change dialog.
 | 2026-12-03 | Deep links land on the root page with the sub-page's entry highlighted; the user clicks once more. Opening a page directly is tracked in #75 | No public API opens a declarative `page`; owner accepts the extra click until Obsidian adds one |
 | 2026-12-03 | Library is a `page` (Collections, Cards, Collections from the repo) | Owner choice; keeps the nested configure panels off the root page |
 | 2026-12-03 | Entity tags is a `page` too: entry shows "All default" / "N changed" and a warning status while notes still carry an old tag | Owner: a tidier root page. Deviates from spec 011 E1d / PRD 011 F1-AC3: **Change tag** no longer focuses the field directly, it highlights the entry (#75) |
+| 2026-12-03 | Mockups D1–D8 signed off | Owner sign-off ("passt") |
