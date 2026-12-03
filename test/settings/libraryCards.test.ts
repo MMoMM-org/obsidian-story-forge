@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { App, Notice, createMockTFile } from "../__mocks__/obsidian";
 import { SettingsTab, type LibraryDeps } from "../../src/settings/SettingsTab";
+import { closeSettings, openLibraryPage } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "../../src/store/types";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
@@ -101,8 +102,8 @@ function makeWorld(opts: WorldOptions = {}) {
 
 async function open(opts: WorldOptions = {}) {
 	const w = makeWorld(opts);
-	await w.tab.displayAsync();
 	document.body.appendChild(w.tab.containerEl);
+	await openLibraryPage(w.tab);
 	return { ...w, root: w.tab.containerEl, slot: w.tab.containerEl.querySelector<HTMLElement>("[data-slot='cards']")! };
 }
 
@@ -519,7 +520,7 @@ describe("focus and stale reads", () => {
 		const w = await open();
 		const release = await gateNextRead(w);
 		await w.collections.removeCard("statblock");
-		w.tab.hide();
+		closeSettings(w.tab);
 		release();
 		await flush();
 		expect(text(w.slot)).not.toContain("Stale");
@@ -530,11 +531,13 @@ describe("focus and stale reads", () => {
 		const w = await open();
 		const release = await gateNextRead(w);
 		await click(btn(card(w.slot, "hero"), "Preview"));
-		w.tab.hide();
+		closeSettings(w.tab);
 		release();
 		await flush();
-		cb(w.slot, "table").focus();
-		await click(w.root.querySelector("[role=tab]"));
+		await openLibraryPage(w.tab);
+		const slot = w.root.querySelector<HTMLElement>("[data-slot='cards']")!;
+		cb(slot, "table").focus();
+		await flush();
 		expect(focusKey()).toBe("cb:table");
 	});
 
@@ -578,12 +581,12 @@ describe("focus and stale reads", () => {
 		expect(select(region(w.slot, "hero")!).value).toBe("location");
 	});
 
-	it("repaints when the Library tab is selected again, so a collection change shows in used by", async () => {
+	it("repaints when the Library page is opened again, so a collection change shows in used by", async () => {
 		const w = await open();
 		w.plugin.settings.cardByCollection = { character: "isekai", object: "isekai" };
-		const lib = w.root.querySelector<HTMLElement>("[role=tab]")!;
-		await click(lib);
-		expect(text(card(w.slot, "isekai").querySelector(".sf-lb-used"))).toBe("used by Characters, Objects");
+		await openLibraryPage(w.tab);
+		const slot = w.root.querySelector<HTMLElement>("[data-slot='cards']")!;
+		expect(text(card(slot, "isekai").querySelector(".sf-lb-used"))).toBe("used by Characters, Objects");
 	});
 });
 
@@ -657,7 +660,7 @@ describe("the Cards list follows a built-in collection change (T7.1d1)", () => {
 	it("stops repainting once the settings tab is hidden", async () => {
 		const w = await open();
 		const libRefresh = vi.spyOn((w.tab as unknown as { library: { refresh(): Promise<void> } }).library, "refresh");
-		w.tab.hide();
+		closeSettings(w.tab);
 
 		await w.collections.setEnabled("lore", false);
 		await w.views.setRecord("late", rec({ kind: "collection", source: "90 Views/Late.md" }));

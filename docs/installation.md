@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Obsidian 1.12.7 or later.** This is the oldest version Story Forge supports. To check your
+- **Obsidian 1.13.0 or later.** This is the oldest version Story Forge supports. To check your
   version, open **Settings → General** and look for the current version.
 - Story Forge runs on desktop and mobile, but two kinds of collections don't draw on mobile:
   collections from a `.base` file (Bases) and DataviewJS collections. The built-in

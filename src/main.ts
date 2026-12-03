@@ -259,7 +259,7 @@ export default class StoryForgePlugin extends Plugin {
 							void this.saveSettings();
 						},
 						openLibrary: (opts) => { openLibrarySettings(this.app, this.manifest.id, settingsTab, opts); },
-						openEntityTags: (kind) => { openPluginSettings(this.app, this.manifest.id, settingsTab, "scope", { focus: kind }); },
+						openEntityTags: (kind) => { openPluginSettings(this.app, this.manifest.id, settingsTab, "entity-tags", { focus: kind }); },
 					}),
 					bases: {
 						// T4.6, ADR-36. Reads the cached registration outcome

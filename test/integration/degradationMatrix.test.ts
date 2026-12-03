@@ -63,6 +63,7 @@ import type { SettingsTab } from "settings/SettingsTab";
 import type { ViewRecord } from "store/types";
 import type { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
+import { openLibraryPage } from "../helpers/settingsPages";
 
 type Plugin = InstanceType<typeof import("main").default>;
 type Fm = Record<string, unknown>;
@@ -255,7 +256,7 @@ function basesFencesIn(root: HTMLElement): string[] {
 
 async function openLibrary(w: World): Promise<HTMLElement> {
 	const tab = w.plugin.addSettingTab.mock.calls.at(-1)?.[0] as SettingsTab;
-	await tab.openTab("library");
+	await openLibraryPage(tab);
 	await vi.waitFor(() => { expect(tab.containerEl.textContent).toContain("Organizations"); });
 	return tab.containerEl;
 }

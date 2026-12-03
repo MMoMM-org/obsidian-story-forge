@@ -1403,6 +1403,12 @@ export class PluginSettingTab {
 	private _drawOne(group: SettingGroup, item: SettingDefinitionItem, index: number): void {
 		if (!evalFlag(item.visible, true)) return;
 		group.addSetting((setting) => {
+			// A render row gets a bare row: its name and description are for search, it draws its own.
+			if (item.render) {
+				const cleanup = item.render(setting, group);
+				if (typeof cleanup === "function") this._cleanups.push(cleanup);
+				return;
+			}
 			if (item.name !== undefined) setting.setName(item.name);
 			if (item.desc !== undefined) setting.setDesc(typeof item.desc === "string" ? item.desc : (item.desc.textContent ?? ""));
 			if (item.type === "page") {
@@ -1411,11 +1417,6 @@ export class PluginSettingTab {
 				if (value) setting.controlEl.createSpan({ cls: "setting-item-value", text: value });
 				if (evalFlag(item.status, null) === "warning") setting.settingEl.addClass("mod-warning");
 				setting.settingEl.addEventListener("click", () => { this._openPage(item.name ?? ""); });
-				return;
-			}
-			if (item.render) {
-				const cleanup = item.render(setting, group);
-				if (typeof cleanup === "function") this._cleanups.push(cleanup);
 				return;
 			}
 			if (item.action) {

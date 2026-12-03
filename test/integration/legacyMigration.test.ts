@@ -55,6 +55,7 @@ import {
 	LEGACY_VIEWS_RAW,
 	legacyCatalogBaseRecord,
 } from "../fixtures/legacy/dataJson";
+import { closeSettings, openLibraryPage } from "../helpers/settingsPages";
 
 type Plugin = InstanceType<typeof import("main").default>;
 type Fm = Record<string, unknown>;
@@ -334,14 +335,14 @@ describe("upgrading from a 0.2.0 data.json (T8.3)", () => {
 			await vi.waitFor(() => { expect(tabIds(workbench)).toContain(LEGACY_DQL_ID); });
 			expect(tabIds(workbench)).not.toContain(LEGACY_CATALOG_BASE_ID);
 			const settings = w.plugin.addSettingTab.mock.calls.at(-1)?.[0] as SettingsTab;
-			await settings.openTab("library");
+			await openLibraryPage(settings);
 			try {
 				const row = (id: string): Element | null => settings.containerEl.querySelector(`[data-collection-id="${id}"]`);
 				await vi.waitFor(() => { expect(row(LEGACY_DQL_ID)).not.toBeNull(); });
 				expect(row(LEGACY_CATALOG_BASE_ID)).toBeNull();
 				expect(consentPrompts()).toEqual([]);
 			} finally {
-				settings.hide();
+				closeSettings(settings);
 			}
 		},
 	);

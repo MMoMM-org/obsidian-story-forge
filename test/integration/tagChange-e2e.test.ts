@@ -43,6 +43,7 @@ import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
 import { readExisting } from "vault/managedFileWriter";
 import { fakeStore } from "../undo/journalHarness";
 import { note, rig, split, stopRigs } from "../tags/fixtures/renameRig";
+import { openLibraryPage, openRoot } from "../helpers/settingsPages";
 
 const FROM = DEFAULT_ENTITY_TAGS.character;
 const TO = "cast";
@@ -158,7 +159,7 @@ async function snapshot(w: World) {
  * The settings tab over the real story-files wiring, drawn and attached. Its collection list gets an
  * empty store: the hint and the status line read only the story-files wiring.
  */
-async function settingsTab(w: World): Promise<HTMLElement> {
+async function settingsTab(w: World): Promise<SettingsTab> {
 	const plugin = {
 		app: w.r.app,
 		manifest: { id: "story-forge", name: "Story Forge", version: VERSION, minAppVersion: "1.12.7" },
@@ -171,9 +172,8 @@ async function settingsTab(w: World): Promise<HTMLElement> {
 		w.r.app, plugin as never, new ViewStore({ load: async () => ({ views: {} }), save: async () => {} }), {} as ConsentGate, {} as ViewImporter,
 		() => {}, () => {}, none, { storyFiles: w.storyFiles },
 	);
-	await tab.displayAsync();
 	document.body.appendChild(tab.containerEl);
-	return tab.containerEl;
+	return tab;
 }
 
 /** Two notes on the character tag, the story files set up and the catalog collection installed. */
@@ -188,7 +188,7 @@ async function populated(choice: TagChangeChoice): Promise<World> {
 }
 
 describe("F4-AC3 — a story file that could not be rewritten stays a pending update", () => {
-	it("counts in the Scope status line and the Library hint, and Set up story files writes it with the new tag", async () => {
+	it("counts in the Story files status line and the Library page hint, and Set up story files writes it with the new tag", async () => {
 		const w = await populated("setting-only");
 		const locked = targetPathOf(FC_CHARACTER, w.folders());
 		const process = implOf(vi.mocked(w.r.app.vault.process))!;
@@ -210,10 +210,13 @@ describe("F4-AC3 — a story file that could not be rewritten stays a pending up
 		expect(status).toMatchObject({ kind: "actions", updates: 1, retags: 1, short: "1 update available" });
 		expect(status.retagChanges).toEqual([{ kind: "character", from: FROM, to: TO }]);
 
-		const root = await settingsTab(w);
+		const tab = await settingsTab(w);
+		const root = await openRoot(tab);
 		await vi.waitFor(() =>
 			expect(root.querySelector('[data-setting-name="Set up story files"] .sf-story-status')?.textContent).toBe(status.line));
-		const hint = root.querySelector<HTMLElement>('[role=tabpanel][data-tab="library"] .sf-story-nudge');
+		const library = await openLibraryPage(tab);
+		await vi.waitFor(() => expect(library.querySelector(".sf-story-nudge")).not.toBeNull());
+		const hint = library.querySelector<HTMLElement>(".sf-story-nudge");
 		expect(hint?.querySelector("b")?.textContent).toBe("1 story file update available.");
 		expect(hint?.querySelector(".sf-story-nudge-text")?.textContent).toBe(
 			"1 story file update available. Your entity tags changed, and these files still use the old tags. Files you edited are left as they are.",

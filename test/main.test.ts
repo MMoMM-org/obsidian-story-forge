@@ -16,6 +16,7 @@ import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { StoryForgeData } from "store/types";
 import { EngineRegistry } from "engines/QueryEngine";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { openRoot } from "./helpers/settingsPages";
 
 // Mock registerCodexView so we can assert call counts + simulate Bases availability
 vi.mock("bases/BasesAdapter", () => ({
@@ -1015,9 +1016,9 @@ describe("StoryForgePlugin — the Library wiring (T7.1d1)", () => {
 		plugin.library.onChange(changed);
 		expect(folders("character")).toEqual(["00 Meta"]);
 
-		// The real path: the Scope text field in the settings tab.
-		const tab = plugin.addSettingTab.mock.calls.at(-1)?.[0] as { displayAsync(): Promise<void>; containerEl: HTMLElement };
-		await tab.displayAsync();
+		// The real path: the Excluded folders field on the settings' root page.
+		const tab = plugin.addSettingTab.mock.calls.at(-1)?.[0] as import("../src/settings/SettingsTab").SettingsTab;
+		await openRoot(tab);
 		const field = [...tab.containerEl.querySelectorAll<HTMLInputElement>("input")].find((i) => i.placeholder === "00 Meta");
 		field!.value = "00 Meta, Archive";
 		field!.dispatchEvent(new Event("input", { bubbles: true }));

@@ -172,9 +172,9 @@ describe("the Codex tab's sections in the real plugin", () => {
 	});
 });
 
-describe("the deep links into the Library tab", () => {
-	it("'Manage in settings…' opens the Library tab", async () => {
-		const open = vi.spyOn(SettingsTab.prototype, "openTab").mockResolvedValue(undefined);
+describe("the deep links into the settings (spec 013 D5)", () => {
+	it("'Manage in settings…' reveals the Library page", async () => {
+		const open = vi.spyOn(SettingsTab.prototype, "reveal").mockReturnValue(undefined);
 		const { anvil } = await load();
 		const show = vi.spyOn(Menu.prototype, "showAtPosition");
 		click(anvil.contentEl.querySelector("[data-sf-cx-add]"));
@@ -183,10 +183,10 @@ describe("the deep links into the Library tab", () => {
 		expect(open).toHaveBeenCalledWith("library", {});
 	});
 
-	it("S98's 'Change tag' in an empty built-in opens Scope › Entity tags with that kind focused (spec 011 E1d)", async () => {
-		const open = vi.spyOn(SettingsTab.prototype, "openTab").mockResolvedValue(undefined);
+	it("S98's 'Change tag' in an empty built-in reveals the Entity tags page with that kind to focus (spec 011 E1d)", async () => {
+		const open = vi.spyOn(SettingsTab.prototype, "reveal").mockReturnValue(undefined);
 		const { anvil } = await load();
 		click(anvil.contentEl.querySelector("[data-sf-cx-change-tag]"));
-		expect(open).toHaveBeenCalledWith("scope", { focus: "character" });
+		expect(open).toHaveBeenCalledWith("entity-tags", { focus: "character" });
 	});
 });

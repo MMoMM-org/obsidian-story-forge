@@ -1,6 +1,6 @@
 /**
  * Story Forge UI flows for the live scenarios (spec 011 T9.3). Every flow goes through the
- * plugin's real UI — Settings › Scope › Entity tags, the tag change dialog, the story files
+ * plugin's real UI — Settings › Story Forge › Entity tags, the tag change dialog, the story files
  * dialog, the repo browser, the import picker, the Anvil Codex, the Workbench — or through
  * Obsidian's own API where a writer would use Obsidian (opening a note, editing a note).
  * Nothing here calls into Story Forge's internals except the settings tab's own deep link.
@@ -38,10 +38,10 @@ export const SEL = {
 	editorField: (name: string): string => `.workspace-leaf-content[data-type="story-forge-workspace"] [data-sf-ed-field="${name}"]`,
 } as const;
 
-// --- Settings › Scope › Entity tags -------------------------------------------------------
+// --- Settings › Story Forge › Entity tags (spec 013 D8) ------------------------------------
 
 export async function openScope(d: Driver, focus?: Kind): Promise<void> {
-	await d.openSettings("scope", focus === undefined ? {} : { focus });
+	await d.openSettings("entity-tags", focus === undefined ? {} : { focus });
 	await d.untilVisible(SEL.field("book"));
 }
 

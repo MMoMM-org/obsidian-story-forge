@@ -137,7 +137,7 @@ function renderFolders(panel: HTMLElement, c: LibraryCollection, h: PanelHost): 
 	attachFolderSuggest(h.app, input, { list: true });
 }
 
-const SCOPE_LINK = "Scope › Entity tags";
+const SCOPE_LINK = "Entity tags";
 
 /**
  * E2a: the Tag field is the kind's entity tag (ADR-56), committed through the tag change flow; the

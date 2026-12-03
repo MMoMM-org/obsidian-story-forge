@@ -11,6 +11,8 @@ import { App, Notice, createMockTagCache, createMockTFile, type TFile } from "ob
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 import { TagChangeService } from "tags/TagChangeService";
 import type { StoryForgeData } from "store/types";
+import { openEntityTagsPage } from "./helpers/settingsPages";
+import { type SettingsTab } from "../src/settings/SettingsTab";
 
 type Plugin = InstanceType<typeof import("main").default>;
 
@@ -135,12 +137,12 @@ describe("main.ts — tag changes", () => {
 		expect(plugin.entityTags.current().character).toBe("cast");
 	});
 
-	it("the settings tab's Entity tags group runs the change, then counts the notes still on the old tag (T8.4, E1b)", async () => {
+	it("the settings' Entity tags page runs the change, then counts the notes still on the old tag (T8.4, E1b)", async () => {
 		const { plugin } = await pluginWithNote();
-		const tab = plugin.addSettingTab.mock.calls.at(-1)?.[0] as { displayAsync(): Promise<void>; containerEl: HTMLElement };
-		await tab.displayAsync();
+		const tab = plugin.addSettingTab.mock.calls.at(-1)?.[0] as SettingsTab;
 		document.body.appendChild(tab.containerEl);
-		const row = () => tab.containerEl.querySelector<HTMLElement>('[data-tab="scope"] [data-setting-name="Character"]')!;
+		await openEntityTagsPage(tab);
+		const row = () => tab.containerEl.querySelector<HTMLElement>('[data-setting-name="Character"]')!;
 		const input = row().querySelector<HTMLInputElement>("input")!;
 		expect(input.value).toBe(DEFAULT_ENTITY_TAGS.character);
 

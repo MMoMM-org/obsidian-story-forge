@@ -1,5 +1,6 @@
 /**
- * openLibrary — open Story Forge's settings on a tab (spec 008 T7.1d2, spec 011 E1d / T8.5).
+ * openLibrary — open Story Forge's settings for a sub-page (spec 008 T7.1d2, spec 011 E1d / T8.5,
+ * spec 013 D5 / #75).
  *
  * `App.setting` is Obsidian's private settings modal: it is not in obsidian.d.ts, and the project's
  * mock App does not model it. Each test that needs it adds an explicit fake of that private API to a
@@ -21,8 +22,8 @@ function recorder() {
 		open: vi.fn(() => { calls.push("open"); }),
 		openTabById: vi.fn((id: string) => { calls.push(`openTabById:${id}`); }),
 	};
-	const tab: Pick<SettingsTab, "openTab"> = {
-		openTab: vi.fn(async (tabId: Parameters<SettingsTab["openTab"]>[0]) => { calls.push(`openTab:${tabId}`); }),
+	const tab: Pick<SettingsTab, "reveal"> = {
+		reveal: vi.fn((page: Parameters<SettingsTab["reveal"]>[0]) => { calls.push(`reveal:${page}`); }),
 	};
 	// Explicit fake of Obsidian's private `App.setting` (see the module docstring).
 	const app = Object.assign(new App(), { setting });
@@ -30,40 +31,40 @@ function recorder() {
 }
 
 describe("openPluginSettings", () => {
-	it("opens the modal, selects this plugin's tab, then shows the requested tab with its options", () => {
+	it("opens the modal, selects this plugin's tab, then highlights the requested page's entry with its options", () => {
 		const { app, setting, tab, calls } = recorder();
-		openPluginSettings(app, PLUGIN_ID, tab, "scope", { focus: "character" });
-		expect(calls).toEqual(["open", `openTabById:${PLUGIN_ID}`, "openTab:scope"]);
+		openPluginSettings(app, PLUGIN_ID, tab, "entity-tags", { focus: "character" });
+		expect(calls).toEqual(["open", `openTabById:${PLUGIN_ID}`, "reveal:entity-tags"]);
 		expect(setting.openTabById).toHaveBeenCalledWith(PLUGIN_ID);
-		expect(tab.openTab).toHaveBeenCalledWith("scope", { focus: "character" });
+		expect(tab.reveal).toHaveBeenCalledWith("entity-tags", { focus: "character" });
 	});
 
-	it("still shows the tab when the app has no settings modal, and does not throw", () => {
+	it("still highlights the entry when the app has no settings modal, and does not throw", () => {
 		const { tab } = recorder();
 		const app = new App();
 		expect("setting" in app).toBe(false);
-		expect(() => openPluginSettings(app, PLUGIN_ID, tab, "scope", { focus: "character" })).not.toThrow();
-		expect(tab.openTab).toHaveBeenCalledWith("scope", { focus: "character" });
+		expect(() => openPluginSettings(app, PLUGIN_ID, tab, "entity-tags", { focus: "character" })).not.toThrow();
+		expect(tab.reveal).toHaveBeenCalledWith("entity-tags", { focus: "character" });
 	});
 
 	it("opens the modal and does not throw when there is no settings tab", () => {
 		const { app, calls } = recorder();
-		expect(() => openPluginSettings(app, PLUGIN_ID, null, "scope", { focus: "character" })).not.toThrow();
+		expect(() => openPluginSettings(app, PLUGIN_ID, null, "entity-tags", { focus: "character" })).not.toThrow();
 		expect(calls).toEqual(["open", `openTabById:${PLUGIN_ID}`]);
 	});
 });
 
 describe("openLibrarySettings", () => {
-	it("opens the plugin's settings on the Library tab with the collection to configure", () => {
+	it("opens the plugin's settings for the Library page with the collection to configure", () => {
 		const { app, tab, calls } = recorder();
 		openLibrarySettings(app, PLUGIN_ID, tab, { configure: "character" });
-		expect(calls).toEqual(["open", `openTabById:${PLUGIN_ID}`, "openTab:library"]);
-		expect(tab.openTab).toHaveBeenCalledWith("library", { configure: "character" });
+		expect(calls).toEqual(["open", `openTabById:${PLUGIN_ID}`, "reveal:library"]);
+		expect(tab.reveal).toHaveBeenCalledWith("library", { configure: "character" });
 	});
 
-	it("opens the Library tab with no options when none are given", () => {
+	it("reveals the Library page with no options when none are given", () => {
 		const { app, tab } = recorder();
 		openLibrarySettings(app, PLUGIN_ID, tab);
-		expect(tab.openTab).toHaveBeenCalledWith("library", {});
+		expect(tab.reveal).toHaveBeenCalledWith("library", {});
 	});
 });

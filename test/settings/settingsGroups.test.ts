@@ -1,7 +1,7 @@
 /**
- * T7.1 live-test fix (A) — the Behaviour, Scope and Library tabs group their rows with
- * Obsidian's native `SettingGroup`, as the core settings do (spec 008 Phase 7, 2026-11-12).
- * Every setting, label and description is unchanged; only the container is new.
+ * The root page and the Library page group their rows with Obsidian's native groups, as the core
+ * settings do (spec 008 Phase 7 T7.1; spec 013 D1, D3). Every setting, label and description is
+ * unchanged; only the container is new.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { App } from "../__mocks__/obsidian";
@@ -11,10 +11,11 @@ import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
 import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
+import { openLibraryPage, openRoot } from "../helpers/settingsPages";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
-async function render(): Promise<HTMLElement> {
+function makeTab(): SettingsTab {
 	const app = new App();
 	const data = { views: {} };
 	const store = new ViewStore({ load: vi.fn(async () => data), save: vi.fn(async () => {}) });
@@ -27,13 +28,9 @@ async function render(): Promise<HTMLElement> {
 	};
 	const none = { setPersistence: async () => {}, clear: async () => {} };
 	const tab = new SettingsTab(app, plugin as never, store, {} as unknown as ConsentGate, {} as unknown as ViewImporter, () => {}, () => {}, none);
-	await tab.displayAsync();
 	document.body.appendChild(tab.containerEl);
-	return tab.containerEl;
+	return tab;
 }
-
-const panel = (root: HTMLElement, tab: string): HTMLElement =>
-	root.querySelector<HTMLElement>(`[role=tabpanel][data-tab="${tab}"]`)!;
 const names = (el: ParentNode): string[] =>
 	[...el.querySelectorAll("[data-setting-name]")].map((e) => e.getAttribute("data-setting-name") ?? "");
 /** The groups of a tab as `[heading, setting names]`, in document order. */
@@ -43,43 +40,38 @@ const groups = (el: HTMLElement): Array<[string, string[]]> =>
 		names(g.querySelector(".setting-items")!),
 	]);
 
-describe("T7.1 · settings groups", () => {
-	it("groups Behaviour into Links and cards, and Undo history", async () => {
-		const root = await render();
-		expect(groups(panel(root, "behaviour"))).toEqual([
-			["Links and cards", ["Link click action", "Open note from card title"]],
+describe("settings groups (T7.1, spec 013 D1/D3)", () => {
+	it("groups the root page: header, the link settings and the Library entry without headings, then three headed groups", async () => {
+		const root = await openRoot(makeTab());
+		expect(groups(root)).toEqual([
+			["", []],
+			["", ["Link click action", "Open note from card title"]],
+			["", ["Library"]],
+			["Vault folders", ["FileClasses folder", "Excluded folders"]],
+			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
 	});
 
-	it("groups Scope into vault folders and story files (spec 010 S1a)", async () => {
-		const root = await render();
-		expect(groups(panel(root, "scope"))).toEqual([
-			["Vault folders", ["FileClasses folder", "Excluded folders"]],
-			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
-		]);
-	});
-
 	it("puts the repo folder row in its own Library group, after the Collections and Cards lists", async () => {
-		const root = await render();
-		const lib = panel(root, "library");
+		const lib = await openLibraryPage(makeTab());
 		expect(groups(lib)).toEqual([["Collections from the repo", ["Folder for collections from the repo"]]]);
 		const slot = lib.querySelector(".sf-lb-cards-slot")!;
 		const group = lib.querySelector(".setting-group")!;
 		expect(slot.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
-	it("keeps every setting exactly once, and no setting outside a group on these tabs", async () => {
-		const root = await render();
-		const all = names(root);
+	it("keeps every setting exactly once across the root and Library pages, and none outside a group on the root page", async () => {
+		const tab = makeTab();
+		const root = await openRoot(tab);
+		const onRoot = names(root);
+		const rows = [...root.querySelectorAll(".setting-item[data-setting-name]")];
+		expect(rows.every((r) => r.closest(".setting-group"))).toBe(true);
+		const all = [...onRoot, ...names(await openLibraryPage(tab))];
 		for (const name of [
 			"Folder for collections from the repo", "FileClasses folder", "Excluded folders", "Templates folder",
 			"Schema reference folder", "Set up story files", "Link click action",
 			"Open note from card title", "Keep undo history across restarts", "Clear undo history",
 		]) expect(all.filter((n) => n === name), name).toHaveLength(1);
-		for (const tab of ["scope", "behaviour"]) {
-			const rows = [...panel(root, tab).querySelectorAll(".setting-item[data-setting-name]")];
-			expect(rows.every((r) => r.closest(".setting-group")), tab).toBe(true);
-		}
 	});
 });

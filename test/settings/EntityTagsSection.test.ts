@@ -20,6 +20,7 @@ import type { TagChangeChoice, TagChangeOutcome } from "../../src/tags/applyTagC
 import type { TagChangePlan } from "../../src/tags/planTagChange";
 import type { StillCarry } from "../../src/tags/previousEntityTags";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
+import { closeSettings, openEntityTagsPage, openRoot } from "../helpers/settingsPages";
 
 const OLD = DEFAULT_ENTITY_TAGS.character;
 const LABELS = ["Character", "Location", "Object", "Lore", "Scene", "Plotline", "Book"];
@@ -780,8 +781,8 @@ describe("EntityTagsSection — E1d focus (PRD F1-AC3)", () => {
 
 // --- hosted in Settings › Scope (D7) ---------------------------------------------
 
-describe("SettingsTab — hosts Entity tags first in Scope", () => {
-	async function tab() {
+describe("SettingsTab — the Entity tags page (spec 013 D1, D2, D8)", () => {
+	async function tab(opts: { stillCarry?: number } = {}) {
 		const { SettingsTab } = await import("../../src/settings/SettingsTab");
 		const { ViewStore } = await import("../../src/store/ViewStore");
 		const { DEFAULT_SETTINGS } = await import("../../src/types/index");
@@ -791,48 +792,88 @@ describe("SettingsTab — hosts Entity tags first in Scope", () => {
 		const changes = { request: vi.fn(), renameRemaining: vi.fn() };
 		const store = new ViewStore({ load: vi.fn(async () => ({ views: {} })), save: vi.fn(async () => {}) });
 		const plugin = {
-			app, manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
+			app, manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.13.0" },
 			settings: { ...DEFAULT_SETTINGS }, saveSettings: vi.fn(async () => {}), entityTags: registry,
 		};
 		const none = { setPersistence: async () => {}, clear: async () => {} };
+		const carried = opts.stillCarry ?? 0;
 		const t = new SettingsTab(app, plugin as never, store, {} as never, {} as never, () => {}, () => {}, none, {
 			notes: () => [{ path: "Mara.md", tags: ["people"] }],
-			entityTagFields: { tags: registry, changes, stillCarry: async () => null },
+			entityTagFields: {
+				tags: registry, changes,
+				stillCarry: async (kind) => (kind === "character" && carried > 0 ? { tag: OLD, count: carried } : null),
+			},
 		});
-		await t.displayAsync();
 		document.body.appendChild(t.containerEl);
 		return { t, root: t.containerEl, registry };
 	}
-	const scope = (root: HTMLElement): HTMLElement => root.querySelector<HTMLElement>('[role=tabpanel][data-tab="scope"]')!;
+	const entry = (root: HTMLElement): HTMLElement =>
+		[...root.querySelectorAll<HTMLElement>(".setting-item")].find((r) => r.querySelector(".setting-item-name")?.textContent === "Entity tags")!;
 
-	it("puts the Entity tags group first, above Vault folders and Story files (D7)", async () => {
-		const { root } = await tab();
-		const headings = [...scope(root).querySelectorAll(".setting-group > .setting-item-heading")].map((h) => h.textContent);
-		expect(headings).toEqual(["Entity tags", "Vault folders", "Story files"]);
+	it("draws the seven rows on its own page, under the page's title rather than a group heading (D8)", async () => {
+		const { t } = await tab();
+		const page = await openEntityTagsPage(t);
+		expect([...page.querySelectorAll(".setting-item-heading")]).toHaveLength(0);
+		expect([...page.querySelectorAll("[data-setting-name]")].map((e) => e.getAttribute("data-setting-name"))).toEqual(
+			["Character", "Location", "Object", "Lore", "Scene", "Plotline", "Book"],
+		);
+		expect(t.containerEl.querySelector(".setting-page-titlebar")?.textContent).toBe("Entity tags");
+	});
+
+	it("its entry describes it and says All default, then how many types changed (D1)", async () => {
+		const { t, registry } = await tab();
+		let root = await openRoot(t);
+		expect(entry(root).querySelector(".setting-item-description")?.textContent).toBe("The tag that marks each kind of story note.");
+		expect(entry(root).querySelector(".setting-item-value")?.textContent).toBe("All default");
+		await registry.set({ ...DEFAULT_ENTITY_TAGS, character: "people", scene: "story/scene" });
+		root = await openRoot(t);
+		expect(entry(root).querySelector(".setting-item-value")?.textContent).toBe("2 changed");
+	});
+
+	it("its entry warns while notes still carry an old tag, and not otherwise (D2)", async () => {
+		const carrying = await tab({ stillCarry: 7 });
+		const update = vi.spyOn(carrying.t, "update");
+		await openRoot(carrying.t);
+		// The count is read after the draw; the entries are redrawn once it is in.
+		await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+		expect(entry(await openRoot(carrying.t)).classList.contains("mod-warning")).toBe(true);
+		const clean = await tab();
+		const cleanUpdate = vi.spyOn(clean.t, "update");
+		await openRoot(clean.t);
+		await vi.waitFor(() => expect(cleanUpdate).toHaveBeenCalledTimes(2));
+		expect(entry(await openRoot(clean.t)).classList.contains("mod-warning")).toBe(false);
 	});
 
 	it("the fields offer the vault's tags from the note index", async () => {
-		const { root } = await tab();
-		const input = scope(root).querySelector<HTMLInputElement>('[data-setting-name="Character"] input')!;
+		const { t } = await tab();
+		const page = await openEntityTagsPage(t);
+		const input = page.querySelector<HTMLInputElement>('[data-setting-name="Character"] input')!;
 		input.value = "pe";
 		expect(await AbstractInputSuggest._byInput.get(input)!._suggest()).toEqual(["people"]);
 	});
 
-	it("openTab('scope', { focus }) shows Scope with that type's field focused and selected (E1d)", async () => {
-		const { t, root } = await tab();
-		await t.openTab("scope", { focus: "character" });
-		expect(scope(root).hidden).toBe(false);
-		const input = scope(root).querySelector<HTMLInputElement>('[data-setting-name="Character"] input')!;
+	it("reveal('entity-tags', { focus }) highlights the entry; the page then focuses and selects that field (E1d, #75)", async () => {
+		const { t } = await tab();
+		const root = await openRoot(t);
+		t.reveal("entity-tags", { focus: "character" });
+		expect(entry(root).classList.contains("sf-entry-highlight")).toBe(true);
+		const page = await openEntityTagsPage(t);
+		const input = page.querySelector<HTMLInputElement>('[data-setting-name="Character"] input')!;
 		expect(document.activeElement).toBe(input);
 		expect([input.selectionStart, input.selectionEnd]).toEqual([0, OLD.length]);
+		// Once only: opening the page again focuses nothing.
+		(document.activeElement as HTMLElement).blur();
+		await openEntityTagsPage(t);
+		expect(document.activeElement).toBe(document.body);
 	});
 
-	it("follows the registry while shown, and stops when hidden", async () => {
-		const { t, root, registry } = await tab();
-		const value = () => scope(root).querySelector<HTMLInputElement>('[data-setting-name="Scene"] input')!.value;
+	it("follows the registry while its page is open, and stops when the page is closed", async () => {
+		const { t, registry } = await tab();
+		const page = await openEntityTagsPage(t);
+		const value = () => page.querySelector<HTMLInputElement>('[data-setting-name="Scene"] input')!.value;
 		await registry.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
 		expect(value()).toBe("story/scene");
-		t.hide();
+		closeSettings(t);
 		await registry.set({ ...DEFAULT_ENTITY_TAGS, scene: "tale/scene" });
 		expect(value()).toBe("story/scene");
 	});

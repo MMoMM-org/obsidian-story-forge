@@ -13,7 +13,9 @@ import type { RunLog } from "./runLog";
 
 export const PAUSE = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export type SettingsTabId = "library" | "scope" | "behaviour";
+/** Settings › Story Forge's sub-pages, by their id in `SettingsTab.reveal` (spec 013). */
+export type SettingsPageId = "library" | "entity-tags";
+const PAGE_NAME: Readonly<Record<SettingsPageId, string>> = { library: "Library", "entity-tags": "Entity tags" };
 
 export class Driver {
 	constructor(private readonly cdp: CdpClient, readonly log: RunLog) {}
@@ -88,16 +90,29 @@ export class Driver {
 		return all.find((t) => t.includes(text)) ?? "";
 	}
 
-	/** Open Settings › Story Forge on `tab` (the plugin's own deep link, as Change tag uses it). */
-	async openSettings(tab: SettingsTabId, opts: { focus?: string; configure?: string } = {}): Promise<void> {
+	/**
+	 * Open Settings › Story Forge on a sub-page the way a writer gets there from a deep link: the
+	 * plugin's own `reveal` highlights the page's entry on the root page (#75), then the entry is
+	 * clicked. `opts` is what the page shows once open (a configure panel, a focused tag field).
+	 */
+	async openSettings(page: SettingsPageId, opts: { focus?: string; configure?: string } = {}): Promise<void> {
 		const how = await this.run<string>(`
 app.setting.open();
 app.setting.openTabById("story-forge");
 const t = (app.setting.pluginTabs ?? []).find((x) => x.id === "story-forge") ?? app.setting.activeTab;
-if (!t || typeof t.openTab !== "function") return "no story-forge settings tab";
-await t.openTab(${lit(tab)}, ${lit(opts)});
+if (!t || typeof t.reveal !== "function") return "no story-forge settings tab";
+t.reveal(${lit(page)}, ${lit(opts)});
 return "ok";`);
 		if (how !== "ok") throw new Error(`could not open settings: ${how}`);
+		const name = PAGE_NAME[page];
+		await this.until<boolean>(snippet(`return __all(".modal .setting-item.sf-entry-highlight .setting-item-name").some((n) => n.textContent === ${lit(name)});`), (v) => v, `the highlighted ${name} entry`);
+		const opened = await this.run<boolean>(`
+const row = __all(".modal .setting-item").find((r) => r.querySelector(".setting-item-name")?.textContent === ${lit(name)});
+if (!row) return false;
+row.click();
+return true;`);
+		if (!opened) throw new Error(`could not open the ${name} page`);
+		await PAUSE(250);
 	}
 
 	async closeSettings(): Promise<void> {
