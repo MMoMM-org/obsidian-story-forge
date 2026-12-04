@@ -28,17 +28,18 @@
   figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:58px;max-width:40ch}
   figcaption b{color:var(--text);font-weight:600}
 
-  .view{width:300px;background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:visible;
+  .view{width:360px;background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:visible;
     display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(0,0,0,.35)}
   .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border);border-radius:8px 8px 0 0}
-  .tabs{display:flex;gap:2px}
+  .tabs{display:flex;gap:2px;min-width:0;overflow:hidden}
   .tabs span{font-size:11px;padding:3px 8px;border-radius:6px;color:var(--muted)}
   .tabs span.sel{background:var(--accent);color:#fff}
   .vhead .sp{flex:1}
-  .icons{display:flex;gap:6px;position:relative}
+  .icons{display:flex;gap:6px;position:relative;flex:none}
   .icons span{width:22px;height:22px;display:grid;place-items:center;border-radius:4px;color:var(--faint);font-size:12px}
-  .icons span.on{color:var(--accent);background:var(--hover)}
-  .icons span.off{opacity:.35}
+  .icons span.on{color:#fff;background:var(--accent)}
+  .icons span.pen{color:var(--muted)}
+  .icons span.off{color:var(--faint);opacity:.3}
   .tip{position:absolute;right:-6px;top:28px;white-space:nowrap;background:#000;color:var(--text);font-size:11px;
     padding:4px 8px;border-radius:5px;border:1px solid var(--border-2);z-index:2}
   .ring{outline:1px dashed var(--muted);outline-offset:2px}
@@ -65,7 +66,9 @@ make the pencil say when it applies. Nothing else in the header changes.</p>
 FileClass gives it fields). Everywhere else it is greyed out and cannot be clicked or focused.</p>
 <p class="rule">• A greyed pencil says why on hover: <i>Edit mode works in the Codex tab</i> (Navigator, collection tabs), or
 <i>This note has no fields to edit</i> (Codex tab on another note, or no note open).</p>
-<p class="rule">• Edit mode is remembered while the pencil is greyed: a greyed pencil never shows the "on" colour, and when you come
+<p class="rule">• Three looks that cannot be mixed up: <b>usable</b> (the pencil in the normal icon colour), <b>edit mode on</b>
+(the pencil white on a filled accent background), <b>not possible</b> (the pencil faded out).</p>
+<p class="rule">• Edit mode is remembered while the pencil is greyed: a greyed pencil never shows the filled background, and when you come
 back to a note that has fields in the Codex tab, the pencil and the note are in edit mode again. Unsaved typing is
 discarded when you leave, as today.</p>
 <p class="rule">• Nothing is written by these changes.</p>
@@ -73,13 +76,13 @@ discarded when you leave, as today.</p>
 <h2>States</h2>
 <div class="gallery">
 
-<figure><figcaption><b>W1 · Codex tab, story note, read mode.</b> As today: the pencil is usable. Hover says <i>Toggle edit mode</i>.</figcaption>
+<figure><figcaption><b>W1 · Codex tab, story note, read mode.</b> The pencil is usable, in the normal icon colour. Hover says <i>Toggle edit mode</i>.</figcaption>
 <div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span><span>Characters</span></div><div class="sp"></div>
-<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span>✎</span></div></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="pen">✎</span></div></div>
 <div class="chead"><span class="t">Mara Stoneway</span><span class="badge">character</span></div>
 <div class="body"><div class="fld"><span class="k">role</span><span>Lighthouse keeper</span></div><div class="fld"><span class="k">age</span><span>34</span></div><div class="fld"><span class="k">friends</span><span class="lnk">Jonas Kell</span></div></div></div></figure>
 
-<figure><figcaption><b>W2 · Codex tab, story note, edit mode.</b> As today: the pencil is on (accent) and the fields are editable.</figcaption>
+<figure><figcaption><b>W2 · Codex tab, story note, edit mode.</b> The pencil is on: white on a filled accent background (today it only turns accent-coloured, hard to tell from off). The fields are editable.</figcaption>
 <div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span><span>Characters</span></div><div class="sp"></div>
 <div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
 <div class="chead"><span class="t">Mara Stoneway</span><span class="badge">character</span></div>
