@@ -1,3 +1,10 @@
+## [0.4.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.1...0.4.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **undo:** write the history at the first change, not a second later ([#68](https://github.com/MMoMM-org/obsidian-story-forge/issues/68)) ([#81](https://github.com/MMoMM-org/obsidian-story-forge/issues/81)) ([34bad4b](https://github.com/MMoMM-org/obsidian-story-forge/commit/34bad4b309ca9dd4ce02fd0ae8cbd83f20bd723a))
+
 ## [0.4.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.0...0.4.1) (2026-12-04)
 
 
