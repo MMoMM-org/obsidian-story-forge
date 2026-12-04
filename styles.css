@@ -163,7 +163,8 @@ body {
 	outline-offset: 1px;
 }
 
-/* Edit-mode toggle (pencil) — shares the pin button's chrome. */
+/* Edit-mode toggle (pencil): spec 014. Usable: normal icon colour. On: white on a filled accent
+   background. Not possible here (aria-disabled): faded out, no hover. */
 .sf-edit-btn {
 	display: grid;
 	place-items: center;
@@ -173,7 +174,7 @@ body {
 	border: none;
 	border-radius: var(--radius-s);
 	background: transparent;
-	color: var(--text-faint);
+	color: var(--text-muted);
 	font-size: 13px;
 	line-height: 1;
 	cursor: pointer;
@@ -181,13 +182,22 @@ body {
 }
 
 .sf-edit-btn:hover {
-	color: var(--text-muted);
+	color: var(--text-normal);
 	background: var(--background-modifier-hover);
 }
 
-.sf-edit-btn.sf-edit-active {
-	color: var(--text-accent);
-	background: var(--background-modifier-hover);
+.sf-edit-btn.sf-edit-active,
+.sf-edit-btn.sf-edit-active:hover {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+.sf-edit-btn[aria-disabled="true"],
+.sf-edit-btn[aria-disabled="true"]:hover {
+	color: var(--text-faint);
+	background: transparent;
+	opacity: 0.3;
+	cursor: default;
 }
 
 .sf-edit-btn:focus-visible {
