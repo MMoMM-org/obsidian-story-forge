@@ -705,3 +705,72 @@ describe("a Codex section row", () => {
 		expect(vi.mocked(w.app.vault.modify)).not.toHaveBeenCalled();
 	});
 });
+
+// ---------------------------------------------------------------------------
+// the edit-mode pencil says where it applies (spec 014, #78)
+// ---------------------------------------------------------------------------
+
+describe("the edit-mode pencil (spec 014 W1–W6)", () => {
+	const pencil = (v: SidebarView): HTMLButtonElement => {
+		const btn = v.contentEl.querySelector<HTMLButtonElement>(".sf-edit-btn");
+		if (!btn) throw new Error("no pencil");
+		return btn;
+	};
+	const look = (v: SidebarView): { usable: boolean; on: boolean; label: string | null } => ({
+		usable: pencil(v).getAttribute("aria-disabled") !== "true",
+		on: pencil(v).getAttribute("aria-pressed") === "true" && pencil(v).classList.contains("sf-edit-active"),
+		label: pencil(v).getAttribute("aria-label"),
+	});
+	const editing = (v: SidebarView): boolean => v.contentEl.querySelector('[data-sf-inspector-input="age"]') !== null;
+
+	it("W1, W2: in the Codex tab on a note with fields it is usable, and a click turns edit mode on", async () => {
+		const view = await (await makeWorld({}, editableVault())).open();
+		expect(look(view)).toEqual({ usable: true, on: false, label: "Toggle edit mode" });
+		expect(pencil(view).tabIndex).toBe(0);
+
+		click(pencil(view));
+		await settle();
+		expect(look(view)).toEqual({ usable: true, on: true, label: "Toggle edit mode" });
+		expect(editing(view)).toBe(true);
+	});
+
+	it("W3: in the Navigator it is greyed out, says why, and a click changes nothing", async () => {
+		const view = await (await makeWorld({}, editableVault())).open();
+		click(tab(view, "Navigator"));
+		await settle();
+		expect(look(view)).toEqual({ usable: false, on: false, label: "Edit mode works in the Codex tab" });
+		expect(pencil(view).tabIndex).toBe(-1);
+
+		click(pencil(view));
+		click(tab(view, "Codex"));
+		await settle();
+		expect(look(view).on).toBe(false);
+		expect(editing(view)).toBe(false);
+	});
+
+	it("W4: in a collection tab it is greyed out the same way", async () => {
+		const view = await (await makeWorld(standardViews(), editableVault())).open();
+		click(tab(view, "Skills"));
+		await settle();
+		expect(look(view)).toEqual({ usable: false, on: false, label: "Edit mode works in the Codex tab" });
+	});
+
+	it("W5: in the Codex tab on a note without fields it is greyed out, saying the note has none", async () => {
+		const view = await (await makeWorld({}, maraVault())).open();
+		expect(look(view)).toEqual({ usable: false, on: false, label: "This note has no fields to edit" });
+	});
+
+	it("W6: edit mode is kept but not shown while greyed, and is back on in the Codex tab", async () => {
+		const view = await (await makeWorld({}, editableVault())).open();
+		click(pencil(view));
+		await settle();
+		click(tab(view, "Navigator"));
+		await settle();
+		expect(look(view).on).toBe(false);
+
+		click(tab(view, "Codex"));
+		await settle();
+		expect(look(view)).toEqual({ usable: true, on: true, label: "Toggle edit mode" });
+		expect(editing(view)).toBe(true);
+	});
+});

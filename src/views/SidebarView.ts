@@ -223,6 +223,11 @@ export class SidebarView extends ItemView {
 	// true = editable Inspector. Toggled by the header pencil button. Transient —
 	// resets to view on reload; discards unsaved Inspector drafts when switched off.
 	private _editMode = false;
+	/**
+	 * The fields edit mode would show, or null where it does not apply (spec 014): another tab, or a
+	 * note without fields. Set on every render; the pencil is greyed out while it is null.
+	 */
+	private _editModel: FieldModel | null = null;
 
 	// T4.2: reads the live linkClickAction setting. Threaded as a getter (not a
 	// captured value) because main.ts reassigns this.settings on load — a captured
@@ -659,11 +664,12 @@ export class SidebarView extends ItemView {
 	 * state pipeline (same trigger togglePin uses).
 	 */
 	toggleEditMode(): void {
+		// Spec 014: a greyed-out pencil changes nothing.
+		if (this._editModel === null) return;
 		this._editMode = !this._editMode;
 		// Discard in-flight drafts when leaving (or re-entering) edit mode.
 		this._inspector?.teardown();
 		this._renderState(this._computeState());
-		this._updateEditButton();
 	}
 
 	// -------------------------------------------------------------------------
@@ -1429,6 +1435,8 @@ export class SidebarView extends ItemView {
 	_renderState(state: RenderState): void {
 		// A redraw replaces the Navigator's filter field: give its focus and caret to the new one.
 		const caret = this._navFilterCaret();
+		this._editModel = this.selectedViewId === null && state.kind === "resolved" ? this._inspectorModel(state.ctx) : null;
+		this._updateEditButton();
 		this._updateHeader(state);
 		this._updateBody(state);
 		if (caret) {
@@ -1722,8 +1730,7 @@ export class SidebarView extends ItemView {
 			this._prepareBody(body);
 			// Edit mode only applies to inspectable entity notes; for anything else
 			// (unknown kind, no fields) fall through to the styled read-only view so
-			// the panel is never blank. Read mode never builds the model: it would
-			// scan the FileClasses for nothing.
+			// the panel is never blank.
 			const model = this._editMode ? this._inspectorModel(ctx) : null;
 			if (model) {
 				this._renderInspector(body, ctx, model);
@@ -2027,9 +2034,22 @@ export class SidebarView extends ItemView {
 		this._pinBtn.classList.toggle("sf-pin-active", isPinned);
 	}
 
+	/**
+	 * Spec 014: usable only in the Codex tab on a note with fields; elsewhere greyed out (not
+	 * focusable, a click is ignored) with the reason as its label. Edit mode is kept while greyed
+	 * out but not shown.
+	 */
 	private _updateEditButton(): void {
-		if (!this._editBtn) return;
-		this._editBtn.setAttribute("aria-pressed", this._editMode ? "true" : "false");
-		this._editBtn.classList.toggle("sf-edit-active", this._editMode);
+		const btn = this._editBtn;
+		if (!btn) return;
+		const usable = this._editModel !== null;
+		const on = usable && this._editMode;
+		btn.setAttribute("aria-pressed", on ? "true" : "false");
+		btn.classList.toggle("sf-edit-active", on);
+		btn.setAttribute("aria-disabled", usable ? "false" : "true");
+		btn.tabIndex = usable ? 0 : -1;
+		btn.setAttribute("aria-label", usable
+			? "Toggle edit mode"
+			: this.selectedViewId !== null ? "Edit mode works in the Codex tab" : "This note has no fields to edit");
 	}
 }

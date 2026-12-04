@@ -116,15 +116,12 @@ describe("SidebarView: pin toggle", () => {
 		expect(btn?.getAttribute("aria-pressed")).toBe("false");
 	});
 
-	it("clicking the pencil button toggles edit mode (aria-pressed + _editMode)", () => {
+	it("with no note open the pencil is greyed out, says why, and a click changes nothing (spec 014 W5)", () => {
 		const btn = view.contentEl.querySelector(".sf-edit-btn") as HTMLButtonElement;
 		const priv = view as unknown as { _editMode: boolean };
 
-		expect(priv._editMode).toBe(false);
-		btn.click();
-		expect(priv._editMode).toBe(true);
-		expect(btn.getAttribute("aria-pressed")).toBe("true");
-
+		expect(btn.getAttribute("aria-disabled")).toBe("true");
+		expect(btn.getAttribute("aria-label")).toBe("This note has no fields to edit");
 		btn.click();
 		expect(priv._editMode).toBe(false);
 		expect(btn.getAttribute("aria-pressed")).toBe("false");

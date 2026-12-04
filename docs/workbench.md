@@ -18,7 +18,11 @@ Next to it are these buttons:
 - **📌 Pin Workbench to current note** keeps the Workbench on this note while you open other
   notes. While pinned and looking at a different note, it says "Pinned — not following the
   active note." Select the pin again to resume following.
-- **✎ Toggle edit mode** switches the Codex tab between reading and editing. See below.
+- **✎ Toggle edit mode** switches the Codex tab between reading and editing. See below. While
+  edit mode is on, the pencil sits on a filled accent background. In the Navigator, in a
+  collection tab, or on a note without fields, the pencil is faded out and does nothing; hover
+  over it to see why. Edit mode stays on in the meantime and is back when you return to the Codex
+  tab on a note with fields.
 
 ## Codex tab
 
