@@ -3,7 +3,8 @@
  * T7.1d3; mockups-library.html L7a, P6, D3).
  *
  * A note's links into the four built-in collections are regrouped by the collection their target
- * belongs to, in Library order, with the relation key on the right. A collection whose Workbench
+ * belongs to, in Library order, with the relation key on the right. A note linked through several
+ * fields is one row listing every key, in link order (#67); the section counts notes, not links. A collection whose Workbench
  * switch is off has no section, and its links are shown nowhere else: that is what the switch is
  * for. A link whose target belongs to no built-in stays wherever its panel drew it before.
  *
@@ -58,16 +59,27 @@ export function buildPanelCollections(app: App, rows: readonly BuiltInRow[]): Pa
 	};
 }
 
-/** One row per note and key: a note both linked to and linking back with the same key is listed once. */
-function withRow(rows: SectionCandidate[], next: SectionCandidate): SectionCandidate[] {
-	const same = (c: SectionCandidate): boolean => c.entity.file.path === next.entity.file.path && c.key === next.key;
-	return rows.some(same) ? rows : [...rows, next];
+/** A drawn row: one note and every key that links it, in link order. */
+interface SectionRow {
+	readonly entity: ResolvedEntity;
+	readonly keys: string[];
 }
 
-function drawSection(el: HTMLElement, label: string, rows: readonly SectionCandidate[]): void {
+/**
+ * One row per note: a further link to a note already listed adds its key, unless that key is
+ * already there (a note both linked to and linking back with one key is listed once).
+ */
+function withRow(rows: SectionRow[], next: SectionCandidate): SectionRow[] {
+	const row = rows.find((r) => r.entity.file.path === next.entity.file.path);
+	if (row === undefined) return [...rows, { entity: next.entity, keys: [next.key] }];
+	if (!row.keys.includes(next.key)) row.keys.push(next.key);
+	return rows;
+}
+
+function drawSection(el: HTMLElement, label: string, rows: readonly SectionRow[]): void {
 	const { bodyEl } = section(el, label, { count: rows.length });
-	for (const { entity, key } of rows) {
-		linkRow(bodyEl, entity.file.basename, { tag: key, path: entity.file.path });
+	for (const { entity, keys } of rows) {
+		linkRow(bodyEl, entity.file.basename, { tag: keys.join(" · "), path: entity.file.path });
 	}
 }
 
@@ -81,7 +93,7 @@ export function renderCollectionSections(
 	collections: PanelCollections,
 ): SectionCandidate[] {
 	const unclaimed: SectionCandidate[] = [];
-	const byCollection = new Map<string, SectionCandidate[]>();
+	const byCollection = new Map<string, SectionRow[]>();
 	for (const candidate of candidates) {
 		const id = collections.collectionOf(candidate.entity.file);
 		if (id === null) unclaimed.push(candidate);
