@@ -54,6 +54,7 @@ import {
 import type { AnvilView } from "anvil/AnvilView";
 import type { SettingsTab } from "settings/SettingsTab";
 import { WORKSPACE_VIEW_TYPE } from "pluginConstants";
+import { closeSettings, openLibraryPage } from "../helpers/settingsPages";
 
 type Plugin = InstanceType<typeof import("main").default>;
 type Fm = Record<string, unknown>;
@@ -186,13 +187,13 @@ async function openAnvil(w: World): Promise<AnvilView> {
 /** Settings › Library › "+ Import from vault…", pick the `.base`, Import — the user's import. */
 async function importFromVault(w: World, name: string): Promise<void> {
 	const tab = w.plugin.addSettingTab.mock.calls.at(-1)?.[0] as SettingsTab;
-	await tab.openTab("library");
+	await openLibraryPage(tab);
 	click(byText(tab.containerEl, "button", "+ Import from vault…"));
 	await vi.waitFor(() => { byText(document.body, ".sf-catalog-row .sf-catalog-name", name); });
 	click(byText(document.body, ".sf-catalog-row .sf-catalog-name", name).closest(".sf-catalog-row"));
 	click(byText(document.body, ".sf-catalog-act button", "Import"));
 	await vi.waitFor(() => { expect(document.body.querySelector(".sf-catalog-success")?.textContent).toContain(`Imported ${name}`); });
-	tab.hide();
+	closeSettings(tab);
 }
 
 /** The section heading a field's control sits under: the pane lays headings and fields out as siblings. */

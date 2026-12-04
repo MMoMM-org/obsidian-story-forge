@@ -69,7 +69,7 @@ The label on a Library row that says what draws the collection: **Bases**, **Dat
 ## Entity tag
 
 The tag that marks a note as one of the seven entity types, such as `canon/character` for a
-character. Each type has one, set in **Settings › Story Forge › Scope › Entity tags**, and every
+character. Each type has one, set in **Settings › Story Forge › Entity tags**, and every
 part of Story Forge uses it. See [Configuration](configuration.md#entity-tags).
 
 ## FileClass

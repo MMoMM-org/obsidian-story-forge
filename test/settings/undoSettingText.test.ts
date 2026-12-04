@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../__mocks__/obsidian";
 import { SettingsTab } from "../../src/settings/SettingsTab";
+import { openRoot } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
@@ -30,7 +31,7 @@ function makeTab(): SettingsTab {
 
 async function keepHistoryText(): Promise<string> {
 	const tab = makeTab();
-	await tab.displayAsync();
+	await openRoot(tab);
 	const row = tab.containerEl.querySelector<HTMLElement>('[data-setting-name="Keep undo history across restarts"]');
 	if (!row) throw new Error("no Keep undo history row");
 	return row.querySelector(".setting-item-description")?.textContent ?? row.textContent ?? "";

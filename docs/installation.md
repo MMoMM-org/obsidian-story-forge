@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Obsidian 1.12.7 or later.** This is the oldest version Story Forge supports. To check your
+- **Obsidian 1.13.0 or later.** This is the oldest version Story Forge supports. To check your
   version, open **Settings → General** and look for the current version.
 - Story Forge runs on desktop and mobile, but two kinds of collections don't draw on mobile:
   collections from a `.base` file (Bases) and DataviewJS collections. The built-in
@@ -63,8 +63,9 @@ When Story Forge is enabled:
   Workbench opens in the right sidebar.
 - The command palette (Cmd/Ctrl+P) lists **Story Forge: Open Anvil**,
   **Story Forge: Open Workbench** and **Story Forge: Set up story files**.
-- **Settings → Story Forge** shows the plugin's name and version at the top, and the settings
-  tabs **Library**, **Scope** and **Behaviour**.
+- **Settings → Story Forge** shows the plugin's name and version at the top, the
+  **Library** and **Entity tags** entries, and the groups Vault folders, Story files and Undo
+  history.
 
 The first time you open the Anvil or the Workbench, Story Forge shows a short screen called
 **What Story Forge can use**. You can open it again later from the Library settings.

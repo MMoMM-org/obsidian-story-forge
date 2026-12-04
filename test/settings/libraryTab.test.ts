@@ -23,6 +23,7 @@ import { TagChangeService } from "../../src/tags/TagChangeService";
 import type { TagChangeChoice, TagChangeOutcome } from "../../src/tags/applyTagChange";
 import type { TagChangePlan } from "../../src/tags/planTagChange";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
+import { closeSettings, openEntityTagsPage, openLibraryPage, openRoot } from "../helpers/settingsPages";
 import { DEFAULT_SETTINGS, LIBRARY_MIGRATED_HINT_ID, type PluginSettings } from "../../src/types/index";
 
 // ---------------------------------------------------------------------------
@@ -173,8 +174,8 @@ type World = ReturnType<typeof makeWorld>;
 
 async function open(opts: WorldOptions = {}): Promise<World & { root: HTMLElement }> {
 	const w = makeWorld(opts);
-	await w.tab.displayAsync();
 	document.body.appendChild(w.tab.containerEl);
+	await openLibraryPage(w.tab);
 	return { ...w, root: w.tab.containerEl };
 }
 
@@ -218,78 +219,106 @@ async function configure(root: ParentNode, id: string): Promise<HTMLElement> {
 	if (!panel) throw new Error(`configure panel for ${id} did not open`);
 	return panel;
 }
-const panelOf = (root: ParentNode, tab: string): HTMLElement => q(root, `[role=tabpanel][data-tab="${tab}"]`)!;
 const settingNames = (el: ParentNode): string[] =>
 	[...el.querySelectorAll("[data-setting-name]")].map((e) => e.getAttribute("data-setting-name") ?? "");
 
 // ---------------------------------------------------------------------------
-// (1) L1 — the tab strip and where every setting went
+// (1) D1, D3, D5 (spec 013) — the root page, the Library page and the deep link
 // ---------------------------------------------------------------------------
 
-describe("L1 · the tab strip", () => {
-	it("shows Library, Scope and Behaviour under the plugin header, Library first and selected", async () => {
-		const { root } = await open();
-		const tabs = [...root.querySelectorAll<HTMLElement>("[role=tablist] [role=tab]")];
-		expect(tabs.map(text)).toEqual(["Library", "Scope", "Behaviour"]);
-		expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+/** The root page's row named `name` (an entry or a setting). */
+const rowNamed = (root: ParentNode, name: string): HTMLElement => {
+	const row = [...root.querySelectorAll<HTMLElement>(".setting-item")].find((r) => text(r.querySelector(".setting-item-name")) === name);
+	if (!row) throw new Error(`no row named ${name}`);
+	return row;
+};
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+describe("D1 · the root page", () => {
+	it("draws the header, then the settings and entries in the signed-off order, with no tab strip", async () => {
+		const w = makeWorld();
+		const root = await openRoot(w.tab);
+		expect(root.querySelector("[role=tablist]")).toBeNull();
 		const header = q(root, ".sf-settings-header")!;
-		const strip = q(root, "[role=tablist]")!;
-		expect(header.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(text(header)).toContain("Story Forge");
+		expect(settingNames(root)).toEqual([
+			"Link click action",
+			"Open note from card title",
+			"Library",
+			"Entity tags",
+			"FileClasses folder",
+			"Excluded folders",
+			"Templates folder",
+			"Schema reference folder",
+			"Set up story files",
+			"Keep undo history across restarts",
+			"Clear undo history",
+		]);
+		expect(header.compareDocumentPosition(rowNamed(root, "Link click action")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect([...root.querySelectorAll(".setting-item-heading")].map(text)).toEqual(["Vault folders", "Story files", "Undo history"]);
+		expect(w.tab.icon).toBe("hammer");
 	});
 
-	// T7.1: "Undo history" is now a SettingGroup heading, not a Setting row; settingsGroups.test.ts covers it.
-	it("places every pre-existing setting exactly once, under its mapped tab (L1c)", async () => {
-		const { root } = await open();
-		const mapped: Record<string, string[]> = {
-			library: ["Folder for collections from the repo"],
-			scope: ["FileClasses folder", "Excluded folders"],
-			behaviour: [
-				"Link click action",
-				"Open note from card title",
-				"Keep undo history across restarts",
-				"Clear undo history",
-			],
-		};
-		for (const [tab, names] of Object.entries(mapped)) {
-			for (const name of names) {
-				expect(settingNames(panelOf(root, tab)).filter((n) => n === name), `${name} in ${tab}`).toHaveLength(1);
-				expect(settingNames(root).filter((n) => n === name), `${name} overall`).toHaveLength(1);
-			}
-		}
+	it("keeps the Library's rows off the root page, and its folder setting on the Library page", async () => {
+		const w = makeWorld();
+		const root = await openRoot(w.tab);
+		expect(rowIds(root)).toHaveLength(0);
+		expect(settingNames(root)).not.toContain("Folder for collections from the repo");
+		const page = await openLibraryPage(w.tab);
+		expect(rowIds(page)).toHaveLength(8);
+		expect(settingNames(page).filter((n) => n === "Folder for collections from the repo")).toHaveLength(1);
 		// Nothing of the old long page is left: no Views list, no Curated bases folder row.
-		const all = settingNames(root);
-		for (const gone of ["Views", "Curated bases folder"]) expect(all).not.toContain(gone);
+		for (const gone of ["Views", "Curated bases folder"]) expect(settingNames(page)).not.toContain(gone);
 	});
 
-	it("shows only the selected panel, and the arrow keys move between tabs", async () => {
-		const { root } = await open();
-		const hidden = (t: string): boolean => panelOf(root, t).hidden;
-		expect([hidden("library"), hidden("scope"), hidden("behaviour")]).toEqual([false, true, true]);
-
-		const library = q(root, "[role=tab]")!;
-		library.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-		await flush();
-		expect([hidden("library"), hidden("scope"), hidden("behaviour")]).toEqual([true, false, true]);
-		expect(document.activeElement?.textContent).toBe("Scope");
-		expect(q(root, "[role=tab][aria-selected=true]")?.getAttribute("tabindex")).toBe("0");
-
-		q(root, "[role=tab][aria-selected=true]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-		await flush();
-		expect(hidden("library")).toBe(false);
+	it("summarises the Library on its entry once the counts are read, and redraws the entries", async () => {
+		const w = makeWorld();
+		const update = vi.spyOn(w.tab, "update");
+		await openRoot(w.tab);
+		await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+		const root = await openRoot(w.tab);
+		const cards = (await w.collections.cards()).length;
+		expect(text(q(rowNamed(root, "Library"), ".setting-item-value"))).toBe(`8 collections · ${cards} cards`);
 	});
 
-	it("opens a given tab with a given collection's panel expanded (the S98 deep link)", async () => {
-		const w = await open();
-		await w.tab.openTab("library", { configure: "character" });
-		expect(panelOf(w.root, "library").hidden).toBe(false);
-		expect(q(item(w.root, "character"), "[role=region]")).not.toBeNull();
+	it("keeps the note about a per-collection override on Excluded folders", async () => {
+		const root = await openRoot(makeWorld().tab);
+		expect(text(q(rowNamed(root, "Excluded folders"), ".setting-item-description"))).toContain("A collection can use its own list instead");
+	});
+});
+
+describe("D5 · a deep link highlights the page's entry (#75)", () => {
+	it("highlights the Library entry, and the page opens with the collection's panel expanded and its tag focused", async () => {
+		const w = makeWorld();
+		document.body.appendChild(w.tab.containerEl);
+		const root = await openRoot(w.tab);
+		w.tab.reveal("library", { configure: "character" });
+		expect(rowNamed(root, "Library").classList.contains("sf-entry-highlight")).toBe(true);
+		expect(rowNamed(root, "Entity tags").classList.contains("sf-entry-highlight")).toBe(false);
+		const page = await openLibraryPage(w.tab);
+		expect(q(item(page, "character"), "[role=region]")).not.toBeNull();
 		expect((document.activeElement as HTMLInputElement | null)?.getAttribute("aria-label")).toBe("Tag for Characters");
 	});
 
-	it("keeps the Scope note about a per-collection override", async () => {
-		const { root } = await open();
-		const desc = q(root, '[data-setting-name="Excluded folders"] > div:nth-child(2)');
-		expect(text(desc)).toContain("A collection can use its own list instead");
+	it("looks again when the root page is not drawn yet", async () => {
+		const w = makeWorld();
+		w.tab.reveal("library");
+		const root = await openRoot(w.tab);
+		await wait(80);
+		expect(rowNamed(root, "Library").classList.contains("sf-entry-highlight")).toBe(true);
+	});
+
+	it("the Configure panel's 'Entity tags' link highlights that entry; its page focuses and selects the Character field (E1d)", async () => {
+		const w = await open();
+		const panel = await configure(w.root, "character");
+		await click(button(panel, "Entity tags"));
+		const root = await openRoot(w.tab);
+		await wait(80);
+		expect(rowNamed(root, "Entity tags").classList.contains("sf-entry-highlight")).toBe(true);
+		await openEntityTagsPage(w.tab);
+		const focused = document.activeElement as HTMLInputElement | null;
+		expect(focused?.getAttribute("aria-label")).toBe("Character tag");
+		expect([focused?.selectionStart, focused?.selectionEnd]).toEqual([0, "canon/character".length]);
 	});
 });
 
@@ -575,7 +604,7 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		const input = tagField(panel);
 		expect(input.value).toBe("people");
 		expect(input.readOnly).toBe(false);
-		expect(text(q(panel, ".sf-lb-desc"))).toBe("This is the character tag Story Forge uses everywhere. Also in Scope › Entity tags.");
+		expect(text(q(panel, ".sf-lb-desc"))).toBe("This is the character tag Story Forge uses everywhere. Also in Entity tags.");
 	});
 
 	it("names each built-in's own kind in the sentence", async () => {
@@ -583,7 +612,7 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		const nouns: Array<[string, string]> = [["location", "location"], ["object", "object"], ["lore", "lore"]];
 		for (const [id, noun] of nouns) {
 			const panel = await configure(w.root, id);
-			expect(text(q(panel, ".sf-lb-desc"))).toBe(`This is the ${noun} tag Story Forge uses everywhere. Also in Scope › Entity tags.`);
+			expect(text(q(panel, ".sf-lb-desc"))).toBe(`This is the ${noun} tag Story Forge uses everywhere. Also in Entity tags.`);
 		}
 	});
 
@@ -721,8 +750,8 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		const w = await open();
 		await commit(tagField(await configure(w.root, "character")), "canon/location");
 		expect(text(tagMessage(w.root))).toBe("Location already uses canon/location. Each type needs its own tag.");
-		w.tab.hide();
-		await w.tab.displayAsync();
+		closeSettings(w.tab);
+		await openLibraryPage(w.tab);
 		// The row's configure panel stays open across a reopen; only the tag field's state is dropped.
 		const panel = q(item(w.root, "character"), "[role=region]")!;
 		expect(tagField(panel).value).toBe("canon/character");
@@ -736,17 +765,6 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		await commit(tagField(panel), "cast");
 		expect(text(tagMessage(w.root))).toBe("The tag could not be changed: disk full. Nothing was changed.");
 		expect(tagField(w.root).value).toBe("canon/character");
-	});
-
-	it("'Scope › Entity tags' opens Scope with the Character field focused and selected (E1d)", async () => {
-		const w = await open();
-		const panel = await configure(w.root, "character");
-		await click(button(panel, "Scope › Entity tags"));
-		await flush();
-		expect(panelOf(w.root, "scope").hidden).toBe(false);
-		const focused = document.activeElement as HTMLInputElement | null;
-		expect(focused?.getAttribute("aria-label")).toBe("Character tag");
-		expect([focused?.selectionStart, focused?.selectionEnd]).toEqual([0, "canon/character".length]);
 	});
 
 	it("without a tag change service the field is read-only and nothing is written", async () => {
@@ -907,7 +925,7 @@ describe("L3 · behaviour carried over from the old Views menu", () => {
 		await vi.waitFor(() => expect(w.stored()["skills"]?.commandName).toBeUndefined());
 		await vi.waitFor(() => expect(text(q(item(w.root, "skills"), ".sf-lb-name"))).toBe("Skills"));
 		spy.mockClear();
-		await w.tab.displayAsync();
+		await openLibraryPage(w.tab);
 		expect(spy).not.toHaveBeenCalled();
 	});
 
@@ -1073,7 +1091,7 @@ describe("P13 · the migration notice", () => {
 		expect(spy).toHaveBeenCalledTimes(1);
 		await vi.waitFor(() => expect(q(w.root, ".sf-lb-mig")).toBeNull());
 		expect(w.plugin.settings.dismissedHints).toContain(LIBRARY_MIGRATED_HINT_ID);
-		await w.tab.displayAsync();
+		await openLibraryPage(w.tab);
 		expect(q(w.root, ".sf-lb-mig")).toBeNull();
 	});
 
@@ -1081,7 +1099,7 @@ describe("P13 · the migration notice", () => {
 		const w = await open({ settings: { libraryMigratedCount: 2 } });
 		const migrate = vi.spyOn(w.collections, "migrate");
 		const dismiss = vi.spyOn(w.collections, "dismissMigrationNotice");
-		await w.tab.displayAsync();
+		await openLibraryPage(w.tab);
 		expect(migrate).not.toHaveBeenCalled();
 		expect(dismiss).not.toHaveBeenCalled();
 	});
@@ -1094,7 +1112,7 @@ describe("P13 · the migration notice", () => {
 describe("P14 · the curated folder and the capability link", () => {
 	it("keeps the folder setting in the Library tab under the lists, renamed, and saves it", async () => {
 		const w = await open({ settings: { curatedBasesFolder: "Custom/Bases" } });
-		const lib = panelOf(w.root, "library");
+		const lib = w.root;
 		const row = q(lib, '[data-setting-name="Folder for collections from the repo"]')!;
 		expect(text(row)).toContain("Where Browse repo… places the .base files and Dataview notes it installs. Default: 00 Meta/Bases");
 		const input = q<HTMLInputElement>(row, "input")!;
@@ -1108,8 +1126,8 @@ describe("P14 · the curated folder and the capability link", () => {
 
 	it("shows 'What Story Forge can use…' at the foot of the Library and calls the T7.4 hook", async () => {
 		const w = await open();
-		const link = button(panelOf(w.root, "library"), "What Story Forge can use…")!;
-		const folder = q(panelOf(w.root, "library"), '[data-setting-name="Folder for collections from the repo"]')!;
+		const link = button(w.root, "What Story Forge can use…")!;
+		const folder = q(w.root, '[data-setting-name="Folder for collections from the repo"]')!;
 		expect(folder.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		await click(link);
 		expect(w.openCapabilities).toHaveBeenCalledTimes(1);
@@ -1118,16 +1136,22 @@ describe("P14 · the curated folder and the capability link", () => {
 	it("is a no-op without a T7.4 hook (the screen does not exist yet)", async () => {
 		const w = makeWorld();
 		const bare = new SettingsTab(w.app, w.plugin as never, w.views, w.gate as unknown as ConsentGate, {} as ViewImporter, vi.fn(), vi.fn(), { setPersistence: async () => {}, clear: async () => {} }, { collections: w.collections, notes: () => [] });
-		await bare.displayAsync();
+		await openLibraryPage(bare);
 		await expect(click(button(bare.containerEl, "What Story Forge can use…"))).resolves.toBeUndefined();
 	});
 
 	it("keeps a marked place for the Cards list between the collections and the folder", async () => {
 		const { root } = await open();
-		const slot = q(panelOf(root, "library"), "[data-slot='cards']")!;
+		const slot = q(root, "[data-slot='cards']")!;
 		expect(slot).not.toBeNull();
 		expect(q(root, ".sf-lb-list")!.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(slot.compareDocumentPosition(q(root, '[data-setting-name="Folder for collections from the repo"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it("adds through one add row per list, not through an icon button on a heading (2026-12-04)", async () => {
+		const { root } = await open();
+		expect(root.querySelectorAll(".sf-lb-add")).toHaveLength(2);
+		expect(root.querySelectorAll(".extra-setting-button")).toHaveLength(0);
 	});
 
 	it("offers + Import from vault… and a live + Browse repo… that opens the catalog (T7.2, P18)", async () => {
@@ -1249,16 +1273,21 @@ describe("sentence case in the rendered text (test 10)", () => {
 		await click(button(item(w.root, "organizations"), "Remove"));
 		await w.collections.setSurface("creatures", "anvil", false);
 		await w.collections.setSurface("creatures", "workbench", false);
-		await w.tab.displayAsync();
-		return visibleStrings(w.root);
+		await openLibraryPage(w.tab);
+		const library = visibleStrings(w.root);
+		// The root page and the Entity tags page (spec 013 D1, D8).
+		const root = visibleStrings(await openRoot(w.tab));
+		const tags = visibleStrings(await openEntityTagsPage(w.tab));
+		return [...library, ...root, ...tags];
 	}
 
-	it("covers all three panels, the badges, hints, panels and the confirmation", async () => {
+	it("covers the root page, both sub-pages, the badges, hints, panels and the confirmation", async () => {
 		const strings = await everything();
 		for (const expected of [
 			"Folder for collections from the repo", "FileClasses folder", "Link click action", "Keep undo history across restarts",
 			"built-in", "from repo", "Bases", "Disabled. Enable it to choose where it shows; it will return to the Anvil.",
 			"Shown nowhere. Turn on Anvil or Workbench to see it.", "Open file", "Review consent…",
+			"Fantasy characters use this tag too.",
 		]) {
 			expect(strings.some((t) => t.includes(expected)), expected).toBe(true);
 		}
@@ -1267,10 +1296,11 @@ describe("sentence case in the rendered text (test 10)", () => {
 	it("has no mid-sentence capital outside the mockup's proper nouns", async () => {
 		const strings = await everything();
 		// "Set up story files…" is the command's name, quoted in the Scope tab descriptions (spec 010 S1a).
-		// "Scope › Entity tags" is a settings path, tab › group heading, quoted in E2a (spec 011).
+		// "Entity tags" is the settings page's name, quoted in E2a (spec 011, spec 013 D8).
+		// "Cards" names the Library's list in the Library entry's description (spec 013 D1).
 		const labels = [
 			"Relationship web", "Organizations", "Creatures", "Characters", "Skills", "Locations", "Objects", "Lore", "Set up story files…",
-			"Scope › Entity tags",
+			"Entity tags", "Cards",
 		];
 		const offenders = strings.flatMap((t) => sentenceCaseViolations(t, labels).map((w) => `${w} in "${t}"`));
 		expect(offenders).toEqual([]);
@@ -1401,9 +1431,9 @@ describe("editing inside a configure panel", () => {
 		let release: () => void = () => {};
 		const slow = new Promise<void>((r) => { release = r; });
 		w.gate.evaluate.mockImplementationOnce(async () => { await slow; return { status: "consented" }; });
-		const pending = w.tab.displayAsync();
+		const pending = openLibraryPage(w.tab);
 		await flush();
-		w.tab.hide();
+		closeSettings(w.tab);
 		release();
 		await pending;
 		await flush();
@@ -1429,11 +1459,11 @@ describe("the list stays live and re-entrant", () => {
 
 	it("hide() unsubscribes, and re-opening subscribes exactly once", async () => {
 		const w = await open();
-		w.tab.hide();
+		closeSettings(w.tab);
 		await w.views.setRecord("late", rec({ commandName: "Late", source: "l.base" }));
 		await flush();
 		expect(rowIds(w.root)).not.toContain("late");
-		await w.tab.displayAsync();
+		await openLibraryPage(w.tab);
 		expect(rowIds(w.root)).toContain("late");
 		await w.views.setRecord("later", rec({ commandName: "Later", source: "l2.base" }));
 		await vi.waitFor(() => expect(rowIds(w.root)).toContain("later"));
@@ -1442,9 +1472,8 @@ describe("the list stays live and re-entrant", () => {
 
 	it("two concurrent renders produce one row per collection", async () => {
 		const w = makeWorld();
-		await Promise.all([w.tab.displayAsync(), w.tab.displayAsync(), w.tab.displayAsync()]);
+		await Promise.all([openLibraryPage(w.tab), openLibraryPage(w.tab), openLibraryPage(w.tab)]);
 		expect(rowIds(w.tab.containerEl)).toHaveLength(8);
-		expect(w.tab.containerEl.querySelectorAll("[role=tablist]")).toHaveLength(1);
 	});
 
 	it("a slow older read never overwrites a newer paint", async () => {
@@ -1453,7 +1482,7 @@ describe("the list stays live and re-entrant", () => {
 		const slow = new Promise<void>((r) => { release = r; });
 		// The next evaluation (the older refresh) stalls; the refresh after it does not.
 		w.gate.evaluate.mockImplementationOnce(async () => { await slow; return { status: "consented" }; });
-		const older = w.tab.displayAsync();
+		const older = openLibraryPage(w.tab);
 		await flush();
 		await w.views.deleteRecord("organizations");
 		// The newer refresh paints 7 rows; the stalled older one has painted nothing yet.
@@ -1465,14 +1494,11 @@ describe("the list stays live and re-entrant", () => {
 		expect(rowIds(w.root)).not.toContain("organizations");
 	});
 
-	it("keeps an open panel and the selected tab across a re-render", async () => {
+	it("keeps an open panel across a re-render", async () => {
 		const w = await open();
 		await configure(w.root, "skills");
-		await w.tab.displayAsync();
+		await openLibraryPage(w.tab);
 		expect(q(item(w.root, "skills"), "[role=region]")).not.toBeNull();
-		await click([...w.root.querySelectorAll("[role=tab]")][2] ?? null);
-		await w.tab.displayAsync();
-		expect(panelOf(w.root, "behaviour").hidden).toBe(false);
 	});
 
 	it("Import from vault… opens today's import picker and writes nothing itself", async () => {

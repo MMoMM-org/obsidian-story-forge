@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { App } from "../__mocks__/obsidian";
 import { DEFAULT_SETTINGS, isLinkClickAction, normalizeLinkClickAction } from "../../src/types/index";
 import { SettingsTab } from "../../src/settings/SettingsTab";
+import { openRoot } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ViewRecord } from "../../src/store/types";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
@@ -98,8 +99,7 @@ function makeTab(
 }
 
 async function renderTab(tab: SettingsTab): Promise<HTMLElement> {
-	await tab.displayAsync();
-	return tab.containerEl;
+	return openRoot(tab);
 }
 
 // ---------------------------------------------------------------------------

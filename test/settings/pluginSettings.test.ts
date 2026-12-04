@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, type Mock } from "vitest";
 import { App } from "../__mocks__/obsidian";
 import { SettingsTab } from "../../src/settings/SettingsTab";
+import { openRoot } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ViewRecord } from "../../src/store/types";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
@@ -126,8 +127,7 @@ function makeTab(
 }
 
 async function renderTab(tab: SettingsTab): Promise<HTMLElement> {
-	await tab.displayAsync();
-	return tab.containerEl;
+	return openRoot(tab);
 }
 
 /** Find the Setting element for a given name using the data-setting-name attribute (mock convention). */
@@ -266,15 +266,15 @@ describe("normalizeFileClassesFolder", () => {
 });
 
 // ---------------------------------------------------------------------------
-// SettingsTab — Scope section (FileClasses folder + Excluded folders)
+// SettingsTab — Vault folders group (FileClasses folder + Excluded folders), spec 013 D1
 // ---------------------------------------------------------------------------
 
-describe("SettingsTab — Scope section", () => {
-	it("renders a 'Scope' heading", async () => {
+describe("SettingsTab — Vault folders group", () => {
+	it("renders a 'Vault folders' heading", async () => {
 		const plugin = makePlugin();
 		const tab = makeTab(makeApp(), plugin, makeStore(), makeConsentGate(), makeImporter());
 		const container = await renderTab(tab);
-		expect(container.textContent ?? "").toContain("Scope");
+		expect([...container.querySelectorAll(".setting-item-heading")].map((h) => h.textContent)).toContain("Vault folders");
 	});
 
 	it("'FileClasses folder' text field reflects the current setting", async () => {

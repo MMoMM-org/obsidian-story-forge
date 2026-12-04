@@ -1,5 +1,5 @@
 /**
- * EntityTagsSection — the Entity tags group, first in Settings › Scope (spec 011 T8.4), built to
+ * EntityTagsSection — the Entity tags group, on its own settings page (spec 011 T8.4, spec 013 D8), built to
  * the signed-off mockups `docs/XDD/specs/011-configurable-entity-tags/mockups.html` E1a–E1e,
  * E1f, decisions D1, D2 and D7.
  *
@@ -89,6 +89,7 @@ interface Pending {
 
 export class EntityTagsSection {
 	private host: HTMLElement | null = null;
+	private heading = true;
 	private rows = new Map<TaggedEntityKind, Row>();
 	/** Kinds with a request in flight: a second commit of the same row is not sent. */
 	private readonly busy = new Set<TaggedEntityKind>();
@@ -101,8 +102,12 @@ export class EntityTagsSection {
 
 	constructor(private readonly deps: EntityTagsSectionDeps) {}
 
-	/** Draw the group into `container` and follow the registry until `suspend`. */
-	render(container: HTMLElement): void {
+	/**
+	 * Draw the group into `container` and follow the registry until `suspend`. On its own settings
+	 * page (spec 013 D8) the page's title names it, so the group draws no heading.
+	 */
+	render(container: HTMLElement, opts: { heading?: boolean } = {}): void {
+		this.heading = opts.heading ?? true;
 		this.host = container.createDiv({ cls: "sf-et-group" });
 		this.unsubscribe ??= this.deps.tags.onChange(() => this.refresh());
 		this.cacheRef ??= this.deps.app.metadataCache.on("changed", () => { this.recountAll(); });
@@ -122,7 +127,8 @@ export class EntityTagsSection {
 		host.empty();
 		this.rows = new Map();
 		const tags = this.deps.tags.current();
-		const group = new SettingGroup(host).setHeading("Entity tags");
+		const group = new SettingGroup(host);
+		if (this.heading) group.setHeading("Entity tags");
 		for (const kind of KIND_ORDER) group.addSetting((setting) => this.renderRow(setting, kind, tags));
 		this.restore(pending);
 		if (focused !== null) this.rows.get(focused)?.input.focus();

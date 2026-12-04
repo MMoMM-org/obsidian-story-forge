@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, Notice } from "../__mocks__/obsidian";
 import { SettingsTab } from "../../src/settings/SettingsTab";
+import { openRoot } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
@@ -35,8 +36,7 @@ function makeTab(keepUndoHistory = true) {
 }
 
 async function render(tab: SettingsTab): Promise<HTMLElement> {
-	await tab.displayAsync();
-	return tab.containerEl;
+	return openRoot(tab);
 }
 
 const row = (root: HTMLElement, name: string): HTMLElement => {
@@ -50,7 +50,7 @@ const flush = async (): Promise<void> => { await new Promise((r) => setTimeout(r
 
 describe("SettingsTab — Undo history section", () => {
 	// T7.1: the heading is the SettingGroup's own, so the two rows sit inside the group it titles.
-	it("is a group heading at the end of the tab, with the two rows inside the group", async () => {
+	it("is a group heading at the end of the root page, with the two rows inside the group", async () => {
 		const root = await render(makeTab().tab);
 		const names = [...root.querySelectorAll("[data-setting-name]")].map((e) => e.getAttribute("data-setting-name"));
 		expect(names.slice(-2)).toEqual([KEEP, CLEAR]);
@@ -61,8 +61,8 @@ describe("SettingsTab — Undo history section", () => {
 
 	it("renders once when two renders overlap", async () => {
 		const { tab } = makeTab();
-		await Promise.all([tab.displayAsync(), tab.displayAsync()]);
-		expect(tab.containerEl.querySelectorAll(".setting-group .setting-item-heading")).toHaveLength(5);
+		await Promise.all([openRoot(tab), openRoot(tab)]);
+		expect(tab.containerEl.querySelectorAll(".setting-group .setting-item-heading")).toHaveLength(3);
 		expect([...tab.containerEl.querySelectorAll(".setting-item-heading")].filter((h) => h.textContent === "Undo history")).toHaveLength(1);
 	});
 

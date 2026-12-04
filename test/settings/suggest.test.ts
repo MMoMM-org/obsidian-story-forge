@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { AbstractInputSuggest, App, Notice, TFolder } from "../__mocks__/obsidian";
 import { SettingsTab } from "../../src/settings/SettingsTab";
+import { openLibraryPage, openRoot } from "../helpers/settingsPages";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
@@ -38,8 +39,8 @@ async function open() {
 	const tab = new SettingsTab(app, plugin as never, views, {} as unknown as ConsentGate, {} as unknown as ViewImporter, () => {}, () => {}, none, {
 		collections, notes: () => NOTES,
 	});
-	await tab.displayAsync();
 	document.body.appendChild(tab.containerEl);
+	await openRoot(tab);
 	return { tab, plugin, collections, root: tab.containerEl };
 }
 
@@ -91,9 +92,9 @@ describe("tag suggester (L3a)", () => {
 	});
 
 	it("is not attached to a built-in's Tag field, which is read-only until it edits the entity tag (spec 011, T8.5)", async () => {
-		const { root, collections } = await open();
+		const { tab, collections } = await open();
 		const spy = vi.spyOn(collections, "configureBuiltIn");
-		const tag = input(await configureCharacter(root), '[aria-label="Tag for Characters"]');
+		const tag = input(await configureCharacter(await openLibraryPage(tab)), '[aria-label="Tag for Characters"]');
 		expect(tag.readOnly).toBe(true);
 		expect(suggesterOn(tag)).toBeUndefined();
 		tag.value = "my/own-tag";
@@ -104,36 +105,38 @@ describe("tag suggester (L3a)", () => {
 });
 
 describe("folder suggester (L1, L3a)", () => {
-	it("is attached to all four folder fields", async () => {
-		const { root, collections } = await open();
+	it("is attached to the comma lists and the repo folder; the single-folder settings use Obsidian's folder control (spec 013)", async () => {
+		const { tab, root, collections } = await open();
 		await collections.configureBuiltIn("character", { excludedFolders: ["Archive"] });
-		const panelEl = await configureCharacter(root);
-		const fields = [
-			settingInput(root, "FileClasses folder"),
-			settingInput(root, "Excluded folders"),
-			input(panelEl, '[aria-label="Excluded folders for Characters"]'),
-		];
-		for (const f of fields) expect(suggesterOn(f), f.getAttribute("aria-label") ?? f.placeholder).toBeDefined();
+		for (const name of ["FileClasses folder", "Templates folder", "Schema reference folder"]) {
+			expect(settingInput(root, name).dataset["control"], name).toBe("folder");
+		}
+		expect(suggesterOn(settingInput(root, "Excluded folders"))).toBeDefined();
+		const lib = await openLibraryPage(tab);
+		const panelEl = await configureCharacter(lib);
+		for (const f of [settingInput(lib, "Folder for collections from the repo"), input(panelEl, '[aria-label="Excluded folders for Characters"]')]) {
+			expect(suggesterOn(f), f.getAttribute("aria-label") ?? f.placeholder).toBeDefined();
+		}
 	});
 
 	it("offers vault folders filtered by the typed text, root excluded", async () => {
-		const { root, app } = await open().then((w) => ({ root: w.root, app: w.tab.app }));
-		const f = settingInput(root, "FileClasses folder");
+		const { tab } = await open();
+		const f = settingInput(await openLibraryPage(tab), "Folder for collections from the repo");
 		const s = suggesterOn(f)!;
 		f.value = "30 can";
 		expect(await s._suggest()).toEqual(["30 Canon", "30 Canon/Characters"]);
 		f.value = "";
 		expect((await s._suggest()).length).toBe(4);
-		expect(app.vault.getAllFolders).toHaveBeenCalledWith();
+		expect(tab.app.vault.getAllFolders).toHaveBeenCalledWith();
 	});
 
 	it("selecting for the single-folder field replaces the whole value and saves it", async () => {
-		const { root, plugin } = await open();
-		const f = settingInput(root, "FileClasses folder");
+		const { tab, plugin } = await open();
+		const f = settingInput(await openLibraryPage(tab), "Folder for collections from the repo");
 		suggesterOn(f)!.selectSuggestion("30 Canon", new MouseEvent("click"));
 		await flush();
 		expect(f.value).toBe("30 Canon");
-		expect(plugin.settings.fileClassesFolder).toBe("30 Canon");
+		expect(plugin.settings.curatedBasesFolder).toBe("30 Canon");
 	});
 
 	it("in a comma list, suggests for and replaces only the segment being typed", async () => {
@@ -149,9 +152,9 @@ describe("folder suggester (L1, L3a)", () => {
 	});
 
 	it("in the built-in's own list, completes the segment and commits through configureBuiltIn", async () => {
-		const { root, collections } = await open();
+		const { tab, collections } = await open();
 		await collections.configureBuiltIn("character", { excludedFolders: ["00 Meta"] });
-		const f = input(await configureCharacter(root), '[aria-label="Excluded folders for Characters"]');
+		const f = input(await configureCharacter(await openLibraryPage(tab)), '[aria-label="Excluded folders for Characters"]');
 		f.value = "00 Meta, Arc";
 		const spy = vi.spyOn(collections, "configureBuiltIn");
 		const s = suggesterOn(f)!;
@@ -173,7 +176,8 @@ describe("folder suggester (L1, L3a)", () => {
 
 describe("a chosen suggestion is not held as an unsaved edit", () => {
 	it("lets the panel repaint with the committed value after a choice in a focused field", async () => {
-		const { root, collections } = await open();
+		const { tab, collections } = await open();
+		const root = await openLibraryPage(tab);
 		await collections.configureBuiltIn("character", { excludedFolders: ["00 Meta"] });
 		const sel = '[data-collection-id="character"] [aria-label="Excluded folders for Characters"]';
 		const before = input(await configureCharacter(root), '[aria-label="Excluded folders for Characters"]');

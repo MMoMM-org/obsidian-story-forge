@@ -1,5 +1,5 @@
 /**
- * T3.3 – the Scope tab's "Story files" group (S1a, S1b) and the Library tab hint (S7a).
+ * T3.3 – the root page's "Story files" group (S1a, S1b) and the Library page hint (S7a), spec 013 D1/D3.
  *
  * The status and the dialog are injected (`LibraryDeps.storyFiles`), so each test controls when
  * the status resolves and what it says. Drawing either tab writes nothing: every vault mutator
@@ -11,7 +11,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
-import { AbstractInputSuggest, App } from "../__mocks__/obsidian";
+import { App } from "../__mocks__/obsidian";
+import { openLibraryPage, openRoot } from "../helpers/settingsPages";
 import { SettingsTab, type StoryFilesTabDeps } from "../../src/settings/SettingsTab";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { ConsentGate } from "../../src/consent/ConsentGate";
@@ -47,7 +48,7 @@ interface Harness {
 	tab: SettingsTab;
 }
 
-async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | StoryFilesStatus | typeof FAIL>; dismissed?: boolean; dismissedUpdates?: boolean; noDeps?: boolean } = {}): Promise<Harness> {
+async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | StoryFilesStatus | typeof FAIL>; dismissed?: boolean; dismissedUpdates?: boolean; noDeps?: boolean; page?: "root" | "library" } = {}): Promise<Harness> {
 	const app = new App();
 	const data = { views: {} };
 	const store = new ViewStore({ load: vi.fn(async () => data), save: vi.fn(async () => {}) });
@@ -75,18 +76,17 @@ async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | Story
 		app, plugin as never, store, {} as unknown as ConsentGate, {} as unknown as ViewImporter,
 		() => {}, () => {}, none, opts.noDeps ? {} : { storyFiles: deps },
 	);
-	await tab.displayAsync();
 	document.body.appendChild(tab.containerEl);
+	if (opts.page === "library") await openLibraryPage(tab);
+	else await openRoot(tab);
 	return { root: tab.containerEl, app, plugin, deps, tab };
 }
 
-const panel = (root: HTMLElement, tab: string): HTMLElement =>
-	root.querySelector<HTMLElement>(`[role=tabpanel][data-tab="${tab}"]`)!;
 const row = (root: HTMLElement, name: string): HTMLElement =>
 	root.querySelector<HTMLElement>(`[data-setting-name="${name}"]`)!;
 const statusEl = (root: HTMLElement): HTMLElement =>
 	row(root, "Set up story files").querySelector<HTMLElement>(".sf-story-status")!;
-const hint = (root: HTMLElement): HTMLElement | null => panel(root, "library").querySelector<HTMLElement>(".sf-story-nudge");
+const hint = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>(".sf-story-nudge");
 const button = (scope: HTMLElement, label: string): HTMLButtonElement => {
 	const b = [...scope.querySelectorAll<HTMLButtonElement>("button")].find((x) => x.textContent === label);
 	if (!b) throw new Error(`no button ${label}`);
@@ -101,16 +101,17 @@ function expectNoVaultWrite(app: App): void {
 	expect(app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 }
 
-describe("S1a · Scope tab, the Story files group", () => {
+describe("S1a · root page, the Story files group", () => {
 	it("adds the Story files group after Vault folders, with both folder settings and the setup row", async () => {
 		const { root } = await render();
-		const groups = [...panel(root, "scope").querySelectorAll<HTMLElement>(".setting-group")].map((g) => [
+		const groups = [...root.querySelectorAll<HTMLElement>(".setting-group")].filter((g) => g.querySelector(".setting-item-heading")).map((g) => [
 			g.querySelector(".setting-item-heading")?.textContent?.trim(),
 			[...g.querySelectorAll(".setting-items [data-setting-name]")].map((e) => e.getAttribute("data-setting-name")),
 		]);
 		expect(groups).toEqual([
 			["Vault folders", ["FileClasses folder", "Excluded folders"]],
 			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
+			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
 	});
 
@@ -127,14 +128,14 @@ describe("S1a · Scope tab, the Story files group", () => {
 			"Where Set up story files… places the entity and scene templates. Point Obsidian's core Templates plugin at the same folder to use them. Default: 00 Meta/Templates"],
 		["Schema reference folder", "00 Meta/Schema",
 			"Where Set up story files… places the notes that explain each story Property and its values. Default: 00 Meta/Schema"],
-	])("draws %s with its description, default and the folder suggester", async (name, value, desc) => {
+	])("draws %s with its description, default and Obsidian's folder control", async (name, value, desc) => {
 		const { root } = await render();
 		const r = row(root, name);
 		expect(r.querySelector("div:nth-child(2)")?.textContent).toBe(desc);
 		const input = r.querySelector("input")!;
 		expect(input.value).toBe(value);
 		expect(input.placeholder).toBe(value);
-		expect(AbstractInputSuggest._byInput.get(input)).toBeDefined();
+		expect(input.dataset["control"]).toBe("folder");
 	});
 
 	it.each([
@@ -227,9 +228,9 @@ describe("S1b · the status line", () => {
 	});
 });
 
-describe("S7a · the Library tab hint", () => {
+describe("S7a · the Library page hint", () => {
 	it("shows above Collections while nothing is set up, with the S7a wording", async () => {
-		const { root } = await render({ statuses: [NONE] });
+		const { root } = await render({ page: "library", statuses: [NONE] });
 		await flush();
 		const h = hint(root)!;
 		expect(h).not.toBeNull();
@@ -238,40 +239,40 @@ describe("S7a · the Library tab hint", () => {
 			"Story files are not set up. Without them the editor shows no sections or option lists, and there are no templates for new scenes and entities.",
 		);
 		expect(h.querySelector("b, strong")?.textContent).toBe("Story files are not set up.");
-		const collections = row(panel(root, "library"), "Collections");
+		const collections = row(root, "Collections");
 		expect(h.compareDocumentPosition(collections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it.each([[UP], [status("partial", "FileClasses set up · Templates not set up.")]])(
 		"is not shown once anything is set up: %#", async (s) => {
-			const { root } = await render({ statuses: [s] });
+			const { root } = await render({ page: "library", statuses: [s] });
 			await flush();
 			expect(hint(root)).toBeNull();
 		},
 	);
 
 	it("draws nothing while the status is being checked", async () => {
-		const { root } = await render({ statuses: [new Promise(() => {})] });
+		const { root } = await render({ page: "library", statuses: [new Promise(() => {})] });
 		await flush();
 		expect(hint(root)).toBeNull();
-		expect(panel(root, "library").querySelector(".sf-story-nudge-slot")?.childElementCount).toBe(0);
+		expect(root.querySelector(".sf-story-nudge-slot")?.childElementCount).toBe(0);
 	});
 
 	it("draws nothing when the status cannot be read", async () => {
-		const { root } = await render({ statuses: [FAIL] });
+		const { root } = await render({ page: "library", statuses: [FAIL] });
 		await flush();
 		expect(hint(root)).toBeNull();
 	});
 
 	it("is not shown once dismissed, even while nothing is set up", async () => {
-		const { root } = await render({ dismissed: true });
+		const { root, deps } = await render({ page: "library", dismissed: true });
 		await flush();
 		expect(hint(root)).toBeNull();
-		expect(statusEl(root).textContent).toBe(NONE.line);
+		expect(deps.getStatus).toHaveBeenCalledTimes(1);
 	});
 
 	it("its button opens the dialog and writes nothing", async () => {
-		const { root, deps, app, plugin } = await render();
+		const { root, deps, app, plugin } = await render({ page: "library" });
 		await flush();
 		button(hint(root)!, "Set up story files…").click();
 		expect(deps.open).toHaveBeenCalledTimes(1);
@@ -281,7 +282,7 @@ describe("S7a · the Library tab hint", () => {
 	});
 
 	it("Don't show again stores the preference and redraws without the hint", async () => {
-		const { root, deps } = await render();
+		const { root, deps } = await render({ page: "library" });
 		await flush();
 		button(hint(root)!, "Don't show again").click();
 		expect(deps.dismissHint).toHaveBeenCalledTimes(1);
@@ -290,17 +291,17 @@ describe("S7a · the Library tab hint", () => {
 	});
 
 	it("is gone while the status is read again after the dialog closes", async () => {
-		const { root, deps } = await render({ statuses: [NONE, new Promise(() => {})] });
+		const { root, deps } = await render({ page: "library", statuses: [NONE, new Promise(() => {})] });
 		await flush();
 		expect(hint(root)).not.toBeNull();
 		button(hint(root)!, "Set up story files…").click();
 		(deps.open.mock.calls[0]?.[0] as () => void)();
 		expect(hint(root)).toBeNull();
-		expect(panel(root, "library").querySelector(".sf-story-nudge-slot")?.childElementCount).toBe(0);
+		expect(root.querySelector(".sf-story-nudge-slot")?.childElementCount).toBe(0);
 	});
 
 	it("shares no class with the setup dialog (its styles must not bleed in)", async () => {
-		const { root } = await render();
+		const { root } = await render({ page: "library" });
 		await flush();
 		const classes = new Set([hint(root)!, ...hint(root)!.querySelectorAll("*")].flatMap((el) => [...el.classList]));
 		classes.add("sf-story-nudge-slot");
@@ -312,22 +313,22 @@ describe("S7a · the Library tab hint", () => {
 
 	it("disappears after the dialog closes once something is set up", async () => {
 		// Draw reads NONE; after close the one re-read says UP.
-		const { root, deps } = await render({ statuses: [NONE, UP] });
+		const { root, deps } = await render({ page: "library", statuses: [NONE, UP] });
 		await flush();
 		button(hint(root)!, "Set up story files…").click();
 		(deps.open.mock.calls[0]?.[0] as () => void)();
 		await flush();
 		expect(hint(root)).toBeNull();
-		expect(statusEl(root).textContent).toBe(UP.line);
+		expect(deps.getStatus).toHaveBeenCalledTimes(2);
 	});
 });
 
-describe("R3 · the Library tab hint for updates", () => {
+describe("R3 · the Library page hint for updates", () => {
 	const updates = (n: number, kind: StoryFilesStatus["kind"] = "actions"): StoryFilesStatus =>
 		({ ...status(kind, `${n} updates available.`), updates: n });
 
 	it("shows with the signed-off wording above Collections", async () => {
-		const { root } = await render({ statuses: [updates(3)] });
+		const { root } = await render({ page: "library", statuses: [updates(3)] });
 		await flush();
 		const h = hint(root)!;
 		expect(h.getAttribute("role")).toBe("status");
@@ -335,12 +336,12 @@ describe("R3 · the Library tab hint for updates", () => {
 		expect(h.querySelector(".sf-story-nudge-text")?.textContent).toBe(
 			"3 story file updates available. This version of Story Forge ships newer FileClasses, templates or schema notes. Files you edited are left as they are.",
 		);
-		const collections = row(panel(root, "library"), "Collections");
+		const collections = row(root, "Collections");
 		expect(h.compareDocumentPosition(collections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("says the entity tags changed when every update is a retag (spec 011, T4.4)", async () => {
-		const { root } = await render({ statuses: [{ ...updates(2), retags: 2 }] });
+		const { root } = await render({ page: "library", statuses: [{ ...updates(2), retags: 2 }] });
 		await flush();
 		expect(hint(root)!.querySelector(".sf-story-nudge-text")?.textContent).toBe(
 			"2 story file updates available. Your entity tags changed, and these files still use the old tags. Files you edited are left as they are.",
@@ -348,7 +349,7 @@ describe("R3 · the Library tab hint for updates", () => {
 	});
 
 	it("keeps the newer-version wording when only some updates are retags", async () => {
-		const { root } = await render({ statuses: [{ ...updates(3), retags: 1 }] });
+		const { root } = await render({ page: "library", statuses: [{ ...updates(3), retags: 1 }] });
 		await flush();
 		expect(hint(root)!.querySelector(".sf-story-nudge-text")?.textContent).toBe(
 			"3 story file updates available. This version of Story Forge ships newer FileClasses, templates or schema notes. Files you edited are left as they are.",
@@ -356,60 +357,60 @@ describe("R3 · the Library tab hint for updates", () => {
 	});
 
 	it("uses the singular for one update", async () => {
-		const { root } = await render({ statuses: [updates(1)] });
+		const { root } = await render({ page: "library", statuses: [updates(1)] });
 		await flush();
 		expect(hint(root)!.querySelector("b")?.textContent).toBe("1 story file update available.");
 	});
 
 	it("also shows for a partly set up status that has updates", async () => {
-		const { root } = await render({ statuses: [updates(2, "partial")] });
+		const { root } = await render({ page: "library", statuses: [updates(2, "partial")] });
 		await flush();
 		expect(hint(root)!.querySelector("b")?.textContent).toBe("2 story file updates available.");
 	});
 
 	it.each([[status("actions", "2 files missing.")], [status("partial", "FileClasses set up · Templates not set up.")], [UP]])(
 		"is not shown without updates: %#", async (s) => {
-			const { root } = await render({ statuses: [s] });
+			const { root } = await render({ page: "library", statuses: [s] });
 			await flush();
 			expect(hint(root)).toBeNull();
 		},
 	);
 
 	it("S7a wins when nothing is set up, even with updates counted", async () => {
-		const { root } = await render({ statuses: [updates(3, "none")] });
+		const { root } = await render({ page: "library", statuses: [updates(3, "none")] });
 		await flush();
 		expect(hint(root)!.querySelector("b")?.textContent).toBe("Story files are not set up.");
 	});
 
 	it("draws nothing while checking or on failure", async () => {
-		const a = await render({ statuses: [new Promise(() => {})] });
+		const a = await render({ page: "library", statuses: [new Promise(() => {})] });
 		await flush();
 		expect(hint(a.root)).toBeNull();
-		const b = await render({ statuses: [FAIL] });
+		const b = await render({ page: "library", statuses: [FAIL] });
 		await flush();
 		expect(hint(b.root)).toBeNull();
 	});
 
 	it("is not shown once dismissed for this version", async () => {
-		const { root } = await render({ statuses: [updates(3)], dismissedUpdates: true });
+		const { root } = await render({ page: "library", statuses: [updates(3)], dismissedUpdates: true });
 		await flush();
 		expect(hint(root)).toBeNull();
 	});
 
 	it("S7a's dismissal does not hide it", async () => {
-		const { root } = await render({ statuses: [updates(3)], dismissed: true });
+		const { root } = await render({ page: "library", statuses: [updates(3)], dismissed: true });
 		await flush();
 		expect(hint(root)).not.toBeNull();
 	});
 
 	it("its dismissal does not hide S7a", async () => {
-		const { root } = await render({ statuses: [NONE], dismissedUpdates: true });
+		const { root } = await render({ page: "library", statuses: [NONE], dismissedUpdates: true });
 		await flush();
 		expect(hint(root)).not.toBeNull();
 	});
 
 	it("Review updates… opens the dialog and writes nothing; the hint redraws after close", async () => {
-		const { root, deps, app, plugin } = await render({ statuses: [updates(3), new Promise(() => {})] });
+		const { root, deps, app, plugin } = await render({ page: "library", statuses: [updates(3), new Promise(() => {})] });
 		await flush();
 		button(hint(root)!, "Review updates…").click();
 		expect(deps.open).toHaveBeenCalledTimes(1);
@@ -422,7 +423,7 @@ describe("R3 · the Library tab hint for updates", () => {
 	});
 
 	it("Not now is a link-styled button that stores the updates dismissal and removes the hint", async () => {
-		const { root, deps } = await render({ statuses: [updates(3)] });
+		const { root, deps } = await render({ page: "library", statuses: [updates(3)] });
 		await flush();
 		const b = button(hint(root)!, "Not now");
 		expect(b.classList.contains("sf-lb-link")).toBe(true);
@@ -435,7 +436,7 @@ describe("R3 · the Library tab hint for updates", () => {
 	it("checks and stores the dismissal against the pending tag changes it renders (spec 011, T4.4)", async () => {
 		const change = { kind: "character", from: DEFAULT_ENTITY_TAGS.character, to: "cast" } as const;
 		const s: StoryFilesStatus = { ...updates(2), retags: 2, retagChanges: [change, change] };
-		const { root, deps } = await render({ statuses: [s] });
+		const { root, deps } = await render({ page: "library", statuses: [s] });
 		await flush();
 		expect(deps.isHintDismissed).toHaveBeenCalledWith("updates", s);
 		button(hint(root)!, "Not now").click();

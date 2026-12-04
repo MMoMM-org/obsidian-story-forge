@@ -78,7 +78,7 @@ stays until you close it, or until the change is undone another way.
 
 ## Settings
 
-Under **Settings → Story Forge → Behaviour → Undo history**:
+Under **Settings → Story Forge → Undo history**:
 
 - **Keep undo history across restarts** (on by default) stores the history in the file above,
   so you can still undo after restarting Obsidian. Turning it off deletes the stored file.
