@@ -196,9 +196,8 @@ create a .base file, to make it available here."
 
 ## Browsing the repo
 
-**+ Browse repo…** under the Collections list opens **Collections from the repo**. The same window
-opens with the command **Browse collections from the repo**. It is a curated library bundled with
-Story Forge, so it needs no network.
+**+ Browse repo…** under the Collections list opens **Collections from the repo**. It is a curated
+library bundled with Story Forge, so it needs no network.
 
 Story Forge currently ships two entries:
 

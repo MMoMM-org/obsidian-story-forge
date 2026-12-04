@@ -211,14 +211,16 @@ return b && !b.disabled ? __text(b) : "";`), (t) => t.startsWith("Set up"), "the
 	await d.dismissNotices();
 }
 
-/** Install a repo collection by its name in the repo browser. */
+/** Install a repo collection by its name (Settings › Library › + Browse repo…). */
 export async function installFromRepo(d: Driver, name: string): Promise<void> {
-	await d.command("story-forge:browse-official");
+	await d.openSettings("library");
+	await d.click(".sf-lb-addbtn", "Browse repo");
 	await d.click(".modal.sf-catalog-modal .sf-catalog-name", name, true);
 	await d.click(".modal.sf-catalog-modal .sf-catalog-act .mod-cta");
 	await d.untilVisible(".modal.sf-catalog-modal .sf-catalog-status.is-installed", undefined, 30_000);
 	await d.click(".modal.sf-catalog-modal .sf-picker-foot button", "Close", true);
 	await d.untilGone(SEL.catalogModal);
+	await d.closeAll();
 	await d.dismissNotices();
 }
 

@@ -353,8 +353,8 @@ export default class StoryForgePlugin extends Plugin {
 			},
 		});
 
-		// T4.5: the curated catalog modal, opened by the "browse-official" command and, since
-		// T7.2, by the Library's "+ Browse repo…". CatalogService receives the bundled
+		// T4.5: the curated catalog modal, opened by the Library's "+ Browse repo…" (T7.2; the
+		// "browse-official" command that also opened it was removed in #77). CatalogService receives the bundled
 		// catalog-index.json (static import, no fetch), built by catalog:build before esbuild
 		// bundles main.ts. It is built per open so an install follows the current "Folder for
 		// collections from the repo" setting (P2). Curated files are installed with their tag
@@ -384,12 +384,6 @@ export default class StoryForgePlugin extends Plugin {
 			catalog: catalogService,
 			confirm: tagChangeDialog(this.app),
 			completed: (outcome) => { showTagChangeNotice(journal, outcome, this.app.workspace.containerEl.ownerDocument); },
-		});
-
-		this.addCommand({
-			id: "browse-official",
-			name: "Browse collections from the repo",
-			callback: browseRepo,
 		});
 
 		// Populate registry from a freshly-built EngineRegistry.
