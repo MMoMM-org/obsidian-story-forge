@@ -7,13 +7,14 @@
  * gives an empty snapshot; a malformed entry is dropped on its own, and so is a
  * malformed step or one left without entries. Either way one warning, never a
  * throw. Serialises steps with `persist !== false` within a 1 MiB cap, and
- * debounces saves by 1 s. A failed read, write or remove is a warning: no throw
- * crosses the journal boundary.
+ * writes at most once a second: a save after a quiet second is written at once,
+ * the saves of the following second together at its end (#68). A failed read,
+ * write or remove is a warning: no throw crosses the journal boundary.
  *
  * @ref docs/XDD/specs/009-undo-journal/solution.md — Data Storage Changes, ADR-48
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — undo-journal.json v2, ADR-63, ADR-64
  */
-import { debounce, normalizePath } from "obsidian";
+import { normalizePath } from "obsidian";
 import { fitsPersistLimit } from "undo/undoJournal";
 import { KIND_ORDER, type EntityTags, type TaggedEntityKind } from "tags/entityTags";
 import type {
@@ -23,7 +24,11 @@ import type {
 
 /** The file may not exceed this many characters (ADR-48). */
 export const MAX_FILE_CHARS = 1_048_576;
-/** A save waits this long after the last change (ADR-48). */
+/**
+ * The journal file is written at most once in this many ms (ADR-48). The first save after a quiet
+ * spell is written at once, not at the end of it: a window reload or a crash runs no unload code,
+ * so a step still waiting would be lost (#68).
+ */
 export const SAVE_DEBOUNCE_MS = 1_000;
 const FILE_VERSION = 2;
 /** The spec 009 format, still read (ADR-63). */
@@ -69,19 +74,33 @@ export function createJournalStore(deps: JournalStoreDeps): JournalStore {
 		if (snapshot === null) return chain;
 		return onChain(() => writeFile(deps, snapshot, now()));
 	};
-	const scheduled = debounce(() => void writePending(), deps.debounceMs ?? SAVE_DEBOUNCE_MS, true);
+	const quietMs = deps.debounceMs ?? SAVE_DEBOUNCE_MS;
+	// Set while a write happened less than `quietMs` ago; a save meanwhile waits for it to end.
+	let busy: number | null = null;
+	const endBusy = (): void => {
+		busy = null;
+		if (pending !== null) writeAndRest();
+	};
+	const writeAndRest = (): void => {
+		void writePending();
+		busy = window.setTimeout(endBusy, quietMs);
+	};
+	const stopWaiting = (): void => {
+		if (busy !== null) window.clearTimeout(busy);
+		busy = null;
+	};
 	return {
 		load: () => loadFile(deps),
 		save: (snapshot) => {
 			pending = snapshot;
-			scheduled();
+			if (busy === null) writeAndRest();
 		},
 		flushNow: () => {
-			scheduled.cancel();
+			stopWaiting();
 			return writePending();
 		},
 		remove: () => {
-			scheduled.cancel();
+			stopWaiting();
 			pending = null;
 			return onChain(() => removeFile(deps));
 		},
