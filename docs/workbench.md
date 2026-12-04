@@ -26,8 +26,9 @@ The Codex tab shows the current note as a story entity. What you see depends on 
 scene, for example, shows its facts, point of view, characters, location, plotlines and
 reading order. A character shows its relationships and the scenes it appears in. Links to
 characters, locations, objects and lore are grouped by collection, using the collections whose
-Workbench switch is on in the [Library](library.md). Turn a collection's Workbench switch
-off, and its links are not shown here.
+Workbench switch is on in the [Library](library.md). Each entry shows its relation on the
+right. An entry linked through two fields is listed once with both relations, for example
+"partner · friends". Turn a collection's Workbench switch off, and its links are not shown here.
 
 **Following links.** A click on a linked entity follows the **Link click action** setting.
 With the default, **Inspect the linked note (show it in place)**, the Workbench shows that
