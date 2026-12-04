@@ -1,3 +1,11 @@
+## [0.4.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.0...0.4.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **catalog:** remove the "Browse collections from the repo" command ([#77](https://github.com/MMoMM-org/obsidian-story-forge/issues/77)) ([#79](https://github.com/MMoMM-org/obsidian-story-forge/issues/79)) ([542ebb6](https://github.com/MMoMM-org/obsidian-story-forge/commit/542ebb6c816aa83475802f899e51199ab8550815))
+* **workbench:** grey out the edit-mode pencil where edit mode does nothing ([#78](https://github.com/MMoMM-org/obsidian-story-forge/issues/78)) ([#80](https://github.com/MMoMM-org/obsidian-story-forge/issues/80)) ([400e25b](https://github.com/MMoMM-org/obsidian-story-forge/commit/400e25b8b03bd25d3a24c6dc38dbd441340eb88f))
+
 # [0.4.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.3.1...0.4.0) (2026-12-04)
 
 
