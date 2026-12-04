@@ -1,3 +1,10 @@
+## [0.3.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.3.0...0.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **workbench:** list a note linked through two fields once, with both relations ([#74](https://github.com/MMoMM-org/obsidian-story-forge/issues/74)) ([fd484d5](https://github.com/MMoMM-org/obsidian-story-forge/commit/fd484d57f9b314ed9d13bb18516d203fd19d0fb2))
+
 # [0.3.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.2.2...0.3.0) (2026-12-02)
 
 
