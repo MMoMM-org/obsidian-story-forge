@@ -82,6 +82,10 @@ Under **Settings → Story Forge → Undo history**:
 
 - **Keep undo history across restarts** (on by default) stores the history in the file above,
   so you can still undo after restarting Obsidian. Turning it off deletes the stored file.
+  A change is stored at once. Only when several changes come within one second are the later
+  ones stored together at the end of that second; if Obsidian crashes or the window reloads in
+  that moment, those steps can be missing from the history (the changes themselves stay in your
+  notes).
 - **Clear undo history** empties undo and redo and deletes the stored history. The notice
   "Undo history cleared" confirms it.
 

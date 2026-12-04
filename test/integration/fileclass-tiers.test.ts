@@ -243,7 +243,10 @@ describe("the plugin never writes to a FileClass", () => {
 			expect(w.app.fileManager._getFrontmatter(mara.path)["level"]).toBe(4);
 		}, { interval: 1 });
 
-		const targets = writeTargets(w.app);
+		// The undo history file is operational state in the plugin's own folder, not story data
+		// (CLAUDE.md, "Two invariants"); since #68 it is written at the first change.
+		const pluginDir = `${w.app.vault.configDir}/plugins/`;
+		const targets = writeTargets(w.app).filter((path) => !path.startsWith(pluginDir));
 		expect(targets.length).toBeGreaterThanOrEqual(3);
 		expect(targets.filter((path) => path.startsWith(`${FOLDER}/`))).toEqual([]);
 		expect(new Set(targets)).toEqual(new Set([mara.path]));

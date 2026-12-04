@@ -1351,8 +1351,10 @@ Decisions ADR-37…ADR-53 were confirmed by the user on 2026-11-04. ADR-54 was t
     gets `persist: false` — kept this session, never written.
   - `MAX_FILE_CHARS = 1 048 576`: serialise undo newest-first, then redo newest-first, and stop
     adding steps once the next would exceed the cap; older steps are omitted from the file only.
-  - `SAVE_DEBOUNCE_MS = 1000` (reset on each change); saves serialised; a save writes the whole
-    file.
+  - `SAVE_DEBOUNCE_MS = 1000`: at most one write per second. A save after a quiet second is
+    written at once; the saves of the following second are written together at its end (#68,
+    2026-12-04; was a trailing debounce reset on each change, which lost the last step when the
+    window reloaded within that second). Saves serialised; a save writes the whole file.
   - Flush: one memoized shutdown runs `settle()` → `uninstall` → `flushNow()` → `dispose()` (T3.4).
     Unload starts it through `this.register` (fire-and-forget; unload is synchronous), and
     `workspace.on("quit", tasks => tasks.addPromise(shutdown()))` lets the desktop quit wait.

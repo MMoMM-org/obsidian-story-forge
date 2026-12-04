@@ -94,7 +94,8 @@ describe("UndoJournal — flushNow and dispose", () => {
 		expect(store.saves).toHaveLength(0);
 	});
 
-	// The real store (fake timers) so a pending debounce is what flushNow has to write.
+	// The real store (fake timers). The first change is written at once (#68); the second, in the
+	// same second, is still pending, so that is what flushNow has to write.
 	async function persistedStepsAfterUnload(flushFirst: boolean): Promise<number> {
 		vi.useFakeTimers();
 		try {
@@ -108,6 +109,7 @@ describe("UndoJournal — flushNow and dispose", () => {
 			const store = Object.assign(createJournalStore({ adapter, path: "j.json" }), { saves: [] });
 			const h = setup({ [MARA]: { status: "alive" } }, { store });
 			await h.write(MARA, "status", "dead");
+			await h.write(MARA, "status", "missing");
 			if (flushFirst) await h.journal.flushNow();
 			h.journal.dispose();
 			if (!flushFirst) await h.journal.flushNow();
@@ -119,11 +121,11 @@ describe("UndoJournal — flushNow and dispose", () => {
 	}
 
 	it("flushNow then dispose persists the last change", async () => {
-		expect(await persistedStepsAfterUnload(true)).toBe(1);
+		expect(await persistedStepsAfterUnload(true)).toBe(2);
 	});
 
 	it("dispose then flushNow loses it (why the order matters)", async () => {
-		expect(await persistedStepsAfterUnload(false)).toBe(0);
+		expect(await persistedStepsAfterUnload(false)).toBe(1);
 	});
 
 	it("an apply in flight when dispose runs does not save", async () => {

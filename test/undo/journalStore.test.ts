@@ -198,17 +198,52 @@ describe("JournalStore — what is persisted", () => {
 });
 
 describe("JournalStore — saving", () => {
-	it("debounces: nothing before 1 s, one write after, reset by each save", async () => {
+	it("writes a save after a quiet second at once, so a window reload right after a change keeps its step (#68)", async () => {
 		const a = memAdapter();
 		const s = storeOn(a);
 		s.save({ undo: [step("u-1-1")], redo: [] });
-		await vi.advanceTimersByTimeAsync(900);
-		s.save({ undo: [step("u-1-1"), step("u-2-2")], redo: [] });
-		await vi.advanceTimersByTimeAsync(900);
-		expect(a.write).not.toHaveBeenCalled();
-		await vi.advanceTimersByTimeAsync(100);
+		await vi.advanceTimersByTimeAsync(0);
 		expect(a.write).toHaveBeenCalledTimes(1);
-		expect((await storeOn(a).load()).undo).toHaveLength(2);
+		expect((await storeOn(a).load()).undo).toHaveLength(1);
+	});
+
+	it("gathers the saves of the next second into one write at its end", async () => {
+		const a = memAdapter();
+		const s = storeOn(a);
+		s.save({ undo: [step("u-1-1")], redo: [] });
+		await vi.advanceTimersByTimeAsync(300);
+		s.save({ undo: [step("u-1-1"), step("u-2-2")], redo: [] });
+		await vi.advanceTimersByTimeAsync(300);
+		s.save({ undo: [step("u-1-1"), step("u-2-2"), step("u-3-3")], redo: [] });
+		await vi.advanceTimersByTimeAsync(399);
+		expect(a.write).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(a.write).toHaveBeenCalledTimes(2);
+		expect((await storeOn(a).load()).undo).toHaveLength(3);
+	});
+
+	it("writes at most once a second while saves keep coming, and nothing once they stop", async () => {
+		const a = memAdapter();
+		const s = storeOn(a);
+		for (let i = 1; i <= 25; i++) {
+			s.save({ undo: [step(`u-${i}-${i}`)], redo: [] });
+			await vi.advanceTimersByTimeAsync(100);
+		}
+		// 2.5 s of saves: the first at once, then one at the end of each busy second.
+		expect(a.write).toHaveBeenCalledTimes(3);
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(a.write).toHaveBeenCalledTimes(4);
+		expect((await storeOn(a).load()).undo[0]!.id).toBe("u-25-25");
+	});
+
+	it("after a quiet second the next save is written at once again", async () => {
+		const a = memAdapter();
+		const s = storeOn(a);
+		s.save({ undo: [step("u-1-1")], redo: [] });
+		await vi.advanceTimersByTimeAsync(1_000);
+		s.save({ undo: [step("u-2-2")], redo: [] });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(a.write).toHaveBeenCalledTimes(2);
 	});
 
 	it("flushNow writes the pending snapshot at once, and the timer does not write again", async () => {

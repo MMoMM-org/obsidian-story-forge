@@ -564,8 +564,9 @@ describe("every write path, end to end (spec 009 T6.1)", () => {
 			expect(path.show(first)).toEqual(path.after);
 			expect(controls(first)).toEqual({ undo: `Undo: ${path.label}`, redo: "Nothing to redo" });
 
-			// Reload: a second plugin reads the step back from the stored file.
-			expect(v.disk.has(JOURNAL_FILE)).toBe(false);
+			// Reload: a second plugin reads the step back from the stored file. The file was written
+			// at the change, not only at unload: a window reload runs no unload code (#68).
+			expect(v.disk.has(JOURNAL_FILE)).toBe(true);
 			await unload(first);
 			expect(v.disk.has(JOURNAL_FILE)).toBe(true);
 			const second = await loadPlugin(v);
