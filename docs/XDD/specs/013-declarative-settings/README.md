@@ -52,6 +52,7 @@ by the tag change dialog.
 | 2026-12-03 | Library and Entity tags pages are custom `SettingPage`s drawn by the existing sections, not `items` | Keeps the signed-off rows (lists, configure panels, tag dialogs, live repaint) unchanged; a `list` of `render` rows cannot host the nested panels |
 | 2026-12-03 | Excluded folders is a `render` row with a text field, not a `text` control | A `text` control would lose the folder suggester that completes the comma-separated segment being typed |
 | 2026-12-03 | The Configure panel's link reads "Entity tags" instead of "Scope › Entity tags"; the checkbox still reads "Same as Scope" | The Scope tab is gone; the checkbox label is signed off in D4 and the docs say "Scope" is the Excluded folders setting |
+| 2026-12-04 | No + on the Collections heading; both lists keep their add row (+ Browse repo… / + Import from vault…) | Owner, after the live check: the heading + only repeated Import, and only for Collections; one add row per list is consistent |
 
 ## Build log
 

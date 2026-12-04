@@ -1148,6 +1148,12 @@ describe("P14 · the curated folder and the capability link", () => {
 		expect(slot.compareDocumentPosition(q(root, '[data-setting-name="Folder for collections from the repo"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	it("adds through one add row per list, not through an icon button on a heading (2026-12-04)", async () => {
+		const { root } = await open();
+		expect(root.querySelectorAll(".sf-lb-add")).toHaveLength(2);
+		expect(root.querySelectorAll(".extra-setting-button")).toHaveLength(0);
+	});
+
 	it("offers + Import from vault… and a live + Browse repo… that opens the catalog (T7.2, P18)", async () => {
 		const { root, browseRepo } = await open();
 		expect(button(root, "+ Import from vault…")).not.toBeNull();

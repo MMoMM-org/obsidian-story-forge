@@ -54,9 +54,6 @@ The Library page holds the Collections and Cards lists. They are described in fu
 | Card enable checkbox | On | Turns one Card on or off in the Library. Hero is the [fallback Card](glossary.md#card) (used whenever a collection's Card is missing) and cannot be disabled. |
 | Folder for collections from the repo | `00 Meta/Bases` | Where **Browse repo…** places the `.base` files and Dataview notes it installs. Clear it to go back to the default. |
 
-The **+** next to the Collections heading imports a collection from your vault, the same as
-**+ Import from vault…** under the list.
-
 ### Entity tags
 
 The Entity tags page sets the tag that marks each entity type. Story Forge uses these tags

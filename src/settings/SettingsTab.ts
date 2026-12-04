@@ -539,12 +539,10 @@ export class SettingsTab extends PluginSettingTab {
 		this.unsubscribeStore ??= this.subscribeToChanges();
 		// S7a: filled once the status is known, and only while nothing is set up.
 		this.storyHintSlot = panel.createDiv({ cls: "sf-story-nudge-slot" });
-		const heading = new Setting(panel)
+		new Setting(panel)
 			.setName("Collections")
 			.setDesc("What the Codex can show. Each is a query over your vault. Choose where each one appears.")
 			.setHeading();
-		// D3: the heading's + imports a collection from the vault.
-		heading.addExtraButton((b) => b.setIcon("plus").setTooltip("Import from vault…").onClick(this.importFromVault));
 		const list = panel.createDiv({ cls: "sf-lb-list" });
 		const slot = panel.createDiv({ cls: "sf-lb-cards-slot", attr: { "data-slot": "cards" } });
 		new Setting(slot).setName("Cards").setDesc("How entries are drawn. Chosen per collection and remembered.").setHeading();
