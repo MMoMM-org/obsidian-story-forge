@@ -1,3 +1,10 @@
+# [0.4.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.3.1...0.4.0) (2026-12-04)
+
+
+### Features
+
+* **settings:** declarative settings tab with Library and Entity tags pages ([#60](https://github.com/MMoMM-org/obsidian-story-forge/issues/60)) ([#76](https://github.com/MMoMM-org/obsidian-story-forge/issues/76)) ([68a093c](https://github.com/MMoMM-org/obsidian-story-forge/commit/68a093ceeb1293e2246a99bd715887c31914f0f2)), closes [#75](https://github.com/MMoMM-org/obsidian-story-forge/issues/75) [#75](https://github.com/MMoMM-org/obsidian-story-forge/issues/75)
+
 ## [0.3.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.3.0...0.3.1) (2026-12-04)
 
 
