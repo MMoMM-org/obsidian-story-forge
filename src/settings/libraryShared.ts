@@ -45,14 +45,15 @@ export function focusByKey(host: HTMLElement, key: string | null): void {
 }
 
 /**
- * "+ Browse repo…" and "+ Import from vault…". With `browseRepo` the Browse button opens the
- * catalog (T7.2) and is the add row's focus target after a last-row removal (P16); without it the
- * button is the disabled "coming in a future release" control (the Cards list: no Card catalog
- * yet). `noteId` must be unique in the page.
+ * "+ Browse repo…" and, with `importFromVault`, "+ Import from vault…". With `browseRepo` the
+ * Browse button opens the catalog (T7.2) and is the add row's focus target after a last-row removal
+ * (P16); without it the button is the disabled "coming in a future release" control (the Cards
+ * list: no Card catalog yet). The Cards list has no Import either: an import makes a collection,
+ * never a Card (#41). `noteId` must be unique in the page.
  */
 export function paintAddRow(
 	host: HTMLElement,
-	actions: { importFromVault: () => void; browseRepo?: () => void },
+	actions: { importFromVault?: () => void; browseRepo?: () => void },
 	noteId: string,
 ): void {
 	const add = host.createDiv({ cls: "sf-lb-add" });
@@ -72,11 +73,13 @@ export function paintAddRow(
 		browse.disabled = true;
 		add.createSpan({ cls: "sf-lb-sr", text: "Coming in a future release", attr: { id: noteId } });
 	}
+	const { importFromVault } = actions;
+	if (!importFromVault) return;
 	const imp = add.createEl("button", {
 		cls: "sf-lb-addbtn",
 		text: "+ Import from vault…",
 		attr: { type: "button" },
 	});
 	if (!browseRepo) imp.dataset["focus"] = "add";
-	imp.addEventListener("click", () => actions.importFromVault());
+	imp.addEventListener("click", () => importFromVault());
 }

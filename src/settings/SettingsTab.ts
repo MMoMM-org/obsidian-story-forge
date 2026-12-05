@@ -219,7 +219,7 @@ export class SettingsTab extends PluginSettingTab {
 		const openEntityTags = (kind: TaggedEntityKind): void => { openPluginSettings(app, plugin.manifest.id, this, "entity-tags", { focus: kind }); };
 		this.importFromVault = (): void => { new ImportPickerModal(app, importer, gate).open(); };
 		this.cards = new CardsSection({
-			app, collections, notes, importFromVault: this.importFromVault, kindOf: createCardKindOf(entityTags),
+			app, collections, notes, kindOf: createCardKindOf(entityTags),
 			...(library.fileClasses ? { fileClasses: library.fileClasses } : {}),
 		});
 		this.library = new LibrarySection({

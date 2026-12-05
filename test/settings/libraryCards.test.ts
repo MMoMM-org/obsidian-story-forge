@@ -184,9 +184,9 @@ describe("L4 · the Cards list", () => {
 		expect(card(w.slot, "isekai").classList.contains("is-off")).toBe(false);
 	});
 
-	it("offers the same two add controls as the list above, in its own place", async () => {
+	it("offers only the disabled + Browse repo…: no Import from vault, which cannot make a Card (#41)", async () => {
 		const w = await open();
-		expect(btn(w.slot, "+ Import from vault…")).not.toBeNull();
+		expect(btn(w.slot, "+ Import from vault…")).toBeNull();
 		expect(btn(w.slot, "+ Browse repo…")!.disabled).toBe(true);
 	});
 });
@@ -325,11 +325,11 @@ describe("L8c · removing a Card", () => {
 		expect(focusKey()).toBe("remove:isekai");
 	});
 
-	it("sends focus to the add control when the last row goes", async () => {
+	it("sends focus to the row above when the last row goes: the add row has nothing focusable (#41)", async () => {
 		const w = await open();
 		await click(btn(card(w.slot, "statblock"), "Remove"));
 		await click(btn(card(w.slot, "statblock").querySelector<HTMLElement>(".sf-lb-confirm")!, "Remove"));
-		expect(focusKey()).toBe("add");
+		expect(focusKey()).toBe("cb:isekai");
 	});
 });
 
