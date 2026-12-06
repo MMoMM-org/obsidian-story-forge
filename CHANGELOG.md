@@ -1,3 +1,10 @@
+## [0.4.3](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.2...0.4.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **library:** drop "+ Import from vault…" from the Cards list ([#41](https://github.com/MMoMM-org/obsidian-story-forge/issues/41)) ([#82](https://github.com/MMoMM-org/obsidian-story-forge/issues/82)) ([419bef6](https://github.com/MMoMM-org/obsidian-story-forge/commit/419bef6503716ec5ef806763289d4878546f7fde))
+
 ## [0.4.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.1...0.4.2) (2026-12-04)
 
 
