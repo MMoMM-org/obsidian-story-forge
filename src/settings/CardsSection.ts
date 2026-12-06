@@ -24,8 +24,6 @@ import { PROVENANCE_LABEL, focusByKey, focusedKey, paintAddRow } from "./library
 export interface CardsSectionDeps extends Omit<PreviewHost, "registry"> {
 	readonly collections: CollectionStore;
 	readonly registry?: CardRegistry;
-	/** Opens today's import picker. */
-	readonly importFromVault: () => void;
 }
 
 /** A Card with what the row needs beyond the store's view of it. */
@@ -89,8 +87,9 @@ export class CardsSection {
 		this.order = models.map((m) => m.card.id);
 		this.dropVanished();
 		for (const m of models) this.paintItem(host, m);
-		// No Card catalog yet: Browse stays the disabled control (T7.2 decision).
-		paintAddRow(host, { importFromVault: this.d.importFromVault }, "sf-lb-browse-note-cards");
+		// No Card catalog yet: Browse stays the disabled control (T7.2 decision). No Import: it
+		// makes a collection, never a Card (#41).
+		paintAddRow(host, {}, "sf-lb-browse-note-cards");
 		focusByKey(host, this.pendingFocus);
 		this.pendingFocus = null;
 	}
@@ -231,7 +230,9 @@ export class CardsSection {
 	}
 
 	private async onConfirmRemove(card: LibraryCard): Promise<void> {
-		const next = this.order[this.order.indexOf(card.id) + 1];
+		const at = this.order.indexOf(card.id);
+		// The add row has nothing focusable, so the last row hands focus to the row above.
+		const next = this.order[at + 1] ?? this.order[at - 1];
 		const outcome = await this.d.collections.removeCard(card.id);
 		this.confirming = null;
 		if (outcome.ok) {
@@ -239,7 +240,7 @@ export class CardsSection {
 			new Notice(`Removed ${card.label} from the Library. The file is still in your vault.`);
 		}
 		// A refusal leaves the row where it was: focus goes back to its Remove button.
-		await this.after(outcome, !outcome.ok ? `remove:${card.id}` : next ? `cb:${next}` : "add");
+		await this.after(outcome, !outcome.ok ? `remove:${card.id}` : next ? `cb:${next}` : null);
 	}
 
 	/** Surface a refusal, remember what to refocus, and repaint. */

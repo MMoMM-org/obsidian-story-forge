@@ -121,7 +121,8 @@ Each row in **Cards** has:
 disabled is drawn with Hero. Its checkbox is greyed out.
 
 Under the Cards list, **+ Browse repo…** is disabled ("Coming in a future release"). There is no
-catalog of Cards yet.
+catalog of Cards yet, and you cannot import a Card from your vault: **+ Import from vault…** sits
+under the Collections list only.
 
 ## Importing from your vault
 
