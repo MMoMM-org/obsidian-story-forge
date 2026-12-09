@@ -237,9 +237,14 @@ async function isEdited(h: PanelHost, record: ViewRecord): Promise<boolean> {
 	return (await computeChecksum(await h.app.vault.read(file))) !== record.installedSourceChecksum;
 }
 
+/** A Base installed from the repo after spec 011: Story Forge rewrites it on tag and folder changes. */
+function followsSettings(record: ViewRecord): boolean {
+	return record.provenance === "curated" && record.generated === undefined;
+}
+
 /** Curated, non-legacy Bases only: the folders the file was resolved with (L2–L4). */
 function renderInstalledFolders(panel: HTMLElement, m: RowModel, h: PanelHost, record: ViewRecord): void {
-	if (record.provenance !== "curated" || record.generated !== undefined) return;
+	if (!followsSettings(record)) return;
 	const cell = field(panel, "Folders");
 	const text = foldersText(m, record);
 	cell.setText(text);
@@ -247,6 +252,13 @@ function renderInstalledFolders(panel: HTMLElement, m: RowModel, h: PanelHost, r
 	void isEdited(h, record)
 		.then((edited) => { if (edited) cell.setText(FOLDERS_EDITED); })
 		.catch((err: unknown) => console.error("[StoryForge] could not check the installed file", err));
+}
+
+/** Whether Story Forge ever rewrites the file: only repo Bases, and only while unedited. */
+function writeSentence(record: ViewRecord): string {
+	return followsSettings(record)
+		? "Story Forge updates it when your tags or folders change, until you edit it."
+		: "Story Forge reads it and never changes it.";
 }
 
 function renderBases(panel: HTMLElement, m: RowModel, h: PanelHost, record: ViewRecord): void {
@@ -259,7 +271,7 @@ function renderBases(panel: HTMLElement, m: RowModel, h: PanelHost, record: View
 		: { text: `File not found: ${record.source}`, warn: true });
 	panel.createDiv({
 		cls: "sf-lb-desc full",
-		text: "What it shows is decided by the file: edit it in Bases. Story Forge reads it and never changes it. " +
+		text: `What it shows is decided by the file: edit it in Bases. ${writeSentence(record)} ` +
 			"Its filters are used; its own views are not.",
 	});
 }

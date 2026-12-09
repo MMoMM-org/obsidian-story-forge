@@ -802,7 +802,11 @@ describe("L3b · an imported .base", () => {
 		expect((q(panel, "input[aria-label='Name']") as HTMLInputElement).value).toBe("Organizations");
 		expect(text(q(panel, ".sf-lb-file"))).toBe("30 Canon/Organizations/Organizations.base");
 		expect(text(panel)).toContain("read from the file on every render");
-		expect(text(panel)).toContain("Story Forge reads it and never changes it");
+		expect(text(panel)).toContain(
+			"What it shows is decided by the file: edit it in Bases. Story Forge reads it and never changes it. " +
+				"Its filters are used; its own views are not.",
+		);
+		expect(text(panel)).not.toContain("updates it when your tags or folders change");
 		expect(q(panel, "input[aria-label^='Tag']")).toBeNull();
 		expect(text(panel)).not.toContain("Same as Scope");
 	});
@@ -913,6 +917,23 @@ describe("L2–L4 · a curated Base's Folders line (spec 015)", () => {
 	it("names the recorded folders without 'Same as Scope' when they differ from Scope and the file is unedited", async () => {
 		const w = await curatedWorld({ folders: { included: [], excluded: ["00 Meta"] } });
 		expect(await foldersLine(await configure(w.root, "cbr"))).toBe("Recorded at install: outside 00 Meta");
+	});
+
+	it("says the file follows tag and folder changes until edited, not that it is never changed", async () => {
+		const w = await curatedWorld({ folders: { included: ["Novels/Ashfall"], excluded: ["00 Meta"] } });
+		const panel = await configure(w.root, "cbr");
+		expect(text(panel)).toContain(
+			"What it shows is decided by the file: edit it in Bases. Story Forge updates it when your tags or folders change, " +
+				"until you edit it. Its filters are used; its own views are not.",
+		);
+		expect(text(panel)).not.toContain("never changes it");
+	});
+
+	it("a legacy generated Base keeps the 'never changes it' sentence", async () => {
+		const w = await open();
+		const panel = await configure(w.root, "creatures");
+		expect(text(panel)).toContain("Story Forge reads it and never changes it");
+		expect(text(panel)).not.toContain("updates it when your tags or folders change");
 	});
 
 	it("an imported .base has no Folders line", async () => {
