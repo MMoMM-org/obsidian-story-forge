@@ -45,17 +45,6 @@ export interface ResolvedScope {
 /** The scope a caller gets when it passes none: the whole vault minus the shipped excluded folders. */
 export const DEFAULT_FOLDER_SCOPE: FolderScope = { included: [], excluded: DEFAULT_EXCLUDED_FOLDERS };
 
-/**
- * Is `path` one of `excludedFolders` or below one (path-segment prefix match)?
- *
- * Deprecated, removed by T2.3 (spec 015): only the story files code still imports it; the
- * resolvers here decide membership with `inFolderScope`. (Not a `@deprecated` tag: that would
- * raise a lint warning in StoryFilesModal, which T2.3 rewires.)
- */
-export function isExcluded(path: string, excludedFolders: readonly string[]): boolean {
-	return excludedFolders.some((dir) => path === dir || path.startsWith(`${dir}/`));
-}
-
 function uniqueByPath(files: TFile[]): TFile[] {
 	const seen = new Set<string>();
 	const out: TFile[] = [];
