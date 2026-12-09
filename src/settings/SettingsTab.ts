@@ -443,7 +443,7 @@ export class SettingsTab extends PluginSettingTab {
 	/**
 	 * A comma-separated folder field. Every keystroke saves through the store, so built-ins that
 	 * follow Scope, the live counts and the Anvil all hear about it (one change signal); no file is
-	 * written. Focus, `change` (Enter or leaving the field) and closing the tab drive the commit.
+	 * written. Focus, Enter, `change` (leaving the field) and closing the tab drive the commit.
 	 */
 	private renderFolderList(setting: Setting, copy: FolderListCopy, value: readonly string[], patch: (list: string[]) => ScopePatch): void {
 		setting.setName(copy.name).setDesc(copy.desc).addText((text) => {
@@ -452,7 +452,10 @@ export class SettingsTab extends PluginSettingTab {
 				this.folderCommit.edited(this.collections.setScope(patch(list)));
 			});
 			text.inputEl.addEventListener("focus", () => this.folderCommit.focus());
-			text.inputEl.addEventListener("change", () => { void this.folderCommit.commit(); });
+			text.inputEl.addEventListener("change", () => { void this.folderCommit.changed(); });
+			text.inputEl.addEventListener("keydown", (evt) => {
+				if (evt.key === "Enter" && !evt.isComposing) void this.folderCommit.enter();
+			});
 			attachFolderSuggest(this.app, text.inputEl, { list: true });
 		});
 	}
@@ -464,7 +467,7 @@ export class SettingsTab extends PluginSettingTab {
 	}
 
 	hide(): void {
-		// An edit no Enter or blur committed is committed now, once (spec 015 Gotchas).
+		// An edit no Enter or blur committed, or a failed commit, is committed now (spec 015 Gotchas).
 		void this.folderCommit.flush();
 		window.clearTimeout(this.revealTimer ?? undefined);
 		this.revealTimer = null;

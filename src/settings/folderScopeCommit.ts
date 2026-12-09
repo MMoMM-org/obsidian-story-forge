@@ -1,11 +1,14 @@
 /**
  * folderScopeCommit — when a folder field's live edits become one undo step (spec 015 T4.1).
  *
- * The Included and Excluded folders fields save on every keystroke. A DOM `change` (Enter, or
- * leaving the field) or closing the settings commits: `from` is the scope the curated Bases were
- * last resolved for, `to` the saved scope now. Both fields share this one coordinator:
+ * The Included and Excluded folders fields save on every keystroke. Enter, a DOM `change` (leaving
+ * the field) or closing the settings commits: `from` is the scope the curated Bases were last
+ * resolved for, `to` the saved scope now. Both fields share this one coordinator:
  * - `focus` snapshots `from`, unless a failed commit still holds the older one (so committing again
  *   retries instead of being a no-op);
+ * - Enter commits even when the value is unchanged since focus (a browser fires no `change` then),
+ *   and closing the settings commits while a failure is pending, so both retry a failed commit; the
+ *   `change` an Enter also fires is not a second commit;
  * - commits run one at a time, each after the keystroke's save has landed;
  * - a commit that threw, or left a file it could not write, keeps `from`; one whose only skips are
  *   Bases the writer edited advances it.
@@ -25,6 +28,8 @@ export class FolderScopeCommit {
 	private failed = false;
 	/** An edit saved since the last commit: closing the tab commits it. */
 	private dirty = false;
+	/** Enter committed; the `change` the same keypress fires is not a second commit. */
+	private enterCommitted = false;
 	private saving: Promise<unknown> = Promise.resolve();
 	private queue: Promise<void> = Promise.resolve();
 
@@ -32,13 +37,28 @@ export class FolderScopeCommit {
 
 	/** A folder field gained focus. */
 	focus(): void {
+		this.enterCommitted = false;
 		if (!this.failed) this.baseline = this.current();
 	}
 
 	/** A keystroke started `save`; the next commit waits for it. */
 	edited(save: Promise<unknown>): void {
 		this.dirty = true;
+		this.enterCommitted = false;
 		this.saving = save;
+	}
+
+	/** Enter in a folder field: commits even an unchanged value, so a failed commit is retried. */
+	enter(): Promise<void> {
+		this.enterCommitted = true;
+		return this.commit();
+	}
+
+	/** A DOM `change` (leaving the field, or the one an Enter already committed). */
+	changed(): Promise<void> {
+		if (!this.enterCommitted) return this.commit();
+		this.enterCommitted = false;
+		return this.queue;
 	}
 
 	/** Commit after the commits already queued. Never rejects. */
@@ -48,9 +68,9 @@ export class FolderScopeCommit {
 		return this.queue;
 	}
 
-	/** Commit an edit no `change` has committed yet (the tab is closing). */
+	/** The tab is closing: commit an edit nothing has committed yet, or retry a failed commit. */
 	flush(): Promise<void> {
-		return this.dirty ? this.commit() : this.queue;
+		return this.dirty || this.failed ? this.commit() : this.queue;
 	}
 
 	private async run(): Promise<void> {

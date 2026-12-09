@@ -59,6 +59,7 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 10; i++) await ne
 const focus = (f: HTMLInputElement): void => { f.dispatchEvent(new FocusEvent("focus")); };
 const type = (f: HTMLInputElement, value: string): void => { f.value = value; f.dispatchEvent(new Event("input")); };
 const commitField = (f: HTMLInputElement): void => { f.dispatchEvent(new Event("change")); };
+const pressEnter = (f: HTMLInputElement): void => { f.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" })); };
 
 const scope = (included: string[], excluded: string[] = ["00 Meta"]): FolderScope => ({ included, excluded });
 
@@ -314,5 +315,101 @@ describe("folder change commit — retry after a failure (N4, N7, N8)", () => {
 		commitField(f);
 		await flush();
 		expect(commit).toHaveBeenLastCalledWith(scope([]), scope(["Novels", "Shared"]));
+	});
+});
+
+describe("folder change commit — Enter and closing the settings retry (owner decision 2026-12-09)", () => {
+	const failed: FolderScopeChangeResult = { rewritten: [], skipped: [{ path: "Bases/a.base", reason: "write failed: EACCES" }], stepId: null };
+
+	it("Enter on an unchanged field after a failed commit retries from the kept baseline (no DOM change fires)", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		focus(f);
+		pressEnter(f);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+		expect(commit).toHaveBeenLastCalledWith(scope([]), scope(["Novels"]));
+	});
+
+	it("Enter on Excluded folders retries the same way", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { root } = await open(commit);
+		const f = field(root, "Excluded folders");
+		focus(f);
+		type(f, "00 Meta, Shared");
+		commitField(f);
+		await flush();
+		focus(f);
+		pressEnter(f);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+		expect(commit).toHaveBeenLastCalledWith(scope([]), scope([], ["00 Meta", "Shared"]));
+	});
+
+	it("Enter after a changed value commits exactly once, even when the DOM change also fires", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValue(failed);
+		const { root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		pressEnter(f);
+		commitField(f);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
+		expect(commit).toHaveBeenCalledWith(scope([]), scope(["Novels"]));
+	});
+
+	it("a change after Enter and a new edit still commits (leaving the field)", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValue(DONE);
+		const { root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		pressEnter(f);
+		await flush();
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
+		expect(commit).toHaveBeenCalledWith(scope([]), scope(["Novels"]));
+	});
+
+	it("Enter with nothing changed and no failure pending does nothing", async () => {
+		const { root, commit } = await open();
+		const f = field(root, "Included folders");
+		focus(f);
+		pressEnter(f);
+		await flush();
+		expect(commit).not.toHaveBeenCalled();
+	});
+
+	it("closing the settings after a failed commit, with no new edit, retries once", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { tab, root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		closeSettings(tab);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+		expect(commit).toHaveBeenLastCalledWith(scope([]), scope(["Novels"]));
+	});
+
+	it("closing the settings after a successful commit does nothing", async () => {
+		const { tab, root, commit } = await open();
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		closeSettings(tab);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
 	});
 });
