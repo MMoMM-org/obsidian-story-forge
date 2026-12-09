@@ -27,7 +27,7 @@ you have open:
   showing all scenes in the vault."
 
 Only notes inside your folders count: notes in your excluded folders (default `00 Meta`) are
-always left out, and when you set **Included folders**, so are notes outside them. This also
+left out of these views, and when you set **Included folders**, so are notes outside them. This also
 applies to the scenes a book or plotline links to. See
 [Configuration](configuration.md#vault-folders-and-story-files).
 

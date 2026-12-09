@@ -101,7 +101,7 @@ These two groups decide which notes Story Forge looks at and where its story fil
 | Templates folder | `00 Meta/Templates` | Where **Set up story files** places the entity and scene templates. Point Obsidian's core Templates plugin at the same folder to use them. Clear it to go back to the default. Changing it writes no file. |
 | Schema reference folder | `00 Meta/Schema` | Where **Set up story files** places the notes that explain each story Property and its values. Clear it to go back to the default. Changing it writes no file. |
 | Set up story files… (button) | | Opens the dialog. Next to it, a status line says whether the story files are set up. See [Getting started](getting-started.md#set-up-story-files). |
-| Included folders | Empty (the whole vault) | Comma-separated folders your story lives in. Story Forge looks only at notes inside them. Leave it empty to use the whole vault. See below. |
+| Included folders | Empty (the whole vault) | Comma-separated folders your story lives in. Story Forge's views and collections look only at notes inside them. Leave it empty to use the whole vault. See below. |
 | Excluded folders | `00 Meta` | Comma-separated folders whose notes Story Forge leaves out. Excluded wins over Included folders. See below. Clearing the field means "exclude nothing"; it does not restore the default. |
 
 **How included and excluded folders work**
@@ -118,10 +118,14 @@ These two groups decide which notes Story Forge looks at and where its story fil
   files** warning "Not in your excluded folders.", shown only for a folder whose notes Story
   Forge would read. When a book or plotline is in focus, linked scenes outside the folders are
   left out too.
+- **What they do not apply to.** An entity tag change renames the tag in every note that
+  carries it, including notes in excluded folders. The Anvil's editor pane shows and edits any
+  note you open in it, wherever it sits. Imported Bases and Dataview collections are decided by
+  their own file or query.
 - **Subfolders count.** Including `Novels` also includes `Novels/Book 1`; excluding `00 Meta`
   also excludes `00 Meta/Templates`.
 - **Whole folder names only.** `Novels/Ash` does not match `Novels/Ashfall`, and `00 Meta` does
-  not match `00 Metadata`. Names are case-sensitive: `novels` is not `Novels`.
+  not match `00 Metadata`. Names are case-sensitive in Story Forge's views: `novels` is not `Novels`.
 - **Write the path from the top of the vault**, such as `Novels` or `Archive/Old drafts`. A
   leading or trailing `/` is removed and empty entries are dropped. The fields suggest folders
   as you type.
@@ -220,8 +224,8 @@ Two changes in a row run one after the other.
   Forge's plugin folder. Your story data stays in your notes' properties.
 - **Moving your FileClasses?** Change **FileClasses folder** in the settings, or the editor will not
   find them. The capability screen shows how many FileClasses Story Forge found there.
-- **Your story lives in one folder?** Put it in **Included folders**, and Story Forge ignores
-  tagged notes elsewhere in the vault.
+- **Your story lives in one folder?** Put it in **Included folders**, and the views and
+  collections Story Forge builds ignore tagged notes elsewhere in the vault.
 - **A collection shows notes from a folder you don't want?** Add the folder to **Excluded
   folders** in the settings, or, for a built-in collection, to its own list in Library › Configure.
   A collection from the repo follows the settings; one you imported decides this in its own file

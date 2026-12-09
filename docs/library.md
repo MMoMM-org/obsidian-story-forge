@@ -226,7 +226,7 @@ Dataview entries say "Safe: declarative query, no code."
 
 Press **Install**. The file is written to the folder set in **Folder for collections from the
 repo** (Settings › Library). A Bases or Dataview entry is written with your current
-[entity tags](configuration.md#entity-tags) and your current
+[entity tags](configuration.md#entity-tags), and a Bases entry also with your current
 [Included and Excluded folders](configuration.md#vault-folders-and-story-files), so "Characters
 by role" lists the notes with your Character tag inside your folders. The default is `00 Meta/Bases`, and the folder is created if it is
 missing. Once installed, the window says "Installed to <path>. It is in Library › Collections."

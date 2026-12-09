@@ -40,7 +40,7 @@ Story Forge writes only in the cases below.
 | FileClasses, templates and schema notes | Only after you confirm in **Set up story files**, or confirm an entity tag change (unedited files only) | The folders you chose in settings |
 | A collection (`.base` or `.md` file) from the repo | Only when you install or update it from the repo browser, confirm an entity tag change, or commit a change to Included or Excluded folders (unedited `.base` installs only) | Your "Folder for collections from the repo" |
 | Settings, collection list, install records, previous entity tags | When you change a setting or install or remove a collection | `.obsidian/plugins/story-forge/data.json` |
-| Undo history | After each change Story Forge makes to a note, and after each confirmed tag change | `.obsidian/plugins/story-forge/undo-journal.json` |
+| Undo history | After each change Story Forge makes to a note, after each confirmed tag change, and after each folder change that rewrites a collection | `.obsidian/plugins/story-forge/undo-journal.json` |
 
 A bare click never writes, and Story Forge does not overwrite a story file you have
 edited. The undo history holds the old and new values of the fields Story Forge changed, so it
