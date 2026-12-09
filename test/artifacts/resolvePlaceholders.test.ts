@@ -10,8 +10,10 @@ import {
 	resolvePlaceholders,
 	placeholdersIn,
 	normalizeFolder,
-	resolveTagPlaceholders,
+	resolveCatalogPlaceholders,
 } from "../../src/artifacts/resolvePlaceholders";
+import { parse as parseYaml } from "yaml";
+import type { FolderScope } from "../../src/scoping/folderScope";
 import {
 	ARTIFACT_PLACEHOLDERS,
 	DEFAULT_ARTIFACT_FOLDERS,
@@ -168,23 +170,70 @@ describe("tag placeholders (spec 011, ADR-58)", () => {
 	});
 });
 
-describe("resolveTagPlaceholders (spec 011 T5.2: catalog sources)", () => {
+describe("resolveCatalogPlaceholders (spec 011 T5.2, spec 015 T3.1: catalog sources)", () => {
 	const tags = { ...DEFAULT_ENTITY_TAGS, character: "people", scene: "story/scene" };
+	const noScope: FolderScope = { included: [], excluded: [] };
+	const params = (folders: FolderScope = noScope) => ({ tags, folders });
+	const BASE = 'filters:\n  and:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\nviews:\n  - type: table\n    name: Cast\n';
+	const andItems = (text: string): unknown => (parseYaml(text) as { filters: { and: unknown } }).filters.and;
 
 	it("replaces every tag placeholder with the given tag and leaves other text alone", () => {
-		expect(resolveTagPlaceholders('file.hasTag("{{sf:tag.character}}") FROM #{{sf:tag.scene}} {{title}}', tags))
+		expect(resolveCatalogPlaceholders('file.hasTag("{{sf:tag.character}}") FROM #{{sf:tag.scene}} {{title}}', params()))
 			.toBe('file.hasTag("people") FROM #story/scene {{title}}');
 	});
 
-	it("refuses a folder placeholder: a catalog source names tags only", () => {
-		expect(() => resolveTagPlaceholders('"{{sf:fileClassesFolder}}"', tags)).toThrow(/fileClassesFolder/);
+	it("removes the folder scope line when both lists are empty", () => {
+		const out = resolveCatalogPlaceholders(BASE, params());
+		expect(out).toBe('filters:\n  and:\n    - file.hasTag("people")\nviews:\n  - type: table\n    name: Cast\n');
+	});
+
+	it("expands an Excluded list to a not: item at the line's indent", () => {
+		const out = resolveCatalogPlaceholders(BASE, params({ included: [], excluded: ["00 Meta"] }));
+		expect(out).toContain('    - not:\n        - \'file.inFolder("00 Meta")\'\nviews:');
+		expect(andItems(out)).toEqual(['file.hasTag("people")', { not: ['file.inFolder("00 Meta")'] }]);
+	});
+
+	it("expands Included and Excluded to an or: item then a not: item", () => {
+		const out = resolveCatalogPlaceholders(BASE, params({ included: ["Novels"], excluded: ["00 Meta"] }));
+		expect(andItems(out)).toEqual([
+			'file.hasTag("people")',
+			{ or: ['file.inFolder("Novels")'] },
+			{ not: ['file.inFolder("00 Meta")'] },
+		]);
+	});
+
+	it("keeps folder names with spaces, colons, hashes and quotes valid YAML", () => {
+		const names = ["It's: #1", 'Say "hi"', "a b/c: d # e"];
+		const out = resolveCatalogPlaceholders(BASE, params({ included: names, excluded: [] }));
+		expect(andItems(out)).toEqual([
+			'file.hasTag("people")',
+			{ or: names.map((n) => `file.inFolder(${JSON.stringify(n)})`) },
+		]);
+	});
+
+	it("does not resolve a tag placeholder spelt inside a folder name", () => {
+		const out = resolveCatalogPlaceholders(BASE, params({ included: ["{{sf:tag.scene}}"], excluded: [] }));
+		expect(andItems(out)).toEqual(['file.hasTag("people")', { or: ['file.inFolder("{{sf:tag.scene}}")'] }]);
+	});
+
+	it("refuses the folder scope placeholder inline", () => {
+		expect(() => resolveCatalogPlaceholders("filters: {{sf:folderScope}}\n", params())).toThrow(/folderScope/);
+	});
+
+	it("refuses the folder scope placeholder in a Dataview source", () => {
+		const note = "```dataview\nLIST WHERE {{sf:folderScope}}\n```\n";
+		expect(() => resolveCatalogPlaceholders(note, params())).toThrow(/folderScope/);
+	});
+
+	it("refuses a folder placeholder: a catalog source names no artifact folder", () => {
+		expect(() => resolveCatalogPlaceholders('"{{sf:fileClassesFolder}}"', params())).toThrow(/fileClassesFolder/);
 	});
 
 	it("refuses an unknown placeholder", () => {
-		expect(() => resolveTagPlaceholders("{{sf:tag.nope}}", tags)).toThrow(/tag\.nope/);
+		expect(() => resolveCatalogPlaceholders("{{sf:tag.nope}}", params())).toThrow(/tag\.nope/);
 	});
 
 	it("refuses a tag that is empty", () => {
-		expect(() => resolveTagPlaceholders("{{sf:tag.lore}}", { ...tags, lore: " " })).toThrow(/empty tag/);
+		expect(() => resolveCatalogPlaceholders("{{sf:tag.lore}}", { tags: { ...tags, lore: " " }, folders: noScope })).toThrow(/empty tag/);
 	});
 });

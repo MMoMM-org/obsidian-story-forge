@@ -73,7 +73,9 @@ import type { ConsentGate } from "consent/ConsentGate";
 import { isCurrentInstall } from "catalog/catalogTypes";
 import type { BasesCatalogEntry, CatalogEntry, CatalogIndex, DataviewCatalogEntry } from "catalog/catalogTypes";
 import { extractQueryBlocks } from "import/queryBlocks";
-import { placeholdersIn, resolveTagPlaceholders } from "artifacts/resolvePlaceholders";
+import { placeholdersIn, resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
+import type { FolderScope } from "scoping/folderScope";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, normalizeEntityTags, type EntityTags } from "tags/entityTags";
 import { checkOccupied, editedRefusal, messageOf, readExisting, undo, write, type Written } from "vault/managedFileWriter";
 import type { ManagedEntry, ManagedEntrySink } from "undo/journalTypes";
@@ -276,6 +278,8 @@ export interface CatalogServiceDeps {
 	curatedBasesFolder: string;
 	/** The entity tags in force (`registry.current()`), read per install. Absent: the shipped tags. */
 	tags?: () => Readonly<EntityTags>;
+	/** The folder scope a `{{sf:folderScope}}` item expands to, read per install (spec 015). Absent: `DEFAULT_FOLDER_SCOPE`. */
+	folders?: () => FolderScope;
 }
 
 // ---------------------------------------------------------------------------
@@ -660,15 +664,15 @@ export class CatalogService {
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * Resolve `entry`'s tag placeholders with the tags in force (ADR-60). Fails closed, without
-	 * throwing, on a placeholder that is not a tag, an empty tag, or a resolved Dataview note that
-	 * no longer has exactly one query block.
+	 * Resolve `entry`'s placeholders with the tags in force (ADR-60) and the folder scope (spec 015).
+	 * Fails closed, without throwing, on a placeholder that is not a catalog placeholder, a misplaced
+	 * folder scope, an empty tag, or a resolved Dataview note that no longer has exactly one query block.
 	 */
 	private async _resolve(entry: CatalogEntry, inForce: Readonly<EntityTags>): Promise<Resolved | { reason: string }> {
 		const tags: EntityTags = { ...inForce };
 		let text: string;
 		try {
-			text = resolveTagPlaceholders(entry.source, tags);
+			text = resolveCatalogPlaceholders(entry.source, { tags, folders: this._foldersInForce() });
 		} catch (err) {
 			return { reason: `${RAW.resolve}: ${messageOf(err)}` };
 		}
@@ -676,6 +680,11 @@ export class CatalogService {
 			return { reason: `${RAW.resolve}: the resolved note has no single query block` };
 		}
 		return { text, checksum: await computeChecksum(text), tags };
+	}
+
+	/** The folder scope an install resolves with: the settings', else the default (meta folder excluded). */
+	private _foldersInForce(): FolderScope {
+		return this.deps.folders?.() ?? DEFAULT_FOLDER_SCOPE;
 	}
 
 	/** The tags an install resolves with: the registry's, else the shipped ones. */

@@ -359,13 +359,14 @@ export default class StoryForgePlugin extends Plugin {
 		// catalog-index.json (static import, no fetch), built by catalog:build before esbuild
 		// bundles main.ts. It is built per open so an install follows the current "Folder for
 		// collections from the repo" setting (P2). Curated files are installed with their tag
-		// placeholders resolved against the current entity tags (spec 011 ADR-60).
+		// placeholders resolved against the current entity tags (spec 011 ADR-60) and folder scope (spec 015).
 		const catalogService = (): CatalogService => new CatalogService(catalogIndex, {
 			app: this.app,
 			gate,
 			store: this.store,
 			curatedBasesFolder: this._getCuratedBasesFolder(),
 			tags: () => this.entityTags.current(),
+			folders: () => globalFolderScope(this.settings),
 		});
 		const browseRepo = (): void => {
 			new BrowseOfficialModal(this.app, catalogService(), this.store).open();

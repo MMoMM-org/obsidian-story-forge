@@ -24,6 +24,8 @@ import { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import type { ConsentGate } from "consent/ConsentGate";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import type { FolderScope } from "scoping/folderScope";
+import { parse as parseYaml } from "yaml";
 
 const TAGS: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people", scene: "story/scene" };
 const BASE_SRC = 'filters: file.hasTag("{{sf:tag.character}}")\nviews:\n  - type: table\n    name: Cast\n';
@@ -247,5 +249,33 @@ describe("BrowseOfficialModal — a resolved install reads as installed", () => 
 			expect(status).not.toBe("Update available");
 		});
 		document.body.innerHTML = "";
+	});
+});
+
+describe("CatalogService — a Bases install follows the folder scope (spec 015 T3.1)", () => {
+	const SCOPED_SRC = 'filters:\n  and:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\nviews:\n  - type: table\n    name: Cast\n';
+	const install = async (folders?: () => FolderScope): Promise<string | undefined> => {
+		const app = new App();
+		const mem = wireMemoryVault(app);
+		const entry = await basesEntry(SCOPED_SRC);
+		const deps = { app, gate, store: makeStore(), curatedBasesFolder: "00 Meta/Bases", tags: () => TAGS };
+		await new CatalogService({ version: "1", entries: [entry] }, folders ? { ...deps, folders } : deps).install("cast");
+		return mem.files.get(BASE_PATH);
+	};
+	const andOf = (text: string | undefined): unknown => (parseYaml(text ?? "") as { filters: { and: unknown } }).filters.and;
+
+	it("writes the folder scope it is given", async () => {
+		const text = await install(() => ({ included: ["Novels"], excluded: [] }));
+		expect(andOf(text)).toEqual(['file.hasTag("people")', { or: ['file.inFolder("Novels")'] }]);
+	});
+
+	it("writes no folder clause for an empty scope", async () => {
+		const text = await install(() => ({ included: [], excluded: [] }));
+		expect(andOf(text)).toEqual(['file.hasTag("people")']);
+	});
+
+	it("excludes the default meta folder when no folder source is given", async () => {
+		const text = await install();
+		expect(andOf(text)).toEqual(['file.hasTag("people")', { not: ['file.inFolder("00 Meta")'] }]);
 	});
 });

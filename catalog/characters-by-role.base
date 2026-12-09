@@ -1,8 +1,7 @@
 filters:
   and:
     - file.hasTag("{{sf:tag.character}}")
-    - not:
-        - file.inFolder("00 Meta")
+    - {{sf:folderScope}}
 properties:
   file.name:
     displayName: Name

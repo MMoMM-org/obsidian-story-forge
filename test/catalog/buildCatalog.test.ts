@@ -27,6 +27,7 @@ import { computeChecksum } from "consent/checksum";
 import { validateBasesConfig } from "bases/basesConfig";
 import { parse as parseYaml } from "yaml";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
 
 // ---------------------------------------------------------------------------
 // Import the build core under test.
@@ -399,5 +400,64 @@ describe("the shipped catalog/ (spec 011 T5.1)", () => {
 
 	it("selects by tag placeholders", () => {
 		for (const [file, text] of sources()) expect(text, file).toMatch(/\{\{sf:tag\.\w+\}\}/);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Suite E — the folder scope placeholder (spec 015 T3.1, PRD/F3 AC 1-2)
+//
+// `{{sf:folderScope}}` is allowed only as a whole `and:` list item of a .base.
+// ---------------------------------------------------------------------------
+
+const scopeBase = (filters: string): string => `filters:\n${filters}views:\n  - type: table\n    name: Scoped\n`;
+
+describe("buildCatalog — the folder scope placeholder (spec 015 T3.1)", () => {
+	it("accepts it as a whole and: item of a .base, keeping the source unresolved", async () => {
+		const source = scopeBase('  and:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\n');
+		const index = await buildFiles({ "scoped.base": source });
+		expect(index.entries[0]!.source).toBe(source);
+	});
+
+	it("accepts it in a nested and: that is itself a list item", async () => {
+		const source = scopeBase('  or:\n    - file.hasTag("{{sf:tag.character}}")\n    - and:\n        - file.hasTag("{{sf:tag.scene}}")\n        - {{sf:folderScope}}\n');
+		expect((await buildFiles({ "nested.base": source })).entries).toHaveLength(1);
+	});
+
+	it("rejects it inline, naming the file", async () => {
+		const source = scopeBase('  and:\n    - file.hasTag("{{sf:tag.character}}") && {{sf:folderScope}}\n');
+		await expect(buildFiles({ "inline.base": source })).rejects.toThrow(/inline\.base.*folderScope/);
+	});
+
+	it("rejects it as an item of a list that is not and:, naming the file", async () => {
+		const source = scopeBase('  or:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\n');
+		await expect(buildFiles({ "or.base": source })).rejects.toThrow(/or\.base.*folderScope/);
+	});
+
+	it("rejects it in a Dataview note even as a whole and: item, naming the file", async () => {
+		const note = dataviewNote("dataview", "LIST FROM #{{sf:tag.scene}}\nand:\n  - {{sf:folderScope}}");
+		await expect(buildFiles({ "dv.md": note })).rejects.toThrow(/dv\.md.*folderScope/);
+	});
+});
+
+describe("the shipped characters-by-role.base (spec 015 T3.1)", () => {
+	const source = readFileSync(join(REPO_ROOT, "catalog/characters-by-role.base"), "utf8");
+
+	it("scopes by the folder scope placeholder, not a hard-coded folder", () => {
+		expect(source).toMatch(/^ +- \{\{sf:folderScope\}\}$/m);
+		expect(source).not.toContain("00 Meta");
+	});
+
+	it("renders to a valid BasesConfigFile for an Included and an Excluded list", () => {
+		const out = resolveCatalogPlaceholders(source, {
+			tags: DEFAULT_ENTITY_TAGS,
+			folders: { included: ["Novels: #1"], excluded: ["00 Meta"] },
+		});
+		const parsed: unknown = parseYaml(out);
+		expect(validateBasesConfig(parsed).ok).toBe(true);
+		expect((parsed as { filters: { and: unknown[] } }).filters.and).toEqual([
+			`file.hasTag("${DEFAULT_ENTITY_TAGS.character}")`,
+			{ or: ['file.inFolder("Novels: #1")'] },
+			{ not: ['file.inFolder("00 Meta")'] },
+		]);
 	});
 });

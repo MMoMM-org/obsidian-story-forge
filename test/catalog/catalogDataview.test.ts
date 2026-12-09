@@ -25,8 +25,8 @@ import { extractQueryBlocks } from "import/queryBlocks";
 import { validateBasesConfig } from "bases/basesConfig";
 import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
-import { resolvePlaceholders } from "artifacts/resolvePlaceholders";
-import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 type BuildCatalog = (opts: { catalogDir: string; outDir: string }) => Promise<CatalogIndex>;
@@ -103,11 +103,12 @@ function shipped(): Record<string, string> {
 }
 
 /**
- * A shipped source as it installs with the default tags. Catalog sources carry
- * `{{sf:tag.<kind>}}` (spec 011 T5.1), and a schema's `tag` is the default tag.
+ * A shipped source as it installs with the default tags and folder scope. Catalog sources carry
+ * `{{sf:tag.<kind>}}` (spec 011 T5.1) and `{{sf:folderScope}}` (spec 015), and a schema's `tag`
+ * is the default tag.
  */
 function withDefaultTags(source: string): string {
-	return resolvePlaceholders(source, { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS });
+	return resolveCatalogPlaceholders(source, { folders: DEFAULT_FOLDER_SCOPE, tags: DEFAULT_ENTITY_TAGS });
 }
 
 function readSchemas(): Array<{ tag: string; fields: Array<{ name: string }> }> {
