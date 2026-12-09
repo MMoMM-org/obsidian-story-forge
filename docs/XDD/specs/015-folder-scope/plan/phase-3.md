@@ -40,7 +40,7 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
   4. Validate: tests pass; mutation-check; `npm run build` succeeds; lint; typecheck.
   5. Success: empty scope ⇒ no clause; YAML-safe names; gate enforces position `[ref: PRD/F3 AC 1,2]`, `[ref: SDD/Acceptance Criteria F3 items 2,8,9]`
 
-- [ ] **T3.2 Install records folders; re-resolve on any changed param** `[activity: backend-api]`
+- [x] **T3.2 Install records folders; re-resolve on any changed param** `[activity: backend-api]`
 
   1. Prime: `CatalogService.ts` `_installBasesEntry` (~502-563), `usesChangedTag` (:255), `_retagTarget`/`_retagAction` (:380-400), `planRetag`/`retag` (:352-375), `_installedVersions` (:687); `store/types.ts:58,216`; `src/tags/planTagChange.ts`, `applyTagChange.ts` callers `[ref: SDD/Runtime View, re-resolve candidacy; lines: 515-525]`
   2. Test: `test/catalog/catalogRetag.test.ts`, `catalogResolvedInstall.test.ts`, `curatedBase.test.ts` — install writes the file resolved with the collection's FolderScope and records `installedParams.folders`; `planReresolve({tags, folders})` lists an unedited install whose recorded folders differ (`retag` action) and an edited one (`skip-edited`); an install without recorded folders is not a candidate for a folder change; a tag-only change still behaves exactly as before (existing retag tests pass with the renamed API); a Dataview or imported record is never a candidate. `test/store/*` — `parseInstalledParams` keeps valid `folders`, drops malformed ones.

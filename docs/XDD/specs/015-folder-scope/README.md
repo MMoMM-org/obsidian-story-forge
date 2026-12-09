@@ -44,6 +44,8 @@
 | 2026-12-09 | T2.2 spec review FAIL overruled → PASS | Reviewer read "segment case kept" as folder-name letter case; it means the path-segment boundary (`Novels/Ash` vs `Novels/Ashfall`), which is tested. Case-insensitive matching is a PRD Won't. The stale-ref header it named belongs to spec 008, not the two headers in the brief |
 | 2026-12-09 | Phase 2 drift WARN acknowledged: `codexTab.activeFolderScope` kept beside `collectionFolderScope` | It takes a plain `CodexCollection` (optional own list, no Included field), not a Library row; same result today (T2.2 code review) |
 | 2026-12-09 | Catalog resolve order: tags first, then `{{sf:folderScope}}` (T3.1) | A folder named like `{{sf:tag.scene}}` must not be substituted; output otherwise identical. Build validates `.base` YAML with the placeholder rendered; checksum stays over the unresolved source |
+| 2026-12-09 | Internal names `CatalogRetagItem`, `RETAG_SKIP`, action `"retag"` kept (T3.2) | UI matches the action value; renaming churns the tag modal and notices for no behaviour change |
+| 2026-12-09 | A tag change also re-resolves catalog installs pending only from folder drift (T3.2 review) | Harmless: every write is checksum-gated and re-validated at apply; documented in `planTagChange` |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context
