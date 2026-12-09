@@ -46,7 +46,7 @@ Exposes Included folders in settings, makes the Library tell the truth about fol
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: Library states the real folders `[ref: PRD/F3 AC 7]`, mockups L1–L4
 
-- [ ] **T4.3 Documentation** `[activity: documentation]` `[parallel: true]`
+- [x] **T4.3 Documentation** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/configuration.md:40-121`, `docs/getting-started.md:237`, `docs/troubleshooting.md:137`, `docs/glossary.md:112`, `docs/library.md:59-64`, `docs/anvil.md:29`, `docs/gap-analysis.md` (G4), `schema/README.md` or catalog docs for placeholders; spec 008 `solution.md:67-68` (CON-7)
   2. Test: n/a (docs) — check every "Settings → Story Forge → Scope" reference is gone (`rg -n "→ Scope|› Scope" docs README.md`).
