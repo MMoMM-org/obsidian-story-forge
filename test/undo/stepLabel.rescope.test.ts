@@ -67,3 +67,23 @@ describe("outcomeNotice — undo of a folder change (N5)", () => {
 			.toBe("1 collection left as it is because it changed since the undo: characters-by-role");
 	});
 });
+
+describe("outcomeNotice — refusals while or after a folder change (decision 2026-12-09)", () => {
+	it("the step-bound Undo says to undo the later change first, then the folder change", () => {
+		const o: UndoOutcome = { kind: "blocked", direction: "undo", step: rescopeStep([SETTING, COLLECTION]) };
+		expect(lines(o)).toEqual([
+			"Undo the later change first",
+			"A newer change is on top of the undo history. Undo it, then undo the folder change.",
+		]);
+	});
+
+	it("says a folder change is still running while its step is open", () => {
+		expect(outcomeNotice({ kind: "busy", direction: "undo", label: RESCOPE })).toBe("A folder change is still running. Undo once it has finished.");
+		expect(outcomeNotice({ kind: "busy", direction: "redo", label: RESCOPE })).toBe("A folder change is still running. Redo once it has finished.");
+	});
+
+	it("keeps the tag change wording for a running tag change", () => {
+		const label = { kind: "retag", entityKind: "character", from: "canon/character", to: "cast" } as const;
+		expect(outcomeNotice({ kind: "busy", direction: "undo", label })).toBe("A tag change is still running. Undo once it has finished.");
+	});
+});

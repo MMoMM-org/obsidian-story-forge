@@ -74,6 +74,16 @@ describe("UndoJournal — busy while an explicit step is open", () => {
 		expect(h.fm(MARA).status).toBe("alive");
 	});
 
+	it("busy names the running step's label, so the notice can say which change runs", async () => {
+		const h = setup({ [MARA]: { status: "alive" } });
+		await h.write(MARA, "status", "dead");
+		const label = { kind: "rescope", from: { included: [], excluded: [] }, to: { included: ["Novels"], excluded: [] } } as const;
+		h.journal.beginStep({ policy: "skip-changed", label });
+
+		expect(await h.journal.undo()).toEqual({ kind: "busy", direction: "undo", label });
+		h.journal.discardStep();
+	});
+
 	it("says a tag change is still running", () => {
 		expect(outcomeNotice({ kind: "busy", direction: "undo" })).toBe("A tag change is still running. Undo once it has finished.");
 		expect(outcomeNotice({ kind: "busy", direction: "redo" })).toBe("A tag change is still running. Redo once it has finished.");

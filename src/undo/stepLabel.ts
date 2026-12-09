@@ -219,13 +219,15 @@ function skippedNotice(o: Extract<UndoOutcome, { kind: "skipped" }>): string {
 
 /** E5c: the step-bound Undo found a newer step on top (ADR-65). */
 function blockedNotice(o: Extract<UndoOutcome, { kind: "blocked" }>): string {
-	const what = o.step.label === undefined ? "this change" : "the tag change";
+	const label = o.step.label;
+	const what = label === undefined ? "this change" : label.kind === "rescope" ? "the folder change" : "the tag change";
 	return `Undo the later change first\nA newer change is on top of the undo history. Undo it, then undo ${what}.`;
 }
 
-/** Undo/redo pressed while a tag change still holds its step open (spec 011 T8.2). */
-function busyNotice(direction: UndoDirection): string {
-	return `A tag change is still running. ${direction === "undo" ? "Undo" : "Redo"} once it has finished.`;
+/** Undo/redo pressed while a tag change (spec 011 T8.2) or a folder change (spec 015) holds its step open. */
+function busyNotice(direction: UndoDirection, label: StepLabel | undefined): string {
+	const what = label?.kind === "rescope" ? "A folder change" : "A tag change";
+	return `${what} is still running. ${direction === "undo" ? "Undo" : "Redo"} once it has finished.`;
 }
 
 // --- overwrite steps (spec 009) -----------------------------------------------
@@ -269,7 +271,7 @@ export function outcomeNotice(o: UndoOutcome): string {
 		case "blocked":
 			return blockedNotice(o);
 		case "busy":
-			return busyNotice(o.direction);
+			return busyNotice(o.direction, o.label);
 		case "failed":
 			return failedNotice(o);
 		case "vanished":
