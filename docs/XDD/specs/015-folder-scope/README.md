@@ -47,6 +47,7 @@
 | 2026-12-09 | Internal names `CatalogRetagItem`, `RETAG_SKIP`, action `"retag"` kept (T3.2) | UI matches the action value; renaming churns the tag modal and notices for no behaviour change |
 | 2026-12-09 | A tag change also re-resolves catalog installs pending only from folder drift (T3.2 review) | Harmless: every write is checksum-gated and re-validated at apply; documented in `planTagChange` |
 | 2026-12-09 | Mockup N5 revised before coding: undo notice uses the spec 011 E6 builder verbatim ("the setting and 1 collection restored"); new lines "The story folders were changed again since, so they stay as they are." and "… changed since the folder change: …" | The signed-off mockup claimed E6 layout but spelled a different sentence; user chose E6 consistency (2026-12-09) |
+| 2026-12-09 | Blocked/busy undo notices name the step type: rescope → "…undo the folder change…" / "A folder change is still running."; tag-change text unchanged (done in T3.4) | Existing notices were tag-change-only; user chose per-type wording |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context

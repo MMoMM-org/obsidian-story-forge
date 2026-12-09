@@ -48,7 +48,7 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
   4. Validate: tests pass; mutation-check (compare tags only → folder test fails); lint; typecheck.
   5. Success: install follows scope; unedited installs re-resolve; edited ones skipped; imported never touched `[ref: PRD/F3 AC 1,3,4,6]`
 
-- [ ] **T3.3 Journal: `folderScope` setting entry and `rescope` label** `[activity: backend-api]`
+- [x] **T3.3 Journal: `folderScope` setting entry and `rescope` label** `[activity: backend-api]`
 
   1. Prime: `undo/journalTypes.ts:58-100`; `journalStore.ts:196,311-325`; `undoJournal.ts:640`; `stepLabel.ts:60,154,186` `[ref: SDD/Implementation Gotchas; lines: 692-701]`
   2. Test: journal store round-trips a `{kind:"setting", key:"folderScope"}` entry and a `rescope` label; malformed ones are dropped as today; undo of a setting entry with key `folderScope` restores both lists through the store; `stepLabel` renders "change the story folders" and the restored line "the setting and 1 collection restored" (mockup N5 as revised 2026-12-09), the skipped-setting line "The story folders were changed again since, so they stay as they are." and "changed since the folder change".
@@ -59,7 +59,7 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
 - [ ] **T3.4 `applyFolderScopeChange` step and notices** `[activity: backend-api]`
 
   1. Prime: `src/tags/applyTagChange.ts:100-150`; `tags/tagChangeNotice.ts`; mockups N1–N4 `[ref: SDD/Primary Flow; lines: 483-525]`
-  2. Test: `test/scoping/applyFolderScopeChange.test.ts` — equal from/to ⇒ no step, no notice; nothing planned ⇒ step discarded, no notice (N3); one rewrite ⇒ one committed step with setting + managed entries, notice N1 with Undo; rewrite + skip ⇒ notice N2 naming the skipped file; a write failure ⇒ `discardStep`, notice N4, error not swallowed.
+  2. Test: `test/scoping/applyFolderScopeChange.test.ts` — equal from/to ⇒ no step, no notice; nothing planned ⇒ step discarded, no notice (N3); one rewrite ⇒ one committed step with setting + managed entries, notice N1 with Undo; rewrite + skip ⇒ notice N2 naming the skipped file; a write failure ⇒ `discardStep`, notice N4, error not swallowed. Blocked/busy undo notices for a rescope step read "…undo the folder change…" and "A folder change is still running." (tag-change text unchanged; decision 2026-12-09).
   3. Implement: `src/scoping/applyFolderScopeChange.ts` per SDD interface; notice text exactly as mockups N1–N4.
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: one undoable step per commit with the signed-off notices `[ref: PRD/F3 AC 3,4]`, `[ref: SDD/Acceptance Criteria F3 item 3]`
