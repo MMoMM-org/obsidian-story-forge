@@ -39,6 +39,7 @@
 | 2026-12-09 | Mockups signed off (F1–F3, L1–L4, N1–N5, S1) incl. the three recommendations | Included before Excluded; new description text; "Selection is by tag; folders narrow it." |
 | 2026-12-09 | Decomposition tier: Incremental | Classifier recommended Incremental (3 must-have features, 2 new components: folderScope.ts, applyFolderScopeChange.ts; 22 ACs; no parallel markers). Accepted. |
 | 2026-12-09 | Model tier: hard | Classifier recommended hard (adr_count=4 ≥ 3; high_risks=2; novel_pattern=false). Accepted. |
+| 2026-12-09 | Rename global helper `folderScopeOf(settings)` → `globalFolderScope`, guard `isExcludedFolders` → `isFolderList` (T2.1) | Phase-1 drift check: name clashed with `CollectionStore.folderScopeOf(id)`; guard now validates both lists |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context

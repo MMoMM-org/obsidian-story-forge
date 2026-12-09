@@ -47,7 +47,7 @@ Establishes the `FolderScope` value type and the persisted `includedFolders` set
 
   1. Prime: `PluginSettings`, `DEFAULT_SETTINGS`, `normalizeExcludedFolders`, settings load (`types/index.ts:309,361`) `[ref: SDD/Data Storage Changes; lines: 347-364]`
   2. Test: `test/settings/pluginSettings.test.ts` additions — missing `includedFolders` loads `[]`; malformed (non-array, non-string item) loads `[]`; `excludedFolders` `["/00 Meta/", ""]` loads `["00 Meta"]`; explicit empty `excludedFolders` stays `[]`; default `excludedFolders` unchanged; returned arrays are fresh copies.
-  3. Implement: `includedFolders: string[]` on `PluginSettings` (doc comment states CON-7 as amended), default `[]`, `normalizeIncludedFolders`; `normalizeExcludedFolders` routes valid arrays through `normalizeFolderList`; a `folderScopeOf(settings)` helper (or equivalent in `folderScope.ts`) building the global `FolderScope`. Update the `excludedFolders` doc comment ("never an include list" → amended CON-7).
+  3. Implement: `includedFolders: string[]` on `PluginSettings` (doc comment states CON-7 as amended), default `[]`, `normalizeIncludedFolders`; `normalizeExcludedFolders` routes valid arrays through `normalizeFolderList`; a `folderScopeOf(settings)` helper (renamed `globalFolderScope` in T2.1) (or equivalent in `folderScope.ts`) building the global `FolderScope`. Update the `excludedFolders` doc comment ("never an include list" → amended CON-7).
   4. Validate: unit tests pass; mutation-check the fallback; lint; typecheck; full `npm test` still green (no consumer changed yet).
   5. Success: setting persists with default `[]` `[ref: PRD/F1 AC 1,4]`; malformed value fails closed `[ref: SDD/Acceptance Criteria F1]`
 

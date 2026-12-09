@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Every scoped view honours FolderScope"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -34,7 +34,7 @@ Makes the Navigator, the Anvil, the Codex collections, the Library count and the
 
   1. Prime: `resolveWorkspaceScope`, `resolvePlotlineScope` (`workspaceScope.ts:77-140`); getters in `main.ts:201,230`; `SidebarView.ts:1590`; `AnvilView.ts:1042,1094` `[ref: SDD/Directory Map; lines: 301-330]`
   2. Test: `test/scoping/workspaceScope.test.ts` — existing cases unchanged with `{included: [], excluded}`; new: included folder limits whole-vault scenes; book scope drops a backlinked scene outside included; plotline scope likewise; Plotgrid columns exclude plotlines outside included. `test/anvil/AnvilView.excludedFolders.test.ts` and `test/views/SidebarView.excludedFolders.test.ts`: getters now deliver a `FolderScope` that reaches the resolvers (rename files only if the repo convention calls for it).
-  3. Implement: resolvers take `FolderScope` (default: `{included: [], excluded: DEFAULT_EXCLUDED_FOLDERS}`); delete `isExcluded`; `main.ts` getters return `folderScopeOf(this.settings)`; move the `DEFAULT_EXCLUDED_FOLDERS` re-export callers to `types/index.ts` or `folderScope.ts`.
+  3. Implement: resolvers take `FolderScope` (default: `{included: [], excluded: DEFAULT_EXCLUDED_FOLDERS}`); delete `isExcluded`; `main.ts` getters return `globalFolderScope(this.settings)` (renamed from `folderScopeOf`, phase-1 drift check; type guard `isExcludedFolders` → `isFolderList`); `isExcluded` stays until T2.3 removes its last caller (StoryFilesModal); move the `DEFAULT_EXCLUDED_FOLDERS` re-export callers to `types/index.ts` or `folderScope.ts`.
   4. Validate: tests pass; mutation-check (ignore `included` in the resolver → new tests fail); lint; typecheck.
   5. Success: Navigator and Anvil honour Included folders `[ref: PRD/F2 AC 1,5]`; empty included = old membership `[ref: PRD/F1 AC 2]`
 

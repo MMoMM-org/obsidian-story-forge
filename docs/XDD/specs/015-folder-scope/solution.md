@@ -371,6 +371,8 @@ folderScope.ts:
   inFolderScope(path: string, scope: FolderScope): boolean  # (included empty || under some included) && not under any excluded
   folderScopeFilterItems(scope: FolderScope): string[]      # YAML lines (without indent) for the and-list; [] when both empty
   sameFolderScope(a, b): boolean                            # order-sensitive list equality after normalisation
+  globalFolderScope(settings): FolderScope                  # normalised global lists from PluginSettings (impl. T1.2/T2.1)
+  DEFAULT_FOLDER_SCOPE (workspaceScope.ts)                  # { included: [], excluded: DEFAULT_EXCLUDED_FOLDERS }
 
 CollectionStore:
   setScope(patch: { included?: readonly string[]; excluded?: readonly string[] }): Promise<Outcome>   # CHANGED signature
