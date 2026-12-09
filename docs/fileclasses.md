@@ -15,7 +15,7 @@ plugin. Story Forge reads that format directly, so you don't need Metadata Menu 
 you do use it, both plugins read the same files.
 
 The folder is `00 Meta/FileClasses` by default. You can change it with **FileClasses folder**
-under **Settings → Story Forge → Scope**. **Set up story files** writes Story Forge's FileClasses
+under **Settings → Story Forge → Vault folders**. **Set up story files** writes Story Forge's FileClasses
 into that folder.
 
 Story Forge picks the FileClass for a note in this order:

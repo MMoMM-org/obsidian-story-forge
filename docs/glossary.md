@@ -108,8 +108,11 @@ or **imported**.
 
 ## Scope
 
-The second tab of Story Forge's settings. It sets the entity tags, the FileClasses folder and
-the excluded folders, which decide which notes Story Forge looks at. See [Configuration](configuration.md#scope).
+The notes Story Forge looks at: notes that carry an [entity tag](#entity-tag), sit inside the
+**Included folders** (the whole vault when that list is empty) and sit inside none of the
+**Excluded folders**. Tags select; folders only narrow. "Same as Scope" in a built-in
+collection's Configure panel means the main **Excluded folders** setting. See
+[Configuration](configuration.md#vault-folders-and-story-files).
 
 ## Swimlane
 

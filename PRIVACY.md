@@ -24,10 +24,10 @@ by their frontmatter, not by where they are.
 The file list and the metadata stay in memory and are not stored or sent anywhere. Story Forge
 reads the full text of a file only when it needs it: a collection you import or open, its
 DataviewJS code before you consent, the story files and repo collections it manages during
-**Set up story files** or a tag change, a note it renames a tag in (after you confirm the
+**Set up story files**, a tag change or a folder change, a note it renames a tag in (after you confirm the
 rename), and the source file of each collection you imported yourself (to find the old tag when you
-plan a tag change). Folder exclusions in settings take notes out of what Story Forge shows; they do
-not shorten the list Obsidian gives the plugin.
+plan a tag change). The Included and Excluded folders in settings narrow what Story Forge shows;
+they do not shorten the list Obsidian gives the plugin.
 
 ## What Story Forge writes
 
@@ -38,7 +38,7 @@ Story Forge writes only in the cases below.
 | Frontmatter fields of a story note | When you save an edit in the Anvil editor or the Workbench, or move a card on the Board, and when you undo or redo such a change. Written with Obsidian's frontmatter API. | The note you edited |
 | Tags in your notes | Only after you confirm **Rename in N notes** in the tag change dialog, and when you undo or redo that rename. Only the tag is changed: entries of the `tags` Property (through Obsidian's frontmatter API) and inline `#tags` in the note text, never inside code, links or URLs, and no other text. Obsidian may re-lay out the frontmatter block when it writes the `tags` Property. | The notes that carry the old tag |
 | FileClasses, templates and schema notes | Only after you confirm in **Set up story files**, or confirm an entity tag change (unedited files only) | The folders you chose in settings |
-| A collection (`.base` or `.md` file) from the repo | Only when you install or update it from the repo browser, or confirm an entity tag change (unedited installs only) | Your "Folder for collections from the repo" |
+| A collection (`.base` or `.md` file) from the repo | Only when you install or update it from the repo browser, confirm an entity tag change, or commit a change to Included or Excluded folders (unedited `.base` installs only) | Your "Folder for collections from the repo" |
 | Settings, collection list, install records, previous entity tags | When you change a setting or install or remove a collection | `.obsidian/plugins/story-forge/data.json` |
 | Undo history | After each change Story Forge makes to a note, and after each confirmed tag change | `.obsidian/plugins/story-forge/undo-journal.json` |
 
@@ -48,7 +48,9 @@ can contain text from your notes. For a tag change it also holds the entity tag 
 tags it renamed and where they sit in each note, SHA-256 hashes of the note text (used only to
 check that a note has not changed before undo touches it; the text cannot be recovered from
 them), and the text of the story files and repo collections Story Forge rewrote, which are its
-own generated files. It never holds the body text of your notes. It stays in the plugin folder.
+own generated files. For a folder change it holds the old and new folder lists and the text of
+the repo collections it rewrote. It never holds the body text of your notes. It stays in the
+plugin folder.
 
 ## DataviewJS
 

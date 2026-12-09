@@ -54,7 +54,9 @@ New here? Start with [Getting started](docs/getting-started.md). The full docume
   notes in your vault, only after you confirm in the dialog. It never overwrites a file you
   edited.
 - **Collections from the repo** write one `.base` or `.md` file into your chosen folder, only
-  when you install one.
+  when you install one. An installed file you have not edited is rewritten when you change an
+  entity tag, and a `.base` also when you change **Included folders** or **Excluded folders**
+  (Settings → Story Forge → Vault folders), as one undoable step.
 - **DataviewJS collections run code** (through the Dataview plugin), and only after you have
   read the code and consented. Bases and Dataview (DQL) collections run no code.
 - **In the plugin folder** (`.obsidian/plugins/story-forge/`): `data.json` holds your settings

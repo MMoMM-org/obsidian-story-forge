@@ -141,7 +141,7 @@ issue, or `—` for gaps with no issue yet.
 | **G1** | Catalog and import flow cover **disjoint engines** | — |
 | **G2** | The `_forge` view set is **hardcoded, not catalog data** | — |
 | **G3** | Workspace views are **unconfigurable hardcoded renderers** | partial: #4, #8 |
-| **G4** | Folder settings exist (artifact folders, excluded folders); **no include scope** to a book or folder set | — |
+| **G4** | ~~Folder settings exist (artifact folders, excluded folders); **no include scope** to a book or folder set~~ — resolved by spec 015 (2026-12-09) | #14 |
 | **G19** | Plugin ships **no custom Bases views** (hero cards) | — |
 | **G20** | **User cannot extend entities** with own fields and see them | — |
 
@@ -209,7 +209,19 @@ constants**, so #4 (Kanban by `act`) has to be shipped as a feature instead of
 being a dropdown. The substitutability requirement of §1.3 lands on the
 **entity/collection** surfaces instead (G19, G20).
 
-**G4 — Folder settings exist; no scope to a book or folder set.**
+**G4 — ~~Folder settings exist; no scope to a book or folder set~~ → resolved by spec 015
+(2026-12-09).**
+*Resolution:* an **Included folders** setting (empty by default, meaning the whole vault)
+joins **Excluded folders** in the "Vault folders" group. A note is in scope when it carries
+the tag, sits inside an included folder and inside no excluded one; excluded wins. One
+module (`src/scoping/folderScope.ts`) applies this to the Workbench, the Anvil's scene tabs,
+the built-in Codex collections, the Library count and the Set up story files warning.
+Curated Bases from the repo carry a `{{sf:folderScope}}` placeholder, resolved at install
+and rewritten when a folder field is committed (unedited files only, one undo step). CON-7
+was amended: tags still select, folders narrow. A book in a folder of its own is scoped by
+including that folder; a scope by book note without a folder is not part of this. Spec:
+`docs/XDD/specs/015-folder-scope/`, issue #14.
+*Audit text, kept for history:*
 *Promise:* views scope to a book / a folder set the user controls (implied
 throughout; recorded earlier as a deferred settings picker with `00 Meta` as the
 default exclusion).
@@ -682,7 +694,7 @@ from this document `gap-analysis`.
 | G2 `_forge` view set as catalog data | **#11** |
 | G19 hero-card Bases view types | **#12** |
 | G20 user-extensible entities | **#13** |
-| G4 scope/folder settings | **#14** |
+| G4 scope/folder settings (resolved by spec 015) | **#14** |
 | G25 ship the vault artifacts | **#27** |
 | G26 computed-stats seam for Cards (S91's scene count) | **#29** |
 | G3 management tabs **configurable** (revised) | **#15** ← absorbs #4 (Kanban by act) |

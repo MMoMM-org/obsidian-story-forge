@@ -501,7 +501,7 @@ describe("StoryFilesModal — folder not excluded (S4)", () => {
 		await vi.waitFor(() => expect(setEl("templates").querySelector(".sf-story-warn")).toBeNull());
 		expect(addExcludedFolder).toHaveBeenCalledWith("Templates");
 		expect($(".sf-story-note", setEl("templates")).textContent).toBe(
-			"✓ Templates added to your excluded folders. Change them in Settings › Scope › Excluded folders.",
+			"✓ Templates added to your excluded folders. Change them in Settings › Story Forge › Vault folders.",
 		);
 		expect(writes()).toBe(before);
 		expect(saveFolders).not.toHaveBeenCalled();
@@ -553,7 +553,7 @@ describe("StoryFilesModal — folder not excluded (S4)", () => {
 		expect(settings.excludedFolders).toEqual(["00 Meta", "Writing/Templates"]);
 		expect(settings.includedFolders).toEqual(["Writing"]);
 		expect($(".sf-story-note", setEl("templates")).textContent).toBe(
-			"✓ Writing/Templates added to your excluded folders. Change them in Settings › Scope › Excluded folders.",
+			"✓ Writing/Templates added to your excluded folders. Change them in Settings › Story Forge › Vault folders.",
 		);
 	});
 

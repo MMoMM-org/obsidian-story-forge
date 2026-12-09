@@ -21,8 +21,7 @@ have no templates. Nothing is written until you ask. The files are written with 
 Open the dialog in any of these ways:
 
 - Run **Story Forge: Set up story files** from the command palette.
-- Open **Settings → Story Forge → Scope** and select **Set up story files…** under **Story
-  files**.
+- Open **Settings → Story Forge** and select **Set up story files…** under **Story files**.
 - In **Settings → Story Forge → Library**, select **Set up story files…** in the hint that says
   "Story files are not set up."
 - In the screen **What Story Forge can use**, select **Set up story files…** in the **Story
@@ -105,7 +104,7 @@ For example `type: character`.
 
 ### Use your own tags
 
-Each type's tag is a setting: **Settings → Story Forge → Scope → Entity tags**. If your notes
+Each type's tag is a setting: **Settings → Story Forge → Entity tags**. If your notes
 already carry tags of your own, such as `people` for characters, type that tag into the
 Character field and press Enter. A dialog shows how many notes carry the old and the new tag
 and which story files will follow. Choose **Only change the setting** to keep your notes as
@@ -158,8 +157,9 @@ tags: [manuscript/scene]
 You don't have to type this. The next section shows how to get there without writing YAML.
 
 Story Forge ignores notes in the `00 Meta` folder by default, so templates there don't show
-up as entities. You can change this under **Settings → Story Forge → Scope**. See
-[Configuration](configuration.md#scope).
+up as entities. If your story lives in one folder, you can also tell Story Forge to look only
+there. Both are under **Settings → Story Forge → Vault folders**: **Excluded folders** and
+**Included folders**. See [Configuration](configuration.md#vault-folders-and-story-files).
 
 To see a complete setup, browse the example vault in the repository: `test/StoryForge/`
 (the "Wardens of Moonharbor" story). You don't need it to use the plugin.
@@ -217,7 +217,7 @@ No Story Forge command creates a new note. Create the note in Obsidian as usual,
 If your story notes have no special tags yet, do this once:
 
 1. **Already use your own tags?** Point Story Forge at them first, in **Settings → Story
-   Forge → Scope → Entity tags** (see [Use your own tags](#use-your-own-tags)). In the steps
+   Forge → Entity tags** (see [Use your own tags](#use-your-own-tags)). In the steps
    below, "the tag" then means your tag.
 2. **Characters, locations, objects and lore.** Add the type's tag to each note, or a `type`
    Property. Do this in the Properties panel or with a template (see
@@ -234,7 +234,8 @@ If your story notes have no special tags yet, do this once:
    Timeline, Plotgrid and Board to place the scene. Scenes without them still appear, under
    "No act" or "No status".
 7. **Check the folders.** Notes in `00 Meta` are ignored. If your story notes live there, change
-   **Excluded folders** in **Settings → Story Forge → Scope**.
+   **Excluded folders** in **Settings → Story Forge → Vault folders**. If you set **Included
+   folders**, notes outside those folders are ignored too.
 8. **Open a note** with the Workbench open. If it says the note isn't tracked, its tag or `type`
    is missing or misspelled, or the note still carries a tag you changed away from in
    **Entity tags**.

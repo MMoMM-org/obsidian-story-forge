@@ -1,7 +1,7 @@
 # Undo
 
-Story Forge keeps an undo history of the field changes it writes to your notes, and of the
-entity tag changes you confirm. It is separate from Obsidian's own undo in the note editor.
+Story Forge keeps an undo history of the field changes it writes to your notes, of the
+entity tag changes you confirm, and of folder changes that rewrite collections from the repo. It is separate from Obsidian's own undo in the note editor.
 
 ## Undo and redo
 
@@ -27,7 +27,7 @@ globally, it also takes over Obsidian's editor undo and redo, so only do that if
 
 - **Only Story Forge's own writes are undone.** That means changes from the Anvil's editor
   pane, the Workbench's edit mode, moves on the Board and
-  [entity tag changes](#undoing-a-tag-change). A Board move that also renumbers
+  [entity tag changes](#undoing-a-tag-change) and [folder changes](#undoing-a-folder-change). A Board move that also renumbers
   other cards is one step. Hand edits in the note, scripts, other plugins and sync changes are
   not undone; use the editor's own undo for those.
 - **Values are restored, not formatting.** Undo puts the earlier value back. It does not
@@ -90,3 +90,17 @@ Under **Settings → Story Forge → Undo history**:
   "Undo history cleared" confirms it.
 
 Neither setting changes your notes. See [Configuration](configuration.md) for every setting.
+
+## Undoing a folder change
+
+When you commit a change to **Included folders** or **Excluded folders** and Story Forge
+rewrites [collections from the repo](library.md#updating) to the new folders, the change is one
+undo step: the folder setting and every file it rewrote. A folder change that rewrites no file
+adds no step. Undo it with the **Undo** button in the "Folders changed" notice, or the usual
+buttons, keys and command.
+
+- **Files you changed since are left as they are,** and the notice names them.
+- **Folders changed again since.** If you changed the folders again after this step, undo
+  restores the files but keeps your newer folders: "The story folders were changed again since,
+  so they stay as they are."
+- **Not while it runs.** Undo and redo are refused while a folder change is still running.

@@ -60,7 +60,7 @@ export interface StoryFilesDeps {
 	settings: () => StoryFilesSettings;
 	/** Save the three folder settings; called on confirm only, and only when one changed. */
 	saveFolders: (folders: ArtifactFolders) => Promise<void>;
-	/** Append `folder` to the Excluded folders setting (the Scope tab's store call). */
+	/** Append `folder` to the Excluded folders setting (the Vault folders setting's store call). */
 	addExcludedFolder: (folder: string) => Promise<void>;
 	store: ArtifactStore;
 	index: ArtifactIndex;
@@ -390,7 +390,7 @@ export class StoryFilesModal extends Modal {
 			dyn.createDiv({
 				cls: "sf-story-note",
 				attr: { role: "status" },
-				text: `✓ ${folder} added to your excluded folders. Change them in Settings › Scope › Excluded folders.`,
+				text: `✓ ${folder} added to your excluded folders. Change them in Settings › Story Forge › Vault folders.`,
 			});
 		}
 

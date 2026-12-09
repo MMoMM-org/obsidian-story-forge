@@ -66,6 +66,10 @@ version: "1.0"
   imported by `src/bases/basesConfig.ts` (existing CON-3 firewall from spec 005).
 - **CON-7 — Structure-agnostic selection.** Notes are selected **by tag**; folders may only
   *exclude*. No feature may require a particular folder layout.
+  **Amended 2026-12-09 (spec 015, #14):** folders may now also *include*. An optional
+  **Included folders** list, empty by default (the whole vault), narrows selection together with
+  Excluded folders; excluded wins. Notes are still selected by tag, folders only narrow, and no
+  feature may require a folder layout. See `docs/XDD/specs/015-folder-scope/` (Decisions Log).
 - **CON-8 — TypeScript strict, no `any`.** Per `src/CLAUDE.md`. Unknown external shapes are `unknown`
   plus narrowing.
 - **CON-9 — Mobile.** Bases surfaces are desktop-only (spec 007 ADR-10). The Codex must degrade to

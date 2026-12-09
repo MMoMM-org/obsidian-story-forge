@@ -134,7 +134,7 @@ not read the state of the files. Open the dialog to try again; run
 
 **"Could not add <folder> to excluded folders: <reason>"** The button **Add <folder> to excluded
 folders** failed, so the setting did not change. Add the folder by hand under **Settings → Story
-Forge → Scope → Excluded folders**.
+Forge → Vault folders → Excluded folders**.
 
 After a write, a longer notice lists what failed or was skipped. If it is cut off, it ends with
 "Open Set up story files again to see each file."
@@ -144,18 +144,36 @@ After a write, a longer notice lists what failed or was skipped. If it is cut of
 **You see:** an empty Codex page: "No characters found" (or locations, objects, lore) and "This
 collection looks for notes tagged … Nothing matched."
 
-**Why:** no note outside the excluded folders has the type's entity tag.
+**Why:** no note in your folders has the type's entity tag: either no note carries the tag, or
+the ones that do are in an excluded folder or outside your **Included folders**.
 
 **Fix:** press **Change tag**. It opens **Settings › Story Forge** with the **Entity tags** entry
 highlighted; select it, and that type's field is focused. Type the tag your notes use; see
-[Changing an entity tag](configuration.md#changing-an-entity-tag). Also check **Excluded
-folders** in the settings. Library › Configure on the collection shows a live count of the notes
+[Changing an entity tag](configuration.md#changing-an-entity-tag). Also check **Included
+folders** and **Excluded folders** in the settings. Library › Configure on the collection shows a live count of the notes
 that match. **What
 are FileClasses?** opens the metadata-menu documentation on FileClasses.
 
 If the page says "This collection has no tag configured, so nothing can be shown", the collection
 has no tag. Story Forge will not fall back to listing the whole vault. Set a tag in
 **Settings › Story Forge › Library › Configure**.
+
+### "Folders changed, but a collection file could not be updated"
+
+You changed **Included folders** or **Excluded folders**, and a collection from the repo could not
+be rewritten to the new folders. The notice names each file:
+
+- **"<file>: the file could not be written. Commit the field again to retry."** Press Enter in
+  the folder field, or close the settings, to try again. The value does not have to change.
+- **"<file>: the file was moved or deleted."** Story Forge cannot find the installed file, so a
+  retry does not help. Its Library entry says whether the file was found.
+- **"The collection files could not be checked. Commit the field again to retry."** Nothing was
+  written. Press Enter in the folder field or close the settings.
+
+Files that were rewritten stay rewritten, and **Undo** in the notice takes them back. A file you
+edited since it was installed is listed as "Kept <file> as it is: edited since it was installed."
+That is not an error: Story Forge does not overwrite your edits. See
+[Updating](library.md#updating).
 
 ### Entity tags
 

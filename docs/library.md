@@ -58,11 +58,13 @@ you can change:
   [Changing an entity tag](configuration.md#changing-an-entity-tag).
 - **Excluded folders**: by default **Same as Scope** is ticked, so the collection follows the
   **Excluded folders** setting on the main settings page. Untick it to give this collection its own
-  comma-separated list.
+  comma-separated list. The own list replaces the main one for this collection; it does not add
+  to it. **Included folders** applies to every collection and has no list of its own here.
 
 Under the fields a live count shows what matches, for example "3 notes match: tagged
-canon/character, outside 00 Meta." Selection is by tag; folders only ever exclude. A built-in can
-be disabled but not removed or renamed.
+canon/character, inside Novels, outside 00 Meta." Selection is by tag; folders narrow it. A
+built-in can be disabled but not removed or renamed. See
+[How included and excluded folders work](configuration.md#vault-folders-and-story-files).
 
 ### Imported and repo collections
 
@@ -72,8 +74,17 @@ For a collection that is not built-in, **Configure** shows:
   the file name.
 - **File** (Bases) or **Source** (Dataview), with an **Open file** button.
 - For a `.base` collection, whether the file was found. What it shows is decided by the file:
-  edit it in Bases. Story Forge reads it on every render and never changes it. Its filters are
-  used; its own views are not.
+  edit it in Bases. Story Forge reads it on every render. Its filters are used; its own views
+  are not. Story Forge never changes a file you imported. A Base from the repo is rewritten only
+  when you change an entity tag or a folder setting, and only while you have not edited it (see
+  [Updating](#updating)).
+- **Folders** (a Base from the repo only): the folders written into the file, for example "Same
+  as Scope: inside Novels, outside 00 Meta" or "Same as Scope: the whole vault". When the file
+  still has folders recorded at install that differ from the settings, it says "Recorded at
+  install: …". "Edited since install: kept as you left it. Scope changes no longer reach this
+  file." means you edited it. "As written in the file. Update it from Browse repo… to follow
+  Scope." means it was installed before Story Forge could write folders into it: update it from
+  **Browse repo…**.
 - For a Dataview or DataviewJS collection, the query is the first `dataview` or `dataviewjs`
   block in the source note. Edit the note to change the query.
 - **Command** (Dataview and DataviewJS only): turn on **Add to command palette** to get a
@@ -215,8 +226,9 @@ Dataview entries say "Safe: declarative query, no code."
 
 Press **Install**. The file is written to the folder set in **Folder for collections from the
 repo** (Settings › Library). A Bases or Dataview entry is written with your current
-[entity tags](configuration.md#entity-tags), so "Characters by role" lists the notes with your
-Character tag. The default is `00 Meta/Bases`, and the folder is created if it is
+[entity tags](configuration.md#entity-tags) and your current
+[Included and Excluded folders](configuration.md#vault-folders-and-story-files), so "Characters
+by role" lists the notes with your Character tag inside your folders. The default is `00 Meta/Bases`, and the folder is created if it is
 missing. Once installed, the window says "Installed to <path>. It is in Library › Collections."
 and the entry is marked **✓ Installed**. The collection is enabled at once.
 
@@ -235,6 +247,16 @@ version. Older ones show **Update** instead. One you edited keeps the old tag, a
 tag change dialog lists it. DataviewJS entries are never rewritten for a tag change, because
 that would change approved code. Collections you imported yourself are never changed: the dialog
 lists the ones whose query still selects the old tag, so you can edit them.
+
+When you commit a change to **Included folders** or **Excluded folders** (press Enter, leave the
+field, or close the settings), the installed `.base` files from the repo that you have not edited
+are rewritten to the new folders. A notice headed "Folders changed" names them, for example
+"Updated <file> to the new folders.", and offers **Undo**: the whole change is one undo step. A file
+you edited is kept and named in the notice ("Kept … as it is: edited since it was installed.").
+If a file could not be rewritten, press Enter in the folder field or close the settings to try
+again. A file that was moved or deleted is reported and not retried. Dataview collections are
+never rewritten for a folder change. A `.base` installed before Story Forge wrote folders into
+its files keeps the folders written in it until you press **Update** in **Browse repo…**.
 
 ### When Story Forge refuses
 
