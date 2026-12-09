@@ -510,6 +510,17 @@ describe("the Codex tab's sections", () => {
 		expect(sections(view).find((s) => s.label === "Related")?.rows).toEqual([["Moonharbor", null]]);
 	});
 
+	it("follow Scope's Included folders (spec 015): a section empties when its notes leave the scope", async () => {
+		const w = await makeWorld({}, maraVault());
+		const view = await w.open();
+		expect(builtInSections(view)).toContain("Locations");
+
+		await w.library.collections.setScope({ included: ["30 Canon/31 Characters"] });
+		await settle();
+
+		expect(builtInSections(view)).not.toContain("Locations");
+	});
+
 	it("keep a link that no built-in claims where it is, and omit a section with nothing in it", async () => {
 		const view = await (await makeWorld({}, maraVault([[TOBIAS, cache("#draft")], [ELKE, cache("#draft")]]))).open();
 

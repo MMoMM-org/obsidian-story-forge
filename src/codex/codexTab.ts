@@ -46,6 +46,7 @@ import { renderBasesOffState, renderCodexEmptyState } from "./codexEmptyState";
 import { renderBasesHint, BASES_DISABLED_HINT_ID } from "./basesHint";
 import type { BasesCapability } from "bases/basesCapability";
 import type { EntityKind } from "scoping/NoteContext";
+import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
 
 // Obsidian's popout-window-aware document — the mock polyfills this to
 // globalThis.document in jsdom test environments (see test/__mocks__/obsidian.ts).
@@ -146,8 +147,11 @@ export interface CodexTabOptions {
 	readonly selection: CodexSelectionStore;
 	/** The current note index (path + normalized tags) — see `noteIndex.ts`. */
 	readonly index: readonly IndexedNote[];
-	/** Folders excluded from every collection that has no list of its own (CON-7: exclusion only). */
-	readonly excludedFolders: readonly string[];
+	/**
+	 * Scope (spec 015), normalised: its Included folders apply to every collection, its Excluded
+	 * folders to every collection that has no list of its own.
+	 */
+	readonly folderScope: FolderScope;
 	/**
 	 * Frontmatter for a resolved note path — Cards read entries built from this
 	 * (T4.3, `nativeCardEntry`). Optional: a host that has not wired this yet
@@ -379,6 +383,12 @@ function renderAddPill(): HTMLElement {
 	return pill;
 }
 
+/** Scope's Included folders, and the collection's own Excluded list (normalised) in place of Scope's when it has one. */
+function activeFolderScope(active: CodexCollection, scope: FolderScope): FolderScope {
+	const own = active.excludedFolders;
+	return { included: scope.included, excluded: own === undefined ? scope.excluded : normalizeFolderList(own) };
+}
+
 /** Resolve the active collection and render its entries, or why there are none. */
 function renderBody(
 	grid: HTMLElement,
@@ -389,7 +399,7 @@ function renderBody(
 	const resolution = resolveCollection(
 		active.id,
 		{ [active.id]: { tag: active.tag } },
-		{ excludedFolders: active.excludedFolders ?? opts.excludedFolders },
+		{ folderScope: activeFolderScope(active, opts.folderScope) },
 		opts.index,
 	);
 

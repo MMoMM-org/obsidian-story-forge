@@ -75,7 +75,7 @@ export interface StoryFilesWiringDeps {
 	/** Merge `patch` into the settings and save them (data.json). */
 	saveSettings: (patch: Partial<PluginSettings>) => Promise<void>;
 	/** The Scope tab's Excluded folders write: the collection store's `setScope`. */
-	setScope: (folders: readonly string[]) => Promise<unknown>;
+	setScope: (patch: { readonly excluded: readonly string[] }) => Promise<unknown>;
 	/** Record a dismissed hint id (main's `_dismissHint`). */
 	dismissHint: (id: string) => void;
 	store: ArtifactStore;
@@ -111,7 +111,7 @@ export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
 			addExcludedFolder: async (folder) => {
 				const current = normalizeExcludedFolders(d.settings().excludedFolders);
 				if (current.includes(folder)) return;
-				await d.setScope([...current, folder]);
+				await d.setScope({ excluded: [...current, folder] });
 			},
 			store: d.store,
 			index: d.index,

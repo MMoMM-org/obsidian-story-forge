@@ -122,7 +122,7 @@ export default class StoryForgePlugin extends Plugin {
 				this.settings = { ...this.settings, ...patch };
 				await this.saveSettings();
 			},
-			setScope: (folders) => this.library.collections.setScope(folders),
+			setScope: (patch) => this.library.collections.setScope(patch),
 			dismissHint: (id) => { this._dismissHint(id); },
 			store: this.artifactStore,
 			index: this.artifactIndex,

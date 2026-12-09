@@ -9,14 +9,15 @@
  * for. A link whose target belongs to no built-in stays wherever its panel drew it before.
  *
  * Membership is the Library's own rule (`resolveCollection`, case-insensitive): the collection's tag (for a
- * built-in, its kind's entity tag), outside the collection's own excluded folders. The panel renderers stay
+ * built-in, its kind's entity tag), inside the collection's folder scope (Scope's Included folders, the collection's
+ * Excluded folders in force; spec 015). The panel renderers stay
  * pure; they are handed `PanelCollections` and never see the vault.
  */
 
 import { getAllTags, type App, type TFile } from "obsidian";
 import { resolveCollection } from "codex/collectionResolver";
 import { normalizeTag } from "codex/noteIndex";
-import type { LibraryCollection } from "library/collectionStore";
+import { collectionFolderScope, type LibraryCollection } from "library/collectionStore";
 import { linkRow, section } from "panel/components";
 import type { ResolvedEntity } from "scoping/NoteContext";
 
@@ -34,7 +35,7 @@ export interface SectionCandidate {
 	readonly key: string;
 }
 
-type BuiltInRow = Pick<LibraryCollection, "id" | "label" | "tag" | "excludedFolders" | "effective" | "provenance">;
+type BuiltInRow = Pick<LibraryCollection, "id" | "label" | "tag" | "includedFolders" | "excludedFolders" | "effective" | "provenance">;
 
 function tagsOf(app: App, file: TFile): string[] {
 	const cache = app.metadataCache.getFileCache(file);
@@ -43,7 +44,7 @@ function tagsOf(app: App, file: TFile): string[] {
 
 /** Does `row` hold the one-note index? A misconfigured row (no tag) holds nothing. */
 function claims(row: BuiltInRow, index: Array<{ path: string; tags: string[] }>): boolean {
-	const found = resolveCollection(row.id, { [row.id]: { tag: row.tag } }, { excludedFolders: row.excludedFolders }, index);
+	const found = resolveCollection(row.id, { [row.id]: { tag: row.tag } }, { folderScope: collectionFolderScope(row) }, index);
 	return found.status === "resolved" && found.notes.length > 0;
 }
 

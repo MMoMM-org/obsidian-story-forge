@@ -1217,8 +1217,7 @@ export class AnvilView extends ItemView {
 			collections,
 			selection: this._codexSelection,
 			index: this._noteIndex?.notes() ?? [],
-			// Excluded only, as before: the Codex path takes the FolderScope in T2.2 (spec 015).
-			excludedFolders: this.getFolderScope().excluded,
+			folderScope: this.getFolderScope(),
 			frontmatterFor,
 			resolveAsset: (sourcePath, raw): string => createLinkedImageResolver(this.app, sourcePath)(raw),
 			kindOf,

@@ -1382,7 +1382,7 @@ export class SidebarView extends ItemView {
 	}
 
 	/**
-	 * The Codex tab's sections (P6) depend on each built-in's Workbench switch, tag and excluded
+	 * The Codex tab's sections (P6) depend on each built-in's Workbench switch, tag and included and excluded
 	 * folders. Redraw the subject, through the path that protects an edit in progress, when one moved.
 	 */
 	private _refreshSections(): void {
@@ -1394,7 +1394,7 @@ export class SidebarView extends ItemView {
 
 	private _sectionsSignature(): string {
 		const rows = (this.library?.snapshot() ?? []).filter((c) => c.provenance === "built-in");
-		return JSON.stringify(rows.map((c) => [c.id, c.effective.workbench, c.tag, c.excludedFolders]));
+		return JSON.stringify(rows.map((c) => [c.id, c.effective.workbench, c.tag, c.includedFolders, c.excludedFolders]));
 	}
 
 	private _followLibrary(): void {

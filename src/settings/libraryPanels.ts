@@ -11,7 +11,7 @@ import type { App } from "obsidian";
 import type { ConsentDecision, ConsentGate } from "consent/ConsentGate";
 import { builtInKindOf } from "codex/builtinCollections";
 import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
-import type { CollectionStore, LibraryCollection } from "library/collectionStore";
+import { collectionFolderScope, type CollectionStore, type LibraryCollection } from "library/collectionStore";
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import type { TaggedEntityKind } from "tags/entityTags";
@@ -107,7 +107,7 @@ const splitFolders = (value: string): string[] =>
 
 /** P10: "3 notes match: tagged <entity tag>, outside 00 Meta." */
 function countLine(c: LibraryCollection, notes: readonly IndexedNote[]): { text: string; warn: boolean } {
-	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { excludedFolders: c.excludedFolders }, notes);
+	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { folderScope: collectionFolderScope(c) }, notes);
 	if (res.status === "misconfigured") return { text: res.reason, warn: true };
 	const n = res.notes.length;
 	if (n === 0) return { text: "No notes match this tag.", warn: true };

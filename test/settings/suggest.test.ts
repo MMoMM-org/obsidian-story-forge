@@ -187,7 +187,7 @@ describe("a chosen suggestion is not held as an unsaved edit", () => {
 		suggesterOn(before)!.selectSuggestion("Archive", new MouseEvent("click"));
 		await flush();
 		// A repaint from outside (the list follows every store write): it must not be held back.
-		await collections.setScope(["Zed"]);
+		await collections.setScope({ excluded: ["Zed"] });
 		await flush();
 		const after = input(root, sel);
 		expect(after).not.toBe(before);

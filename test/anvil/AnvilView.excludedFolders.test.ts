@@ -16,7 +16,7 @@
  *
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md §T3.5
  * @ref src/scoping/workspaceScope.ts — resolveWorkspaceScope / resolvePlotlineScope
- * @ref src/anvil/AnvilView.ts:125,297,331 — the getFolderScope seam
+ * @ref src/anvil/AnvilView.ts — `getFolderScope`, the seam
  * @ref docs/XDD/specs/015-folder-scope/plan/phase-2.md §T2.1
  */
 

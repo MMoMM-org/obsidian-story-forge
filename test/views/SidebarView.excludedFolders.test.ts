@@ -4,7 +4,7 @@
  * Regression coverage for the `getFolderScope` seam (was `getExcludedFolders`): SidebarView reads the getter on
  * every Navigator render and threads it into `resolveWorkspaceScope`. Before this test,
  * nothing asserted that the argument actually reaches the call — reverting
- * `SidebarView.ts:1231` to `resolveWorkspaceScope(this.app, activeFile)` (dropping the
+ * the `resolveWorkspaceScope` call in `SidebarView` to `resolveWorkspaceScope(this.app, activeFile)` (dropping the
  * third argument) would pass every other suite.
  *
  * The fixture places a scene under "99 Archive", a folder NOT covered by the shipped
@@ -15,7 +15,7 @@
  *
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md §T3.5
  * @ref src/scoping/workspaceScope.ts — resolveWorkspaceScope
- * @ref src/views/SidebarView.ts:253,1231 — the getFolderScope seam
+ * @ref src/views/SidebarView.ts — `getFolderScope`, the seam
  * @ref docs/XDD/specs/015-folder-scope/plan/phase-2.md §T2.1
  */
 

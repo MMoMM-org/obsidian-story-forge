@@ -417,7 +417,7 @@ export class SettingsTab extends PluginSettingTab {
 						// (CON-7). Through the store, so built-ins that follow Scope, the live counts and the
 						// Anvil all hear about it (one change signal).
 						const parsed = value.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-						await this.collections.setScope(normalizeExcludedFolders(parsed));
+						await this.collections.setScope({ excluded: normalizeExcludedFolders(parsed) });
 					});
 				attachFolderSuggest(this.app, text.inputEl, { list: true });
 			});

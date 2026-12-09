@@ -533,7 +533,7 @@ describe("L3a · a built-in", () => {
 		const panel = await configure(w.root, "character");
 		expect(text(q(panel, ".sf-lb-count"))).toContain("3 notes match");
 
-		await w.collections.setScope([]);
+		await w.collections.setScope({ excluded: [] });
 		await new Promise((r) => setTimeout(r, 0));
 
 		const after = q(item(w.root, "character"), ".sf-lb-count");
@@ -728,7 +728,7 @@ describe("E2a · a built-in's Tag field edits the entity tag (spec 011 T8.5)", (
 		const w = await open();
 		const panel = await configure(w.root, "character");
 		await commit(tagField(panel), "canon/location");
-		await w.collections.setScope([]);
+		await w.collections.setScope({ excluded: [] });
 		await flush();
 		expect(tagField(w.root).value).toBe("canon/location");
 		expect(text(tagMessage(w.root))).toBe("Location already uses canon/location. Each type needs its own tag.");

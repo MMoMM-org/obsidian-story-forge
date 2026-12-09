@@ -15,6 +15,7 @@
 
 import { BUILT_IN_COLLECTIONS, type BuiltInCollectionDef, type CodexCollection } from "codex/builtinCollections";
 import { BUILT_IN_CARD_IDS, CODEX_CARD_REGISTRY } from "codex/builtinCards";
+import { globalFolderScope, normalizeFolderList, type FolderScope } from "scoping/folderScope";
 import { defaultSurfaces, type ViewRecord } from "store/types";
 import type { EntityTags } from "tags/entityTags";
 import {
@@ -55,9 +56,17 @@ export interface LibraryCollection extends CodexCollection {
 	readonly effective: SurfaceFlags;
 	/** The tag in force; `""` when the collection has none (a file or a script is the query). */
 	readonly tag: string;
-	/** Excluded folders in force (Scope's list unless the built-in has its own). */
+	/** Excluded folders in force (Scope's list unless the built-in has its own), normalised. */
 	readonly excludedFolders: readonly string[];
+	/** Scope's Included folders, normalised: global only, no collection has its own (spec 015). */
+	readonly includedFolders: readonly string[];
 	readonly sameAsScope: boolean;
+}
+
+/** A Scope write (spec 015): only the lists given are saved. */
+export interface ScopePatch {
+	readonly included?: readonly string[];
+	readonly excluded?: readonly string[];
 }
 
 export interface LibraryCard {
@@ -90,7 +99,7 @@ function effectiveOf(enabled: boolean, surfaces: SurfaceFlags): SurfaceFlags {
 function builtInRow(
 	base: BuiltInCollectionDef,
 	o: BuiltInCollectionOverride,
-	scope: readonly string[],
+	scope: FolderScope,
 	entityTags: Readonly<EntityTags>,
 ): LibraryCollection {
 	const enabled = o.enabled ?? true;
@@ -103,7 +112,8 @@ function builtInRow(
 		surfaces,
 		effective: effectiveOf(enabled, surfaces),
 		tag: entityTags[base.id],
-		excludedFolders: o.excludedFolders ?? scope,
+		excludedFolders: o.excludedFolders === undefined ? scope.excluded : normalizeFolderList(o.excludedFolders),
+		includedFolders: scope.included,
 		sameAsScope: o.excludedFolders === undefined,
 	};
 }
@@ -119,7 +129,7 @@ export function recordLabel(rec: Pick<ViewRecord, "commandName" | "source">): st
 	return rec.commandName ?? basename(rec.source);
 }
 
-function recordRow(id: string, rec: ViewRecord, scope: readonly string[]): LibraryCollection {
+function recordRow(id: string, rec: ViewRecord, scope: FolderScope): LibraryCollection {
 	const surfaces = { ...rec.surfaces };
 	return {
 		id,
@@ -130,7 +140,8 @@ function recordRow(id: string, rec: ViewRecord, scope: readonly string[]): Libra
 		surfaces,
 		effective: effectiveOf(rec.enabled, surfaces),
 		tag: rec.generated?.params.tag ?? "",
-		excludedFolders: rec.generated?.params.excludedFolders ?? scope,
+		excludedFolders: rec.generated ? normalizeFolderList(rec.generated.params.excludedFolders) : scope.excluded,
+		includedFolders: scope.included,
 		sameAsScope: rec.generated === undefined,
 	};
 }
@@ -141,13 +152,19 @@ export function buildCollections(
 	settings: PluginSettings,
 	entityTags: Readonly<EntityTags>,
 ): LibraryCollection[] {
+	const scope = globalFolderScope(settings);
 	const builtIns = BUILT_IN_COLLECTIONS.map((c) =>
-		builtInRow(c, settings.builtInCollections[c.id] ?? {}, settings.excludedFolders, entityTags),
+		builtInRow(c, settings.builtInCollections[c.id] ?? {}, scope, entityTags),
 	);
 	const records = Object.entries(views)
 		.filter(([, rec]) => rec.kind === "collection")
-		.map(([id, rec]) => recordRow(id, rec, settings.excludedFolders));
+		.map(([id, rec]) => recordRow(id, rec, scope));
 	return [...builtIns, ...records];
+}
+
+/** A row's folder scope: Scope's Included folders plus the row's Excluded folders in force. */
+export function collectionFolderScope(row: Pick<LibraryCollection, "includedFolders" | "excludedFolders">): FolderScope {
+	return { included: row.includedFolders, excluded: row.excludedFolders };
 }
 
 /** Built-in Cards first (registry order), then card records in record order. */
@@ -281,6 +298,13 @@ export class CollectionStore {
 		return buildCards(await this.port.getViews(), await this.port.loadSettings());
 	}
 
+	/** Scope's Included folders plus the collection's Excluded folders in force; Scope alone for an unknown id. */
+	async folderScopeOf(collectionId: string): Promise<FolderScope> {
+		const settings = await this.port.loadSettings();
+		const row = buildCollections(await this.port.getViews(), settings, this.entityTags()).find((c) => c.id === collectionId);
+		return row ? collectionFolderScope(row) : globalFolderScope(settings);
+	}
+
 	async anvilPills(): Promise<LibraryCollection[]> {
 		return anvilPills(await this.collections());
 	}
@@ -323,11 +347,15 @@ export class CollectionStore {
 	}
 
 	/**
-	 * Scope's excluded folders. A built-in with no list of its own follows it, so the change must
-	 * reach everything that shows such a row: it is a store write like any other.
+	 * Scope's Included and/or Excluded folders; only the lists in `patch` are saved. Every row
+	 * follows Scope's Included folders, and a built-in with no list of its own its Excluded ones,
+	 * so the change must reach everything that shows a row: it is a store write like any other.
 	 */
-	private async setScopeNow(folders: readonly string[]): Promise<Outcome> {
-		await this.port.saveSettings({ excludedFolders: [...folders] });
+	private async setScopeNow(patch: ScopePatch): Promise<Outcome> {
+		const save: Partial<PluginSettings> = {};
+		if (patch.included !== undefined) save.includedFolders = [...patch.included];
+		if (patch.excluded !== undefined) save.excludedFolders = [...patch.excluded];
+		await this.port.saveSettings(save);
 		return OK;
 	}
 
@@ -428,8 +456,8 @@ export class CollectionStore {
 		return this.serial(() => this.configureBuiltInNow(id, patch), isOk);
 	}
 
-	setScope(folders: readonly string[]): Promise<Outcome> {
-		return this.serial(() => this.setScopeNow(folders), isOk);
+	setScope(patch: ScopePatch): Promise<Outcome> {
+		return this.serial(() => this.setScopeNow(patch), isOk);
 	}
 
 	remove(id: string): Promise<Outcome> {
