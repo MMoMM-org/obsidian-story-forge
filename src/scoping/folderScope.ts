@@ -11,7 +11,7 @@
 /**
  * The folder lists that decide scope. Contract: both lists are already normalised with
  * `normalizeFolderList`; `inFolderScope` and `folderScopeFilterItems` rely on that and do
- * not normalise again. Build one from settings with `folderScopeOf`.
+ * not normalise again. Build one from settings with `globalFolderScope`.
  */
 export type FolderScope = {
 	readonly included: readonly string[];
@@ -31,7 +31,7 @@ export type FolderScopeSettings = {
 };
 
 /** The global `FolderScope` of the settings, with both lists normalised (fresh arrays). */
-export function folderScopeOf(settings: FolderScopeSettings): FolderScope {
+export function globalFolderScope(settings: FolderScopeSettings): FolderScope {
 	return {
 		included: normalizeFolderList(settings.includedFolders),
 		excluded: normalizeFolderList(settings.excludedFolders),

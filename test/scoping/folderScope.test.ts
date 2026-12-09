@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { parseYaml } from "obsidian";
 import {
 	folderScopeFilterItems,
-	folderScopeOf,
+	globalFolderScope,
 	inFolderScope,
 	normalizeFolderList,
 	sameFolderScope,
@@ -159,20 +159,20 @@ describe("folderScopeFilterItems", () => {
 	});
 });
 
-describe("folderScopeOf", () => {
+describe("globalFolderScope", () => {
 	it("builds the global scope from the settings' folder lists", () => {
-		expect(folderScopeOf({ includedFolders: ["Novels"], excludedFolders: ["00 Meta"] }))
+		expect(globalFolderScope({ includedFolders: ["Novels"], excludedFolders: ["00 Meta"] }))
 			.toEqual({ included: ["Novels"], excluded: ["00 Meta"] });
 	});
 
 	it("normalises both lists, so the scope honours the FolderScope contract", () => {
-		expect(folderScopeOf({ includedFolders: ["/Novels/", " ", "Novels"], excludedFolders: [" 00 Meta/"] }))
+		expect(globalFolderScope({ includedFolders: ["/Novels/", " ", "Novels"], excludedFolders: [" 00 Meta/"] }))
 			.toEqual({ included: ["Novels"], excluded: ["00 Meta"] });
 	});
 
 	it("does not share arrays with the settings", () => {
 		const settings = { includedFolders: ["Novels"], excludedFolders: ["00 Meta"] };
-		const built = folderScopeOf(settings);
+		const built = globalFolderScope(settings);
 		expect(built.included).not.toBe(settings.includedFolders);
 		expect(built.excluded).not.toBe(settings.excludedFolders);
 	});

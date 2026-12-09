@@ -107,11 +107,11 @@ describe("AnvilViewOpts — grouped shape (spec 008 Phase 4 closeout)", () => {
 			expect(app.workspace.openLinkText).not.toHaveBeenCalled();
 		});
 
-		it("a `settings` group with only getExcludedFolders still defaults getLinkClickAction to drill, and the getter takes effect", async () => {
+		it("a `settings` group with only getFolderScope still defaults getLinkClickAction to drill, and the getter takes effect", async () => {
 			const drill = vi.fn();
 			const view = await openCodex(app, {
 				drill,
-				settings: { getExcludedFolders: (): readonly string[] => ["30 Canon/32 Locations"] },
+				settings: { getFolderScope: () => ({ included: [], excluded: ["30 Canon/32 Locations"] }) },
 			});
 
 			// getLinkClickAction still defaults to "drill" — settings.getLinkClickAction is absent.
@@ -119,7 +119,7 @@ describe("AnvilViewOpts — grouped shape (spec 008 Phase 4 closeout)", () => {
 			expect(drill).toHaveBeenCalledTimes(1);
 			expect(app.workspace.openLinkText).not.toHaveBeenCalled();
 
-			// getExcludedFolders customization actually took effect — Moonharbor
+			// getFolderScope customization actually took effect — Moonharbor
 			// (under the excluded folder) never enters the Locations collection.
 			click(bodyOf(view).querySelector('[data-sf-collection="location"]'));
 			expect(cardPaths(view)).toEqual([]);

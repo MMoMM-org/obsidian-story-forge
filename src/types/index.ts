@@ -190,8 +190,8 @@ export function normalizeEditorDock(v: unknown): PluginSettings["editorDock"] {
 	return isEditorDock(v) ? v : DEFAULT_EDITOR_DOCK;
 }
 
-/** Type guard: returns true if `v` is a valid `excludedFolders` value (an array of strings). */
-export function isExcludedFolders(v: unknown): v is string[] {
+/** Type guard: returns true if `v` is a valid folder list (`excludedFolders` / `includedFolders`): an array of strings. */
+export function isFolderList(v: unknown): v is string[] {
 	return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
 
@@ -204,7 +204,7 @@ export function isExcludedFolders(v: unknown): v is string[] {
  * mutation (e.g. an "Add folder" button doing `.push()`) cannot corrupt the default.
  */
 export function normalizeExcludedFolders(v: unknown): string[] {
-	return isExcludedFolders(v) ? normalizeFolderList(v) : [...DEFAULT_EXCLUDED_FOLDERS];
+	return isFolderList(v) ? normalizeFolderList(v) : [...DEFAULT_EXCLUDED_FOLDERS];
 }
 
 /**
@@ -212,7 +212,7 @@ export function normalizeExcludedFolders(v: unknown): string[] {
  * `normalizeFolderList`; anything else fails closed to a fresh `[]` (the whole vault).
  */
 export function normalizeIncludedFolders(v: unknown): string[] {
-	return isExcludedFolders(v) ? normalizeFolderList(v) : [];
+	return isFolderList(v) ? normalizeFolderList(v) : [];
 }
 
 /** Type guard: returns true if `v` is a valid `fileClassesFolder` value (a non-empty string). */
@@ -326,7 +326,7 @@ function normalizeOverride(v: unknown): BuiltInCollectionOverride {
 	if (typeof v.enabled === "boolean") out.enabled = v.enabled;
 	if (typeof v.anvil === "boolean") out.anvil = v.anvil;
 	if (typeof v.workbench === "boolean") out.workbench = v.workbench;
-	if (isExcludedFolders(v.excludedFolders)) out.excludedFolders = [...v.excludedFolders];
+	if (isFolderList(v.excludedFolders)) out.excludedFolders = [...v.excludedFolders];
 	return out;
 }
 

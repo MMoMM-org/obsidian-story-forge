@@ -1,6 +1,7 @@
 import { Plugin, Events, Notice } from "obsidian";
 import { SettingsTab } from "settings/SettingsTab";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "types/index";
+import { globalFolderScope } from "scoping/folderScope";
 import { ViewStore } from "store/ViewStore";
 import { createDataFile, type DataFile } from "store/dataFileQueue";
 import { SidebarView, activateView } from "views/SidebarView";
@@ -198,7 +199,7 @@ export default class StoryForgePlugin extends Plugin {
 				nativeEngine,
 				this.store,
 				() => this.settings.linkClickAction,
-				() => this.settings.excludedFolders,
+				() => globalFolderScope(this.settings),
 				fileClasses,
 				journal,
 				this.library,
@@ -227,7 +228,7 @@ export default class StoryForgePlugin extends Plugin {
 					settings: {
 						getLinkClickAction: () => this.settings.linkClickAction,
 						getCardTitleOpensNote: () => this.settings.cardTitleOpensNote,
-						getExcludedFolders: () => this.settings.excludedFolders,
+						getFolderScope: () => globalFolderScope(this.settings),
 						getEntityTags: () => this.entityTags.current(),
 					},
 					editor: {

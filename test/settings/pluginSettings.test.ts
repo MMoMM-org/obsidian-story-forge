@@ -26,7 +26,7 @@ import {
 	DEFAULT_SETTINGS,
 	isEditorDock,
 	normalizeEditorDock,
-	isExcludedFolders,
+	isFolderList,
 	normalizeExcludedFolders,
 	normalizeIncludedFolders,
 	isFileClassesFolder,
@@ -181,16 +181,16 @@ describe("normalizeEditorDock", () => {
 });
 
 // ---------------------------------------------------------------------------
-// isExcludedFolders / normalizeExcludedFolders — fail-closed
+// isFolderList / normalizeExcludedFolders — fail-closed
 // ---------------------------------------------------------------------------
 
-describe("isExcludedFolders", () => {
-	it("returns true for an array of strings", () => expect(isExcludedFolders(["00 Meta"])).toBe(true));
-	it("returns true for an empty array (exclude nothing is valid)", () => expect(isExcludedFolders([])).toBe(true));
-	it("returns false for a non-array", () => expect(isExcludedFolders("00 Meta")).toBe(false));
-	it("returns false for an array containing a non-string", () => expect(isExcludedFolders(["00 Meta", 42])).toBe(false));
-	it("returns false for null", () => expect(isExcludedFolders(null)).toBe(false));
-	it("returns false for undefined", () => expect(isExcludedFolders(undefined)).toBe(false));
+describe("isFolderList", () => {
+	it("returns true for an array of strings", () => expect(isFolderList(["00 Meta"])).toBe(true));
+	it("returns true for an empty array (exclude nothing is valid)", () => expect(isFolderList([])).toBe(true));
+	it("returns false for a non-array", () => expect(isFolderList("00 Meta")).toBe(false));
+	it("returns false for an array containing a non-string", () => expect(isFolderList(["00 Meta", 42])).toBe(false));
+	it("returns false for null", () => expect(isFolderList(null)).toBe(false));
+	it("returns false for undefined", () => expect(isFolderList(undefined)).toBe(false));
 });
 
 describe("normalizeExcludedFolders", () => {
