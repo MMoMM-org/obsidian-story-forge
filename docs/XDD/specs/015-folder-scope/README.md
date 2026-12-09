@@ -48,6 +48,7 @@
 | 2026-12-09 | A tag change also re-resolves catalog installs pending only from folder drift (T3.2 review) | Harmless: every write is checksum-gated and re-validated at apply; documented in `planTagChange` |
 | 2026-12-09 | Mockup N5 revised before coding: undo notice uses the spec 011 E6 builder verbatim ("the setting and 1 collection restored"); new lines "The story folders were changed again since, so they stay as they are." and "… changed since the folder change: …" | The signed-off mockup claimed E6 layout but spelled a different sentence; user chose E6 consistency (2026-12-09) |
 | 2026-12-09 | Blocked/busy undo notices name the step type: rescope → "…undo the folder change…" / "A folder change is still running."; tag-change text unchanged (done in T3.4) | Existing notices were tag-change-only; user chose per-type wording |
+| 2026-12-09 | Folder-change edge cases signed off as mockups N6–N8 (T3.4): only skips ⇒ no step, Kept lines without Undo; a failed file next to a rewritten one ⇒ step and Undo kept, N4 heading; planning failure ⇒ "The collection files could not be checked. Commit the field again to retry." | `reresolve` reports per-file failures instead of throwing; discarding would make rewritten files un-undoable |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context
