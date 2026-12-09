@@ -382,6 +382,7 @@ export default class StoryForgePlugin extends Plugin {
 			artifactIndex: this.artifactIndex,
 			viewStore: this.store,
 			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
+			folderScope: () => globalFolderScope(this.settings),
 			pluginVersion: this.manifest.version,
 			catalog: catalogService,
 			confirm: tagChangeDialog(this.app),

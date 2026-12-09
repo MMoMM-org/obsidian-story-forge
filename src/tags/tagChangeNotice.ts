@@ -61,7 +61,7 @@ function noteLines(o: TagChangeOutcome): string[] {
 	return out;
 }
 
-/** The catalog's reason for an install left alone because the writer edited it (`CatalogService.retag`). */
+/** The catalog's reason for an install left alone because the writer edited it (`CatalogService.reresolve`). */
 const CATALOG_EDITED = "edited";
 
 function artifactLines(o: TagChangeOutcome): string[] {

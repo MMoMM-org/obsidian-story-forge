@@ -22,6 +22,7 @@ import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
 import { DEFAULT_SETTINGS, type PluginSettings } from "types/index";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 
 const FOLDER = "00 Meta/Bases";
 const PATH = `${FOLDER}/characters-by-role.base`;
@@ -70,7 +71,7 @@ describe("(a) installing a curated .base", () => {
 			provenance: "curated", kind: "collection", engine: "bases", enabled: true, command: false,
 			source: PATH, commandName: "Characters by role", catalogId: "characters-by-role",
 			okayed: { version: 1, checksum: e.checksum }, installedSourceChecksum: e.checksum,
-			catalogChecksum: e.checksum, installedParams: { tags: { ...DEFAULT_ENTITY_TAGS } },
+			catalogChecksum: e.checksum, installedParams: { tags: { ...DEFAULT_ENTITY_TAGS }, folders: DEFAULT_FOLDER_SCOPE },
 			surfaces: { anvil: true, workbench: false },
 		});
 	});

@@ -8,7 +8,7 @@
  *    recorded;
  * 3. story files: every planned item (retags and the edited ones it keeps) through the injected
  *    `executePlan`, with the tags now in force; each file written hands its `managed` entry in;
- * 4. catalog: `CatalogService.retag` likewise;
+ * 4. catalog: `CatalogService.reresolve` likewise, with the folder scope in force;
  * 5. "rename" only: each planned note through `renameNoteTags`, its entries recorded, with progress;
  * 6. `commitStep` once.
  *
@@ -25,7 +25,9 @@
 import type { App } from "obsidian";
 import type { ExecutePlanResult } from "../artifacts/executePlan";
 import type { PlanItem } from "../artifacts/artifactTypes";
+import type { InstallParams } from "../artifacts/resolvePlaceholders";
 import type { CatalogRetagItem, CatalogRetagResult } from "../catalog/CatalogService";
+import type { FolderScope } from "../scoping/folderScope";
 import type { Entry, ManagedEntrySink, SettingEntry } from "../undo/journalTypes";
 import type { UndoJournal } from "../undo/undoJournal";
 import type { EntityTags, TaggedEntityKind } from "./entityTags";
@@ -78,7 +80,9 @@ export interface ApplyTagChangeDeps {
 	readonly journal: Pick<UndoJournal, "beginStep" | "recordEntry" | "commitStep" | "discardStep">;
 	/** `executePlan` bound to the app, the artifact store and the folders; `sink` gets each write. */
 	readonly storyFiles: (items: readonly PlanItem[], tags: Readonly<EntityTags>, sink: ManagedEntrySink) => Promise<ExecutePlanResult>;
-	readonly catalog: { retag(items: readonly CatalogRetagItem[], tags: Readonly<EntityTags>, sink: ManagedEntrySink): Promise<CatalogRetagResult> };
+	readonly catalog: { reresolve(items: readonly CatalogRetagItem[], params: InstallParams, sink: ManagedEntrySink): Promise<CatalogRetagResult> };
+	/** The folder scope in force (spec 015): the catalog re-resolves with it alongside the tags. */
+	readonly folderScope: FolderScope;
 }
 
 /** At most this many notes between two progress reports (SDD Quality Requirements). */
@@ -126,7 +130,7 @@ async function applyInStep(
 	const tags = plan.remaining === true ? prev : await saveSetting(plan, prev, deps);
 	const sink: ManagedEntrySink = (entry) => { deps.journal.recordEntry(entry); };
 	const storyFiles = await deps.storyFiles(plan.storyFiles.map((s) => s.item), tags, sink);
-	const catalog = await deps.catalog.retag(plan.catalog, tags, sink);
+	const catalog = await deps.catalog.reresolve(plan.catalog, { tags, folders: deps.folderScope }, sink);
 	const notes = choice === "rename" ? await renameNotes(plan, deps, progress) : emptyNotes();
 	const stillCarry = choice === "rename"
 		? notes.skipped.length + notes.halfRenamed.length + notes.tagsPropertyNotUpdated.length

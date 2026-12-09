@@ -52,7 +52,7 @@ async function wired(choice: TagChangeChoice | null) {
 	const confirm = vi.fn(async (_plan: TagChangePlan) => choice);
 	const service = wireTagChanges({
 		app: r.app, registry, journal, artifactStore, artifactIndex: { version: "1", entries: [] }, viewStore,
-		folders: () => FOLDERS, pluginVersion: "1.0.0",
+		folders: () => FOLDERS, folderScope: () => ({ included: [], excluded: ["Meta"] }), pluginVersion: "1.0.0",
 		catalog: () => new CatalogService({ version: "1", entries: [] }, { app: r.app, gate, store: viewStore, curatedBasesFolder: "Meta/Bases", tags: () => registry.current() }),
 		confirm,
 	});

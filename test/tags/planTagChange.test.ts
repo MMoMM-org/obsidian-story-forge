@@ -5,13 +5,14 @@
  * The plan combines four reads, each tested here against real collaborators where they are ours
  * (`findTagOccurrences`, `planSetup`, `readExisting`) and fakes only at the boundaries: the
  * Obsidian vault and metadata cache (the mock App with an in-memory vault) and the catalog
- * service (`planRetag`, tested on its own in test/catalog/catalogRetag.test.ts).
+ * service (`planReresolve`, tested on its own in test/catalog/catalogRetag.test.ts).
  */
 
 import { describe, expect, it, vi } from "vitest";
 import { App, createMockTagCache, createMockTFile, wireMemoryVault, type CachedMetadata, type TFile } from "obsidian";
 import { planTagChange, type TagChangePlanDeps } from "../../src/tags/planTagChange";
-import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
+import { resolvePlaceholders, type InstallParams } from "../../src/artifacts/resolvePlaceholders";
+import type { FolderScope } from "../../src/scoping/folderScope";
 import { computeChecksum } from "../../src/consent/checksum";
 import type { ArtifactEntry, ArtifactFolders, ArtifactRecords } from "../../src/artifacts/artifactTypes";
 import type { CatalogRetagItem } from "../../src/catalog/CatalogService";
@@ -22,6 +23,8 @@ const TAGS: EntityTags = { ...DEFAULT_ENTITY_TAGS };
 const FROM = TAGS.character;
 const TO = "cast";
 const FOLDERS: ArtifactFolders = { fileClassesFolder: "Meta/FC", templatesFolder: "Meta/T", schemaFolder: "Meta/S" };
+/** The folder scope in force (spec 015): a tag change re-resolves catalog installs with it. */
+const SCOPE: FolderScope = { included: ["Novels"], excluded: ["Meta"] };
 
 interface NoteFixture {
 	path: string;
@@ -34,7 +37,7 @@ interface Rig {
 	app: App;
 	files: Map<string, string>;
 	deps: TagChangePlanDeps;
-	planRetag: ReturnType<typeof vi.fn>;
+	planReresolve: ReturnType<typeof vi.fn>;
 }
 
 /** Inline tag caches for `tokens`, placed where they occur in `text`. */
@@ -57,17 +60,18 @@ function rig(notes: readonly NoteFixture[], over: Partial<TagChangePlanDeps> = {
 	vi.mocked(app.vault.getMarkdownFiles).mockImplementation(() =>
 		[...files.keys()].filter((p) => p.endsWith(".md")).map((path) => createMockTFile({ path })));
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((file: TFile) => caches.get(file.path) ?? null);
-	const planRetag = vi.fn(async (_tags: Readonly<EntityTags>) => catalog);
+	const planReresolve = vi.fn(async (_params: InstallParams) => catalog);
 	const deps: TagChangePlanDeps = {
 		tags: TAGS,
 		folders: FOLDERS,
+		folderScope: SCOPE,
 		artifactIndex: { version: "1", entries: [] },
 		artifactRecords: {},
 		views: async () => ({}),
-		catalog: { planRetag },
+		catalog: { planReresolve },
 		...over,
 	};
-	return { app, files, deps, planRetag };
+	return { app, files, deps, planReresolve };
 }
 
 const plan = (r: Rig, to = TO) => planTagChange(r.app, "character", FROM, to, r.deps);
@@ -221,7 +225,7 @@ describe("planTagChange — story files (PRD F3-AC1, F4-AC2, F4-AC4)", () => {
 });
 
 describe("planTagChange — catalog (PRD F3-AC1, F5-AC2, F5-AC3)", () => {
-	it("asks the catalog for its retag items with the new tags and passes them on", async () => {
+	it("asks the catalog for its retag items with the new tags and the folder scope in force, and passes them on", async () => {
 		const items: CatalogRetagItem[] = [
 			{ viewId: "v1", path: "Codex/Cast.base", action: "retag" },
 			{ viewId: "v2", path: "Codex/People.md", action: "skip-edited" },
@@ -230,13 +234,13 @@ describe("planTagChange — catalog (PRD F3-AC1, F5-AC2, F5-AC3)", () => {
 
 		const result = await plan(r);
 
-		expect(r.planRetag).toHaveBeenCalledWith({ ...TAGS, character: TO });
+		expect(r.planReresolve).toHaveBeenCalledWith({ tags: { ...TAGS, character: TO }, folders: SCOPE });
 		expect(result.catalog).toEqual(items);
 	});
 
 	it("rejects when the catalog cannot plan its retag", async () => {
 		const r = rig([]);
-		r.planRetag.mockRejectedValue(new Error("catalog index unreadable"));
+		r.planReresolve.mockRejectedValue(new Error("catalog index unreadable"));
 		await expect(plan(r)).rejects.toThrow("catalog index unreadable");
 	});
 });
@@ -368,7 +372,7 @@ describe("planTagChange — the notes still on a previous tag (T8.4, D2 Rename t
 		const result = await planTagChange(r.app, "character", FROM, TO, r.deps, { remaining: true });
 
 		expect(result).toMatchObject({ kind: "character", from: FROM, to: TO, remaining: true, noteCount: 1, mergeCount: 1 });
-		expect(r.planRetag).toHaveBeenCalledWith(NOW);
+		expect(r.planReresolve).toHaveBeenCalledWith({ tags: NOW, folders: SCOPE });
 	});
 
 	it("refuses a remaining plan whose new tag is not the kind's current tag", async () => {

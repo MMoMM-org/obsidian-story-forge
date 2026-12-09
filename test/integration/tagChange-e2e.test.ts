@@ -2,7 +2,7 @@
  * Spec 011 — a confirmed tag change end to end over the real story files and a real catalog install.
  *
  * Everything on the way is real: `wireTagChanges` (planTagChange, applyTagChange, renameNoteTags,
- * executePlan over the REAL bundled artifact index, CatalogService.retag), the undo journal with the
+ * executePlan over the REAL bundled artifact index, CatalogService.reresolve), the undo journal with the
  * production record targets, `wireStoryFiles` (the status the Scope tab and the Library hint read)
  * and the settings tab that draws both. Only Obsidian is the mock: the in-memory vault with
  * text-backed frontmatter (`renameRig`), a metadata cache read from the same text, and — for
@@ -44,6 +44,7 @@ import { readExisting } from "vault/managedFileWriter";
 import { fakeStore } from "../undo/journalHarness";
 import { note, rig, split, stopRigs } from "../tags/fixtures/renameRig";
 import { openLibraryPage, openRoot } from "../helpers/settingsPages";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 
 const FROM = DEFAULT_ENTITY_TAGS.character;
 const TO = "cast";
@@ -106,7 +107,7 @@ async function world(choice: TagChangeChoice) {
 		{ app: r.app, gate, store: viewStore, curatedBasesFolder: CURATED, tags: () => registry.current() },
 	);
 	const service = wireTagChanges({
-		app: r.app, registry, journal, artifactStore, artifactIndex, viewStore, folders, pluginVersion: VERSION, catalog,
+		app: r.app, registry, journal, artifactStore, artifactIndex, viewStore, folders, folderScope: () => DEFAULT_FOLDER_SCOPE, pluginVersion: VERSION, catalog,
 		confirm: async () => choice,
 	});
 	vi.mocked(r.app.vault.getMarkdownFiles).mockImplementation(() =>
