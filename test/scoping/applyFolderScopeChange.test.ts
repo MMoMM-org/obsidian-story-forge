@@ -244,6 +244,21 @@ describe("applyFolderScopeChange — a write failed (N4)", () => {
 		}]);
 	});
 
+	it("a curated Base that was moved or deleted is named without the retry hint, under the N4 heading (N9)", async () => {
+		const w = world([retag(ROLES)], { updated: [], skipped: [{ path: ROLES, reason: "missing" }] });
+		vi.spyOn(console, "debug").mockImplementation(() => undefined);
+
+		await applyFolderScopeChange(FROM, TO, w.deps);
+
+		expect(w.notices).toEqual([{
+			stepId: null,
+			content: {
+				head: "Folders changed, but a collection file could not be updated",
+				lines: ["characters-by-role.base: the file was moved or deleted."],
+			},
+		}]);
+	});
+
 	it("a failed file next to a rewritten one keeps the step and its Undo", async () => {
 		const w = world([retag(ROLES), retag(PLACES)], { updated: [updated(PLACES)], skipped: [{ path: ROLES, reason: "write failed: EACCES" }] });
 		vi.spyOn(console, "debug").mockImplementation(() => undefined);

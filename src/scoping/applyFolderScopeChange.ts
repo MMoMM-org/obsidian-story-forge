@@ -11,14 +11,15 @@
  *
  * Notices: none when nothing was planned (N3). Otherwise "Folders changed": the one file named (N1)
  * or a count, one Kept line per edited Base (N2), and per file that could not be written a retry
- * line under the N4 heading. An exception discards the step, shows N4 and rethrows.
+ * line under the N4 heading (a moved or deleted file: N9, no retry hint). An exception discards the
+ * step, shows N4 and rethrows.
  *
  * @ref spec 015 SDD/Runtime View — Primary Flow steps 3-5, Error Handling
  * @ref spec 015 PRD/F3 AC 3, 4
  */
 import type { Notice } from "obsidian";
 import type { InstallParams } from "../artifacts/resolvePlaceholders";
-import type { CatalogRetagItem, CatalogRetagResult } from "../catalog/CatalogService";
+import { RETAG_SKIP, type CatalogRetagItem, type CatalogRetagResult } from "../catalog/CatalogService";
 import type { EntityTags } from "../tags/entityTags";
 import type { ManagedEntrySink, SettingEntry } from "../undo/journalTypes";
 import type { UndoJournal } from "../undo/undoJournal";
@@ -59,12 +60,13 @@ export interface FolderScopeChangeResult {
 const HEAD = "Folders changed";
 const FAILED_HEAD = "Folders changed, but a collection file could not be updated";
 const RETRY = "Commit the field again to retry.";
-/** The catalog's reason for an install left alone because the writer edited it (`CatalogService.reresolve`). */
-const CATALOG_EDITED = "edited";
 
 const copyScope = (s: FolderScope): FolderScope => ({ included: [...s.included], excluded: [...s.excluded] });
 const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const failedLine = (path: string): string => `${fileName(path)}: the file could not be written. ${RETRY}`;
+/** N9: a moved or deleted Base; committing again cannot help, so no retry hint. */
+const skippedLine = (s: { path: string; reason: string }): string =>
+	s.reason === RETAG_SKIP.missing ? `${fileName(s.path)}: the file was moved or deleted.` : failedLine(s.path);
 
 /**
  * Record the folder change `from` → `to` (already saved) as one undo step and re-resolve the
@@ -93,7 +95,7 @@ export async function applyFolderScopeChange(from: FolderScope, to: FolderScope,
 function finish(planned: readonly CatalogRetagItem[], result: CatalogRetagResult, deps: ApplyFolderScopeChangeDeps): FolderScopeChangeResult {
 	const rewritten = result.updated.map((u) => u.path);
 	const stepId = rewritten.length > 0 ? deps.journal.commitStep() : discard(deps);
-	for (const s of result.skipped) if (s.reason !== CATALOG_EDITED) console.debug(`[StoryForge] Folder change: ${s.path}: ${s.reason}`);
+	for (const s of result.skipped) if (s.reason !== RETAG_SKIP.edited) console.debug(`[StoryForge] Folder change: ${s.path}: ${s.reason}`);
 	if (planned.length > 0) deps.notice({ content: folderScopeNoticeContent(rewritten, result.skipped), stepId });
 	return { rewritten, skipped: result.skipped, stepId };
 }
@@ -103,14 +105,14 @@ function discard(deps: ApplyFolderScopeChangeDeps): null {
 	return null;
 }
 
-/** The notice's heading and lines (mockups N1, N2, N4). */
+/** The notice's heading and lines (mockups N1, N2, N4, N9). */
 export function folderScopeNoticeContent(rewritten: readonly string[], skipped: CatalogRetagResult["skipped"]): NoticeContent {
-	const edited = skipped.filter((s) => s.reason === CATALOG_EDITED).map((s) => s.path);
-	const failed = skipped.filter((s) => s.reason !== CATALOG_EDITED).map((s) => s.path);
+	const edited = skipped.filter((s) => s.reason === RETAG_SKIP.edited).map((s) => s.path);
+	const failed = skipped.filter((s) => s.reason !== RETAG_SKIP.edited);
 	const lines = [
 		...updatedLines(rewritten, skipped.length === 0),
 		...edited.map((path) => `Kept ${fileName(path)} as it is: edited since it was installed.`),
-		...failed.map(failedLine),
+		...failed.map(skippedLine),
 	];
 	return { head: failed.length > 0 ? FAILED_HEAD : HEAD, lines };
 }

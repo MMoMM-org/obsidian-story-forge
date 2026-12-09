@@ -112,7 +112,7 @@ export interface CatalogRetagResult {
 }
 
 /** Why `reresolve` left an item alone. Write and persist failures carry the error after a colon. */
-const RETAG_SKIP = {
+export const RETAG_SKIP = {
 	edited: "edited",
 	missing: "missing",
 	stale: "no longer a retag",

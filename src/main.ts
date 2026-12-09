@@ -1,7 +1,8 @@
 import { Plugin, Events, Notice } from "obsidian";
 import { SettingsTab } from "settings/SettingsTab";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "types/index";
-import { globalFolderScope } from "scoping/folderScope";
+import { globalFolderScope, type FolderScope } from "scoping/folderScope";
+import { applyFolderScopeChange, showFolderScopeNotice, type FolderScopeChangeResult } from "scoping/applyFolderScopeChange";
 import { ViewStore } from "store/ViewStore";
 import { createDataFile, type DataFile } from "store/dataFileQueue";
 import { SidebarView, activateView } from "views/SidebarView";
@@ -390,6 +391,16 @@ export default class StoryForgePlugin extends Plugin {
 			completed: (outcome) => { showTagChangeNotice(journal, outcome, this.app.workspace.containerEl.ownerDocument); },
 		});
 
+		// Spec 015 T4.1: a committed Included/Excluded folders edit (already saved) becomes one undo
+		// step that re-resolves the curated Bases using the folders, with the folder-change notice.
+		const commitFolderScope = (from: FolderScope, to: FolderScope): Promise<FolderScopeChangeResult> =>
+			applyFolderScopeChange(from, to, {
+				journal,
+				tags: () => this.entityTags.current(),
+				catalog: catalogService(),
+				notice: (n) => { showFolderScopeNotice(journal, n, this.app.workspace.containerEl.ownerDocument); },
+			});
+
 		// Populate registry from a freshly-built EngineRegistry.
 		// buildEngineRegistry returns a new EngineRegistry; we extract the
 		// three known engine kinds and pass them into the shared registry.replace().
@@ -439,7 +450,7 @@ export default class StoryForgePlugin extends Plugin {
 			// T7.4: "What Story Forge can use…" opens the capability screen (Close only).
 			{
 				fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(),
-				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles,
+				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles, commitFolderScope,
 				// Spec 011 T8.4: the Scope tab's Entity tags group (mockup E1).
 				entityTagFields: {
 					tags: this.entityTags,

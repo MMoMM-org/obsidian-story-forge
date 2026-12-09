@@ -109,7 +109,7 @@ describe("S1a · root page, the Story files group", () => {
 			[...g.querySelectorAll(".setting-items [data-setting-name]")].map((e) => e.getAttribute("data-setting-name")),
 		]);
 		expect(groups).toEqual([
-			["Vault folders", ["FileClasses folder", "Excluded folders"]],
+			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
 			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);

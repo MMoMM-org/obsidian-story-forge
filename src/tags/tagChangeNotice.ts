@@ -12,6 +12,7 @@
  * @ref PRD/F3-AC9
  */
 import type { Notice } from "obsidian";
+import { RETAG_SKIP } from "../catalog/CatalogService";
 import { keepInMainWindow, showLastingNotice, showStepNotice, type NoticeContent, type StepUndoJournal } from "../undo/undoNotice";
 import type { SkippedNote, TagChangeOutcome } from "./applyTagChange";
 import { baseName, filesPhrase, plural } from "./tagText";
@@ -61,12 +62,9 @@ function noteLines(o: TagChangeOutcome): string[] {
 	return out;
 }
 
-/** The catalog's reason for an install left alone because the writer edited it (`CatalogService.reresolve`). */
-const CATALOG_EDITED = "edited";
-
 function artifactLines(o: TagChangeOutcome): string[] {
-	const editedCollections = o.catalog.skipped.filter((s) => s.reason === CATALOG_EDITED);
-	const failedCollections = o.catalog.skipped.filter((s) => s.reason !== CATALOG_EDITED);
+	const editedCollections = o.catalog.skipped.filter((s) => s.reason === RETAG_SKIP.edited);
+	const failedCollections = o.catalog.skipped.filter((s) => s.reason !== RETAG_SKIP.edited);
 	const updated = filesPhrase(o.storyFiles.written.length, o.catalog.updated.length);
 	const keptCount = o.storyFiles.skipped.length + editedCollections.length;
 	const kept = filesPhrase(o.storyFiles.skipped.length, editedCollections.length);

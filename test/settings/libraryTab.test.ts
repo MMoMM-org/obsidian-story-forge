@@ -247,6 +247,7 @@ describe("D1 · the root page", () => {
 			"Library",
 			"Entity tags",
 			"FileClasses folder",
+			"Included folders",
 			"Excluded folders",
 			"Templates folder",
 			"Schema reference folder",
@@ -1298,9 +1299,11 @@ describe("sentence case in the rendered text (test 10)", () => {
 		// "Set up story files…" is the command's name, quoted in the Scope tab descriptions (spec 010 S1a).
 		// "Entity tags" is the settings page's name, quoted in E2a (spec 011, spec 013 D8).
 		// "Cards" names the Library's list in the Library entry's description (spec 013 D1).
+		// "Included folders" is the setting's name, quoted in Excluded folders' description (spec 015 F1); the
+		// whole sentence is the label, so stripping it leaves no stray full stop in front of "Default:".
 		const labels = [
 			"Relationship web", "Organizations", "Creatures", "Characters", "Skills", "Locations", "Objects", "Lore", "Set up story files…",
-			"Entity tags", "Cards",
+			"Entity tags", "Cards", "Excluded wins over Included folders.",
 		];
 		const offenders = strings.flatMap((t) => sentenceCaseViolations(t, labels).map((w) => `${w} in "${t}"`));
 		expect(offenders).toEqual([]);
