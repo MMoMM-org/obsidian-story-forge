@@ -30,7 +30,7 @@ phase: 4
 
 Exposes Included folders in settings, makes the Library tell the truth about folders, and documents the change.
 
-- [ ] **T4.1 Included folders row and commit trigger** `[activity: frontend-ui]`
+- [x] **T4.1 Included folders row and commit trigger** `[activity: frontend-ui]`
 
   1. Prime: `SettingsTab.ts:108-116, 300-345, 400-425`; `suggesters.ts:113`; mockups F1–F3 `[ref: SDD/User Interface & UX]`
   2. Test: `test/settings/*` — Vault folders group order is FileClasses · Included · Excluded; Included row name/description/placeholder exactly as F1; typing calls `setScope({included})` per input; DOM `change` with a changed value calls `applyFolderScopeChange(scopeAtFocus, now)` once; unchanged value ⇒ no call; `hide()` with a pending edit flushes once; after a failed or partial re-resolve (N4/N7/N8) the baseline `from` stays at the last scope the installs were resolved for, so committing again retries instead of being a no-op (T3.4 review); Excluded folders gets the same commit trigger and its new description sentence; Library entry aliases include "Included folders"; folder suggester attached in list mode.

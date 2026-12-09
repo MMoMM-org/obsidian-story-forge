@@ -51,6 +51,7 @@
 | 2026-12-09 | Folder-change edge cases signed off as mockups N6–N8 (T3.4): only skips ⇒ no step, Kept lines without Undo; a failed file next to a rewritten one ⇒ step and Undo kept, N4 heading; planning failure ⇒ "The collection files could not be checked. Commit the field again to retry." | `reresolve` reports per-file failures instead of throwing; discarding would make rewritten files un-undoable |
 | 2026-12-09 | Catalog installs resolve with the global FolderScope (`deps.folders`), not `CollectionStore.folderScopeOf(id)` (T3.1/T3.2, phase-3 drift) | Curated collections have no own Excluded list, so both are equal; revisit if a per-curated Excluded override is ever added |
 | 2026-12-09 | Moved/deleted curated Base gets its own notice line (mockup N9): "X.base: the file was moved or deleted." without the retry hint; done in T4.1 | Retrying cannot help; matches tag-change notice wording |
+| 2026-12-09 | Retry after a failed folder change: Enter in either folder field commits even when the value is unchanged, and closing the settings retries a failed commit (T4.1) | DOM `change` does not fire for an unchanged value, so "Commit the field again to retry" would do nothing; owner chose Enter + on close |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context
