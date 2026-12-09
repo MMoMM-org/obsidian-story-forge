@@ -543,12 +543,13 @@ different `catalogChecksum` anyway and is offered Update in Browse repo, ADR-4).
 ```
 ALGORITHM: expand {{sf:folderScope}}
 INPUT: source text, FolderScope
+0. Resolve {{sf:tag.<kind>}} first (T3.1: a folder name spelt like a tag placeholder is never substituted)
 1. For each line matching ^(\s*)- \{\{sf:folderScope\}\}\s*$ :
      items = folderScopeFilterItems(scope)          # [] | ["not:", "  - '…'"] | …
      replace the line with items, each prefixed by the captured indent ("- " on item heads,
      "    " continuation for nested list lines)
 2. Any other occurrence of {{sf:folderScope}} → throw (gate also rejects at build time)
-3. Then resolve {{sf:tag.<kind>}} as today
+3. (tags were resolved in step 0)
 ```
 
 ## Deployment View

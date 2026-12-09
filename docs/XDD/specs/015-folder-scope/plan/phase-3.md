@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Curated Bases follow the scope"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -32,7 +32,7 @@ phase: 3
 
 Makes curated `.base` installs carry the folder scope and re-resolves them when it changes, undoably.
 
-- [ ] **T3.1 `{{sf:folderScope}}` placeholder in catalog sources** `[activity: backend-api]`
+- [x] **T3.1 `{{sf:folderScope}}` placeholder in catalog sources** `[activity: backend-api]`
 
   1. Prime: `resolvePlaceholders.ts:80-110`; `build-catalog.mjs:145-170`; `catalog/characters-by-role.base` `[ref: SDD/Complex Logic; lines: 539-551]`
   2. Test: `test/artifacts/resolvePlaceholders.test.ts` — `resolveCatalogPlaceholders` expands the line for each SDD row and resolves tags; misplaced `{{sf:folderScope}}` (inline, or in a Dataview source) throws; unknown placeholder still throws. `test/catalog/buildCatalog.test.ts`: a `.base` with the placeholder as a whole `and:` item passes; elsewhere fails naming the file; the shipped `characters-by-role.base` source uses it and its rendered output parses as YAML.
