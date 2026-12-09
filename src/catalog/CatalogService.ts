@@ -92,7 +92,10 @@ export type InstallResult =
 	| { ok: true; path?: string }
 	| { ok: false; reason: string };
 
-/** One install a tag or folder scope change touches (SDD `TagChangePlan.catalog`). */
+/**
+ * One install a tag or folder scope change touches (SDD `TagChangePlan.catalog`). The "retag" names
+ * stay on purpose (the UI matches the `retag` action value), though the API is now planReresolve/reresolve.
+ */
 export interface CatalogRetagItem {
 	viewId: string;
 	path: string;

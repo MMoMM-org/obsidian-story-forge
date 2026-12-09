@@ -8,6 +8,8 @@
  * - story files: `planSetup` with the new tags, kept to the `retag` / `skip-edited` items whose
  *   `tagChanges` include this kind (a file pending a retag for another kind is not this change's);
  * - catalog: `CatalogService.planReresolve` with the new tags and the folder scope in force;
+ *   unlike story files it is not filtered to this change, so it also lists installs pending only
+ *   because the folder scope drifted. Harmless: every write is checksum-gated and re-validated;
  * - own collections: imported collection records (no catalog install) whose source file names the
  *   old tag or a child of it, case-insensitively and at tag boundaries, so a tag that only starts
  *   with the old tag's text (`<old>s`) does not name it.
