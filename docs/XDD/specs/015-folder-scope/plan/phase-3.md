@@ -51,7 +51,7 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
 - [ ] **T3.3 Journal: `folderScope` setting entry and `rescope` label** `[activity: backend-api]`
 
   1. Prime: `undo/journalTypes.ts:58-100`; `journalStore.ts:196,311-325`; `undoJournal.ts:640`; `stepLabel.ts:60,154,186` `[ref: SDD/Implementation Gotchas; lines: 692-701]`
-  2. Test: journal store round-trips a `{kind:"setting", key:"folderScope"}` entry and a `rescope` label; malformed ones are dropped as today; undo of a setting entry with key `folderScope` restores both lists through the store; `stepLabel` renders "change the story folders" and the restored line "Restored 1 collection file and the setting." (mockup N5).
+  2. Test: journal store round-trips a `{kind:"setting", key:"folderScope"}` entry and a `rescope` label; malformed ones are dropped as today; undo of a setting entry with key `folderScope` restores both lists through the store; `stepLabel` renders "change the story folders" and the restored line "the setting and 1 collection restored" (mockup N5 as revised 2026-12-09), the skipped-setting line "The story folders were changed again since, so they stay as they are." and "changed since the folder change".
   3. Implement: widen `SettingEntry` to a keyed union; `StepLabel` union gains `RescopeLabel`; persistence, undo/redo and label code handle both.
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: rescope is undoable and labelled `[ref: SDD/Acceptance Criteria F3 item 5]`, mockup N5
