@@ -54,6 +54,7 @@
 | 2026-12-09 | Retry after a failed folder change: Enter in either folder field commits even when the value is unchanged, and closing the settings retries a failed commit (T4.1) | DOM `change` does not fire for an unchanged value, so "Commit the field again to retry" would do nothing; owner chose Enter + on close |
 | 2026-12-09 | Curated Base Folders line for "recorded folders differ from Scope, file unedited": "Recorded at install: inside …, outside …" (mockup L5, T4.2) | Signed off by owner; SDD allows showing the recorded folders when they differ |
 | 2026-12-09 | Fix the stale "Settings › Scope › Excluded folders" text in the Set up story files dialog → "Settings › Story Forge › Vault folders" (T4.3) | Scope tab removed in spec 013; owner approved |
+| 2026-12-09 | Library panel sentence split: repo Bases say "Story Forge updates it when your tags or folders change, until you edit it."; imported Bases keep "reads it and never changes it." (T4.3 follow-up) | The old sentence was false for repo Bases since spec 011 retag; owner approved |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context
