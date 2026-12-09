@@ -48,6 +48,7 @@ const FIXTURE_ALL_FIELDS_STORED = {
 		fileClassesFolder: "Custom/FileClasses",
 		templatesFolder: "Custom/Templates",
 		schemaFolder: "Custom/Schema",
+		includedFolders: ["Custom Included"],
 		excludedFolders: ["Custom Excluded"],
 		editorDock: "right",
 		cardByCollection: { character: "table" },
@@ -188,7 +189,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 		expect("exampleSetting" in plugin.settings).toBe(false);
 	});
 
-	it("round-trips all sixteen declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
+	it("round-trips all seventeen declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
 		const plugin = await makePlugin();
 		plugin.loadData.mockResolvedValue(FIXTURE_ALL_FIELDS_STORED);
 
@@ -201,6 +202,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 			fileClassesFolder: "Custom/FileClasses",
 			templatesFolder: "Custom/Templates",
 			schemaFolder: "Custom/Schema",
+			includedFolders: ["Custom Included"],
 			excludedFolders: ["Custom Excluded"],
 			editorDock: "right",
 			cardByCollection: { character: "table" },
@@ -239,6 +241,7 @@ describe("Phase 3 upgrade — settings save through main.ts's saveSettings()", (
 			fileClassesFolder: "00 Meta/FileClasses",
 			templatesFolder: "00 Meta/Templates",
 			schemaFolder: "00 Meta/Schema",
+			includedFolders: [],
 			excludedFolders: ["00 Meta"],
 			editorDock: "bottom",
 			cardByCollection: {},

@@ -28,6 +28,7 @@ import {
 	normalizeEditorDock,
 	isExcludedFolders,
 	normalizeExcludedFolders,
+	normalizeIncludedFolders,
 	isFileClassesFolder,
 	normalizeFileClassesFolder,
 	isTemplatesFolder,
@@ -232,6 +233,61 @@ describe("normalizeExcludedFolders", () => {
 		const resultFromValid = normalizeExcludedFolders(["00 Meta"]);
 		resultFromValid.push("Also corrupted");
 		expect(DEFAULT_SETTINGS.excludedFolders).toEqual(["00 Meta"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// includedFolders + normalised folder lists — spec 015 T1.2
+// @ref docs/XDD/specs/015-folder-scope/plan/phase-1.md (T1.2); PRD/F1 AC 1,4
+// ---------------------------------------------------------------------------
+
+describe("includedFolders setting (spec 015)", () => {
+	it("defaults to [] (whole vault)", () => {
+		expect(DEFAULT_SETTINGS.includedFolders).toEqual([]);
+	});
+
+	it("loads [] when the persisted settings have no includedFolders", () => {
+		expect(normalizeSettings({ excludedFolders: ["00 Meta"] }).includedFolders).toEqual([]);
+	});
+
+	it.each([
+		["a string", "Novels"],
+		["null", null],
+		["an object", { Novels: true }],
+		["an array with a non-string item", ["Novels", 42]],
+	])("fails closed to [] for %s", (_label, raw) => {
+		expect(normalizeIncludedFolders(raw)).toEqual([]);
+		expect(normalizeSettings({ includedFolders: raw }).includedFolders).toEqual([]);
+	});
+
+	it("normalises a valid list (trim, strip slashes, drop blanks, dedupe)", () => {
+		expect(normalizeSettings({ includedFolders: [" /Novels/Ashfall/ ", "", "Novels/Ashfall"] }).includedFolders)
+			.toEqual(["Novels/Ashfall"]);
+	});
+
+	it("returns a fresh copy, never the persisted array or the default", () => {
+		const raw = ["Novels"];
+		expect(normalizeIncludedFolders(raw)).not.toBe(raw);
+		expect(normalizeIncludedFolders(undefined)).not.toBe(DEFAULT_SETTINGS.includedFolders);
+	});
+});
+
+describe("excludedFolders normalisation on load (spec 015)", () => {
+	it('normalises ["/00 Meta/", ""] to ["00 Meta"]', () => {
+		expect(normalizeSettings({ excludedFolders: ["/00 Meta/", ""] }).excludedFolders).toEqual(["00 Meta"]);
+	});
+
+	it("keeps an explicit empty list empty", () => {
+		expect(normalizeSettings({ excludedFolders: [] }).excludedFolders).toEqual([]);
+	});
+
+	it("keeps the shipped default when absent", () => {
+		expect(normalizeSettings({}).excludedFolders).toEqual(["00 Meta"]);
+	});
+
+	it("returns a fresh copy of the persisted array", () => {
+		const raw = ["00 Meta"];
+		expect(normalizeSettings({ excludedFolders: raw }).excludedFolders).not.toBe(raw);
 	});
 });
 

@@ -8,6 +8,11 @@
  * @ref docs/XDD/specs/015-folder-scope/solution.md (Internal API, Implementation Examples)
  */
 
+/**
+ * The folder lists that decide scope. Contract: both lists are already normalised with
+ * `normalizeFolderList`; `inFolderScope` and `folderScopeFilterItems` rely on that and do
+ * not normalise again. Build one from settings with `folderScopeOf`.
+ */
 export type FolderScope = {
 	readonly included: readonly string[];
 	readonly excluded: readonly string[];
@@ -17,6 +22,20 @@ export type FolderScope = {
 export function normalizeFolderList(raw: readonly string[]): string[] {
 	const cleaned = raw.map((entry) => entry.trim().replace(/^\/+|\/+$/g, "")).filter((entry) => entry !== "");
 	return [...new Set(cleaned)];
+}
+
+/** The settings members a global `FolderScope` is built from. */
+export type FolderScopeSettings = {
+	readonly includedFolders: readonly string[];
+	readonly excludedFolders: readonly string[];
+};
+
+/** The global `FolderScope` of the settings, with both lists normalised (fresh arrays). */
+export function folderScopeOf(settings: FolderScopeSettings): FolderScope {
+	return {
+		included: normalizeFolderList(settings.includedFolders),
+		excluded: normalizeFolderList(settings.excludedFolders),
+	};
 }
 
 /** `(included empty || under some included) && not under any excluded`. */

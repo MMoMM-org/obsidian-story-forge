@@ -1,5 +1,6 @@
 import { BUILT_IN_COLLECTIONS } from "codex/builtinCollections";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { normalizeFolderList } from "scoping/folderScope";
 import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
@@ -33,10 +34,20 @@ export interface PluginSettings {
 	 */
 	schemaFolder: string;
 	/**
-	 * Folders whose notes are excluded from every collection/scope resolution
-	 * (CON-7: exclusion only — this is never an include list). Default ["00 Meta"].
-	 * Falls back to the default when the persisted value is not an array of strings;
-	 * an explicit empty array is a valid choice ("exclude nothing"), not malformed.
+	 * Folders a note must lie under to be in scope (spec 015). Default `[]`: the whole
+	 * vault, which reproduces membership before spec 015 exactly. CON-7 as amended
+	 * (2026-12-09): notes are selected by tag; folders may include and exclude but only
+	 * narrow that selection, and no feature may require a folder layout. Normalised with
+	 * `normalizeFolderList`; a malformed persisted value fails closed to `[]`.
+	 * @ref docs/XDD/specs/015-folder-scope/solution.md — Data Storage Changes
+	 */
+	includedFolders: string[];
+	/**
+	 * Folders whose notes are excluded from every collection/scope resolution. CON-7 as
+	 * amended (2026-12-09): folders only narrow the tag selection, together with
+	 * `includedFolders`. Default ["00 Meta"]. Normalised with `normalizeFolderList`; falls
+	 * back to the default when the persisted value is not an array of strings. An explicit
+	 * empty array is a valid choice ("exclude nothing"), not malformed.
 	 * @ref SDD/Data Storage Changes — Settings.excludedFolders
 	 * @ref src/scoping/workspaceScope.ts — the consuming seam
 	 */
@@ -141,6 +152,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	fileClassesFolder: DEFAULT_FILE_CLASSES_FOLDER,
 	templatesFolder: DEFAULT_ARTIFACT_FOLDERS.templatesFolder,
 	schemaFolder: DEFAULT_ARTIFACT_FOLDERS.schemaFolder,
+	includedFolders: [],
 	excludedFolders: [...DEFAULT_EXCLUDED_FOLDERS],
 	editorDock: DEFAULT_EDITOR_DOCK,
 	cardByCollection: {},
@@ -184,15 +196,23 @@ export function isExcludedFolders(v: unknown): v is string[] {
 }
 
 /**
- * Normalizer: returns a copy of `v` if it is a valid excludedFolders array, otherwise a
- * copy of the shipped default. A malformed value (not an array, or an array containing a
- * non-string) falls back; a legitimate empty array ("exclude nothing") is NOT malformed
- * and passes through (copied). Always returns a fresh array — never the same reference as
- * `DEFAULT_SETTINGS.excludedFolders` — so a future in-place mutation (e.g. an "Add folder"
- * button doing `.push()`) cannot corrupt the module-level default singleton.
+ * Normalizer: returns `v` normalised with `normalizeFolderList` (spec 015) if it is a
+ * valid excludedFolders array, otherwise a copy of the shipped default. A malformed value
+ * (not an array, or an array containing a non-string) falls back; a legitimate empty array
+ * ("exclude nothing") is NOT malformed and stays empty. Always returns a fresh array —
+ * never the same reference as `DEFAULT_SETTINGS.excludedFolders` — so a future in-place
+ * mutation (e.g. an "Add folder" button doing `.push()`) cannot corrupt the default.
  */
 export function normalizeExcludedFolders(v: unknown): string[] {
-	return isExcludedFolders(v) ? [...v] : [...DEFAULT_EXCLUDED_FOLDERS];
+	return isExcludedFolders(v) ? normalizeFolderList(v) : [...DEFAULT_EXCLUDED_FOLDERS];
+}
+
+/**
+ * Normalizer for `includedFolders` (spec 015): a valid array of strings goes through
+ * `normalizeFolderList`; anything else fails closed to a fresh `[]` (the whole vault).
+ */
+export function normalizeIncludedFolders(v: unknown): string[] {
+	return isExcludedFolders(v) ? normalizeFolderList(v) : [];
 }
 
 /** Type guard: returns true if `v` is a valid `fileClassesFolder` value (a non-empty string). */
@@ -358,6 +378,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		fileClassesFolder: normalizeFileClassesFolder(stored.fileClassesFolder),
 		templatesFolder: normalizeTemplatesFolder(stored.templatesFolder),
 		schemaFolder: normalizeSchemaFolder(stored.schemaFolder),
+		includedFolders: normalizeIncludedFolders(stored.includedFolders),
 		excludedFolders: normalizeExcludedFolders(stored.excludedFolders),
 		editorDock: normalizeEditorDock(stored.editorDock),
 		cardByCollection: normalizeCardByCollection(stored.cardByCollection),
