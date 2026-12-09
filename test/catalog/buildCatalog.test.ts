@@ -423,6 +423,16 @@ describe("buildCatalog — the folder scope placeholder (spec 015 T3.1)", () => 
 		expect((await buildFiles({ "nested.base": source })).entries).toHaveLength(1);
 	});
 
+	it("accepts it in a CRLF .base", async () => {
+		const source = scopeBase('  and:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\n').replace(/\n/g, "\r\n");
+		expect((await buildFiles({ "crlf.base": source })).entries[0]!.source).toBe(source);
+	});
+
+	it("accepts a comment line between and: and the item", async () => {
+		const source = scopeBase('  and:\n    - file.hasTag("{{sf:tag.character}}")\n    # note\n    - {{sf:folderScope}}\n');
+		expect((await buildFiles({ "comment.base": source })).entries).toHaveLength(1);
+	});
+
 	it("rejects it inline, naming the file", async () => {
 		const source = scopeBase('  and:\n    - file.hasTag("{{sf:tag.character}}") && {{sf:folderScope}}\n');
 		await expect(buildFiles({ "inline.base": source })).rejects.toThrow(/inline\.base.*folderScope/);

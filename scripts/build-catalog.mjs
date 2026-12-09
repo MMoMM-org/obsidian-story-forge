@@ -191,11 +191,11 @@ function checkFolderScope(file, engine, source) {
   });
 }
 
-/** The trimmed line holding the key of the list whose item sits at `lines[at]` with `indent`. */
+/** The trimmed line holding the key of the list whose item sits at `lines[at]` with `indent` (blank and comment lines skipped). */
 function enclosingKey(lines, at, indent) {
   for (let j = at - 1; j >= 0; j--) {
     const line = lines[j];
-    if (line.trim() === '') continue;
+    if (line.trim() === '' || line.trim().startsWith('#')) continue;
     const lineIndent = line.length - line.trimStart().length;
     if (lineIndent > indent || (lineIndent === indent && line.trimStart().startsWith('- '))) continue;
     return line.trim();
@@ -203,10 +203,13 @@ function enclosingKey(lines, at, indent) {
   return '';
 }
 
-/** Throws, naming the file, on an unknown placeholder, a misplaced folder scope, or a tag placeholder in DataviewJS (ADR-62). */
+/**
+ * Throws, naming the file, on an unknown placeholder, a misplaced folder scope, or a tag placeholder
+ * in DataviewJS (ADR-62). A .base had its folder scope checked by basesEntry, before rendering.
+ */
 function checkPlaceholders(file, entry) {
   const used = placeholdersIn(entry.source);
-  checkFolderScope(file, entry.engine, entry.source);
+  if (entry.engine !== 'bases') checkFolderScope(file, entry.engine, entry.source);
   const allowed = [...TAG_PLACEHOLDERS, FOLDER_SCOPE_PLACEHOLDER];
   const unknown = used.filter((name) => !allowed.includes(name));
   if (unknown.length > 0) {

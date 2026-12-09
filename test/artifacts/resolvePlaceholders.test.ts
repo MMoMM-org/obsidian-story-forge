@@ -216,6 +216,17 @@ describe("resolveCatalogPlaceholders (spec 011 T5.2, spec 015 T3.1: catalog sour
 		expect(andItems(out)).toEqual(['file.hasTag("people")', { or: ['file.inFolder("{{sf:tag.scene}}")'] }]);
 	});
 
+	it("keeps CRLF line endings on every expanded line", () => {
+		const out = resolveCatalogPlaceholders(BASE.replace(/\n/g, "\r\n"), params({ included: ["Novels"], excluded: ["00 Meta"] }));
+		expect(out.split("\n").slice(0, -1).every((line) => line.endsWith("\r"))).toBe(true);
+		expect(out).toContain("    - or:\r\n        - 'file.inFolder(\"Novels\")'\r\n    - not:\r\n");
+	});
+
+	it("removes the CRLF folder scope line whole when both lists are empty", () => {
+		const out = resolveCatalogPlaceholders(BASE.replace(/\n/g, "\r\n"), params());
+		expect(out).toBe('filters:\n  and:\n    - file.hasTag("people")\nviews:\n  - type: table\n    name: Cast\n'.replace(/\n/g, "\r\n"));
+	});
+
 	it("refuses the folder scope placeholder inline", () => {
 		expect(() => resolveCatalogPlaceholders("filters: {{sf:folderScope}}\n", params())).toThrow(/folderScope/);
 	});
