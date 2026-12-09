@@ -297,6 +297,58 @@ describe("folder change commit — retry after a failure (N4, N7, N8)", () => {
 		expect(commit).toHaveBeenCalledTimes(1);
 	});
 
+	it("a curated Base reported missing (moved or deleted, N9) is not a failure: nothing is retried", async () => {
+		const missing: FolderScopeChangeResult = { rewritten: [], skipped: [{ path: "Bases/a.base", reason: "missing" }], stepId: null };
+		const commit = vi.fn<Commit>().mockResolvedValue(missing);
+		const { tab, root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		focus(f);
+		pressEnter(f);
+		await flush();
+		closeSettings(tab);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
+	});
+
+	it("editing back to the baseline after a failure clears it: the next focus takes the scope again", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { tab, plugin, root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		type(f, "");
+		commitField(f);
+		await flush();
+		plugin.settings.includedFolders = ["Shared"];
+		const g = field(await openRoot(tab), "Included folders");
+		focus(g);
+		type(g, "Shared, Novels");
+		commitField(g);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(2);
+		expect(commit).toHaveBeenLastCalledWith(scope(["Shared"]), scope(["Shared", "Novels"]));
+	});
+
+	it("editing back to the baseline after a failure, then closing the settings, commits nothing more", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { tab, root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		type(f, "");
+		closeSettings(tab);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
+	});
+
 	it("a focus while a failing commit runs does not move the baseline past it", async () => {
 		let release: (r: FolderScopeChangeResult) => void = () => {};
 		const commit = vi.fn<Commit>()
@@ -399,6 +451,36 @@ describe("folder change commit — Enter and closing the settings retry (owner d
 		await flush();
 		expect(commit).toHaveBeenCalledTimes(2);
 		expect(commit).toHaveBeenLastCalledWith(scope([]), scope(["Novels"]));
+	});
+
+	it("Enter that picks a folder in the popover commits the picked folder once, never the typed prefix", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValue(failed);
+		const { root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Nov");
+		await flush();
+		pressEnter(f);
+		await Promise.resolve();
+		AbstractInputSuggest._byInput.get(f)!.selectSuggestion("Novels/Ashfall", new KeyboardEvent("keydown", { key: "Enter" }));
+		await flush();
+		expect(commit.mock.calls).toEqual([[scope([]), scope(["Novels/Ashfall"])]]);
+	});
+
+	it("an Enter the popover already handled (default prevented) commits nothing", async () => {
+		const commit = vi.fn<Commit>().mockResolvedValueOnce(failed).mockResolvedValue(DONE);
+		const { root } = await open(commit);
+		const f = field(root, "Included folders");
+		focus(f);
+		type(f, "Novels");
+		commitField(f);
+		await flush();
+		focus(f);
+		const evt = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+		evt.preventDefault();
+		f.dispatchEvent(evt);
+		await flush();
+		expect(commit).toHaveBeenCalledTimes(1);
 	});
 
 	it("closing the settings after a successful commit does nothing", async () => {

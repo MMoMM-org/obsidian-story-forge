@@ -454,7 +454,10 @@ export class SettingsTab extends PluginSettingTab {
 			text.inputEl.addEventListener("focus", () => this.folderCommit.focus());
 			text.inputEl.addEventListener("change", () => { void this.folderCommit.changed(); });
 			text.inputEl.addEventListener("keydown", (evt) => {
-				if (evt.key === "Enter" && !evt.isComposing) void this.folderCommit.enter();
+				if (evt.key !== "Enter" || evt.isComposing || evt.defaultPrevented) return;
+				// After the whole dispatch: a popover pick in this keypress commits the full value first.
+				this.folderCommit.enterPressed();
+				window.setTimeout(() => { void this.folderCommit.enter(); }, 0);
 			});
 			attachFolderSuggest(this.app, text.inputEl, { list: true });
 		});

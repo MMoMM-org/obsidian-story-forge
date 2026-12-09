@@ -7,11 +7,13 @@
  * - `focus` snapshots `from`, unless a failed commit still holds the older one (so committing again
  *   retries instead of being a no-op);
  * - Enter commits even when the value is unchanged since focus (a browser fires no `change` then),
- *   and closing the settings commits while a failure is pending, so both retry a failed commit; the
- *   `change` an Enter also fires is not a second commit;
+ *   and closing the settings commits while a failure is pending, so both retry a failed commit. The
+ *   Enter commit runs after the keypress's whole dispatch: a `change` in that dispatch (the Enter's
+ *   own, or the folder popover picking a suggestion) carries the final value and commits it instead,
+ *   so an Enter is one commit of the full value, never of the typed prefix;
  * - commits run one at a time, each after the keystroke's save has landed;
  * - a commit that threw, or left a file it could not write, keeps `from`; one whose only skips are
- *   Bases the writer edited advances it.
+ *   Bases the writer edited, moved or deleted advances it; editing back to `from` clears a failure.
  *
  * @ref docs/XDD/specs/015-folder-scope/solution.md (Runtime View — Primary Flow steps 1-3, Gotchas)
  */
@@ -28,7 +30,9 @@ export class FolderScopeCommit {
 	private failed = false;
 	/** An edit saved since the last commit: closing the tab commits it. */
 	private dirty = false;
-	/** Enter committed; the `change` the same keypress fires is not a second commit. */
+	/** Enter was pressed and its deferred commit has not run; a `change` before then takes it over. */
+	private enterPending = false;
+	/** Enter committed; a `change` the same keypress fires later is not a second commit. */
 	private enterCommitted = false;
 	private saving: Promise<unknown> = Promise.resolve();
 	private queue: Promise<void> = Promise.resolve();
@@ -48,14 +52,24 @@ export class FolderScopeCommit {
 		this.saving = save;
 	}
 
-	/** Enter in a folder field: commits even an unchanged value, so a failed commit is retried. */
+	/** Enter went down in a folder field; `enter()` follows once the keypress's dispatch is over. */
+	enterPressed(): void {
+		this.enterPending = true;
+	}
+
+	/** Enter's deferred commit: commits even an unchanged value, so a failed commit is retried. */
 	enter(): Promise<void> {
+		if (!this.enterPending) return this.queue;
+		this.enterPending = false;
+		// Stays true after an Enter on an unchanged field (no `change` comes to clear it): safe, since
+		// the next edit or focus clears it, and the only `change` that can come first is this Enter's.
 		this.enterCommitted = true;
 		return this.commit();
 	}
 
-	/** A DOM `change` (leaving the field, or the one an Enter already committed). */
+	/** A DOM `change`: leaving the field, an Enter's own, or the popover picking a suggestion. */
 	changed(): Promise<void> {
+		this.enterPending = false;
 		if (!this.enterCommitted) return this.commit();
 		this.enterCommitted = false;
 		return this.queue;
@@ -78,17 +92,23 @@ export class FolderScopeCommit {
 		const from = this.baseline;
 		if (from === null || this.apply === undefined) return;
 		const to = this.current();
-		if (sameFolderScope(from, to)) return;
+		if (sameFolderScope(from, to)) {
+			this.failed = false;
+			return;
+		}
 		const ok = await this.succeeded(this.apply, from, to);
 		this.failed = !ok;
 		this.baseline = ok ? to : from;
 	}
 
-	/** True when every Base was rewritten or deliberately kept (edited). The notice already reported a failure. */
+	/**
+	 * True when every Base was rewritten, kept because the writer edited it, or is missing (moved or
+	 * deleted: notice N9, which offers no retry). The notice already reported a failure.
+	 */
 	private async succeeded(apply: CommitFolderScope, from: FolderScope, to: FolderScope): Promise<boolean> {
 		try {
 			const result = await apply(from, to);
-			return result.skipped.every((s) => s.reason === RETAG_SKIP.edited);
+			return result.skipped.every((s) => s.reason === RETAG_SKIP.edited || s.reason === RETAG_SKIP.missing);
 		} catch (err) {
 			console.debug("[StoryForge] Folder change: could not commit", err);
 			return false;
