@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-09 |
-| solution.md | pending | |
+| solution.md | completed | Approved 2026-12-09 (ADR-1..4) |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -32,6 +32,10 @@
 | 2026-12-09 | Amend CON-7: optional **Included folders** list, empty by default (= whole vault, today's behaviour) | Tags still select; folders only narrow (included minus excluded). No folder layout is required, so CON-7's intent holds; only its "folders may only exclude" wording changes |
 | 2026-12-09 | Curated `.base` files follow scope via a placeholder resolved at install, stored in `installedParams`, re-resolved on scope change (unchanged files rewritten, edited ones skipped and reported) | Reuses the existing tag re-resolve path (`CatalogService` `_retagTarget`); revives the ADR-0003 params idea that spec 008 T7.3 deferred |
 | 2026-12-09 | Included folders is global only — no per-collection include list | YAGNI; per-collection Excluded folders keeps its override semantics |
+| 2026-12-09 | ADR-1 one FolderScope module replaces both folder matchers | Drift risk doubles with an include list |
+| 2026-12-09 | ADR-2 whole-line `- {{sf:folderScope}}` placeholder, expanded to or:/not: items | Empty scope removes the clause; YAML-safe for any folder name |
+| 2026-12-09 | ADR-3 rewrite curated Bases on field commit, one undoable `rescope` step, Notice, no dialog | Live save per keystroke must not write files; same safety as tag flow |
+| 2026-12-09 | ADR-4 no migration for pre-015 installs; Browse repo offers Update | Installs only possible via Browse repo since 0.2.x, plugin not yet in the community directory |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context
