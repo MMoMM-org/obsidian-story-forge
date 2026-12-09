@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Every scoped view honours FolderScope"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -46,7 +46,7 @@ Makes the Navigator, the Anvil, the Codex collections, the Library count and the
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: Codex built-ins and Workbench sections honour Included folders `[ref: PRD/F2 AC 1,6]`
 
-- [ ] **T2.3 Story files warning uses FolderScope** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.3 Story files warning uses FolderScope** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `StoryFilesModal.ts:384-385, 426-448`; `storyFilesWiring.ts:111-114` `[ref: SDD/Acceptance Criteria F5]`
   2. Test: `test/artifacts/StoryFilesModal.test.ts` — included = `Novels`, FileClasses folder `00 Meta/FileClasses` ⇒ no in-scope warning; included empty and folder not excluded ⇒ warning as today; "Add to excluded folders" still appends to the excluded list.
@@ -54,6 +54,6 @@ Makes the Navigator, the Anvil, the Codex collections, the Library count and the
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: warning only when the folder is in scope `[ref: PRD/F5]`, mockup S1
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - Whole suite green; `rg "isExcluded|isUnderExcludedFolder" src` returns nothing; lint and typecheck pass.

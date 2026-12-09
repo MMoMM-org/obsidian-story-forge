@@ -134,7 +134,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
 - [x] [Phase 1: FolderScope core and settings](phase-1.md)
-- [ ] [Phase 2: Every scoped view honours FolderScope](phase-2.md)
+- [x] [Phase 2: Every scoped view honours FolderScope](phase-2.md)
 - [ ] [Phase 3: Curated Bases follow the scope](phase-3.md)
 - [ ] [Phase 4: Settings UI, Library copy, docs and validation](phase-4.md)
 
