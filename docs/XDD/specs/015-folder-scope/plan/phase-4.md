@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Settings UI, Library copy, docs and validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
