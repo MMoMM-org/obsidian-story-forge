@@ -492,8 +492,7 @@ it("a stray slash names the same folder", () => {
 4. The step: `beginStep({policy:"skip-changed", label:{kind:"rescope",from,to}})` → record
    `SettingEntry{key:"folderScope"}` → `catalog.planReresolve({tags, folders: now})` →
    `catalog.reresolve(items, …, sink)` → `commitStep()`.
-5. Notice: "Updated N collection file(s) to the new folders" and, if any, "Skipped X: edited
-   since install." No notice when nothing was planned; then the step is discarded.
+5. Notice: exactly the signed-off mockups N1–N4 and N6–N8 (`mockups.html`); no notice when nothing was planned (N3), and then the step is discarded. The step is committed only when a file was rewritten.
 
 ```mermaid
 sequenceDiagram
@@ -516,7 +515,7 @@ sequenceDiagram
     Step-->>Writer: Notice
 ```
 
-Install flow: `_installBasesEntry` resolves with `{tags, folders: store.folderScopeOf(id)}` and
+Install flow: `_installBasesEntry` resolves with `{tags, folders: <global FolderScope>}` (equal to the curated collection's scope, see Decisions Log) and
 writes `installedParams: {tags, folders}`.
 
 Re-resolve candidacy (generalised `_retagTarget`): entry exists, not DataviewJS, record's

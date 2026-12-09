@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Curated Bases follow the scope"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -56,7 +56,7 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: rescope is undoable and labelled `[ref: SDD/Acceptance Criteria F3 item 5]`, mockup N5
 
-- [ ] **T3.4 `applyFolderScopeChange` step and notices** `[activity: backend-api]`
+- [x] **T3.4 `applyFolderScopeChange` step and notices** `[activity: backend-api]`
 
   1. Prime: `src/tags/applyTagChange.ts:100-150`; `tags/tagChangeNotice.ts`; mockups N1–N4 `[ref: SDD/Primary Flow; lines: 483-525]`
   2. Test: `test/scoping/applyFolderScopeChange.test.ts` — equal from/to ⇒ no step, no notice; nothing planned ⇒ step discarded, no notice (N3); one rewrite ⇒ one committed step with setting + managed entries, notice N1 with Undo; rewrite + skip ⇒ notice N2 naming the skipped file; a write failure ⇒ `discardStep`, notice N4, error not swallowed. Blocked/busy undo notices for a rescope step read "…undo the folder change…" and "A folder change is still running." (tag-change text unchanged; decision 2026-12-09).
@@ -64,6 +64,6 @@ Makes curated `.base` installs carry the folder scope and re-resolves them when 
   4. Validate: tests pass; mutation-check; lint; typecheck.
   5. Success: one undoable step per commit with the signed-off notices `[ref: PRD/F3 AC 3,4]`, `[ref: SDD/Acceptance Criteria F3 item 3]`
 
-- [ ] **T3.5 Phase Validation** `[activity: validate]`
+- [x] **T3.5 Phase Validation** `[activity: validate]`
 
   - Whole suite green; `npm run build` regenerates `dist/catalog-index.json` with the new `characters-by-role` checksum; lint and typecheck pass.
