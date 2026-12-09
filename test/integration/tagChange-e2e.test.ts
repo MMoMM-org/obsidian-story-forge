@@ -86,7 +86,7 @@ async function world(choice: TagChangeChoice) {
 	let restore: ReturnType<typeof installWriteRecorder>["restore"] | null = null;
 	const journal = createUndoJournal({
 		app: r.app, store: fakeStore(), persist: () => true, notify: () => undefined, restore: () => restore!,
-		targets: { entityTags: registry, managed: { artifacts: artifactRecordTarget(artifactStore), views: viewRecordTarget(viewStore) } },
+		targets: { entityTags: registry, folderScope: { current: () => ({ included: [], excluded: [] }), set: () => Promise.reject(new Error("unused")) }, managed: { artifacts: artifactRecordTarget(artifactStore), views: viewRecordTarget(viewStore) } },
 	});
 	const handle = installWriteRecorder(r.app, journal);
 	restore = handle.restore;

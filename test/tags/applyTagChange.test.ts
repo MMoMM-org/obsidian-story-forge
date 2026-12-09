@@ -428,7 +428,7 @@ describe("applyTagChange — undo returns notes and setting to their state befor
 		let restore: ReturnType<typeof installWriteRecorder>["restore"] | null = null;
 		const journal = createUndoJournal({
 			app: r.app, store: fakeStore(), persist: () => true, notify: () => undefined, now: () => 2_000, restore: () => restore!,
-			targets: { entityTags: registry, managed: { artifacts: unusedTarget(), views: unusedTarget() } },
+			targets: { entityTags: registry, folderScope: { current: () => ({ included: [], excluded: [] }), set: () => Promise.reject(new Error("unused")) }, managed: { artifacts: unusedTarget(), views: unusedTarget() } },
 		});
 		const handle = installWriteRecorder(r.app, journal);
 		restore = handle.restore;

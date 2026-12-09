@@ -21,7 +21,7 @@ import { CatalogService } from "catalog/CatalogService";
 import { BrowseOfficialModal } from "catalog/BrowseOfficialModal";
 import type { CollectionParams } from "library/baseGenerator";
 import type { CatalogIndex } from "catalog/catalogTypes";
-import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
+import { artifactRecordTarget, folderScopeTarget, viewRecordTarget } from "undo/undoTargets";
 import { wireUndoJournal } from "undo/wireUndoJournal";
 import { wireLibrary, type LibraryWiring } from "library/wireLibrary";
 import { openLibrarySettings, openPluginSettings } from "library/openLibrary";
@@ -152,6 +152,7 @@ export default class StoryForgePlugin extends Plugin {
 			this.app.workspace.getActiveViewOfType(AnvilView)
 			?? this.app.workspace.getActiveViewOfType(SidebarView), {
 			entityTags: this.entityTags,
+			folderScope: folderScopeTarget(() => this.settings, this.library.collections),
 			managed: { artifacts: artifactRecordTarget(this.artifactStore), views: viewRecordTarget(this.store) },
 		});
 
