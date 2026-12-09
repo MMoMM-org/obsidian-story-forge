@@ -40,6 +40,8 @@
 | 2026-12-09 | Decomposition tier: Incremental | Classifier recommended Incremental (3 must-have features, 2 new components: folderScope.ts, applyFolderScopeChange.ts; 22 ACs; no parallel markers). Accepted. |
 | 2026-12-09 | Model tier: hard | Classifier recommended hard (adr_count=4 ≥ 3; high_risks=2; novel_pattern=false). Accepted. |
 | 2026-12-09 | Rename global helper `folderScopeOf(settings)` → `globalFolderScope`, guard `isExcludedFolders` → `isFolderList` (T2.1) | Phase-1 drift check: name clashed with `CollectionStore.folderScopeOf(id)`; guard now validates both lists |
+| 2026-12-09 | `CollectionStore.folderScopeOf(id)` is async (T2.2) | Every store read is async (LibraryPort); same semantics as the SDD |
+| 2026-12-09 | T2.2 spec review FAIL overruled → PASS | Reviewer read "segment case kept" as folder-name letter case; it means the path-segment boundary (`Novels/Ash` vs `Novels/Ashfall`), which is tested. Case-insensitive matching is a PRD Won't. The stale-ref header it named belongs to spec 008, not the two headers in the brief |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
 
 ## Context

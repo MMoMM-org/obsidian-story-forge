@@ -376,7 +376,7 @@ folderScope.ts:
 
 CollectionStore:
   setScope(patch: { included?: readonly string[]; excluded?: readonly string[] }): Promise<Outcome>   # CHANGED signature
-  folderScopeOf(collectionId): FolderScope                  # global included + own-or-global excluded
+  folderScopeOf(collectionId): Promise<FolderScope>         # global included + own-or-global excluded (async like every store read, T2.2)
 
 CatalogService:
   planReresolve(params: InstallParams): Promise<CatalogRetagItem[]>          # RENAMED from planRetag(tags)
