@@ -296,6 +296,28 @@ describe("folder scope (spec 015)", () => {
 		expect(h.persistedSettings()).toMatchObject({ ...scoped, ...saved });
 		expect(listener).toHaveBeenCalledTimes(1);
 	});
+
+	describe("a curated row follows Scope only when its recorded folders are Scope's (L2)", () => {
+		const curated = (folders?: { included: string[]; excluded: string[] }): ViewRecord => makeRecord({
+			provenance: "curated",
+			installedSourceChecksum: "sha256:x",
+			installedParams: folders === undefined ? { tags: DEFAULT_ENTITY_TAGS } : { tags: DEFAULT_ENTITY_TAGS, folders },
+		});
+		const sameAsScopeOf = async (rec: ViewRecord): Promise<boolean | undefined> =>
+			(await makeHarness({ settings: scoped, views: { c: rec } }).store.collections()).find((c) => c.id === "c")?.sameAsScope;
+
+		it("is true when the recorded folders equal the current Scope", async () => {
+			expect(await sameAsScopeOf(curated({ included: ["Novels"], excluded: ["00 Meta"] }))).toBe(true);
+		});
+
+		it("is false when the recorded folders differ from the current Scope", async () => {
+			expect(await sameAsScopeOf(curated({ included: [], excluded: ["00 Meta"] }))).toBe(false);
+		});
+
+		it("is false when no folders were recorded (installed before spec 015)", async () => {
+			expect(await sameAsScopeOf(curated())).toBe(false);
+		});
+	});
 });
 
 // ---------------------------------------------------------------------------

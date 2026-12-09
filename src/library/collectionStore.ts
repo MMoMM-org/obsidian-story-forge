@@ -15,7 +15,7 @@
 
 import { BUILT_IN_COLLECTIONS, type BuiltInCollectionDef, type CodexCollection } from "codex/builtinCollections";
 import { BUILT_IN_CARD_IDS, CODEX_CARD_REGISTRY } from "codex/builtinCards";
-import { globalFolderScope, normalizeFolderList, type FolderScope } from "scoping/folderScope";
+import { globalFolderScope, normalizeFolderList, sameFolderScope, type FolderScope } from "scoping/folderScope";
 import { defaultSurfaces, type ViewRecord } from "store/types";
 import type { EntityTags } from "tags/entityTags";
 import {
@@ -142,8 +142,19 @@ function recordRow(id: string, rec: ViewRecord, scope: FolderScope): LibraryColl
 		tag: rec.generated?.params.tag ?? "",
 		excludedFolders: rec.generated ? normalizeFolderList(rec.generated.params.excludedFolders) : scope.excluded,
 		includedFolders: scope.included,
-		sameAsScope: rec.generated === undefined,
+		sameAsScope: recordFollowsScope(rec, scope),
 	};
+}
+
+/**
+ * A curated install follows Scope only when the folders it was resolved with are Scope's (spec 015
+ * L2); an imported record has no folders of its own, a legacy generated one keeps its own list.
+ */
+function recordFollowsScope(rec: ViewRecord, scope: FolderScope): boolean {
+	if (rec.generated !== undefined) return false;
+	if (rec.provenance !== "curated") return true;
+	const recorded = rec.installedParams?.folders;
+	return recorded !== undefined && sameFolderScope(recorded, scope);
 }
 
 /** Built-ins first (shipped order), then the collection records in record order. */

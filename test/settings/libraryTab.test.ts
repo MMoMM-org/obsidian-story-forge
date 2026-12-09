@@ -8,7 +8,8 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { AbstractInputSuggest, App, Notice, TFile } from "../__mocks__/obsidian";
+import { AbstractInputSuggest, App, Notice, TFile, wireMemoryVault } from "../__mocks__/obsidian";
+import { computeChecksum } from "../../src/consent/checksum";
 import { SettingsTab, type LibraryDeps } from "../../src/settings/SettingsTab";
 import { ViewStore } from "../../src/store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "../../src/store/types";
@@ -574,10 +575,25 @@ describe("L3a · a built-in", () => {
 		await vi.waitFor(() => expect(w.plugin.settings.builtInCollections["character"]?.excludedFolders).toBeUndefined());
 	});
 
-	it("explains that folders only exclude, and that a built-in is disabled, not removed or renamed", async () => {
+	it("names Scope's Included folders in the count line, before the excluded ones (L1)", async () => {
+		const notes = [...NOTES, { path: "Novels/Ashfall/Wren.md", tags: ["canon/character"] }];
+		const w = await open({ notes, settings: { includedFolders: ["Novels/Ashfall"] } });
+		const panel = await configure(w.root, "character");
+		expect(text(q(panel, ".sf-lb-count"))).toBe("1 note matches: tagged canon/character, inside Novels/Ashfall, outside 00 Meta.");
+	});
+
+	it("names only the Included folders when nothing is excluded (L1)", async () => {
+		const notes = [...NOTES, { path: "Novels/Ashfall/Wren.md", tags: ["canon/character"] }, { path: "Novels/Other/Kit.md", tags: ["canon/character"] }];
+		const w = await open({ notes, settings: { includedFolders: ["Novels/Ashfall", "Novels/Other"], excludedFolders: [] } });
+		const panel = await configure(w.root, "character");
+		expect(text(q(panel, ".sf-lb-count"))).toBe("2 notes match: tagged canon/character, inside Novels/Ashfall, Novels/Other.");
+	});
+
+	it("explains that folders narrow the selection, and that a built-in is disabled, not removed or renamed (L1)", async () => {
 		const { root } = await open();
 		const panel = await configure(root, "character");
-		expect(text(panel)).toContain("Selection is by tag; folders only ever exclude.");
+		expect(text(panel)).toContain("Selection is by tag; folders narrow it. A built-in can be disabled but not removed or renamed.");
+		expect(text(panel)).not.toContain("folders only ever exclude");
 		expect(text(panel)).toContain("A built-in can be disabled but not removed or renamed.");
 		expect(q(panel, "input[aria-label='Name']")).toBeNull();
 	});
@@ -824,6 +840,87 @@ describe("L3b · an imported .base", () => {
 		expect((q(panel, "input[aria-label='Tag']") as HTMLInputElement).readOnly).toBe(true);
 		expect((q(panel, "input[aria-label='Tag']") as HTMLInputElement).value).toBe("canon/creature");
 		expect((q(panel, "input[aria-label='Excluded folders']") as HTMLInputElement).value).toBe("00 Meta");
+	});
+});
+
+describe("L2–L4 · a curated Base's Folders line (spec 015)", () => {
+	const PATH = "00 Meta/Bases/characters-by-role.base";
+	const CONTENT = "filters:\n  and:\n    - file.hasTag(\"canon/character\")\n";
+	const SCOPE = { includedFolders: ["Novels/Ashfall"], excludedFolders: ["00 Meta"] };
+
+	async function curatedWorld(opts: {
+		folders?: { included: string[]; excluded: string[] };
+		onDisk?: string;
+		checksum?: boolean;
+		settings?: Partial<PluginSettings>;
+	}) {
+		const record = rec({
+			provenance: "curated",
+			source: PATH,
+			catalogId: "characters-by-role",
+			...(opts.checksum === false ? {} : { installedSourceChecksum: await computeChecksum(CONTENT) }),
+			installedParams: opts.folders === undefined ? { tags: DEFAULT_ENTITY_TAGS } : { tags: DEFAULT_ENTITY_TAGS, folders: opts.folders },
+		});
+		const w = await open({ views: { cbr: record }, settings: opts.settings ?? SCOPE });
+		const vault = wireMemoryVault(w.app);
+		vault.files.set(PATH, opts.onDisk ?? CONTENT);
+		return w;
+	}
+
+	/** The text of the cell after the panel's "Folders" label, once the edit check has settled. */
+	async function foldersLine(panel: HTMLElement): Promise<string> {
+		await flush();
+		const label = [...panel.querySelectorAll("label")].find((l) => text(l) === "Folders");
+		if (!label) throw new Error("no Folders field");
+		return text(label.nextElementSibling);
+	}
+
+	it("L2: says 'Same as Scope' with both lists when the recorded folders are Scope's, between File and the count line", async () => {
+		const w = await curatedWorld({ folders: { included: ["Novels/Ashfall"], excluded: ["00 Meta"] } });
+		const panel = await configure(w.root, "cbr");
+		expect(await foldersLine(panel)).toBe("Same as Scope: inside Novels/Ashfall, outside 00 Meta");
+		const labels = [...panel.querySelectorAll("label")].map((l) => text(l));
+		expect(labels.indexOf("Folders")).toBe(labels.indexOf("File") + 1);
+		const folders = [...panel.querySelectorAll("label")].find((l) => text(l) === "Folders")!;
+		expect(folders.compareDocumentPosition(q(panel, ".sf-lb-count")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it("L2: omits an empty list, and says 'the whole vault' when both are empty", async () => {
+		const outside = await curatedWorld({ folders: { included: [], excluded: ["00 Meta"] }, settings: { includedFolders: [], excludedFolders: ["00 Meta"] } });
+		expect(await foldersLine(await configure(outside.root, "cbr"))).toBe("Same as Scope: outside 00 Meta");
+		document.body.innerHTML = "";
+		const whole = await curatedWorld({ folders: { included: [], excluded: [] }, settings: { includedFolders: [], excludedFolders: [] } });
+		expect(await foldersLine(await configure(whole.root, "cbr"))).toBe("Same as Scope: the whole vault");
+	});
+
+	it("L3: without recorded folders says the file decides, and points to Browse repo…", async () => {
+		const w = await curatedWorld({});
+		expect(await foldersLine(await configure(w.root, "cbr"))).toBe("As written in the file. Update it from Browse repo… to follow Scope.");
+	});
+
+	it("L3: without an install checksum says the same, even with recorded folders", async () => {
+		const w = await curatedWorld({ folders: { included: ["Novels/Ashfall"], excluded: ["00 Meta"] }, checksum: false });
+		expect(await foldersLine(await configure(w.root, "cbr"))).toBe("As written in the file. Update it from Browse repo… to follow Scope.");
+	});
+
+	it("L4: when the file on disk differs from the install, says it is kept as edited", async () => {
+		const w = await curatedWorld({ folders: { included: ["Novels/Ashfall"], excluded: ["00 Meta"] }, onDisk: `${CONTENT}# mine\n` });
+		expect(await foldersLine(await configure(w.root, "cbr"))).toBe(
+			"Edited since install: kept as you left it. Scope changes no longer reach this file.",
+		);
+	});
+
+	it("names the recorded folders without 'Same as Scope' when they differ from Scope and the file is unedited", async () => {
+		const w = await curatedWorld({ folders: { included: [], excluded: ["00 Meta"] } });
+		expect(await foldersLine(await configure(w.root, "cbr"))).toBe("Recorded at install: outside 00 Meta");
+	});
+
+	it("an imported .base has no Folders line", async () => {
+		const w = await open();
+		w.app.vault.getFileByPath.mockReturnValue(new TFile());
+		const panel = await configure(w.root, "organizations");
+		await flush();
+		expect([...panel.querySelectorAll("label")].map((l) => text(l))).not.toContain("Folders");
 	});
 });
 
