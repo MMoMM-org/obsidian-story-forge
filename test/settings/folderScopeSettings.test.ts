@@ -495,3 +495,47 @@ describe("folder change commit — Enter and closing the settings retry (owner d
 		expect(commit).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("folder fields follow a change made elsewhere (an Undo while the settings are open)", () => {
+	it("an Undo that restores the folders redraws both fields with the saved lists", async () => {
+		const { root, collections } = await open();
+		const inc = field(root, "Included folders");
+		const exc = field(root, "Excluded folders");
+		type(inc, "Novels");
+		type(exc, "00 Meta, Archive");
+		await flush();
+		await collections.setScope({ included: [], excluded: ["00 Meta"] });
+		await flush();
+		expect(inc.value).toBe("");
+		expect(exc.value).toBe("00 Meta");
+	});
+
+	it("leaves the field alone while the writer is typing in it", async () => {
+		const { root, collections } = await open();
+		const f = field(root, "Excluded folders");
+		f.focus();
+		f.value = "00 Meta, Arch";
+		await collections.setScope({ excluded: ["00 Meta"] });
+		await flush();
+		expect(f.value).toBe("00 Meta, Arch");
+	});
+
+	it("keeps the writer's spelling when it means the saved list", async () => {
+		const { root, collections } = await open();
+		const f = field(root, "Excluded folders");
+		f.value = "/00 Meta/,";
+		await collections.setScope({ included: [] });
+		await flush();
+		expect(f.value).toBe("/00 Meta/,");
+	});
+
+	it("stops following once the settings are closed", async () => {
+		const { tab, root, collections } = await open();
+		const f = field(root, "Included folders");
+		closeSettings(tab);
+		f.value = "Novels";
+		await collections.setScope({ included: [] });
+		await flush();
+		expect(f.value).toBe("Novels");
+	});
+});

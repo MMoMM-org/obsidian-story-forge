@@ -43,7 +43,7 @@ import type { RegisterCommandCallback } from "import/types";
 import type { OwnedUndoJournal } from "undo/undoJournal";
 import { showHistoryCleared } from "undo/undoNotice";
 import { CollectionStore, type ScopePatch } from "library/collectionStore";
-import type { FolderScope } from "scoping/folderScope";
+import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
 import { createLibraryPort } from "library/settingsPort";
 import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
@@ -195,6 +195,8 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly collections: CollectionStore;
 	/** When the folder fields' live edits are committed as one undo step (spec 015 T4.1). */
 	private readonly folderCommit: FolderScopeCommit;
+	/** Each drawn folder field's store subscription, by row name; released when the tab closes. */
+	private readonly folderFieldOffs = new Map<string, () => void>();
 	/** The entries' summaries, read asynchronously; a change calls `update()` (D1, D2). */
 	private libraryValue = "";
 	private tagsWarning = false;
@@ -431,26 +433,34 @@ export class SettingsTab extends PluginSettingTab {
 
 	private renderIncludedFolders(setting: Setting): void {
 		const value = normalizeIncludedFolders(this.plugin.settings.includedFolders);
-		this.renderFolderList(setting, INCLUDED_FOLDERS, value, (list) => ({ included: normalizeIncludedFolders(list) }));
+		this.renderFolderList(setting, INCLUDED_FOLDERS, value, (list) => ({ included: normalizeIncludedFolders(list) }), () => this.folderScopeNow().included);
 	}
 
 	private renderExcludedFolders(setting: Setting): void {
 		// An emptied field is a deliberate "exclude nothing", not a fall back to the default (CON-7).
 		const value = normalizeExcludedFolders(this.plugin.settings.excludedFolders);
-		this.renderFolderList(setting, EXCLUDED_FOLDERS, value, (list) => ({ excluded: normalizeExcludedFolders(list) }));
+		this.renderFolderList(setting, EXCLUDED_FOLDERS, value, (list) => ({ excluded: normalizeExcludedFolders(list) }), () => this.folderScopeNow().excluded);
 	}
 
 	/**
 	 * A comma-separated folder field. Every keystroke saves through the store, so built-ins that
 	 * follow Scope, the live counts and the Anvil all hear about it (one change signal); no file is
 	 * written. Focus, Enter, `change` (leaving the field) and closing the tab drive the commit.
+	 * A change made elsewhere (an Undo) redraws the field, unless the writer is in it.
 	 */
-	private renderFolderList(setting: Setting, copy: FolderListCopy, value: readonly string[], patch: (list: string[]) => ScopePatch): void {
+	private renderFolderList(setting: Setting, copy: FolderListCopy, value: readonly string[], patch: (list: string[]) => ScopePatch, saved: () => readonly string[]): void {
 		setting.setName(copy.name).setDesc(copy.desc).addText((text) => {
 			text.setPlaceholder(copy.placeholder).setValue(value.join(", ")).onChange((raw) => {
-				const list = raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-				this.folderCommit.edited(this.collections.setScope(patch(list)));
+				this.folderCommit.edited(this.collections.setScope(patch(splitFolderField(raw))));
 			});
+			const input = text.inputEl;
+			this.folderFieldOffs.get(copy.name)?.();
+			this.folderFieldOffs.set(copy.name, this.collections.subscribe(() => {
+				if (input.ownerDocument.activeElement === input) return;
+				const now = saved();
+				const shown = normalizeFolderList(splitFolderField(input.value));
+				if (shown.length !== now.length || shown.some((f, i) => f !== now[i])) input.value = now.join(", ");
+			}));
 			text.inputEl.addEventListener("focus", () => this.folderCommit.focus());
 			text.inputEl.addEventListener("change", () => { void this.folderCommit.changed(); });
 			text.inputEl.addEventListener("keydown", (evt) => {
@@ -472,6 +482,8 @@ export class SettingsTab extends PluginSettingTab {
 	hide(): void {
 		// An edit no Enter or blur committed, or a failed commit, is committed now (spec 015 Gotchas).
 		void this.folderCommit.flush();
+		for (const off of this.folderFieldOffs.values()) off();
+		this.folderFieldOffs.clear();
 		window.clearTimeout(this.revealTimer ?? undefined);
 		this.revealTimer = null;
 		this.summaryGen++;
@@ -760,4 +772,9 @@ export class SettingsTab extends PluginSettingTab {
 			slot.empty();
 		});
 	}
+}
+
+/** The comma-separated items of a folder field, trimmed, blanks dropped. */
+function splitFolderField(raw: string): string[] {
+	return raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 }
