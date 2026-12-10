@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-09 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-09 |
+| **Last Updated** | 2026-12-10 |
 
 ## Documents
 
@@ -56,6 +56,8 @@
 | 2026-12-09 | Fix the stale "Settings › Scope › Excluded folders" text in the Set up story files dialog → "Settings › Story Forge › Vault folders" (T4.3) | Scope tab removed in spec 013; owner approved |
 | 2026-12-09 | Library panel sentence split: repo Bases say "Story Forge updates it when your tags or folders change, until you edit it."; imported Bases keep "reads it and never changes it." (T4.3 follow-up) | The old sentence was false for repo Bases since spec 011 retag; owner approved |
 | 2026-12-09 | Research mode: Standard (3 parallel agents: scope code, `.base` shipping, settings UX) | Small scope |
+| 2026-12-10 | T4.4 manual check in the reference vault passed (owner) | Found and fixed: after an Undo with the settings open, the folder fields kept the old text (ab649d5). A Base Bases had re-saved lost the quotes, so Bases reads the quoted filter items |
+| 2026-12-10 | Implementation complete | Branch feat/14-folder-scope, PR closes #14; 4 phases, 13 tasks, 5750 tests green |
 
 ## Context
 

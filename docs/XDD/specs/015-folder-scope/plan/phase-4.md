@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Settings UI, Library copy, docs and validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -54,7 +54,7 @@ Exposes Included folders in settings, makes the Library tell the truth about fol
   4. Validate: links resolve; English only.
   5. Success: docs match shipped behaviour `[ref: PRD/Risks — docs point to removed Scope tab]`
 
-- [ ] **T4.4 Final validation** `[activity: validate]`
+- [x] **T4.4 Final validation** `[activity: validate]`
 
   - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` all green.
   - Reference vault (`test/StoryForge`, deployed by build): set Included folders to one story subfolder; Navigator, Anvil views and Codex show only notes inside it; install `characters-by-role` via Browse repo and confirm its filter; change Excluded folders, commit, see N1; edit the Base, change again, see N2; Undo restores files and setting (N5). Clear Included folders → everything as before.
