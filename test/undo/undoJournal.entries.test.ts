@@ -144,6 +144,7 @@ function rig(opts: { targets?: false } = {}): Rig {
 	const artifacts = records();
 	const targets: UndoTargets = {
 		entityTags: { current: () => ({ ...tags.value }), set: tags.set },
+		folderScope: { current: () => ({ included: [], excluded: [] }), set: () => Promise.reject(new Error("unused")) },
 		managed: { artifacts: artifacts.target, views: records().target },
 	};
 	const store = fakeStore();

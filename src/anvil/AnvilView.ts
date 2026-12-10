@@ -44,7 +44,8 @@
 
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
-import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
+import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
 import {
@@ -194,11 +195,11 @@ export interface AnvilViewOpts {
 		/** Reads the live `cardTitleOpensNote` setting, per click. Defaults to `true`. */
 		getCardTitleOpensNote?: () => boolean;
 		/**
-		 * Reads the live excludedFolders setting, threaded into resolveWorkspaceScope
-		 * and resolvePlotlineScope. Defaults to DEFAULT_EXCLUDED_FOLDERS so existing
-		 * construction sites are unaffected.
+		 * Reads the live global FolderScope (spec 015: included + excluded folders), threaded
+		 * into resolveWorkspaceScope and resolvePlotlineScope. Defaults to DEFAULT_FOLDER_SCOPE
+		 * so existing construction sites are unaffected.
 		 */
-		getExcludedFolders?: () => readonly string[];
+		getFolderScope?: () => FolderScope;
 		/**
 		 * Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
 		 * into resolveWorkspaceScope and resolvePlotlineScope so the Timeline, Kanban and
@@ -376,7 +377,7 @@ export class AnvilView extends ItemView {
 	private readonly getLinkClickAction: () => "drill" | "open";
 	private readonly getCardTitleOpensNote: () => boolean;
 	private readonly _drill: (file: TFile) => void;
-	private readonly getExcludedFolders: () => readonly string[];
+	private readonly getFolderScope: () => FolderScope;
 	private readonly getEntityTags: () => Readonly<EntityTags>;
 	private readonly getCollections: () => readonly CodexCollection[];
 	private readonly getCardByCollection: () => Readonly<Record<string, string>>;
@@ -426,7 +427,7 @@ export class AnvilView extends ItemView {
 		// construction site stops feeding the seam. A host that wants inspection
 		// wires it; that is what the seam is for.
 		this._drill = opts?.drill ?? ((): void => {});
-		this.getExcludedFolders = opts?.settings?.getExcludedFolders ?? ((): readonly string[] => DEFAULT_EXCLUDED_FOLDERS);
+		this.getFolderScope = opts?.settings?.getFolderScope ?? ((): FolderScope => DEFAULT_FOLDER_SCOPE);
 		this.getEntityTags = opts?.settings?.getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
 		this.getCollections = opts?.codex?.getCollections ?? ((): readonly CodexCollection[] => builtInCollections(this.getEntityTags()));
 		this.getCardByCollection = opts?.codex?.getCardByCollection ?? ((): Readonly<Record<string, string>> => ({}));
@@ -1039,7 +1040,7 @@ export class AnvilView extends ItemView {
 
 		const f = this.app.workspace.getActiveFile();
 
-		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getExcludedFolders());
+		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getFolderScope());
 		this._scopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 		this._syncToggle();
 
@@ -1091,7 +1092,7 @@ export class AnvilView extends ItemView {
 			case "plotgrid": {
 				// Plotgrid is read-only: columns = all scope plotlines (persistent);
 				// rows = all scenes. No write deps — no app/component/onAfter needed.
-				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getExcludedFolders());
+				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getFolderScope());
 				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve));
 				break;
 			}
@@ -1216,7 +1217,7 @@ export class AnvilView extends ItemView {
 			collections,
 			selection: this._codexSelection,
 			index: this._noteIndex?.notes() ?? [],
-			excludedFolders: this.getExcludedFolders(),
+			folderScope: this.getFolderScope(),
 			frontmatterFor,
 			resolveAsset: (sourcePath, raw): string => createLinkedImageResolver(this.app, sourcePath)(raw),
 			kindOf,

@@ -6,6 +6,7 @@
  * each other. `JournalGroup`, `PendingReason` and `JournalStore` live here
  * rather than in `undoJournal.ts` for that reason (plan deviation, recorded).
  */
+import type { FolderScope } from "../scoping/folderScope";
 import type { EntityTags, TaggedEntityKind } from "../tags/entityTags";
 
 /** One frontmatter key's state: absent is not the same as an empty value. */
@@ -54,13 +55,24 @@ export interface TokensEntry {
 	readonly edits: readonly TokenEdit[];
 }
 
-/** A plugin setting change; it has no path, so path upkeep leaves it alone. Applied via `setEntityTags`. */
-export interface SettingEntry {
+/** The entity tag registry changed by a tag change (spec 011). Applied via `UndoTargets.entityTags`. */
+export interface EntityTagsSettingEntry {
 	readonly kind: "setting";
 	readonly key: "entityTags";
 	readonly before: Readonly<EntityTags>;
 	readonly after: Readonly<EntityTags>;
 }
+
+/** Both folder lists changed by a folder change (spec 015). Applied via `UndoTargets.folderScope`. */
+export interface FolderScopeSettingEntry {
+	readonly kind: "setting";
+	readonly key: "folderScope";
+	readonly before: FolderScope;
+	readonly after: FolderScope;
+}
+
+/** A plugin setting change, keyed by the setting; it has no path, so path upkeep leaves it alone. */
+export type SettingEntry = EntityTagsSettingEntry | FolderScopeSettingEntry;
 
 /** A file Story Forge generated and rewrote (story files, catalog installs), with its install record. */
 export interface ManagedEntry {
@@ -93,7 +105,14 @@ export interface RetagLabel {
 	readonly to: string;
 }
 
-export type StepLabel = RetagLabel;
+/** What a folder change step says it was (spec 015): the scope before and after it. */
+export interface RescopeLabel {
+	readonly kind: "rescope";
+	readonly from: FolderScope;
+	readonly to: FolderScope;
+}
+
+export type StepLabel = RetagLabel | RescopeLabel;
 
 export interface Step {
 	readonly id: string;
@@ -156,8 +175,11 @@ export type UndoOutcome =
 	  }
 	| { kind: "empty"; direction: UndoDirection }
 	| { kind: "refused"; direction: UndoDirection; path: string; reason: "draft" | "write" }
-	/** An explicit step (a tag change) is still open: nothing was written (spec 011 T8.2). */
-	| { kind: "busy"; direction: UndoDirection }
+	/**
+	 * An explicit step (a tag or folder change) is still open: nothing was written (spec 011 T8.2).
+	 * `label` is the open step's, when it has one, so the notice names the change (spec 015).
+	 */
+	| { kind: "busy"; direction: UndoDirection; label?: StepLabel }
 	/** `expectTop` named `step`, but a newer step is above it: nothing was written (ADR-65). */
 	| { kind: "blocked"; direction: UndoDirection; step: Step }
 	| {
@@ -192,7 +214,7 @@ export interface KeptTag {
 	readonly tag: string;
 }
 
-/** An entry undo/redo left alone, for the notice: `name` is its path, or `SETTING_ENTRY_NAME` (journalEntries). */
+/** An entry undo/redo left alone, for the notice: `name` is its path, or the setting's name (`settingEntryName`, journalEntries). */
 export interface SkippedEntry {
 	readonly kind: Entry["kind"];
 	readonly name: string;
@@ -209,6 +231,12 @@ export interface EntityTagsTarget {
 	set(tags: EntityTags): Promise<void>;
 }
 
+/** Where folder scope `setting` entries are applied: both lists of the global scope (`current`/`set`). */
+export interface FolderScopeTarget {
+	current(): FolderScope;
+	set(scope: FolderScope): Promise<void>;
+}
+
 /** One install-record store (`ArtifactStore` or `ViewStore`) as `managed` entries need it. Records are opaque here. */
 export interface ManagedRecordTarget {
 	/** The record stored for `id`, or `undefined` when there is none. */
@@ -223,6 +251,7 @@ export interface ManagedRecordTarget {
 /** What the journal writes besides notes (spec 011 ADR-63), injected by `wireUndoJournal`. */
 export interface UndoTargets {
 	readonly entityTags: EntityTagsTarget;
+	readonly folderScope: FolderScopeTarget;
 	readonly managed: Readonly<Record<ManagedEntry["store"], ManagedRecordTarget>>;
 }
 

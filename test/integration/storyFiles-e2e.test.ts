@@ -161,7 +161,7 @@ const rowEl = (path: string): HTMLElement => $(`.sf-story-row[data-path="${path}
 async function openDialog(index: ArtifactIndex, tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<ArtifactStore> {
 	const store = new ArtifactStore(createDataFile(port));
 	await store.load();
-	let settings = { ...DEFAULTS, excludedFolders: ["00 Meta"] };
+	let settings = { ...DEFAULTS, includedFolders: [], excludedFolders: ["00 Meta"] };
 	modal = openStoryFiles({
 		app,
 		settings: () => settings,

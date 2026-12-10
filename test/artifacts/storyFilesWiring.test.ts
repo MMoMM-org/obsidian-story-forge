@@ -55,7 +55,7 @@ const store = { all: () => records } as unknown as ArtifactStore;
 function setup(overrides: Partial<PluginSettings> = {}) {
 	let settings: PluginSettings = { ...DEFAULT_SETTINGS, ...overrides };
 	const saveSettings = vi.fn(async (patch: Partial<PluginSettings>) => { settings = { ...settings, ...patch }; });
-	const setScope = vi.fn(async (_folders: readonly string[]) => {});
+	const setScope = vi.fn(async (_patch: { readonly excluded: readonly string[] }) => {});
 	const dismissHint = vi.fn((_id: string) => {});
 	let tags: EntityTags = { ...DEFAULT_ENTITY_TAGS };
 	const app = new App();
@@ -136,7 +136,7 @@ describe("wireStoryFiles — the dialog's dependencies", () => {
 		const { wiring, setScope } = setup({ excludedFolders: ["00 Meta"] });
 		wiring.open();
 		await doubles.opened[0]!.addExcludedFolder("Story/Templates");
-		expect(setScope).toHaveBeenCalledWith(["00 Meta", "Story/Templates"]);
+		expect(setScope).toHaveBeenCalledWith({ excluded: ["00 Meta", "Story/Templates"] });
 	});
 
 	it("does not add a folder that is already excluded", async () => {

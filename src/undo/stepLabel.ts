@@ -2,10 +2,11 @@
  * stepLabel — every user-facing string of the undo journal (ADR-49).
  *
  * The wording is the signed-off text of mockups U5-U9 (2026-11-06, P1/P6/P8/P9/P10), and for a
- * `skip-changed` step (a tag change) of spec 011 mockups E5c/E6 (2026-11-22). All of it lives here so
+ * `skip-changed` step (a tag change) of spec 011 mockups E5c/E6 (2026-11-22), and for a folder change
+ * of spec 015 mockup N5 (revised 2026-12-09). All of it lives here so
  * one file changes. Pure. A notice of several lines joins them with "\n": the first is its heading.
  */
-import { fieldEntries } from "./journalEntries";
+import { FOLDER_SCOPE_SETTING_NAME, fieldEntries } from "./journalEntries";
 import type {
 	ChangeCounts, ConflictReport, Entry, ManagedEntry, SkippedEntry, Slot, Step, StepLabel, StepSummary, UndoDirection, UndoOutcome,
 } from "./journalTypes";
@@ -57,13 +58,13 @@ export function stepLabel(step: Step): string {
 	return summariseStep(step).label;
 }
 
-/** A tag change: "change the character tag to #cast" (E6). */
-function retagLabel(label: StepLabel): string {
-	return `change the ${label.entityKind} tag to #${label.to}`;
+/** A tag change: "change the character tag to #cast" (E6); a folder change: "change the story folders" (N5). */
+function explicitLabel(label: StepLabel): string {
+	return label.kind === "rescope" ? "change the story folders" : `change the ${label.entityKind} tag to #${label.to}`;
 }
 
 function labelFor(step: Step, fieldCount: number, noteCount: number): string {
-	if (step.label !== undefined) return retagLabel(step.label);
+	if (step.label !== undefined) return explicitLabel(step.label);
 	const first = fieldEntries(step.entries)[0];
 	if (noteCount === 1 && first !== undefined) {
 		const name = noteName(first.path);
@@ -169,15 +170,20 @@ function skippedThingLine(thing: Thing, names: readonly string[], when: string):
 }
 
 function settingLine(s: SkippedEntry): string {
+	if (s.name === FOLDER_SCOPE_SETTING_NAME) return "The story folders were changed again since, so they stay as they are.";
 	return s.kept === undefined
 		? "The entity tags setting was changed again since, so it stays as it is."
 		: `The ${s.kept.entityKind} tag was changed again since, so it stays #${s.kept.tag}.`;
 }
 
-/** When the things left alone changed: since the rename (E6b), since the undo (a redo), or afterwards (no label). */
+/**
+ * When the things left alone changed: since the rename (E6b), since the folder change (N5), since the
+ * undo (a redo), or afterwards (no label).
+ */
 function changedWhen(direction: UndoDirection, label: StepLabel | undefined): string {
 	if (direction === "redo") return "since the undo";
-	return label === undefined ? "afterwards" : "since the rename";
+	if (label === undefined) return "afterwards";
+	return label.kind === "rescope" ? "since the folder change" : "since the rename";
 }
 
 /** One line per kind of thing left as it is (spec 011 ADR-64), each note named once; the setting by its tag. */
@@ -213,13 +219,15 @@ function skippedNotice(o: Extract<UndoOutcome, { kind: "skipped" }>): string {
 
 /** E5c: the step-bound Undo found a newer step on top (ADR-65). */
 function blockedNotice(o: Extract<UndoOutcome, { kind: "blocked" }>): string {
-	const what = o.step.label === undefined ? "this change" : "the tag change";
+	const label = o.step.label;
+	const what = label === undefined ? "this change" : label.kind === "rescope" ? "the folder change" : "the tag change";
 	return `Undo the later change first\nA newer change is on top of the undo history. Undo it, then undo ${what}.`;
 }
 
-/** Undo/redo pressed while a tag change still holds its step open (spec 011 T8.2). */
-function busyNotice(direction: UndoDirection): string {
-	return `A tag change is still running. ${direction === "undo" ? "Undo" : "Redo"} once it has finished.`;
+/** Undo/redo pressed while a tag change (spec 011 T8.2) or a folder change (spec 015) holds its step open. */
+function busyNotice(direction: UndoDirection, label: StepLabel | undefined): string {
+	const what = label?.kind === "rescope" ? "A folder change" : "A tag change";
+	return `${what} is still running. ${direction === "undo" ? "Undo" : "Redo"} once it has finished.`;
 }
 
 // --- overwrite steps (spec 009) -----------------------------------------------
@@ -263,7 +271,7 @@ export function outcomeNotice(o: UndoOutcome): string {
 		case "blocked":
 			return blockedNotice(o);
 		case "busy":
-			return busyNotice(o.direction);
+			return busyNotice(o.direction, o.label);
 		case "failed":
 			return failedNotice(o);
 		case "vanished":

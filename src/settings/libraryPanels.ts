@@ -10,8 +10,10 @@
 import type { App } from "obsidian";
 import type { ConsentDecision, ConsentGate } from "consent/ConsentGate";
 import { builtInKindOf } from "codex/builtinCollections";
+import { computeChecksum } from "consent/checksum";
 import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
-import type { CollectionStore, LibraryCollection } from "library/collectionStore";
+import { collectionFolderScope, type CollectionStore, type LibraryCollection } from "library/collectionStore";
+import type { FolderScope } from "scoping/folderScope";
 import type { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import type { TaggedEntityKind } from "tags/entityTags";
@@ -101,18 +103,26 @@ function actionButton(cell: HTMLElement, label: string, focusKey: string, onClic
 const splitFolders = (value: string): string[] =>
 	value.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 
+/** Spec 015: "inside A, outside B", each part only when its list is not empty. */
+function folderParts(scope: FolderScope): string[] {
+	const parts: string[] = [];
+	if (scope.included.length > 0) parts.push(`inside ${scope.included.join(", ")}`);
+	if (scope.excluded.length > 0) parts.push(`outside ${scope.excluded.join(", ")}`);
+	return parts;
+}
+
 // ---------------------------------------------------------------------------
 // L3a — a built-in
 // ---------------------------------------------------------------------------
 
-/** P10: "3 notes match: tagged <entity tag>, outside 00 Meta." */
+/** P10, spec 015 L1: "3 notes match: tagged <entity tag>, inside Novels, outside 00 Meta." */
 function countLine(c: LibraryCollection, notes: readonly IndexedNote[]): { text: string; warn: boolean } {
-	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { excludedFolders: c.excludedFolders }, notes);
+	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { folderScope: collectionFolderScope(c) }, notes);
 	if (res.status === "misconfigured") return { text: res.reason, warn: true };
 	const n = res.notes.length;
 	if (n === 0) return { text: "No notes match this tag.", warn: true };
-	const outside = c.excludedFolders.length > 0 ? `, outside ${c.excludedFolders.join(", ")}` : "";
-	return { text: `${n} ${n === 1 ? "note matches" : "notes match"}: tagged ${c.tag}${outside}.`, warn: false };
+	const folders = folderParts(collectionFolderScope(c)).map((part) => `, ${part}`).join("");
+	return { text: `${n} ${n === 1 ? "note matches" : "notes match"}: tagged ${c.tag}${folders}.`, warn: false };
 }
 
 function renderCount(panel: HTMLElement, line: { text: string; warn: boolean }): void {
@@ -172,7 +182,7 @@ function renderBuiltIn(panel: HTMLElement, m: RowModel, h: PanelHost): void {
 	renderCount(panel, countLine(c, h.notes()));
 	panel.createDiv({
 		cls: "sf-lb-desc full",
-		text: "Selection is by tag; folders only ever exclude. A built-in can be disabled but not removed or renamed.",
+		text: "Selection is by tag; folders narrow it. A built-in can be disabled but not removed or renamed.",
 	});
 }
 
@@ -206,16 +216,62 @@ function renderParams(panel: HTMLElement, record: ViewRecord): void {
 	textInput(field(panel, "Excluded folders"), "Excluded folders", params.excludedFolders.join(", "), null);
 }
 
+const FOLDERS_UNRECORDED = "As written in the file. Update it from Browse repo… to follow Scope.";
+const FOLDERS_EDITED = "Edited since install: kept as you left it. Scope changes no longer reach this file.";
+
+/**
+ * Spec 015 L2/L3: what a curated install's folders are, before the edit check (L4). Recorded folders
+ * that differ from Scope while the file is unedited wait for a re-resolve: they are named as recorded.
+ */
+function foldersText(m: RowModel, record: ViewRecord): string {
+	const recorded = record.installedParams?.folders;
+	if (recorded === undefined || record.installedSourceChecksum === undefined) return FOLDERS_UNRECORDED;
+	const where = folderParts(recorded).join(", ") || "the whole vault";
+	return m.c.sameAsScope ? `Same as Scope: ${where}` : `Recorded at install: ${where}`;
+}
+
+/** L4: the file on disk is not what the install wrote, so Scope no longer reaches it. */
+async function isEdited(h: PanelHost, record: ViewRecord): Promise<boolean> {
+	const file = h.app.vault.getFileByPath(record.source);
+	if (!file || record.installedSourceChecksum === undefined) return false;
+	return (await computeChecksum(await h.app.vault.read(file))) !== record.installedSourceChecksum;
+}
+
+/** A Base installed from the repo after spec 011: Story Forge rewrites it on tag and folder changes. */
+function followsSettings(record: ViewRecord): boolean {
+	return record.provenance === "curated" && record.generated === undefined;
+}
+
+/** Curated, non-legacy Bases only: the folders the file was resolved with (L2–L4). */
+function renderInstalledFolders(panel: HTMLElement, m: RowModel, h: PanelHost, record: ViewRecord): void {
+	if (!followsSettings(record)) return;
+	const cell = field(panel, "Folders");
+	const text = foldersText(m, record);
+	cell.setText(text);
+	if (text === FOLDERS_UNRECORDED) return;
+	void isEdited(h, record)
+		.then((edited) => { if (edited) cell.setText(FOLDERS_EDITED); })
+		.catch((err: unknown) => console.error("[StoryForge] could not check the installed file", err));
+}
+
+/** Whether Story Forge ever rewrites the file: only repo Bases, and only while unedited. */
+function writeSentence(record: ViewRecord): string {
+	return followsSettings(record)
+		? "Story Forge updates it when your tags or folders change, until you edit it."
+		: "Story Forge reads it and never changes it.";
+}
+
 function renderBases(panel: HTMLElement, m: RowModel, h: PanelHost, record: ViewRecord): void {
 	renderFile(panel, m, h, "File");
 	renderParams(panel, record);
+	renderInstalledFolders(panel, m, h, record);
 	const found = Boolean(h.app.vault.getFileByPath(record.source));
 	renderCount(panel, found
 		? { text: "File found · read from the file on every render", warn: false }
 		: { text: `File not found: ${record.source}`, warn: true });
 	panel.createDiv({
 		cls: "sf-lb-desc full",
-		text: "What it shows is decided by the file: edit it in Bases. Story Forge reads it and never changes it. " +
+		text: `What it shows is decided by the file: edit it in Bases. ${writeSentence(record)} ` +
 			"Its filters are used; its own views are not.",
 	});
 }

@@ -1,21 +1,22 @@
 /**
  * SidebarView.excludedFolders.test.ts — code-review fix (spec 008-codex-surface, T3.5).
  *
- * Regression coverage for the `getExcludedFolders` seam: SidebarView reads the getter on
+ * Regression coverage for the `getFolderScope` seam (was `getExcludedFolders`): SidebarView reads the getter on
  * every Navigator render and threads it into `resolveWorkspaceScope`. Before this test,
  * nothing asserted that the argument actually reaches the call — reverting
- * `SidebarView.ts:1231` to `resolveWorkspaceScope(this.app, activeFile)` (dropping the
+ * the `resolveWorkspaceScope` call in `SidebarView` to `resolveWorkspaceScope(this.app, activeFile)` (dropping the
  * third argument) would pass every other suite.
  *
  * The fixture places a scene under "99 Archive", a folder NOT covered by the shipped
  * default (`DEFAULT_EXCLUDED_FOLDERS = ["00 Meta"]`). A view constructed with the default
  * getter must still include it in the Navigator's scene list; a view constructed with a
- * custom `getExcludedFolders` returning `["99 Archive"]` must exclude it. Only threading
+ * custom `getFolderScope` excluding `99 Archive` (or including only the other folders) must drop it. Only threading
  * the live getter through to the resolve call can produce that difference.
  *
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md §T3.5
  * @ref src/scoping/workspaceScope.ts — resolveWorkspaceScope
- * @ref src/views/SidebarView.ts:253,1231 — the getExcludedFolders seam
+ * @ref src/views/SidebarView.ts — `getFolderScope`, the seam
+ * @ref docs/XDD/specs/015-folder-scope/plan/phase-2.md §T2.1
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +29,7 @@ import {
 	type CachedMetadata,
 } from "../__mocks__/obsidian";
 import { SidebarView } from "views/SidebarView";
+import type { FolderScope } from "scoping/folderScope";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID } from "pluginConstants";
 
@@ -92,7 +94,7 @@ function makeLeaf(app: App): WorkspaceLeaf {
 	return leaf;
 }
 
-function makeView(app: App, getExcludedFolders?: () => readonly string[]): SidebarView {
+function makeView(app: App, getFolderScope?: () => FolderScope): SidebarView {
 	return new SidebarView(
 		makeLeaf(app),
 		undefined,
@@ -100,7 +102,7 @@ function makeView(app: App, getExcludedFolders?: () => readonly string[]): Sideb
 		new NativeScopingEngine(app),
 		undefined,
 		() => "drill",
-		getExcludedFolders,
+		getFolderScope,
 	);
 }
 
@@ -113,7 +115,7 @@ function selectNavigator(view: SidebarView): void {
 	tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
 
-describe("SidebarView Navigator — getExcludedFolders seam (T3.5 regression)", () => {
+describe("SidebarView Navigator — getFolderScope seam (T3.5 regression, spec 015 T2.1)", () => {
 	let app: App;
 
 	beforeEach(() => {
@@ -127,8 +129,15 @@ describe("SidebarView Navigator — getExcludedFolders seam (T3.5 regression)", 
 		expect(body(view).querySelectorAll(".sf-nav-sc-row")).toHaveLength(2);
 	});
 
-	it("a custom getExcludedFolders excludes the scene under that folder", async () => {
-		const view = makeView(app, () => ["99 Archive"]);
+	it("a custom getFolderScope excludes the scene under that folder", async () => {
+		const view = makeView(app, () => ({ included: [], excluded: ["99 Archive"] }));
+		await view.onOpen();
+		selectNavigator(view);
+		expect(body(view).querySelectorAll(".sf-nav-sc-row")).toHaveLength(1);
+	});
+
+	it("included folders drop the scene outside them", async () => {
+		const view = makeView(app, () => ({ included: ["10 Manuscript", "20 Planning"], excluded: [] }));
 		await view.onOpen();
 		selectNavigator(view);
 		expect(body(view).querySelectorAll(".sf-nav-sc-row")).toHaveLength(1);

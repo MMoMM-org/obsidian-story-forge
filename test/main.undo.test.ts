@@ -157,6 +157,17 @@ describe("onload — journal and recorder", () => {
 		expect(targets?.managed.views.checksumOf(await targets.managed.views.get("v"))).toBe(`sha256:${"c".repeat(64)}`);
 	});
 
+	it("applies folder scope entries to the settings' scope and saves both lists through the library's setScope (spec 015 T3.3)", async () => {
+		const { plugin } = await makePlugin({ includedFolders: ["/Novels/"], excludedFolders: ["00 Meta"] });
+		await plugin.onload();
+		const target = captured.deps?.targets?.folderScope;
+		expect(target?.current()).toEqual({ included: ["Novels"], excluded: ["00 Meta"] });
+		const setScope = vi.spyOn(plugin.library.collections, "setScope");
+		await target?.set({ included: [], excluded: ["Drafts"] });
+		expect(setScope).toHaveBeenCalledWith({ included: [], excluded: ["Drafts"] });
+		expect(target?.current()).toEqual({ included: [], excluded: ["Drafts"] });
+	});
+
 	it("load completes before onload returns, so a persistence toggle cannot overtake it", async () => {
 		let release: () => void = () => {};
 		captured.store.load.mockImplementationOnce(() => new Promise((r) => { release = () => r({ undo: [], redo: [] }); }));

@@ -4,7 +4,7 @@
  *
  * Notes go through the real `renameNoteTags` on the in-memory rig (text-backed frontmatter) and the
  * real journal. The registry is the real `EntityTagRegistry` over an in-memory store. Story files and
- * catalog are the two injected writers (`executePlan` and `CatalogService.retag` have their own
+ * catalog are the two injected writers (`executePlan` and `CatalogService.reresolve` have their own
  * tests); the fakes here hand a `managed` entry to the sink as those do.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,8 @@ import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
 import type { InlineTagOccurrence, NoteTagOccurrences } from "tags/findTagOccurrences";
 import type { StoryFileRetag, TagChangePlan } from "tags/planTagChange";
 import type { CatalogRetagItem } from "catalog/CatalogService";
+import type { InstallParams } from "artifacts/resolvePlaceholders";
+import type { FolderScope } from "scoping/folderScope";
 import type { ArtifactEntry, PlanItem } from "artifacts/artifactTypes";
 import type { Entry, ManagedEntry, ManagedEntrySink, SettingEntry } from "undo/journalTypes";
 import { createUndoJournal } from "undo/undoJournal";
@@ -25,6 +27,8 @@ import { note, rig, split, stopRigs, type Rig } from "./fixtures/renameRig";
 const FROM = DEFAULT_ENTITY_TAGS.character;
 const TO = "cast";
 const NEXT: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: TO };
+/** The folder scope in force (spec 015): the catalog re-resolves with it alongside the tags. */
+const SCOPE: FolderScope = { included: ["Novels"], excluded: ["Meta"] };
 
 afterEach(() => {
 	stopRigs();
@@ -112,13 +116,13 @@ function world(over: Partial<ApplyTagChangeDeps> = {}): World {
 		for (const p of written) sink(managed(p, "artifacts"));
 		return { written, skipped: items.filter((i) => i.action !== "retag").map((i) => ({ path: i.path, reason: "edited" })), failed: [] };
 	});
-	const catalog = vi.fn(async (items: readonly CatalogRetagItem[], tags: Readonly<EntityTags>, sink: ManagedEntrySink) => {
-		log.push(`catalog:${tags.character}`);
+	const catalog = vi.fn(async (items: readonly CatalogRetagItem[], params: InstallParams, sink: ManagedEntrySink) => {
+		log.push(`catalog:${params.tags.character}`);
 		const updated = items.filter((i) => i.action === "retag").map((i) => ({ viewId: i.viewId, path: i.path }));
 		for (const u of updated) sink(managed(u.path, "views"));
 		return { updated, skipped: items.filter((i) => i.action !== "retag").map((i) => ({ path: i.path, reason: "edited" })) };
 	});
-	const deps: ApplyTagChangeDeps = { app: r.app, registry, journal: stepJournal, storyFiles, catalog: { retag: catalog }, ...over };
+	const deps: ApplyTagChangeDeps = { app: r.app, registry, journal: stepJournal, storyFiles, catalog: { reresolve: catalog }, folderScope: SCOPE, ...over };
 	return { r, registry, deps, log, recorded, storyFiles, catalog };
 }
 
@@ -145,6 +149,12 @@ describe("applyTagChange — order: step, setting, story files, catalog, notes, 
 			"record:tokens",
 			"commitStep",
 		]);
+	});
+
+	it("re-resolves the catalog with the saved tags and the folder scope in force (spec 015)", async () => {
+		const w = world();
+		await apply(w, planOf([], { catalog: [{ viewId: "v1", path: "Meta/c.base", action: "retag" }] }), "setting-only");
+		expect(w.catalog.mock.calls[0]![1]).toEqual({ tags: NEXT, folders: SCOPE });
 	});
 
 	it("labels the step as a retag with the skip-changed policy", async () => {
@@ -372,7 +382,7 @@ describe("applyTagChange — per-item failures go to lists, the step continues",
 
 describe("applyTagChange — an exception mid-way keeps the setting and leaves no partial step", () => {
 	it("discards the step, never commits it, and keeps the saved setting", async () => {
-		const w = world({ catalog: { retag: async () => { throw new Error("boom"); } } });
+		const w = world({ catalog: { reresolve: async () => { throw new Error("boom"); } } });
 		const a = planned(w.r, A, {}, "Hi #canon/character.\n");
 		const beforeTop = w.r.journal.peek().undo;
 
@@ -400,7 +410,7 @@ describe("applyTagChange — an exception mid-way keeps the setting and leaves n
 		const w = world();
 		const a = planned(w.r, A, {}, "Hi #canon/character.\n");
 		let during: string | undefined;
-		w.deps = { ...w.deps, catalog: { retag: async () => { during = (await w.r.journal.undo()).kind; return { updated: [], skipped: [] }; } } };
+		w.deps = { ...w.deps, catalog: { reresolve: async () => { during = (await w.r.journal.undo()).kind; return { updated: [], skipped: [] }; } } };
 
 		await apply(w, planOf([a]));
 
@@ -418,7 +428,7 @@ describe("applyTagChange — undo returns notes and setting to their state befor
 		let restore: ReturnType<typeof installWriteRecorder>["restore"] | null = null;
 		const journal = createUndoJournal({
 			app: r.app, store: fakeStore(), persist: () => true, notify: () => undefined, now: () => 2_000, restore: () => restore!,
-			targets: { entityTags: registry, managed: { artifacts: unusedTarget(), views: unusedTarget() } },
+			targets: { entityTags: registry, folderScope: { current: () => ({ included: [], excluded: [] }), set: () => Promise.reject(new Error("unused")) }, managed: { artifacts: unusedTarget(), views: unusedTarget() } },
 		});
 		const handle = installWriteRecorder(r.app, journal);
 		restore = handle.restore;
@@ -428,7 +438,8 @@ describe("applyTagChange — undo returns notes and setting to their state befor
 		const deps: ApplyTagChangeDeps = {
 			app: r.app, registry, journal,
 			storyFiles: async () => ({ written: [], skipped: [], failed: [] }),
-			catalog: { retag: async () => ({ updated: [], skipped: [] }) },
+			catalog: { reresolve: async () => ({ updated: [], skipped: [] }) },
+			folderScope: SCOPE,
 		};
 
 		const outcome = await applyTagChange(planOf([a, b]), "rename", deps);

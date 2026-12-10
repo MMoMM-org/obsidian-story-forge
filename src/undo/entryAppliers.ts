@@ -17,10 +17,12 @@
 import type { App, TFile } from "obsidian";
 import { computeChecksum } from "consent/checksum";
 import type { RestoreFn, RestoreOp } from "inspector/frontmatterWriter";
+import { sameFolderScope } from "scoping/folderScope";
 import { KIND_ORDER, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { createNew, messageOf, readExisting, undo as trashOrRestore } from "vault/managedFileWriter";
 import type {
-	Entry, FieldChange, FieldEntry, KeptTag, ManagedEntry, ManagedRecordTarget, SettingEntry, SkipReason, Slot, TokensEntry, UndoDirection, UndoTargets,
+	EntityTagsSettingEntry, Entry, FieldChange, FieldEntry, FolderScopeSettingEntry, KeptTag, ManagedEntry, ManagedRecordTarget, SettingEntry, SkipReason, Slot,
+	TokensEntry, UndoDirection, UndoTargets,
 } from "./journalTypes";
 import { redoTokenEdits, sha256Hex, undoTokenEdits } from "./tokenEdits";
 import { slotOf, slotsEqual } from "./yamlValue";
@@ -147,8 +149,13 @@ export async function applyField(ctx: ApplierContext, f: FieldEntry, dir: UndoDi
 
 // --- setting -----------------------------------------------------------------
 
+/** Restore the setting's other value, by its key. */
+export function applySetting(ctx: ApplierContext, e: SettingEntry, dir: UndoDirection): Promise<Verdict> {
+	return e.key === "folderScope" ? applyFolderScope(ctx, e, dir) : applyEntityTags(ctx, e, dir);
+}
+
 /** Restore the other tag map, only when the tags in force are the ones this direction expects. */
-export async function applySetting(ctx: ApplierContext, e: SettingEntry, dir: UndoDirection): Promise<Verdict> {
+async function applyEntityTags(ctx: ApplierContext, e: EntityTagsSettingEntry, dir: UndoDirection): Promise<Verdict> {
 	const tags = ctx.targets?.entityTags;
 	if (tags === undefined) return failed("no entity tag target is wired for the setting entry");
 	const [expected, target] = dir === "undo" ? [e.after, e.before] : [e.before, e.after];
@@ -162,8 +169,22 @@ export async function applySetting(ctx: ApplierContext, e: SettingEntry, dir: Un
 	}
 }
 
+/** Restore the other folder scope (both lists), only when the scope in force is the one this direction expects. */
+async function applyFolderScope(ctx: ApplierContext, e: FolderScopeSettingEntry, dir: UndoDirection): Promise<Verdict> {
+	const folders = ctx.targets?.folderScope;
+	if (folders === undefined) return failed("no folder scope target is wired for the setting entry");
+	const [expected, target] = dir === "undo" ? [e.after, e.before] : [e.before, e.after];
+	if (!sameFolderScope(folders.current(), expected)) return skipped("the story folders setting", "changed");
+	try {
+		await folders.set({ included: [...target.included], excluded: [...target.excluded] });
+		return { kind: "moved", entry: e };
+	} catch (err) {
+		return failed("couldn't save the story folders setting", err);
+	}
+}
+
 /** The skip of a setting changed since; with exactly one kind changed by the step, the tag in force for it. */
-function keptSkip(e: SettingEntry, current: Readonly<EntityTags>): Verdict {
+function keptSkip(e: EntityTagsSettingEntry, current: Readonly<EntityTags>): Verdict {
 	const v = skipped("the entity tags setting", "changed");
 	const changed = KIND_ORDER.filter((k) => e.before[k] !== e.after[k]);
 	const [entityKind] = changed;

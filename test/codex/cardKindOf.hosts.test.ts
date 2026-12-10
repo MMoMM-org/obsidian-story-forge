@@ -120,7 +120,7 @@ describe("a standalone .base", () => {
 describe("the Library's Card preview", () => {
 	it("draws a `people` note as a character when the character tag is `people`", () => {
 		const { app } = vaultWithMara();
-		const sample = { id: "character", label: "Characters", tag: "people", excludedFolders: [] } as unknown as LibraryCollection;
+		const sample = { id: "character", label: "Characters", tag: "people", includedFolders: [], excludedFolders: [] } as unknown as LibraryCollection;
 		const card: LibraryCard = { id: "hero", label: "Hero", provenance: "built-in", enabled: true, canDisable: false };
 		const parent = document.createElement("div");
 

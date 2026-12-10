@@ -60,6 +60,7 @@ function makeHarness(init: {
 	};
 	const views = new ViewStore(port);
 	const calls: string[] = [];
+	const savedPatches: Partial<PluginSettings>[] = [];
 	const libraryPort: LibraryPort = {
 		getViews: () => views.getViews(),
 		setRecord: async (id, rec) => { calls.push("setRecord"); await views.setRecord(id, rec); },
@@ -68,6 +69,7 @@ function makeHarness(init: {
 		saveSettings: async (patch) => {
 			if (failNext) { failNext = false; throw new Error("disk full"); }
 			calls.push("saveSettings");
+			savedPatches.push(structuredClone(patch));
 			const current = normalizeSettings(data.settings);
 			data = { ...data, settings: { ...current, ...patch } };
 		},
@@ -75,6 +77,7 @@ function makeHarness(init: {
 	return {
 		store: new CollectionStore(libraryPort, init.entityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS)),
 		calls,
+		savedPatches,
 		persistedViews: () => data.views ?? {},
 		persistedSettings: () => normalizeSettings(data.settings),
 		/** What is on disk, before the read-side normaliser repairs it. */
@@ -253,6 +256,67 @@ describe("built-in configuration", () => {
 	it("a non-built-in id is refused", async () => {
 		const h = makeHarness({ views: { a: makeRecord() } });
 		expect((await h.store.configureBuiltIn("a", { excludedFolders: ["x"] })).ok).toBe(false);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// (d2) folder scope (spec 015)
+// ---------------------------------------------------------------------------
+
+describe("folder scope (spec 015)", () => {
+	const scoped = { includedFolders: ["Novels"], excludedFolders: ["00 Meta"] };
+
+	it("a built-in without its own list takes the global Included and Excluded folders", async () => {
+		const h = makeHarness({ settings: scoped });
+		expect(await h.store.folderScopeOf("character")).toEqual({ included: ["Novels"], excluded: ["00 Meta"] });
+	});
+
+	it("a built-in's own Excluded list replaces the global one, normalised, and keeps the global Included", async () => {
+		const h = makeHarness({ settings: { ...scoped, builtInCollections: { lore: { excludedFolders: [" /Drafts/ ", "Drafts", ""] } } } });
+		expect(await h.store.folderScopeOf("lore")).toEqual({ included: ["Novels"], excluded: ["Drafts"] });
+	});
+
+	it("a row carries the global Included folders and its normalised effective Excluded folders", async () => {
+		const h = makeHarness({ settings: { ...scoped, builtInCollections: { lore: { excludedFolders: ["Drafts/"] } } } });
+		const lore = (await h.store.collections()).find((c) => c.id === "lore");
+		expect(lore).toMatchObject({ includedFolders: ["Novels"], excludedFolders: ["Drafts"] });
+	});
+
+	it.each([
+		["included", { included: ["Books"] }, { includedFolders: ["Books"] }],
+		["excluded", { excluded: ["Archive"] }, { excludedFolders: ["Archive"] }],
+	] as const)("setScope({%s}) persists only that list and fires one change signal", async (_key, patch, saved) => {
+		const h = makeHarness({ settings: scoped });
+		const listener = vi.fn();
+		h.store.subscribe(listener);
+
+		expect((await h.store.setScope(patch)).ok).toBe(true);
+
+		expect(h.savedPatches).toEqual([saved]);
+		expect(h.persistedSettings()).toMatchObject({ ...scoped, ...saved });
+		expect(listener).toHaveBeenCalledTimes(1);
+	});
+
+	describe("a curated row follows Scope only when its recorded folders are Scope's (L2)", () => {
+		const curated = (folders?: { included: string[]; excluded: string[] }): ViewRecord => makeRecord({
+			provenance: "curated",
+			installedSourceChecksum: "sha256:x",
+			installedParams: folders === undefined ? { tags: DEFAULT_ENTITY_TAGS } : { tags: DEFAULT_ENTITY_TAGS, folders },
+		});
+		const sameAsScopeOf = async (rec: ViewRecord): Promise<boolean | undefined> =>
+			(await makeHarness({ settings: scoped, views: { c: rec } }).store.collections()).find((c) => c.id === "c")?.sameAsScope;
+
+		it("is true when the recorded folders equal the current Scope", async () => {
+			expect(await sameAsScopeOf(curated({ included: ["Novels"], excluded: ["00 Meta"] }))).toBe(true);
+		});
+
+		it("is false when the recorded folders differ from the current Scope", async () => {
+			expect(await sameAsScopeOf(curated({ included: [], excluded: ["00 Meta"] }))).toBe(false);
+		});
+
+		it("is false when no folders were recorded (installed before spec 015)", async () => {
+			expect(await sameAsScopeOf(curated())).toBe(false);
+		});
 	});
 });
 
@@ -542,7 +606,7 @@ describe("CollectionStore.subscribe", () => {
 		["setEnabled", (s) => s.setEnabled("mine", false)],
 		["setSurface", (s) => s.setSurface("mine", "workbench", true)],
 		["configureBuiltIn", (s) => s.configureBuiltIn("character", { excludedFolders: ["Archive"] })],
-		["setScope", (s) => s.setScope(["Archive"])],
+		["setScope", (s) => s.setScope({ excluded: ["Archive"] })],
 		["remove", (s) => s.remove("mine")],
 		["setCardEnabled", (s) => s.setCardEnabled("card", false)],
 		["removeCard", (s) => s.removeCard("card")],

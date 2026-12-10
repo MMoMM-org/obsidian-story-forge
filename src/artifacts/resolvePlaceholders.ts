@@ -17,6 +17,7 @@
  */
 
 import type { EntityTags, TaggedEntityKind } from "../tags/entityTags";
+import { folderScopeFilterItems, type FolderScope } from "../scoping/folderScope";
 import {
 	ARTIFACT_PLACEHOLDERS,
 	TAG_PLACEHOLDERS,
@@ -86,15 +87,44 @@ export function resolvePlaceholders(text: string, values: PlaceholderValues): st
 	return text.replace(PLACEHOLDER_RE, (_m, name: ArtifactPlaceholder) => valueOf(name, values));
 }
 
+/** What a catalog install resolves against (spec 015): the tags in force and the folder scope. */
+export type InstallParams = {
+	readonly tags: Readonly<EntityTags>;
+	readonly folders: FolderScope;
+};
+
+/** The catalog-only placeholder that expands to a Bases folder filter (spec 015). */
+export const FOLDER_SCOPE_PLACEHOLDER = "folderScope";
+
+/** The one valid use of `{{sf:folderScope}}`: a whole YAML list item line (indent captured). */
+export const FOLDER_SCOPE_LINE_RE = /^([ \t]*)- \{\{sf:folderScope\}\}[ \t]*(\r?)$/;
+
 /**
- * Replace every `{{sf:tag.<kind>}}` (catalog sources, spec 011 ADR-60). Throws listing every
- * `{{sf:…}}` that is not a tag placeholder (folders included: a catalog source names tags only),
- * or on an empty tag.
+ * Resolve a catalog source (spec 011 ADR-60, spec 015): every `{{sf:tag.<kind>}}` becomes its
+ * tag, and each whole-line `- {{sf:folderScope}}` list item becomes the scope's filter items at
+ * that indent (no line at all for an empty scope). Throws listing every `{{sf:…}}` that is
+ * neither, on `{{sf:folderScope}}` anywhere but a whole list item line, or on an empty tag.
+ * Tags resolve before the scope expands, so a folder name is never read as a placeholder.
  */
-export function resolveTagPlaceholders(text: string, tags: Readonly<EntityTags>): string {
-	const notTags = placeholdersIn(text).filter((n) => !isTagPlaceholder(n));
-	if (notTags.length > 0) {
-		throw new Error(`Not a tag placeholder: ${notTags.join(", ")}`);
+export function resolveCatalogPlaceholders(text: string, params: InstallParams): string {
+	const unknown = placeholdersIn(text).filter((n) => n !== FOLDER_SCOPE_PLACEHOLDER && !isTagPlaceholder(n));
+	if (unknown.length > 0) {
+		throw new Error(`Not a catalog placeholder: ${unknown.join(", ")}`);
 	}
-	return text.replace(PLACEHOLDER_RE, (_m, name: TagPlaceholder) => tagValue(name, tags));
+	const tagged = text.replace(PLACEHOLDER_RE, (m: string, name: string) =>
+		name === FOLDER_SCOPE_PLACEHOLDER ? m : tagValue(name as TagPlaceholder, params.tags));
+	return expandFolderScope(tagged, params.folders);
+}
+
+/** Replace each `- {{sf:folderScope}}` line with the scope's filter items; throws on any other use. */
+function expandFolderScope(text: string, scope: FolderScope): string {
+	const items = folderScopeFilterItems(scope);
+	return text.split("\n").flatMap((line) => {
+		const m = FOLDER_SCOPE_LINE_RE.exec(line);
+		if (m) return items.map((item) => `${m[1] ?? ""}${item}${m[2] ?? ""}`);
+		if (line.includes(`{{sf:${FOLDER_SCOPE_PLACEHOLDER}}}`)) {
+			throw new Error(`"{{sf:${FOLDER_SCOPE_PLACEHOLDER}}}" must stand alone as a list item line: ${line.trim()}`);
+		}
+		return [line];
+	}).join("\n");
 }

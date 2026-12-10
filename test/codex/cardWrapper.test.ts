@@ -73,7 +73,7 @@ function renderThroughCodex(): HTMLElement {
 		collections: builtInCollections(DEFAULT_ENTITY_TAGS),
 		selection: new CodexSelectionStore(),
 		index: [{ path: PATH, tags: ["canon/character"] }],
-		excludedFolders: [],
+		folderScope: { included: [], excluded: [] },
 		kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		cardId,
 		frontmatterFor: (path: string): Record<string, unknown> | null =>

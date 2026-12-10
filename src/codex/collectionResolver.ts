@@ -1,13 +1,10 @@
 /**
  * collectionResolver — pure: (collection id, record config, settings, note index) → notes.
  *
- * Structure-agnostic selection (CON-7): notes are INCLUDED by tag; folders may only
- * EXCLUDE. This mirrors the tag-inclusion / folder-exclusion rule already used by
- * `src/scoping/workspaceScope.ts` (DEFAULT_EXCLUDED_FOLDERS, `isExcluded`) — same
- * prefix-on-path-segment semantics, re-derived here (not imported) because that module
- * pulls in `ScopingService`/`App` and this one must stay a pure function over an
- * injected note index, with zero Obsidian runtime dependency, so it is testable
- * without a vault.
+ * Structure-agnostic selection (CON-7): notes are INCLUDED by tag; the folder scope
+ * (spec 015: Included folders narrow, Excluded folders leave out) is decided by
+ * `inFolderScope` alone, the one rule every scoped view shares. Pure: no `App`, no
+ * vault — the note index is injected, so this is testable without a vault.
  *
  * An empty (or whitespace-only) tag is never treated as "no filter" — it is reported
  * as a misconfigured collection. Falling through to "list the whole vault" is the one
@@ -20,6 +17,7 @@
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-57 case-insensitive matching
  */
 
+import { inFolderScope, type FolderScope } from "scoping/folderScope";
 import { tagMatches } from "tags/entityTags";
 
 // ---------------------------------------------------------------------------
@@ -32,10 +30,13 @@ export interface CollectionRecordConfig {
 	tag: string;
 }
 
-/** The global settings slice this resolver reads (PluginSettings.excludedFolders). */
+/** The scope this resolver reads. */
 export interface CollectionResolverSettings {
-	/** Folders whose notes are excluded from every collection. Exclusion only (CON-7). */
-	excludedFolders: readonly string[];
+	/**
+	 * The collection's folder scope: the global Included folders plus the collection's
+	 * effective Excluded folders (its own list, else the global one). Normalised by contract.
+	 */
+	folderScope: FolderScope;
 }
 
 /** A plain, pre-indexed note — the injection seam that keeps this module vault-free. */
@@ -51,18 +52,8 @@ export type CollectionResolution =
 	| { status: "misconfigured"; reason: string };
 
 // ---------------------------------------------------------------------------
-// Folder exclusion (mirrors workspaceScope.ts's isExcluded — see module doc)
+// Tag match
 // ---------------------------------------------------------------------------
-
-/**
- * Prefix-on-path-segment match: a note is excluded when its path equals an
- * excluded folder or starts with `${folder}/`. A plain string-prefix check
- * would wrongly exclude "00 Metadata" for an excluded "00 Meta" — the `/`
- * boundary is what CON-7 requires.
- */
-function isUnderExcludedFolder(path: string, excludedFolders: readonly string[]): boolean {
-	return excludedFolders.some((folder) => path === folder || path.startsWith(`${folder}/`));
-}
 
 /**
  * The note carries `tag` itself — compared case-insensitively, as Obsidian does
@@ -83,8 +74,8 @@ function carriesTag(note: IndexedNote, tag: string): boolean {
  *   list — not an error, not a misconfiguration. There is simply nothing to show.
  * - Empty or whitespace-only tag: `"misconfigured"` — never falls through to
  *   listing every note.
- * - Otherwise: notes carrying the tag (case-insensitively, ADR-57), minus any
- *   under an excluded folder.
+ * - Otherwise: notes carrying the tag (case-insensitively, ADR-57) that lie in
+ *   `settings.folderScope`.
  */
 export function resolveCollection(
 	collectionId: string,
@@ -116,7 +107,7 @@ export function resolveCollection(
 	}
 
 	const notes = index.filter(
-		(note) => carriesTag(note, tag) && !isUnderExcludedFolder(note.path, settings.excludedFolders),
+		(note) => carriesTag(note, tag) && inFolderScope(note.path, settings.folderScope),
 	);
 
 	return { status: "resolved", notes };

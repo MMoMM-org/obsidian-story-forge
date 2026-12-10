@@ -15,6 +15,7 @@
  * @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — undo-journal.json v2, ADR-63, ADR-64
  */
 import { normalizePath } from "obsidian";
+import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
 import { fitsPersistLimit } from "undo/undoJournal";
 import { KIND_ORDER, type EntityTags, type TaggedEntityKind } from "tags/entityTags";
 import type {
@@ -184,6 +185,7 @@ function persisted(step: Step): unknown {
 }
 
 function persistedLabel(l: StepLabel): unknown {
+	if (l.kind === "rescope") return { kind: l.kind, from: pickScope(l.from), to: pickScope(l.to) };
 	return { kind: l.kind, entityKind: l.entityKind, from: l.from, to: l.to };
 }
 
@@ -194,11 +196,16 @@ function persistedEntry(e: Entry): unknown {
 		case "tokens":
 			return { kind: e.kind, path: e.path, beforeHash: e.beforeHash, afterHash: e.afterHash, edits: e.edits.map((t) => ({ offset: t.offset, before: t.before, after: t.after })) };
 		case "setting":
-			return { kind: e.kind, key: e.key, before: pickTags(e.before), after: pickTags(e.after) };
+			return persistedSetting(e);
 		case "managed":
 			// `?? null`: JSON drops an undefined property, and the reader requires both keys.
 			return { kind: e.kind, path: e.path, store: e.store, id: e.id, text: { before: e.text.before, after: e.text.after }, record: { before: e.record.before ?? null, after: e.record.after ?? null } };
 	}
+}
+
+function persistedSetting(e: SettingEntry): unknown {
+	if (e.key === "folderScope") return { kind: e.kind, key: e.key, before: pickScope(e.before), after: pickScope(e.after) };
+	return { kind: e.kind, key: e.key, before: pickTags(e.before), after: pickTags(e.after) };
 }
 
 function persistedChange(c: FieldChange): unknown {
@@ -213,6 +220,11 @@ function pickTags(tags: Readonly<EntityTags>): EntityTags {
 	return Object.fromEntries(KIND_ORDER.map((k) => [k, tags[k]])) as EntityTags;
 }
 
+/** Both lists, normalised; other keys are not kept. */
+function pickScope(scope: FolderScope): FolderScope {
+	return { included: normalizeFolderList(scope.included), excluded: normalizeFolderList(scope.excluded) };
+}
+
 // --- validating ----------------------------------------------------------
 
 type Json = Record<string, unknown>;
@@ -222,6 +234,7 @@ const isNonEmptyArray = (v: unknown): v is unknown[] => Array.isArray(v) && v.le
 const isNonEmptyString = (v: unknown): v is string => typeof v === "string" && v !== "";
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const isHash = (v: unknown): v is string => typeof v === "string" && SHA256_HEX.test(v);
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((item) => typeof item === "string");
 const POLICIES: readonly StepPolicy[] = ["overwrite", "skip-changed"];
 const STORES: readonly ManagedEntry["store"][] = ["artifacts", "views"];
 
@@ -308,9 +321,20 @@ function keepValid(entries: readonly (Entry | null)[], drops: Drops): Entry[] {
 }
 
 function parseLabel(raw: unknown): StepLabel | null {
-	if (!isObject(raw) || raw.kind !== "retag" || !KIND_ORDER.includes(raw.entityKind as TaggedEntityKind)) return null;
+	if (!isObject(raw)) return null;
+	return raw.kind === "rescope" ? parseRescope(raw) : parseRetag(raw);
+}
+
+function parseRetag(raw: Json): StepLabel | null {
+	if (raw.kind !== "retag" || !KIND_ORDER.includes(raw.entityKind as TaggedEntityKind)) return null;
 	if (!isNonEmptyString(raw.from) || !isNonEmptyString(raw.to)) return null;
 	return { kind: "retag", entityKind: raw.entityKind as TaggedEntityKind, from: raw.from, to: raw.to };
+}
+
+function parseRescope(raw: Json): StepLabel | null {
+	const from = parseScope(raw.from);
+	const to = parseScope(raw.to);
+	return from === null || to === null ? null : { kind: "rescope", from, to };
 }
 
 function parseEntry(raw: unknown): Entry | null {
@@ -367,10 +391,23 @@ function parseTokenEdit(raw: unknown): TokenEdit | null {
 }
 
 function parseSetting(raw: Json): SettingEntry | null {
+	if (raw.key === "folderScope") return parseFolderScopeSetting(raw);
 	if (raw.key !== "entityTags") return null;
 	const before = parseTags(raw.before);
 	const after = parseTags(raw.after);
 	return before === null || after === null ? null : { kind: "setting", key: "entityTags", before, after };
+}
+
+function parseFolderScopeSetting(raw: Json): SettingEntry | null {
+	const before = parseScope(raw.before);
+	const after = parseScope(raw.after);
+	return before === null || after === null ? null : { kind: "setting", key: "folderScope", before, after };
+}
+
+/** Both lists as arrays of strings, normalised; other keys are not kept. */
+function parseScope(raw: unknown): FolderScope | null {
+	if (!isObject(raw) || !isStringList(raw.included) || !isStringList(raw.excluded)) return null;
+	return pickScope({ included: raw.included, excluded: raw.excluded });
 }
 
 /** Every tag kind as a non-empty string; other keys are not kept. */

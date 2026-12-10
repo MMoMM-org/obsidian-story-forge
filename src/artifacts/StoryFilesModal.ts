@@ -10,8 +10,10 @@
  *   there", dimmed, with its own reason line and a set line when the whole set is in that state (R1).
  * - A folder change replans its set as a preview only; the setting is saved only on confirm, and
  *   Cancel, Escape and ✕ change nothing (D7, O1).
- * - A folder outside the excluded folders shows the warning (D9) — same `isExcluded` as the
- *   scopes — with a button that changes the Excluded folders setting only (no file written).
+ * - A folder in scope shows the warning (D9; spec 015 F5) — the same `inFolderScope` over the
+ *   global `FolderScope` as the views, so a folder outside the Included folders or under an
+ *   excluded one does not — with a button that changes the Excluded folders setting only (no
+ *   file written).
  * - The primary button counts what it writes (D6); it is the only control that writes a file.
  *   Confirm runs `executePlan` and shows one Notice (D10, O6).
  *
@@ -20,12 +22,13 @@
  *
  * @ref SDD/ADR-42, SDD/Primary Flow, SDD/Error Handling
  * @ref PRD/F2.3, F2.5, F2.6, F2.7, F3.2, F3.3, F4.5
+ * @ref docs/XDD/specs/015-folder-scope PRD/F5, plan/phase-2.md T2.3
  */
 
 import { Modal, Notice, TFolder } from "obsidian";
 import type { App } from "obsidian";
 import { attachFolderSuggest } from "settings/suggesters";
-import { isExcluded } from "scoping/workspaceScope";
+import { globalFolderScope, inFolderScope } from "scoping/folderScope";
 import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeTemplatesFolder } from "types/index";
 import type { PluginSettings } from "types/index";
 import { normalizeEntityTags, type EntityTags } from "../tags/entityTags";
@@ -49,7 +52,7 @@ import { composeNotice, damagedRefusal, type PlannedWrite } from "./storyFilesNo
 import { editedItemRefusal, retagReason } from "./storyFilesReasons";
 
 /** The settings the dialog reads. */
-export type StoryFilesSettings = Pick<PluginSettings, FolderPlaceholder | "excludedFolders">;
+export type StoryFilesSettings = Pick<PluginSettings, FolderPlaceholder | "includedFolders" | "excludedFolders">;
 
 export interface StoryFilesDeps {
 	app: App;
@@ -57,7 +60,7 @@ export interface StoryFilesDeps {
 	settings: () => StoryFilesSettings;
 	/** Save the three folder settings; called on confirm only, and only when one changed. */
 	saveFolders: (folders: ArtifactFolders) => Promise<void>;
-	/** Append `folder` to the Excluded folders setting (the Scope tab's store call). */
+	/** Append `folder` to the Excluded folders setting (the Vault folders setting's store call). */
 	addExcludedFolder: (folder: string) => Promise<void>;
 	store: ArtifactStore;
 	index: ArtifactIndex;
@@ -381,13 +384,13 @@ export class StoryFilesModal extends Modal {
 
 		if (items.length > 0 && items.every((i) => i.action === "skip-exists")) this._renderAllThere(dyn, items.length, folder);
 
-		const excluded = this.deps.settings().excludedFolders;
-		if (!isExcluded(folder, excluded)) this._renderWarn(dyn, set, folder, excluded);
+		const settings = this.deps.settings();
+		if (inFolderScope(folder, globalFolderScope(settings))) this._renderWarn(dyn, set, folder, settings.excludedFolders);
 		else if (this.added.has(set)) {
 			dyn.createDiv({
 				cls: "sf-story-note",
 				attr: { role: "status" },
-				text: `✓ ${folder} added to your excluded folders. Change them in Settings › Scope › Excluded folders.`,
+				text: `✓ ${folder} added to your excluded folders. Change them in Settings › Story Forge › Vault folders.`,
 			});
 		}
 

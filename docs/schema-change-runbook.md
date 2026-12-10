@@ -28,6 +28,29 @@ tag placeholder for FileClass `tagNames`, template `tags` and relation queries; 
 query or template body write `{{sf:tag.<kind>}}`, never a default tag such as the character tag. A
 type's `tag` must equal its kind's default tag; a type outside the entity kinds keeps its literal tag.
 
+Catalog sources (`catalog/*.base`, `catalog/*.md`, built by `scripts/build-catalog.mjs`) ship
+unresolved and are resolved on install from **Browse repo…**. They may use `{{sf:tag.<kind>}}`
+(not in a DataviewJS entry) and `{{sf:folderScope}}`; a folder placeholder such as
+`{{sf:templatesFolder}}` is unknown there and fails the build.
+
+`{{sf:folderScope}}` (spec 015) puts the user's **Included folders** and **Excluded folders** into
+a `.base` filter. It is valid only as a whole line that is an item of an `and:` list in a `.base`:
+
+```yaml
+filters:
+  and:
+    - file.hasTag("{{sf:tag.character}}")
+    - {{sf:folderScope}}
+```
+
+Anywhere else (inside an expression, under `or:`, in a Dataview note) the catalog build fails.
+On install the line expands, at its indent, to an `or:` item over the included folders and a
+`not:` item over the excluded ones, each `file.inFolder("…")` written as a quoted scalar, so any
+folder name is safe. With no included folders the `or:` item is left out; with neither list the
+line is removed. Tags are resolved first, then the folder scope. The install records the folders
+it used, and committing a folder setting rewrites unedited installs (see
+[Library › Updating](library.md#updating)). The catalog checksum is over the unresolved source.
+
 Keep the artifact text folder-free: no `00 Meta/`, `30 Canon`,
 `10 Manuscript`, `20 Planning` or `95 Assets` in a description or note, no dev-vault defaults
 (`series`), and `{{title}}` (core Templates) for the heading. A `valuesFrom` path must start with

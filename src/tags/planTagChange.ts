@@ -7,7 +7,9 @@
  *   out the files of artifact and catalog records (those follow the tag through their own plans);
  * - story files: `planSetup` with the new tags, kept to the `retag` / `skip-edited` items whose
  *   `tagChanges` include this kind (a file pending a retag for another kind is not this change's);
- * - catalog: `CatalogService.planRetag` with the new tags;
+ * - catalog: `CatalogService.planReresolve` with the new tags and the folder scope in force;
+ *   unlike story files it is not filtered to this change, so it also lists installs pending only
+ *   because the folder scope drifted. Harmless: every write is checksum-gated and re-validated;
  * - own collections: imported collection records (no catalog install) whose source file names the
  *   old tag or a child of it, case-insensitively and at tag boundaries, so a tag that only starts
  *   with the old tag's text (`<old>s`) does not name it.
@@ -19,7 +21,9 @@
 import { normalizePath, type App, type TFile } from "obsidian";
 import { planSetup } from "../artifacts/planSetup";
 import { ARTIFACT_SETS, type ArtifactFileRead, type ArtifactRecord, type ArtifactFolders, type ArtifactIndex, type ArtifactRecords, type PlanItem } from "../artifacts/artifactTypes";
+import type { InstallParams } from "../artifacts/resolvePlaceholders";
 import type { CatalogRetagItem } from "../catalog/CatalogService";
+import type { FolderScope } from "../scoping/folderScope";
 import { recordLabel } from "../library/collectionStore";
 import type { ViewRecord } from "../store/types";
 import { readExisting } from "../vault/managedFileWriter";
@@ -73,11 +77,13 @@ export interface TagChangePlanDeps {
 	readonly tags: Readonly<EntityTags>;
 	/** The current story-file folder settings. */
 	readonly folders: ArtifactFolders;
+	/** The folder scope in force (spec 015): catalog installs are re-resolved with it alongside the new tags. */
+	readonly folderScope: FolderScope;
 	readonly artifactIndex: ArtifactIndex;
 	readonly artifactRecords: Readonly<ArtifactRecords>;
 	/** The view store's records (`ViewStore.getViews`). */
 	readonly views: () => Promise<Record<string, ViewRecord>>;
-	readonly catalog: { planRetag(tags: Readonly<EntityTags>): Promise<CatalogRetagItem[]> };
+	readonly catalog: { planReresolve(params: InstallParams): Promise<CatalogRetagItem[]> };
 }
 
 const READ_PREFIX = "Tag change";
@@ -176,7 +182,7 @@ export async function planTagChange(
 		to,
 		...occurrences,
 		storyFiles: await planStoryFiles(app, kind, next, deps),
-		catalog: await deps.catalog.planRetag(next),
+		catalog: await deps.catalog.planReresolve({ tags: next, folders: deps.folderScope }),
 		ownCollections: await planOwnCollections(app, from, views),
 		...(opts.remaining === true ? { remaining: true as const } : {}),
 	};

@@ -5,9 +5,10 @@
  * NO schemaVersion/migration, fail-closed applyDefaults.
  */
 
-import type { PluginSettings } from "types/index";
+import { isFolderList, type PluginSettings } from "types/index";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
 import { normalizeEntityTags, type EntityTags } from "tags/entityTags";
+import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -54,8 +55,12 @@ export interface ViewRecord {
    * installed before it existed: `okayed.checksum` is compared instead.
    */
   catalogChecksum?: string;
-  /** The entity tags a catalog install resolved its file with (ADR-60). Absent: the shipped tags. */
-  installedParams?: { tags: EntityTags };
+  /**
+   * What a catalog install resolved its file with: the entity tags (ADR-60; absent: the shipped
+   * tags) and the folder scope (spec 015; absent: installed before spec 015, so a folder change
+   * does not re-resolve it).
+   */
+  installedParams?: { tags: EntityTags; folders?: FolderScope };
   /**
    * Palette command display name (optional). Distinct from `commandName`,
    * which is the sidebar tab label.
@@ -212,10 +217,21 @@ export function parseGenerated(raw: unknown): ViewRecord["generated"] | undefine
   };
 }
 
-/** `installedParams` with its tags normalised; undefined unless it holds a tags object. */
+/**
+ * `installedParams` with its tags and folder lists normalised; undefined unless it holds a tags
+ * object. Malformed `folders` (not two string lists) is dropped, keeping the tags.
+ */
 export function parseInstalledParams(raw: unknown): ViewRecord["installedParams"] {
   if (!isPlainObject(raw) || !isPlainObject(raw["tags"])) return undefined;
-  return { tags: normalizeEntityTags(raw["tags"]) };
+  const tags = normalizeEntityTags(raw["tags"]);
+  const folders = parseFolderScope(raw["folders"]);
+  return folders === undefined ? { tags } : { tags, folders };
+}
+
+/** A stored `FolderScope` with both lists normalised; undefined unless both are string lists. */
+function parseFolderScope(raw: unknown): FolderScope | undefined {
+  if (!isPlainObject(raw) || !isFolderList(raw["included"]) || !isFolderList(raw["excluded"])) return undefined;
+  return { included: normalizeFolderList(raw["included"]), excluded: normalizeFolderList(raw["excluded"]) };
 }
 
 /**

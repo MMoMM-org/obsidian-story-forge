@@ -26,7 +26,10 @@ you have open:
 - any other note shows every scene in the vault, with the hint "No book/plotline in focus —
   showing all scenes in the vault."
 
-Notes in your excluded folders (default `00 Meta`) are always left out.
+Only notes inside your folders count: notes in your excluded folders (default `00 Meta`) are
+left out of these views, and when you set **Included folders**, so are notes outside them. This also
+applies to the scenes a book or plotline links to. See
+[Configuration](configuration.md#vault-folders-and-story-files).
 
 **Clicking names.** On these four tabs, a click on a scene, character, place or plotline name
 follows the **Link click action** setting:
@@ -35,7 +38,7 @@ follows the **Link click action** setting:
   editor pane.
 - **Open in editor**: the note itself opens in Obsidian's note editor.
 
-Cmd/Ctrl-click does the other one. See [Configuration](configuration.md#behaviour).
+Cmd/Ctrl-click does the other one. See [Configuration](configuration.md#link-click-action-and-open-note-from-card-title).
 
 ## Codex
 

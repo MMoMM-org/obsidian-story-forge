@@ -47,7 +47,7 @@ The Library page holds the Collections and Cards lists. They are described in fu
 | Anvil switch | On for built-ins and Bases collections; off for Dataview and DataviewJS | Shows the collection in the Anvil's Codex. |
 | Workbench switch | On for built-ins, Dataview and DataviewJS; off for Bases collections | Shows the collection in the Workbench. |
 | Tag (Configure, built-ins) | The entity tag of that type | The same setting as the type's field on the [Entity tags](#entity-tags) page, shown here too. Story Forge uses it everywhere, not only in this collection. Changing it works exactly as it does there. |
-| Excluded folders › Same as Scope (Configure, built-ins) | On | Follows the **Excluded folders** setting on the main settings page. Untick it to give this collection its own comma-separated list. The own list **replaces** that list for this collection; it does not add to it. It starts as a copy of it, so to exclude one more folder, add it to the copy. |
+| Excluded folders › Same as Scope (Configure, built-ins) | On | Follows the **Excluded folders** setting on the main settings page ("Scope" in the label means that setting). Untick it to give this collection its own comma-separated list. The own list **replaces** the main Excluded folders list for this collection; it does not add to it. It starts as a copy of it, so to exclude one more folder, add it to the copy. **Included folders** always applies: a collection has no included list of its own. |
 | Name (Configure, imported and repo) | The `sf-name` or the file name | The name shown in the Library, the Codex and the command palette. Clear it to use the file name. |
 | Add to command palette (Configure, Dataview and DataviewJS) | Off | Adds a command that opens the Workbench on this collection. |
 | Command name | The collection's name | The name of that command in the command palette. |
@@ -101,25 +101,53 @@ These two groups decide which notes Story Forge looks at and where its story fil
 | Templates folder | `00 Meta/Templates` | Where **Set up story files** places the entity and scene templates. Point Obsidian's core Templates plugin at the same folder to use them. Clear it to go back to the default. Changing it writes no file. |
 | Schema reference folder | `00 Meta/Schema` | Where **Set up story files** places the notes that explain each story Property and its values. Clear it to go back to the default. Changing it writes no file. |
 | Set up story files… (button) | | Opens the dialog. Next to it, a status line says whether the story files are set up. See [Getting started](getting-started.md#set-up-story-files). |
-| Excluded folders | `00 Meta` | Comma-separated folders whose notes Story Forge leaves out. See below. Clearing the field means "exclude nothing"; it does not restore the default. |
+| Included folders | Empty (the whole vault) | Comma-separated folders your story lives in. Story Forge's views and collections look only at notes inside them. Leave it empty to use the whole vault. See below. |
+| Excluded folders | `00 Meta` | Comma-separated folders whose notes Story Forge leaves out. Excluded wins over Included folders. See below. Clearing the field means "exclude nothing"; it does not restore the default. |
 
-**How excluded folders work**
+**How included and excluded folders work**
 
-- **What they apply to:** the four built-in collections (Characters, Locations, Objects and
-  Lore) and the scene tabs: the Anvil's Timeline, Plotgrid, Plotlines and Board, and the
-  Workbench's Navigator. A `.base` or Dataview collection is not filtered by this list: its own
-  file or query decides which notes it shows.
-- **Subfolders are included.** Excluding `00 Meta` also excludes `00 Meta/Templates`. A folder
-  with a similar name, such as `00 Metadata`, is not excluded.
-- **Write the path from the top of the vault**, such as `00 Meta` or `Archive/Old drafts`,
-  without a leading or trailing `/`. The field suggests folders as you type.
-- **A built-in collection can have its own list** (Library › Configure, untick **Same as
-  Scope**: "Scope" is this setting). That list replaces this one for that collection only.
+- **Tags select, folders narrow.** A note is a story note because it carries the type's
+  [entity tag](#entity-tags). The folders only narrow that: a note counts when it carries the
+  tag, sits inside one of the **Included folders** (or that list is empty) and sits inside none
+  of the **Excluded folders**. Story Forge never requires a folder layout.
+- **Excluded wins.** With Included `Novels` and Excluded `Novels/Drafts`, the notes in
+  `Novels/Drafts` are left out.
+- **What they apply to:** the Workbench's Navigator and Codex sections; the Anvil's Timeline,
+  Board, Plotgrid and Plotlines; the four built-in collections (Characters, Locations, Objects
+  and Lore) in the Codex; the Library's live count and the Card preview; and the **Set up story
+  files** warning "Not in your excluded folders.", shown only for a folder whose notes Story
+  Forge would read. When a book or plotline is in focus, linked scenes outside the folders are
+  left out too.
+- **What they do not apply to.** An entity tag change renames the tag in every note that
+  carries it, including notes in excluded folders. The Anvil's editor pane shows and edits any
+  note you open in it, wherever it sits. Imported Bases and Dataview collections are decided by
+  their own file or query.
+- **Subfolders count.** Including `Novels` also includes `Novels/Book 1`; excluding `00 Meta`
+  also excludes `00 Meta/Templates`.
+- **Whole folder names only.** `Novels/Ash` does not match `Novels/Ashfall`, and `00 Meta` does
+  not match `00 Metadata`. Names are case-sensitive in Story Forge's views: `novels` is not `Novels`.
+- **Write the path from the top of the vault**, such as `Novels` or `Archive/Old drafts`. A
+  leading or trailing `/` is removed and empty entries are dropped. The fields suggest folders
+  as you type.
+- **A built-in collection can have its own excluded list** (Library › Configure, untick **Same
+  as Scope**). That list replaces the main **Excluded folders** for that collection only.
+  **Included folders** has no per-collection list; it applies to every collection.
+- **Collections from the repo follow the folders.** A `.base` installed with **Browse repo…**
+  is written with your current folders. When you commit a folder field (press Enter, leave the
+  field, or close the settings), Story Forge rewrites those files to the new folders, as one
+  [undo](undo.md) step, and a notice lists them. A file you edited since it was installed is
+  kept as it is and named in the notice. If a rewrite fails, press Enter in the field or close
+  the settings to try again; a Base that was moved or deleted is reported and not retried. A
+  Base installed with a version before folder support keeps the folders written in it until you
+  update it from **Browse repo…**; its Library entry says so.
+- **Your own collections are never changed.** A `.base` or Dataview collection you imported
+  from your vault, and any Dataview collection, is not filtered by these lists: its own file or
+  query decides which notes it shows.
 
 The three story files folders (FileClasses, Templates and Schema reference) are also fields in
 the **Set up story files** dialog. A folder you change there is saved only when you confirm.
-On the settings page they sit in two groups: **Vault folders** (FileClasses folder, Excluded
-folders) and **Story files** (Templates folder, Schema reference folder and the button).
+On the settings page they sit in two groups: **Vault folders** (FileClasses folder, Included
+folders, Excluded folders) and **Story files** (Templates folder, Schema reference folder and the button).
 
 If story files are not set up, the Library page shows a hint, "Story files are not set up.", with
 **Set up story files…** and **Don't show again**. When updates are available, it shows
@@ -196,6 +224,9 @@ Two changes in a row run one after the other.
   Forge's plugin folder. Your story data stays in your notes' properties.
 - **Moving your FileClasses?** Change **FileClasses folder** in the settings, or the editor will not
   find them. The capability screen shows how many FileClasses Story Forge found there.
+- **Your story lives in one folder?** Put it in **Included folders**, and the views and
+  collections Story Forge builds ignore tagged notes elsewhere in the vault.
 - **A collection shows notes from a folder you don't want?** Add the folder to **Excluded
-  folders** in the settings, or, for a built-in collection, to its own list in Library › Configure. A `.base` or
-  Dataview collection decides this in its own file or query.
+  folders** in the settings, or, for a built-in collection, to its own list in Library › Configure.
+  A collection from the repo follows the settings; one you imported decides this in its own file
+  or query.

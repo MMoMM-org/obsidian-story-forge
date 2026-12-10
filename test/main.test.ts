@@ -125,6 +125,7 @@ describe("StoryForgePlugin — settings persistence across reload", () => {
 				fileClassesFolder: "custom-value",
 				templatesFolder: "00 Meta/Templates",
 				schemaFolder: "00 Meta/Schema",
+				includedFolders: [],
 				excludedFolders: ["00 Meta"],
 				editorDock: "bottom",
 				cardByCollection: {},
@@ -171,6 +172,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				fileClassesFolder: "old",
 				templatesFolder: "00 Meta/Templates",
 				schemaFolder: "00 Meta/Schema",
+				includedFolders: [],
 				excludedFolders: ["00 Meta"],
 				editorDock: "bottom",
 				cardByCollection: {},
@@ -209,6 +211,7 @@ describe("StoryForgePlugin — clobber guards", () => {
 				fileClassesFolder: "keep-me",
 				templatesFolder: "00 Meta/Templates",
 				schemaFolder: "00 Meta/Schema",
+				includedFolders: [],
 				excludedFolders: ["00 Meta"],
 				editorDock: "bottom",
 				cardByCollection: {},
@@ -1155,6 +1158,16 @@ describe("StoryForgePlugin — the entity tag registry (spec 011, ADR-55)", () =
 		expect(view.getEntityTags()).toEqual(DEFAULT_ENTITY_TAGS);
 		await plugin.entityTags.set({ ...DEFAULT_ENTITY_TAGS, scene: "story/scene" });
 		expect(view.getEntityTags().scene).toBe("story/scene");
+	});
+
+	// Spec 015 T2.1: both views read the global FolderScope (included + excluded) per call.
+	it.each([SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE])("hands the %s view a live getter on the global folder scope", async (type) => {
+		const { plugin } = await loaded({});
+		const factory = plugin.registerView.mock.calls.find((c: unknown[]) => c[0] === type)?.[1] as (l: WorkspaceLeaf) => unknown;
+		const view = factory(new WorkspaceLeaf()) as { getFolderScope: () => { included: readonly string[]; excluded: readonly string[] } };
+		expect(view.getFolderScope()).toEqual({ included: [], excluded: ["00 Meta"] });
+		plugin.settings = { ...plugin.settings, includedFolders: ["/Novels/"], excludedFolders: ["00 Meta", "Archive"] };
+		expect(view.getFolderScope()).toEqual({ included: ["Novels"], excluded: ["00 Meta", "Archive"] });
 	});
 
 	// T3.3: a built-in collection's tag is its kind's entity tag (ADR-56), read from the registry.

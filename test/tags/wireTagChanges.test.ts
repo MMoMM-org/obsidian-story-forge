@@ -8,6 +8,7 @@ import { createMockCachedMetadata, createMockTagCache, type TFile } from "../__m
 import { ArtifactStore } from "artifacts/ArtifactStore";
 import { CatalogService } from "catalog/CatalogService";
 import type { ConsentGate } from "consent/ConsentGate";
+import type { FolderScope } from "scoping/folderScope";
 import { installWriteRecorder } from "inspector/frontmatterWriter";
 import { createDataFile } from "store/dataFileQueue";
 import { ViewStore } from "store/ViewStore";
@@ -31,7 +32,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function wired(choice: TagChangeChoice | null) {
+async function wired(choice: TagChangeChoice | null, scope: FolderScope = { included: [], excluded: ["Meta"] }) {
 	const r = rig();
 	stopRigs(); // keep the rig's vault; the journal below applies setting and managed entries
 	let data: unknown = {};
@@ -44,16 +45,17 @@ async function wired(choice: TagChangeChoice | null) {
 	let restore: ReturnType<typeof installWriteRecorder>["restore"] | null = null;
 	const journal = createUndoJournal({
 		app: r.app, store: fakeStore(), persist: () => true, notify: () => undefined, restore: () => restore!,
-		targets: { entityTags: registry, managed: { artifacts: artifactRecordTarget(artifactStore), views: viewRecordTarget(viewStore) } },
+		targets: { entityTags: registry, folderScope: { current: () => ({ included: [], excluded: [] }), set: () => Promise.reject(new Error("unused")) }, managed: { artifacts: artifactRecordTarget(artifactStore), views: viewRecordTarget(viewStore) } },
 	});
 	const handle = installWriteRecorder(r.app, journal);
 	restore = handle.restore;
 	const gate = {} as ConsentGate; // never reached: no catalog install in these vaults
 	const confirm = vi.fn(async (_plan: TagChangePlan) => choice);
+	const catalog = new CatalogService({ version: "1", entries: [] }, { app: r.app, gate, store: viewStore, curatedBasesFolder: "Meta/Bases", tags: () => registry.current() });
 	const service = wireTagChanges({
 		app: r.app, registry, journal, artifactStore, artifactIndex: { version: "1", entries: [] }, viewStore,
-		folders: () => FOLDERS, pluginVersion: "1.0.0",
-		catalog: () => new CatalogService({ version: "1", entries: [] }, { app: r.app, gate, store: viewStore, curatedBasesFolder: "Meta/Bases", tags: () => registry.current() }),
+		folders: () => FOLDERS, folderScope: () => scope, pluginVersion: "1.0.0",
+		catalog: () => catalog,
 		confirm,
 	});
 	vi.mocked(r.app.vault.getMarkdownFiles).mockImplementation(() => [...r.vault.files.keys()].map((p) => r.app.vault.getFileByPath(p)!));
@@ -64,7 +66,7 @@ async function wired(choice: TagChangeChoice | null) {
 		return createMockCachedMetadata({ frontmatter: split(text).fm, ...(at < 0 ? {} : { tags: [createMockTagCache(`#${FROM}`, at)] }) });
 	});
 	const stop = () => { handle.uninstall(); journal.dispose(); };
-	return { r, service, registry, journal, artifactStore, confirm, stop };
+	return { r, service, registry, journal, artifactStore, catalog, confirm, stop };
 }
 
 describe("wireTagChanges — one request through the real pieces", () => {
@@ -107,6 +109,23 @@ describe("wireTagChanges — one request through the real pieces", () => {
 		expect(await w.service.request("character", "cast", "entity-tags")).toEqual({ status: "cancelled", tag: FROM });
 		expect(w.r.vault.files.get(NOTE)).toBe(before);
 		expect(w.journal.peek().undo).toBeNull();
+		w.stop();
+	});
+
+	it("hands the catalog the folder scope in force on both the plan and the apply path", async () => {
+		const scope: FolderScope = { included: ["Novels"], excluded: ["Meta"] };
+		const w = await wired("setting-only", scope);
+		const item = { viewId: "v1", path: "Meta/Bases/Cast.base", action: "skip-edited" as const };
+		const plan = vi.spyOn(w.catalog, "planReresolve").mockResolvedValue([item]);
+		const apply = vi.spyOn(w.catalog, "reresolve").mockResolvedValue({ updated: [], skipped: [] });
+
+		await w.service.request("character", "cast", "entity-tags");
+
+		expect(plan).toHaveBeenCalledOnce();
+		expect(plan.mock.calls[0]![0].folders).toEqual(scope);
+		expect(apply).toHaveBeenCalledOnce();
+		expect(apply.mock.calls[0]![0]).toEqual([item]);
+		expect(apply.mock.calls[0]![1].folders).toEqual(scope);
 		w.stop();
 	});
 });

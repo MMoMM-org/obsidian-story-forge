@@ -20,6 +20,7 @@ import {
 	normalizeLinkClickAction,
 	normalizeCardTitleOpensNote,
 	normalizeExcludedFolders,
+	normalizeIncludedFolders,
 	normalizeFileClassesFolder,
 	normalizeSchemaFolder,
 	normalizeTemplatesFolder,
@@ -32,6 +33,7 @@ import { CardsSection } from "./CardsSection";
 import { EntityTagsSection, type EntityTagsSectionDeps } from "./EntityTagsSection";
 import { LibraryTagFields } from "./libraryTagField";
 import { attachFolderSuggest } from "./suggesters";
+import { FolderScopeCommit, type CommitFolderScope } from "./folderScopeCommit";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import type { ViewStore } from "store/ViewStore";
 import type { ConsentGate } from "consent/ConsentGate";
@@ -40,7 +42,8 @@ import { ImportPickerModal } from "import/ImportPickerModal";
 import type { RegisterCommandCallback } from "import/types";
 import type { OwnedUndoJournal } from "undo/undoJournal";
 import { showHistoryCleared } from "undo/undoNotice";
-import { CollectionStore } from "library/collectionStore";
+import { CollectionStore, type ScopePatch } from "library/collectionStore";
+import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
 import { createLibraryPort } from "library/settingsPort";
 import { createNoteIndex } from "codex/noteIndex";
 import type { IndexedNote } from "codex/collectionResolver";
@@ -87,6 +90,8 @@ export interface LibraryDeps {
 	storyFiles?: StoryFilesTabDeps;
 	/** The Entity tags page (spec 011 T8.4); the tab adds the app and the vault's tags. Absent, it is not offered. */
 	entityTagFields?: Omit<EntityTagsSectionDeps, "app" | "vaultTags">;
+	/** Spec 015: records a committed folder change as one undo step. Absent, the folder fields save but commit nothing. */
+	commitFolderScope?: CommitFolderScope;
 }
 
 /** The two sub-pages, by the name Obsidian shows on their entry and titlebar (D1, D3, D8). */
@@ -107,12 +112,24 @@ export interface RevealOptions {
 
 /** Render rows draw their own name and description: Obsidian hands them a bare row. */
 const STORY_FILES_ROW = "Set up story files";
-const EXCLUDED_FOLDERS = {
+/** A comma-separated folder list row (spec 015 mockups F1-F3). */
+interface FolderListCopy {
+	readonly name: string;
+	readonly desc: string;
+	readonly placeholder: string;
+}
+const INCLUDED_FOLDERS: FolderListCopy = {
+	name: "Included folders",
+	desc: "Comma-separated folders your story lives in. Leave empty for the whole vault. Subfolders count.",
+	placeholder: "Whole vault",
+};
+const EXCLUDED_FOLDERS: FolderListCopy = {
 	name: "Excluded folders",
 	desc:
-		"Comma-separated vault folders left out of every collection and scope view. Default: 00 Meta. " +
-		"A collection can use its own list instead (Library › configure).",
-} as const;
+		"Comma-separated vault folders left out of every collection and scope view. Excluded wins over Included folders. " +
+		"Default: 00 Meta. A collection can use its own list instead (Library › configure).",
+	placeholder: "00 Meta",
+};
 const CLEAR_UNDO = {
 	name: "Clear undo history",
 	desc: "Empties undo and redo and deletes the stored history. Your notes are not changed.",
@@ -176,6 +193,10 @@ export class SettingsTab extends PluginSettingTab {
 	/** The Library page's store subscription, while it is open. */
 	private unsubscribeStore: (() => void) | null = null;
 	private readonly collections: CollectionStore;
+	/** When the folder fields' live edits are committed as one undo step (spec 015 T4.1). */
+	private readonly folderCommit: FolderScopeCommit;
+	/** Each drawn folder field's store subscription, by row name; released when the tab closes. */
+	private readonly folderFieldOffs = new Map<string, () => void>();
 	/** The entries' summaries, read asynchronously; a change calls `update()` (D1, D2). */
 	private libraryValue = "";
 	private tagsWarning = false;
@@ -208,6 +229,7 @@ export class SettingsTab extends PluginSettingTab {
 		const entityTags = library.entityTags ?? ((): Readonly<EntityTags> => plugin.entityTags.current());
 		const collections = library.collections ?? new CollectionStore(createLibraryPort(store, plugin), entityTags);
 		this.collections = collections;
+		this.folderCommit = new FolderScopeCommit(() => this.folderScopeNow(), library.commitFolderScope);
 		const notes = library.notes ?? this.defaultNotes();
 		const vaultTags = (): string[] => notes().flatMap((n) => n.tags);
 		const tagDeps = library.entityTagFields;
@@ -284,7 +306,7 @@ export class SettingsTab extends PluginSettingTab {
 						type: "page",
 						name: SETTINGS_PAGES.library,
 						desc: "Collections and Cards: what the Codex and the Workbench show, and how.",
-						aliases: ["Collections", "Cards", "Import from vault", "Browse repo", "Configure", "Excluded folders", "Folder for collections from the repo"],
+						aliases: ["Collections", "Cards", "Import from vault", "Browse repo", "Configure", "Included folders", "Excluded folders", "Folder for collections from the repo"],
 						displayValue: () => this.libraryValue,
 						page: () => this.libraryPage(),
 					},
@@ -312,8 +334,13 @@ export class SettingsTab extends PluginSettingTab {
 						control: { type: "folder", key: "fileClassesFolder", placeholder: "00 Meta/FileClasses" },
 					},
 					{
-						// A text field drawn here, not a `text` control: it keeps the folder suggester that
-						// completes the comma-separated segment being typed (L1).
+						// Text fields drawn here, not `text` controls: they keep the folder suggester that
+						// completes the comma-separated segment being typed (L1, F2).
+						name: INCLUDED_FOLDERS.name,
+						desc: INCLUDED_FOLDERS.desc,
+						render: (setting) => this.renderIncludedFolders(setting),
+					},
+					{
 						name: EXCLUDED_FOLDERS.name,
 						desc: EXCLUDED_FOLDERS.desc,
 						render: (setting) => this.renderExcludedFolders(setting),
@@ -404,26 +431,59 @@ export class SettingsTab extends PluginSettingTab {
 		await this.plugin.saveSettings();
 	}
 
+	private renderIncludedFolders(setting: Setting): void {
+		const value = normalizeIncludedFolders(this.plugin.settings.includedFolders);
+		this.renderFolderList(setting, INCLUDED_FOLDERS, value, (list) => ({ included: normalizeIncludedFolders(list) }), () => this.folderScopeNow().included);
+	}
+
 	private renderExcludedFolders(setting: Setting): void {
-		setting
-			.setName(EXCLUDED_FOLDERS.name)
-			.setDesc(EXCLUDED_FOLDERS.desc)
-			.addText((text) => {
-				text
-					.setPlaceholder("00 Meta")
-					.setValue(normalizeExcludedFolders(this.plugin.settings.excludedFolders).join(", "))
-					.onChange(async (value) => {
-						// An emptied field is a deliberate "exclude nothing", not a fall back to the default
-						// (CON-7). Through the store, so built-ins that follow Scope, the live counts and the
-						// Anvil all hear about it (one change signal).
-						const parsed = value.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-						await this.collections.setScope(normalizeExcludedFolders(parsed));
-					});
-				attachFolderSuggest(this.app, text.inputEl, { list: true });
+		// An emptied field is a deliberate "exclude nothing", not a fall back to the default (CON-7).
+		const value = normalizeExcludedFolders(this.plugin.settings.excludedFolders);
+		this.renderFolderList(setting, EXCLUDED_FOLDERS, value, (list) => ({ excluded: normalizeExcludedFolders(list) }), () => this.folderScopeNow().excluded);
+	}
+
+	/**
+	 * A comma-separated folder field. Every keystroke saves through the store, so built-ins that
+	 * follow Scope, the live counts and the Anvil all hear about it (one change signal); no file is
+	 * written. Focus, Enter, `change` (leaving the field) and closing the tab drive the commit.
+	 * A change made elsewhere (an Undo) redraws the field, unless the writer is in it.
+	 */
+	private renderFolderList(setting: Setting, copy: FolderListCopy, value: readonly string[], patch: (list: string[]) => ScopePatch, saved: () => readonly string[]): void {
+		setting.setName(copy.name).setDesc(copy.desc).addText((text) => {
+			text.setPlaceholder(copy.placeholder).setValue(value.join(", ")).onChange((raw) => {
+				this.folderCommit.edited(this.collections.setScope(patch(splitFolderField(raw))));
 			});
+			const input = text.inputEl;
+			this.folderFieldOffs.get(copy.name)?.();
+			this.folderFieldOffs.set(copy.name, this.collections.subscribe(() => {
+				if (input.ownerDocument.activeElement === input) return;
+				const now = saved();
+				const shown = normalizeFolderList(splitFolderField(input.value));
+				if (shown.length !== now.length || shown.some((f, i) => f !== now[i])) input.value = now.join(", ");
+			}));
+			text.inputEl.addEventListener("focus", () => this.folderCommit.focus());
+			text.inputEl.addEventListener("change", () => { void this.folderCommit.changed(); });
+			text.inputEl.addEventListener("keydown", (evt) => {
+				if (evt.key !== "Enter" || evt.isComposing || evt.defaultPrevented) return;
+				// After the whole dispatch: a popover pick in this keypress commits the full value first.
+				this.folderCommit.enterPressed();
+				window.setTimeout(() => { void this.folderCommit.enter(); }, 0);
+			});
+			attachFolderSuggest(this.app, text.inputEl, { list: true });
+		});
+	}
+
+	/** The saved scope, fail-closed for a settings object missing either list. */
+	private folderScopeNow(): FolderScope {
+		const s = this.plugin.settings;
+		return { included: normalizeIncludedFolders(s.includedFolders), excluded: normalizeExcludedFolders(s.excludedFolders) };
 	}
 
 	hide(): void {
+		// An edit no Enter or blur committed, or a failed commit, is committed now (spec 015 Gotchas).
+		void this.folderCommit.flush();
+		for (const off of this.folderFieldOffs.values()) off();
+		this.folderFieldOffs.clear();
 		window.clearTimeout(this.revealTimer ?? undefined);
 		this.revealTimer = null;
 		this.summaryGen++;
@@ -712,4 +772,9 @@ export class SettingsTab extends PluginSettingTab {
 			slot.empty();
 		});
 	}
+}
+
+/** The comma-separated items of a folder field, trimmed, blanks dropped. */
+function splitFolderField(raw: string): string[] {
+	return raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 }

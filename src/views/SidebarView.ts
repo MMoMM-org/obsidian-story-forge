@@ -26,7 +26,8 @@ import {
 } from "obsidian";
 import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID, ICON, DEBOUNCE_MS } from "pluginConstants";
 import { ScopingService } from "scoping/ScopingService";
-import { resolveWorkspaceScope, DEFAULT_EXCLUDED_FOLDERS } from "scoping/workspaceScope";
+import { resolveWorkspaceScope, DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { TRACKED_ENTITY_KINDS, type NoteContext, type EntityKind } from "scoping/NoteContext";
 import { CollapseStore } from "workspace/collapseStore";
@@ -234,10 +235,10 @@ export class SidebarView extends ItemView {
 	// reference would go stale. Defaults to "drill" when no getter is injected.
 	private readonly getLinkClickAction: () => PluginSettings["linkClickAction"];
 
-	// T3.5: reads the live excludedFolders setting, threaded into resolveWorkspaceScope.
+	// T3.5, spec 015 T2.1: reads the live global FolderScope, threaded into resolveWorkspaceScope.
 	// Getter (not a captured value) for the same reason as getLinkClickAction — main.ts
-	// reassigns this.settings on load. Defaults to DEFAULT_EXCLUDED_FOLDERS when absent.
-	private readonly getExcludedFolders: () => readonly string[];
+	// reassigns this.settings on load. Defaults to DEFAULT_FOLDER_SCOPE when absent.
+	private readonly getFolderScope: () => FolderScope;
 
 	// Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
 	// into the view's ScopingService and resolveWorkspaceScope. Defaults to the shipped tags.
@@ -305,8 +306,8 @@ export class SidebarView extends ItemView {
 	 * @param getLinkClickAction - T4.2: reads the live linkClickAction setting
 	 *   (getter, not value — main.ts reassigns this.settings on load). Defaults
 	 *   to "drill" when absent (keeps existing constructor calls valid).
-	 * @param getExcludedFolders - T3.5: reads the live excludedFolders setting.
-	 *   Defaults to DEFAULT_EXCLUDED_FOLDERS when absent (keeps existing constructor
+	 * @param getFolderScope - T3.5, spec 015: reads the live global FolderScope.
+	 *   Defaults to DEFAULT_FOLDER_SCOPE when absent (keeps existing constructor
 	 *   calls valid and default scoping behaviour unchanged).
 	 * @param fileClasses - T6.4: the plugin's FileClass cache. Absent, no note has
 	 *   a FileClass, so the editor shows the note's own keys.
@@ -324,7 +325,7 @@ export class SidebarView extends ItemView {
 		nativeEngine?: NativeScopingEngine,
 		store?: ViewStore,
 		getLinkClickAction?: () => PluginSettings["linkClickAction"],
-		getExcludedFolders?: () => readonly string[],
+		getFolderScope?: () => FolderScope,
 		fileClasses?: FileClassCache,
 		undo?: UndoJournal,
 		library?: Pick<LibraryWiring, "snapshot" | "onChange">,
@@ -340,7 +341,7 @@ export class SidebarView extends ItemView {
 		this.nativeEngine = nativeEngine ?? null;
 		this.store = store ?? null;
 		this.getLinkClickAction = getLinkClickAction ?? ((): "drill" => "drill");
-		this.getExcludedFolders = getExcludedFolders ?? ((): readonly string[] => DEFAULT_EXCLUDED_FOLDERS);
+		this.getFolderScope = getFolderScope ?? ((): FolderScope => DEFAULT_FOLDER_SCOPE);
 		this.fileClasses = fileClasses ?? null;
 		this.undo = undo ?? null;
 		this.library = library ?? null;
@@ -1381,7 +1382,7 @@ export class SidebarView extends ItemView {
 	}
 
 	/**
-	 * The Codex tab's sections (P6) depend on each built-in's Workbench switch, tag and excluded
+	 * The Codex tab's sections (P6) depend on each built-in's Workbench switch, tag and included and excluded
 	 * folders. Redraw the subject, through the path that protects an edit in progress, when one moved.
 	 */
 	private _refreshSections(): void {
@@ -1393,7 +1394,7 @@ export class SidebarView extends ItemView {
 
 	private _sectionsSignature(): string {
 		const rows = (this.library?.snapshot() ?? []).filter((c) => c.provenance === "built-in");
-		return JSON.stringify(rows.map((c) => [c.id, c.effective.workbench, c.tag, c.excludedFolders]));
+		return JSON.stringify(rows.map((c) => [c.id, c.effective.workbench, c.tag, c.includedFolders, c.excludedFolders]));
 	}
 
 	private _followLibrary(): void {
@@ -1588,7 +1589,7 @@ export class SidebarView extends ItemView {
 	private _renderNavigatorTab(body: HTMLElement): void {
 		const activeFile = this.app.workspace.getActiveFile();
 		const { scope, scenes } = resolveWorkspaceScope(
-			this.app, activeFile, this.getEntityTags, this.getExcludedFolders(),
+			this.app, activeFile, this.getEntityTags, this.getFolderScope(),
 		);
 		this._navScopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 

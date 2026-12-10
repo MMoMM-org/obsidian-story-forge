@@ -5,10 +5,17 @@
  * "which entries name a note" and "which entries are frontmatter fields" are
  * answered in one place.
  */
-import type { Entry, FieldEntry, KeptTag, PathEntry, SkippedEntry, SkipReason, TokensEntry, UndoDirection } from "./journalTypes";
+import type { Entry, FieldEntry, KeptTag, PathEntry, SettingEntry, SkippedEntry, SkipReason, TokensEntry, UndoDirection } from "./journalTypes";
 
-/** How a skipped `setting` entry is named in an outcome. */
+/** How a skipped entity tags `setting` entry is named in an outcome. */
 export const SETTING_ENTRY_NAME = "entity tags setting";
+/** How a skipped folder scope `setting` entry is named in an outcome (spec 015). */
+export const FOLDER_SCOPE_SETTING_NAME = "story folders setting";
+
+/** The outcome's name for a `setting` entry of this key. */
+export function settingEntryName(key: SettingEntry["key"]): string {
+	return key === "folderScope" ? FOLDER_SCOPE_SETTING_NAME : SETTING_ENTRY_NAME;
+}
 
 /** Whether the entry names a vault path (every kind but `setting`). */
 export function hasPath(entry: Entry): entry is PathEntry {
@@ -21,11 +28,11 @@ export function fieldEntries(entries: readonly Entry[]): FieldEntry[] {
 }
 
 /**
- * The outcome's name for `entry` left alone for `reason`: its path, or `SETTING_ENTRY_NAME`. A `managed`
+ * The outcome's name for `entry` left alone for `reason`: its path, or `settingEntryName`. A `managed`
  * entry adds its store; `kept` (a `setting` entry's tag in force) is added when given.
  */
 export function skippedEntry(entry: Entry, reason: SkipReason, kept?: KeptTag): SkippedEntry {
-	const named: SkippedEntry = { kind: entry.kind, name: hasPath(entry) ? entry.path : SETTING_ENTRY_NAME, reason };
+	const named: SkippedEntry = { kind: entry.kind, name: hasPath(entry) ? entry.path : settingEntryName(entry.key), reason };
 	if (entry.kind === "managed") return { ...named, store: entry.store };
 	return kept === undefined ? named : { ...named, kept };
 }

@@ -4,7 +4,7 @@
  * The catalog index checksums the unresolved source; an install verifies that,
  * writes the source resolved with the tags in force, and records both
  * versions: `catalogChecksum` (which catalog version) and
- * `installedSourceChecksum` (what is on disk), plus `installedParams.tags`.
+ * `installedSourceChecksum` (what is on disk), plus `installedParams` (tags, folders).
  * A freshly installed file is then neither "edited" nor "update available".
  * Records without `catalogChecksum` keep the okayed-based comparison.
  *
@@ -24,6 +24,9 @@ import { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import type { ConsentGate } from "consent/ConsentGate";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import type { FolderScope } from "scoping/folderScope";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import { parse as parseYaml } from "yaml";
 
 const TAGS: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people", scene: "story/scene" };
 const BASE_SRC = 'filters: file.hasTag("{{sf:tag.character}}")\nviews:\n  - type: table\n    name: Cast\n';
@@ -99,7 +102,7 @@ describe("CatalogService — a Bases install is resolved with the tags in force"
 		expect(onDisk).not.toBe(entry.checksum);
 		const rec = await only();
 		expect(rec.catalogChecksum).toBe(entry.checksum);
-		expect(rec.installedParams).toEqual({ tags: TAGS });
+		expect(rec.installedParams).toEqual({ tags: TAGS, folders: DEFAULT_FOLDER_SCOPE });
 		expect(rec.installedSourceChecksum).toBe(onDisk);
 		expect(rec.okayed).toEqual({ version: 1, checksum: onDisk });
 	});
@@ -152,7 +155,7 @@ describe("CatalogService — a Dataview install is resolved with the tags in for
 		expect(written).toContain("LIST FROM #story/scene\n");
 		const rec = await only();
 		expect(rec.catalogChecksum).toBe(entry.checksum);
-		expect(rec.installedParams).toEqual({ tags: TAGS });
+		expect(rec.installedParams).toEqual({ tags: TAGS, folders: DEFAULT_FOLDER_SCOPE });
 		expect(rec.installedSourceChecksum).toBe(await computeChecksum(written));
 		expect(rec.okayed).toEqual({ version: 1, checksum: await computeChecksum(extractQueryBlocks(written)[0]!.body) });
 	});
@@ -247,5 +250,43 @@ describe("BrowseOfficialModal — a resolved install reads as installed", () => 
 			expect(status).not.toBe("Update available");
 		});
 		document.body.innerHTML = "";
+	});
+});
+
+describe("CatalogService — a Bases install follows the folder scope (spec 015 T3.1)", () => {
+	const SCOPED_SRC = 'filters:\n  and:\n    - file.hasTag("{{sf:tag.character}}")\n    - {{sf:folderScope}}\nviews:\n  - type: table\n    name: Cast\n';
+	const install = async (folders?: () => FolderScope): Promise<string | undefined> => {
+		const app = new App();
+		const mem = wireMemoryVault(app);
+		const entry = await basesEntry(SCOPED_SRC);
+		const deps = { app, gate, store: makeStore(), curatedBasesFolder: "00 Meta/Bases", tags: () => TAGS };
+		await new CatalogService({ version: "1", entries: [entry] }, folders ? { ...deps, folders } : deps).install("cast");
+		return mem.files.get(BASE_PATH);
+	};
+	const andOf = (text: string | undefined): unknown => (parseYaml(text ?? "") as { filters: { and: unknown } }).filters.and;
+
+	it("writes the folder scope it is given", async () => {
+		const text = await install(() => ({ included: ["Novels"], excluded: [] }));
+		expect(andOf(text)).toEqual(['file.hasTag("people")', { or: ['file.inFolder("Novels")'] }]);
+	});
+
+	it("writes no folder clause for an empty scope", async () => {
+		const text = await install(() => ({ included: [], excluded: [] }));
+		expect(andOf(text)).toEqual(['file.hasTag("people")']);
+	});
+
+	it("excludes the default meta folder when no folder source is given", async () => {
+		const text = await install();
+		expect(andOf(text)).toEqual(['file.hasTag("people")', { not: ['file.inFolder("00 Meta")'] }]);
+	});
+	it("records the tags and the folder scope it resolved with (spec 015 T3.2)", async () => {
+		const app = new App();
+		wireMemoryVault(app);
+		const store = makeStore();
+		const folders: FolderScope = { included: ["Novels"], excluded: ["Novels/Notes"] };
+		const deps = { app, gate, store, curatedBasesFolder: "00 Meta/Bases", tags: () => TAGS, folders: () => folders };
+		await new CatalogService({ version: "1", entries: [await basesEntry(SCOPED_SRC)] }, deps).install("cast");
+		const [record] = Object.values(await store.getViews());
+		expect(record?.installedParams).toEqual({ tags: TAGS, folders });
 	});
 });

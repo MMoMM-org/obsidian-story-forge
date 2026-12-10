@@ -1,6 +1,8 @@
 import { Plugin, Events, Notice } from "obsidian";
 import { SettingsTab } from "settings/SettingsTab";
 import { DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from "types/index";
+import { globalFolderScope, type FolderScope } from "scoping/folderScope";
+import { applyFolderScopeChange, showFolderScopeNotice, type FolderScopeChangeResult } from "scoping/applyFolderScopeChange";
 import { ViewStore } from "store/ViewStore";
 import { createDataFile, type DataFile } from "store/dataFileQueue";
 import { SidebarView, activateView } from "views/SidebarView";
@@ -20,7 +22,7 @@ import { CatalogService } from "catalog/CatalogService";
 import { BrowseOfficialModal } from "catalog/BrowseOfficialModal";
 import type { CollectionParams } from "library/baseGenerator";
 import type { CatalogIndex } from "catalog/catalogTypes";
-import { artifactRecordTarget, viewRecordTarget } from "undo/undoTargets";
+import { artifactRecordTarget, folderScopeTarget, viewRecordTarget } from "undo/undoTargets";
 import { wireUndoJournal } from "undo/wireUndoJournal";
 import { wireLibrary, type LibraryWiring } from "library/wireLibrary";
 import { openLibrarySettings, openPluginSettings } from "library/openLibrary";
@@ -121,7 +123,7 @@ export default class StoryForgePlugin extends Plugin {
 				this.settings = { ...this.settings, ...patch };
 				await this.saveSettings();
 			},
-			setScope: (folders) => this.library.collections.setScope(folders),
+			setScope: (patch) => this.library.collections.setScope(patch),
 			dismissHint: (id) => { this._dismissHint(id); },
 			store: this.artifactStore,
 			index: this.artifactIndex,
@@ -151,6 +153,7 @@ export default class StoryForgePlugin extends Plugin {
 			this.app.workspace.getActiveViewOfType(AnvilView)
 			?? this.app.workspace.getActiveViewOfType(SidebarView), {
 			entityTags: this.entityTags,
+			folderScope: folderScopeTarget(() => this.settings, this.library.collections),
 			managed: { artifacts: artifactRecordTarget(this.artifactStore), views: viewRecordTarget(this.store) },
 		});
 
@@ -198,7 +201,7 @@ export default class StoryForgePlugin extends Plugin {
 				nativeEngine,
 				this.store,
 				() => this.settings.linkClickAction,
-				() => this.settings.excludedFolders,
+				() => globalFolderScope(this.settings),
 				fileClasses,
 				journal,
 				this.library,
@@ -227,7 +230,7 @@ export default class StoryForgePlugin extends Plugin {
 					settings: {
 						getLinkClickAction: () => this.settings.linkClickAction,
 						getCardTitleOpensNote: () => this.settings.cardTitleOpensNote,
-						getExcludedFolders: () => this.settings.excludedFolders,
+						getFolderScope: () => globalFolderScope(this.settings),
 						getEntityTags: () => this.entityTags.current(),
 					},
 					editor: {
@@ -358,13 +361,14 @@ export default class StoryForgePlugin extends Plugin {
 		// catalog-index.json (static import, no fetch), built by catalog:build before esbuild
 		// bundles main.ts. It is built per open so an install follows the current "Folder for
 		// collections from the repo" setting (P2). Curated files are installed with their tag
-		// placeholders resolved against the current entity tags (spec 011 ADR-60).
+		// placeholders resolved against the current entity tags (spec 011 ADR-60) and folder scope (spec 015).
 		const catalogService = (): CatalogService => new CatalogService(catalogIndex, {
 			app: this.app,
 			gate,
 			store: this.store,
 			curatedBasesFolder: this._getCuratedBasesFolder(),
 			tags: () => this.entityTags.current(),
+			folders: () => globalFolderScope(this.settings),
 		});
 		const browseRepo = (): void => {
 			new BrowseOfficialModal(this.app, catalogService(), this.store).open();
@@ -380,11 +384,22 @@ export default class StoryForgePlugin extends Plugin {
 			artifactIndex: this.artifactIndex,
 			viewStore: this.store,
 			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
+			folderScope: () => globalFolderScope(this.settings),
 			pluginVersion: this.manifest.version,
 			catalog: catalogService,
 			confirm: tagChangeDialog(this.app),
 			completed: (outcome) => { showTagChangeNotice(journal, outcome, this.app.workspace.containerEl.ownerDocument); },
 		});
+
+		// Spec 015 T4.1: a committed Included/Excluded folders edit (already saved) becomes one undo
+		// step that re-resolves the curated Bases using the folders, with the folder-change notice.
+		const commitFolderScope = (from: FolderScope, to: FolderScope): Promise<FolderScopeChangeResult> =>
+			applyFolderScopeChange(from, to, {
+				journal,
+				tags: () => this.entityTags.current(),
+				catalog: catalogService(),
+				notice: (n) => { showFolderScopeNotice(journal, n, this.app.workspace.containerEl.ownerDocument); },
+			});
 
 		// Populate registry from a freshly-built EngineRegistry.
 		// buildEngineRegistry returns a new EngineRegistry; we extract the
@@ -435,7 +450,7 @@ export default class StoryForgePlugin extends Plugin {
 			// T7.4: "What Story Forge can use…" opens the capability screen (Close only).
 			{
 				fileClasses, collections: this.library.collections, entityTags: () => this.entityTags.current(),
-				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles,
+				openCapabilities: capabilities.openFromSettings, browseRepo, storyFiles, commitFolderScope,
 				// Spec 011 T8.4: the Scope tab's Entity tags group (mockup E1).
 				entityTagFields: {
 					tags: this.entityTags,

@@ -14,7 +14,7 @@ import { nativeCardEntry } from "codex/cardRegistry";
 import { buildCardWrapper, CARD_BODY_ATTR, CARD_NAME_ATTR, CARD_TITLE_ATTR } from "codex/cardWrapper";
 import { createCardTileField } from "codex/cardTileField";
 import { resolveCollection, type IndexedNote } from "codex/collectionResolver";
-import type { LibraryCard, LibraryCollection } from "library/collectionStore";
+import { collectionFolderScope, type LibraryCard, type LibraryCollection } from "library/collectionStore";
 import type { FileClassSource } from "fileclass/fileClassVault";
 import { createLinkedImageResolver } from "panel/assetResolver";
 import type { EntityKind } from "scoping/NoteContext";
@@ -60,7 +60,7 @@ export function pickSample(
 
 /** The first note the collection resolves to, or `null` (also when it is misconfigured, which has nothing to draw). */
 function firstEntry(c: LibraryCollection, notes: readonly IndexedNote[]): IndexedNote | null {
-	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { excludedFolders: c.excludedFolders }, notes);
+	const res = resolveCollection(c.id, { [c.id]: { tag: c.tag } }, { folderScope: collectionFolderScope(c) }, notes);
 	return res.status === "resolved" ? (res.notes[0] ?? null) : null;
 }
 

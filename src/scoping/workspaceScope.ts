@@ -9,10 +9,11 @@
  * Also exports `resolvePlotlineScope` for the Plotgrid read-only view: gathers ALL
  * plotline-type notes in scope (excluding meta folders), resolved as Link objects.
  *
- * Structure-agnostic (CON-7): scenes are INCLUDED by kind (tag/type), and notes under
- * the caller-supplied `excludedFolders` are EXCLUDED so template/meta notes never
- * surface. Both public functions take `excludedFolders` as a parameter (defaulting to
- * `DEFAULT_EXCLUDED_FOLDERS`) rather than reading `PluginSettings.excludedFolders`
+ * Structure-agnostic (CON-7): scenes are INCLUDED by kind (tag/type), and membership by
+ * folder is decided by the caller-supplied `FolderScope` via `inFolderScope` only (spec 015):
+ * a note must lie under an included folder (none = whole vault) and under no excluded one,
+ * so template/meta notes never surface. Both public functions take the scope as a
+ * parameter (defaulting to `DEFAULT_FOLDER_SCOPE`) rather than reading `PluginSettings`
  * directly — this module stays a pure scope helper, testable without a plugin
  * instance; callers (AnvilView, SidebarView) thread the live setting through.
  * The entity tags arrive the same way (spec 011, T3.2): a getter the callers feed from
@@ -21,12 +22,14 @@
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-1, ADR-4
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md — T3.5
  * @ref PRD/F3
+ * @ref docs/XDD/specs/015-folder-scope/plan/phase-2.md — T2.1
  */
 
 import { TFile, type App } from "obsidian";
 import { ScopingService } from "./ScopingService";
 import type { Link } from "../workspace/workspaceModel";
 import { DEFAULT_EXCLUDED_FOLDERS } from "../types/index";
+import { inFolderScope, type FolderScope } from "./folderScope";
 import type { EntityTags } from "../tags/entityTags";
 
 export type WorkspaceScope =
@@ -39,17 +42,8 @@ export interface ResolvedScope {
 	scenes: TFile[];
 }
 
-/**
- * Re-exported from `types/index.ts` (the source of truth for `PluginSettings.excludedFolders`)
- * so existing callers importing `DEFAULT_EXCLUDED_FOLDERS` from this module keep working.
- * Kept identical by construction: exactly one literal, defined in `types/index.ts`.
- */
-export { DEFAULT_EXCLUDED_FOLDERS };
-
-/** Is `path` one of `excludedFolders` or below one (path-segment prefix match)? */
-export function isExcluded(path: string, excludedFolders: readonly string[]): boolean {
-	return excludedFolders.some((dir) => path === dir || path.startsWith(`${dir}/`));
-}
+/** The scope a caller gets when it passes none: the whole vault minus the shipped excluded folders. */
+export const DEFAULT_FOLDER_SCOPE: FolderScope = { included: [], excluded: DEFAULT_EXCLUDED_FOLDERS };
 
 function uniqueByPath(files: TFile[]): TFile[] {
 	const seen = new Set<string>();
@@ -65,24 +59,24 @@ function uniqueByPath(files: TFile[]): TFile[] {
 /**
  * Gather ALL plotline-type notes in scope as Link objects (for the Plotgrid read-only
  * coverage view). Each plotline note has `name = file.basename` and `path = file.path`.
- * Notes under DEFAULT_EXCLUDED_FOLDERS are excluded.
+ * Notes outside `folderScope` (spec 015) are left out.
  *
  * This is the persistent column set: the Plotgrid will never collapse even if no scene
  * references a given plotline, because columns come from this scope-wide list.
  *
  * @param tags - reads the entity tags in use (spec 011); classifies the plotlines.
- * @param excludedFolders - folders to exclude (T3.5: PluginSettings.excludedFolders);
- *   defaults to DEFAULT_EXCLUDED_FOLDERS so existing callers are unaffected.
+ * @param folderScope - which folders are looked at (spec 015: the global FolderScope);
+ *   defaults to DEFAULT_FOLDER_SCOPE so existing callers are unaffected.
  */
 export function resolvePlotlineScope(
 	app: App,
 	tags: () => Readonly<EntityTags>,
-	excludedFolders: readonly string[] = DEFAULT_EXCLUDED_FOLDERS,
+	folderScope: FolderScope = DEFAULT_FOLDER_SCOPE,
 ): Link[] {
 	const scoping = new ScopingService(app, tags);
 	return app.vault
 		.getMarkdownFiles()
-		.filter((f) => !isExcluded(f.path, excludedFolders) && scoping.classify(f) === "plotline")
+		.filter((f) => inFolderScope(f.path, folderScope) && scoping.classify(f) === "plotline")
 		.map((f) => ({ name: f.basename, path: f.path }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -91,18 +85,19 @@ export function resolvePlotlineScope(
  * Resolve the active note to a workspace scope + its in-scope scene notes. Never throws.
  *
  * @param tags - reads the entity tags in use (spec 011); classifies the scenes and scope.
- * @param excludedFolders - folders to exclude (T3.5: PluginSettings.excludedFolders);
- *   defaults to DEFAULT_EXCLUDED_FOLDERS so existing callers are unaffected.
+ * @param folderScope - which folders are looked at (spec 015: the global FolderScope);
+ *   defaults to DEFAULT_FOLDER_SCOPE so existing callers are unaffected. Backlinked
+ *   scenes outside it are dropped too, for book and plotline scopes alike.
  */
 export function resolveWorkspaceScope(
 	app: App,
 	activeFile: TFile | null,
 	tags: () => Readonly<EntityTags>,
-	excludedFolders: readonly string[] = DEFAULT_EXCLUDED_FOLDERS,
+	folderScope: FolderScope = DEFAULT_FOLDER_SCOPE,
 ): ResolvedScope {
 	const scoping = new ScopingService(app, tags);
 	const keep = (scenes: TFile[]): TFile[] =>
-		uniqueByPath(scenes).filter((f) => !isExcluded(f.path, excludedFolders));
+		uniqueByPath(scenes).filter((f) => inFolderScope(f.path, folderScope));
 
 	const wholeVault = (): TFile[] =>
 		keep(app.vault.getMarkdownFiles().filter((f) => scoping.classify(f) === "scene"));

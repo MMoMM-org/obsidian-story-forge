@@ -207,7 +207,7 @@ export function createUndoJournal(deps: UndoJournalDeps): OwnedUndoJournal {
 		enqueue(async () => {
 			await settlePending();
 			// An open explicit step is not on the stack yet: undo would act on the step below it.
-			const busy: UndoOutcome | null = explicit.isOpen() ? { kind: "busy", direction } : null;
+			const busy: UndoOutcome | null = explicit.isOpen() ? busyOutcome(direction, explicit.openLabel()) : null;
 			const refused = busy ?? notTop(stacks[direction], direction, expectTop) ?? refusal(stacks[direction][stacks[direction].length - 1], probes, direction);
 			const outcome = refused ?? (await applyTop(deps, stacks, direction, changed));
 			return announce(outcome, outcomeListeners, notify);
@@ -427,8 +427,14 @@ function stepPusher(stacks: Stacks, now: () => number, changed: () => void): Ste
 	};
 }
 
+/** The `busy` refusal; it carries the open step's label only when there is one. */
+function busyOutcome(direction: UndoDirection, label: StepLabel | undefined): UndoOutcome {
+	return label === undefined ? { kind: "busy", direction } : { kind: "busy", direction, label };
+}
+
 interface ExplicitSteps {
 	isOpen(): boolean;
+	openLabel(): StepLabel | undefined;
 	begin(options: StepOptions): string;
 	add(entry: Entry): void;
 	commit(): string | null;
@@ -440,6 +446,7 @@ function explicitSteps(pusher: StepPusher, pushAlone: (entries: readonly Entry[]
 	let open: { head: StepHead; entries: Entry[] } | null = null;
 	return {
 		isOpen: () => open !== null,
+		openLabel: () => open?.head.label,
 		begin: (options) => {
 			if (open !== null) throw new Error(`[StoryForge] Undo journal: step ${open.head.id} is already open; commit or discard it first.`);
 			open = { head: pusher.next(options), entries: [] };

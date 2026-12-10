@@ -568,6 +568,19 @@ describe("applyDefaults — catalog version and install params (spec 011 T5.2, A
     expect("installedParams" in applyDefaults({ installedParams: {} as unknown as ViewRecord["installedParams"] })).toBe(false);
   });
 
+  it("keeps installedParams.folders across a save and load, normalised (spec 015)", () => {
+    const loaded = applyDefaults({ installedParams: { tags, folders: { included: ["/Novels/", " Novels "], excluded: ["00 Meta/"] } } });
+    expect(loaded.installedParams).toEqual({ tags, folders: { included: ["Novels"], excluded: ["00 Meta"] } });
+  });
+
+  it("drops malformed installedParams.folders but keeps the tags", () => {
+    const malformed: unknown[] = ["Novels", { included: ["Novels"] }, { included: "Novels", excluded: [] }, { included: [], excluded: [7] }, null];
+    for (const folders of malformed) {
+      const loaded = applyDefaults({ installedParams: { tags, folders } as unknown as ViewRecord["installedParams"] });
+      expect(loaded.installedParams).toEqual({ tags });
+    }
+  });
+
   it("normalises the stored tags: a missing kind falls back to its default", () => {
     const loaded = applyDefaults({ installedParams: { tags: { character: "#people" } } as unknown as ViewRecord["installedParams"] });
     expect(loaded.installedParams).toEqual({ tags });

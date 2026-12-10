@@ -6,6 +6,7 @@
  *
  * @ref PRD/F2.3 (per-file preview), F2.5 (deselect), F2.6 (cancel), F2.7 (result notice),
  *      F3.2 (folder change saved — on confirm only, O1), F3.3 (not-excluded warning), F4.5
+ * @ref docs/XDD/specs/015-folder-scope PRD/F5 (warning only when the folder is in scope), mockup S1
  * @ref mockups.html S2–S5, D4–D10, O1, O3–O6
  */
 
@@ -104,7 +105,7 @@ beforeEach(async () => {
 	app = new App();
 	mem = wireMemoryVault(app);
 	index = await makeIndex();
-	settings = { ...DEFAULTS, excludedFolders: ["00 Meta"] };
+	settings = { ...DEFAULTS, includedFolders: [], excludedFolders: ["00 Meta"] };
 	saveFolders = vi.fn(async (folders: ArtifactFolders) => {
 		settings = { ...settings, ...folders };
 	});
@@ -500,7 +501,7 @@ describe("StoryFilesModal — folder not excluded (S4)", () => {
 		await vi.waitFor(() => expect(setEl("templates").querySelector(".sf-story-warn")).toBeNull());
 		expect(addExcludedFolder).toHaveBeenCalledWith("Templates");
 		expect($(".sf-story-note", setEl("templates")).textContent).toBe(
-			"✓ Templates added to your excluded folders. Change them in Settings › Scope › Excluded folders.",
+			"✓ Templates added to your excluded folders. Change them in Settings › Story Forge › Vault folders.",
 		);
 		expect(writes()).toBe(before);
 		expect(saveFolders).not.toHaveBeenCalled();
@@ -518,6 +519,42 @@ describe("StoryFilesModal — folder not excluded (S4)", () => {
 		expect(setEl("templates").querySelector(".sf-story-warn")).not.toBeNull();
 		expect(setEl("templates").querySelector(".sf-story-note")).toBeNull();
 		expect(btn.disabled).toBe(false);
+	});
+
+	it("does not warn for a folder outside the Included folders, even when it is not excluded (F5)", async () => {
+		settings = { ...settings, includedFolders: ["Novels"], excludedFolders: [] };
+		await open();
+		expect(setEl("fileclasses").querySelector(".sf-story-warn")).toBeNull();
+		expect(document.querySelector(".sf-story-warn")).toBeNull();
+	});
+
+	it("matches the Included folders after normalising them (F5)", async () => {
+		settings = { ...settings, includedFolders: [" /Novels/ "], excludedFolders: [] };
+		await open();
+		await changeFolder("templates", "Novels/Templates");
+		expect(setEl("templates").querySelector(".sf-story-warn")).not.toBeNull();
+		expect(setEl("fileclasses").querySelector(".sf-story-warn")).toBeNull();
+	});
+
+	it("with no Included folders warns for a folder that is not excluded, as before (F5)", async () => {
+		settings = { ...settings, includedFolders: [], excludedFolders: ["Archive"] };
+		await open();
+		expect(setEl("fileclasses").querySelector(".sf-story-warn")).not.toBeNull();
+		expect($(".sf-story-warn", setEl("fileclasses")).textContent).toContain("Your excluded folders are Archive.");
+	});
+
+	it("Add … to excluded folders still appends to the excluded list when Included folders are set (F5)", async () => {
+		settings = { ...settings, includedFolders: ["Writing"] };
+		await open();
+		await changeFolder("templates", "Writing/Templates");
+		$<HTMLButtonElement>(".sf-story-warn button", setEl("templates")).click();
+		await vi.waitFor(() => expect(setEl("templates").querySelector(".sf-story-warn")).toBeNull());
+		expect(addExcludedFolder).toHaveBeenCalledWith("Writing/Templates");
+		expect(settings.excludedFolders).toEqual(["00 Meta", "Writing/Templates"]);
+		expect(settings.includedFolders).toEqual(["Writing"]);
+		expect($(".sf-story-note", setEl("templates")).textContent).toBe(
+			"✓ Writing/Templates added to your excluded folders. Change them in Settings › Story Forge › Vault folders.",
+		);
 	});
 
 	it("the warning button is labelled with the folder", async () => {

@@ -42,6 +42,7 @@ import type { CardRenderer } from "codex/cardRegistry";
 import { walkTargetMarkers } from "navigation/domTargetWalk";
 import type { TargetKind } from "navigation/navigationController";
 import type { BasesCapability } from "bases/basesCapability";
+import type { FolderScope } from "scoping/folderScope";
 import { CODEX_CHANGE_TAG_ATTR } from "codex/codexEmptyState";
 import { BASES_DISABLED_HINT_ID, CODEX_HINT_DISMISS_ATTR } from "codex/basesHint";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
@@ -99,6 +100,7 @@ interface OpenOpts {
 	dismissedHints?: readonly string[];
 	onDismissHint?: (hintId: string) => void;
 	onChangeTag?: (collectionId: string) => void;
+	folderScope?: FolderScope;
 }
 
 async function openCodex(app: App, opts: OpenOpts = {}): Promise<AnvilView> {
@@ -121,7 +123,10 @@ async function openCodex(app: App, opts: OpenOpts = {}): Promise<AnvilView> {
 		...(opts.onDismissHint ? { onDismissHint: opts.onDismissHint } : {}),
 	};
 	const view = new AnvilView(makeLeaf(app), {
-		settings: { getLinkClickAction: (): "drill" | "open" => opts.linkClickAction ?? "drill" },
+		settings: {
+			getLinkClickAction: (): "drill" | "open" => opts.linkClickAction ?? "drill",
+			...(opts.folderScope ? { getFolderScope: (): FolderScope => opts.folderScope! } : {}),
+		},
 		...(opts.drill ? { drill: opts.drill } : {}),
 		...(Object.keys(codex).length > 0 ? { codex } : {}),
 		...(Object.keys(bases).length > 0 ? { bases } : {}),
@@ -325,6 +330,22 @@ describe("Codex tab: a built-in collection's own config (Library, T7.1d1)", () =
 		const view = await openCodex(app, { collections: rows({ character: { excludedFolders: [] } }) });
 
 		expect(cardPaths(view).sort()).toEqual([mara.path, template.path, tobias.path].sort());
+	});
+
+	it("keeps only notes under Scope's Included folders, even with an own Excluded list (spec 015)", async () => {
+		const folderScope: FolderScope = { included: ["30 Canon"], excluded: [] };
+		const view = await openCodex(app, { collections: rows({ character: { excludedFolders: [] } }), folderScope });
+
+		// The own empty list would let the template in; Scope's Included folders still keep it out.
+		expect(cardPaths(view).sort()).toEqual([mara.path, tobias.path].sort());
+	});
+
+	it("combines Scope's Included folders with the collection's own Excluded list (spec 015)", async () => {
+		const folderScope: FolderScope = { included: ["30 Canon"], excluded: ["00 Meta"] };
+		const own = rows({ character: { excludedFolders: ["30 Canon/31 Characters/Tobias Ferro.md"] } });
+		const view = await openCodex(app, { collections: own, folderScope });
+
+		expect(cardPaths(view)).toEqual([mara.path]);
 	});
 
 	it("a collection with no list of its own (a plain CodexCollection) still uses the host's Scope list", async () => {
@@ -747,7 +768,7 @@ describe("renderCodexTab: the shared body", () => {
 			collections: BUILT_INS,
 			selection: new CodexSelectionStore(),
 			index: [{ path: "30 Canon/31 Characters/Mara Stoneway.md", tags: ["canon/character"] }],
-			excludedFolders: ["00 Meta"],
+			folderScope: { included: [], excluded: ["00 Meta"] },
 			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 			compact,
 			...(cardId !== undefined ? { cardId } : {}),
@@ -796,7 +817,7 @@ describe("renderCodexTab: the shared body", () => {
 			collections: BUILT_INS,
 			selection: new CodexSelectionStore(),
 			index: [],
-			excludedFolders: [],
+			folderScope: { included: [], excluded: [] },
 			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		});
 
@@ -810,7 +831,7 @@ describe("renderCodexTab: the shared body", () => {
 			collections: BUILT_INS.map((c) => ({ ...c, enabled: false })),
 			selection: new CodexSelectionStore(),
 			index: [],
-			excludedFolders: [],
+			folderScope: { included: [], excluded: [] },
 			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 		});
 
@@ -826,7 +847,7 @@ describe("renderCodexTab: the shared body", () => {
 			collections: BUILT_INS,
 			selection: new CodexSelectionStore(),
 			index: [{ path: "30 Canon/31 Characters/Mara Stoneway.md", tags: ["canon/character"] }],
-			excludedFolders: ["00 Meta"],
+			folderScope: { included: [], excluded: ["00 Meta"] },
 			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 			cardId: "table",
 			disabledCards: ["table"],
@@ -855,7 +876,7 @@ describe("renderCodexTab: an engine collection's host (T7.2 live-test fix, embed
 			collections: [BASES_COLLECTION],
 			selection: new CodexSelectionStore(),
 			index: [],
-			excludedFolders: [],
+			folderScope: { included: [], excluded: [] },
 			kindOf: defaultKindOf, tileField: nativeTileField(defaultKindOf),
 			cardId,
 			basesCapability,

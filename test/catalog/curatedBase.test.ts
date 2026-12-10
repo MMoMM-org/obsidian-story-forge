@@ -22,6 +22,7 @@ import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
 import { DEFAULT_SETTINGS, type PluginSettings } from "types/index";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 
 const FOLDER = "00 Meta/Bases";
 const PATH = `${FOLDER}/characters-by-role.base`;
@@ -70,7 +71,7 @@ describe("(a) installing a curated .base", () => {
 			provenance: "curated", kind: "collection", engine: "bases", enabled: true, command: false,
 			source: PATH, commandName: "Characters by role", catalogId: "characters-by-role",
 			okayed: { version: 1, checksum: e.checksum }, installedSourceChecksum: e.checksum,
-			catalogChecksum: e.checksum, installedParams: { tags: { ...DEFAULT_ENTITY_TAGS } },
+			catalogChecksum: e.checksum, installedParams: { tags: { ...DEFAULT_ENTITY_TAGS }, folders: DEFAULT_FOLDER_SCOPE },
 			surfaces: { anvil: true, workbench: false },
 		});
 	});
@@ -108,7 +109,7 @@ describe("(b) nothing regenerates a curated .base", () => {
 
 		const plugin = { settings: { ...DEFAULT_SETTINGS } as PluginSettings, saveSettings: vi.fn(async () => {}) };
 		const library = new CollectionStore(createLibraryPort(store, plugin), () => DEFAULT_ENTITY_TAGS);
-		expect((await library.setScope(["Archive", "00 Meta"])).ok).toBe(true);
+		expect((await library.setScope({ excluded: ["Archive", "00 Meta"] })).ok).toBe(true);
 		expect((await library.configureBuiltIn("character", { excludedFolders: ["Drafts"] })).ok).toBe(true);
 		expect((await library.setSurface(id, "workbench", true)).ok).toBe(true);
 		expect((await library.setEnabled(id, false)).ok).toBe(true);

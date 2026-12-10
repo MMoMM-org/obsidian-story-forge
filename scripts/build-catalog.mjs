@@ -36,6 +36,7 @@
  * @ref SDD/ADR-9
  * @ref SDD/ADR-4 (byte-exact SHA-256)
  * @ref spec 011 SDD/ADR-62 (no tag placeholders in DataviewJS entries)
+ * @ref spec 015 SDD/Complex Logic ({{sf:folderScope}} only as a whole `and:` item of a .base)
  */
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -68,7 +69,8 @@ const { validateBasesConfig } = jitiRunner(join(SRC, 'bases/basesConfig.ts'));
 // The same block parser the importer uses (no `obsidian` import, so it loads in Node).
 const { extractQueryBlocks } = jitiRunner(join(SRC, 'import/queryBlocks.ts'));
 // Placeholder parsing and the tag placeholder names (spec 011, ADR-58).
-const { placeholdersIn } = jitiRunner(join(SRC, 'artifacts/resolvePlaceholders.ts'));
+const { placeholdersIn, resolveCatalogPlaceholders, FOLDER_SCOPE_PLACEHOLDER, FOLDER_SCOPE_LINE_RE } =
+  jitiRunner(join(SRC, 'artifacts/resolvePlaceholders.ts'));
 const { TAG_PLACEHOLDERS } = jitiRunner(join(SRC, 'artifacts/artifactTypes.ts'));
 
 // ---------------------------------------------------------------------------
@@ -81,11 +83,22 @@ const { parse: parseYaml } = await import('yaml');
 // anything the plugin could not install.
 // ---------------------------------------------------------------------------
 
-/** A curated .base: YAML that parses and passes validateBasesConfig (CON-6). */
+/** A folder scope with both blocks, so a .base is validated with every filter item it can render. */
+const SAMPLE_FOLDER_SCOPE = { included: ['Included'], excluded: ['Excluded'] };
+
+/**
+ * A curated .base: YAML that parses and passes validateBasesConfig (CON-6). Validated as it
+ * renders with a sample folder scope: a raw `- {{sf:folderScope}}` line is no filter expression.
+ */
 async function basesEntry(file, source) {
+  checkFolderScope(file, 'bases', source);
+  const rendered = source
+    .split('\n')
+    .flatMap((line) => (FOLDER_SCOPE_LINE_RE.test(line) ? renderedScopeLines(line) : [line]))
+    .join('\n');
   let parsed;
   try {
-    parsed = parseYaml(source);
+    parsed = parseYaml(rendered);
   } catch (err) {
     throw new Error(`build-catalog: YAML parse error in ${file}: ${err.message}`);
   }
@@ -148,17 +161,59 @@ function readFrontmatter(source, fail) {
   return fm;
 }
 
+/** One `- {{sf:folderScope}}` line as it renders with SAMPLE_FOLDER_SCOPE (tags left as they are). */
+function renderedScopeLines(line) {
+  return resolveCatalogPlaceholders(line, { tags: {}, folders: SAMPLE_FOLDER_SCOPE }).split('\n');
+}
+
 // ---------------------------------------------------------------------------
-// Placeholder gate (spec 011 T5.1). A catalog install resolves tags only, so the
-// closed list here is the tag placeholders; a folder placeholder is unknown.
+// Placeholder gate (spec 011 T5.1, spec 015 T3.1). A catalog install resolves tags
+// and the folder scope, so the closed list here is the tag placeholders plus
+// `folderScope`; an artifact folder placeholder is unknown.
 // ---------------------------------------------------------------------------
 
-/** Throws, naming the file, on an unknown placeholder or a tag placeholder in DataviewJS (ADR-62). */
+/**
+ * Throws, naming the file, unless every `{{sf:folderScope}}` in `source` is a whole list item
+ * line of a .base whose enclosing key is `and:` (spec 015, PRD/F3 AC 2).
+ */
+function checkFolderScope(file, engine, source) {
+  if (!placeholdersIn(source).includes(FOLDER_SCOPE_PLACEHOLDER)) return;
+  const fail = (why) => new Error(`build-catalog: ${file} uses {{sf:${FOLDER_SCOPE_PLACEHOLDER}}} wrongly: it ${why}`);
+  if (engine !== 'bases') throw fail('is only allowed in a .base');
+  const lines = source.split('\n');
+  lines.forEach((line, i) => {
+    if (!line.includes(`{{sf:${FOLDER_SCOPE_PLACEHOLDER}}}`)) return;
+    const m = FOLDER_SCOPE_LINE_RE.exec(line);
+    if (!m) throw fail(`must stand alone as an "and:" list item (line ${i + 1})`);
+    if (!/^(- )?and:\s*$/.test(enclosingKey(lines, i, m[1].length))) {
+      throw fail(`must be an item of an "and:" list (line ${i + 1})`);
+    }
+  });
+}
+
+/** The trimmed line holding the key of the list whose item sits at `lines[at]` with `indent` (blank and comment lines skipped). */
+function enclosingKey(lines, at, indent) {
+  for (let j = at - 1; j >= 0; j--) {
+    const line = lines[j];
+    if (line.trim() === '' || line.trim().startsWith('#')) continue;
+    const lineIndent = line.length - line.trimStart().length;
+    if (lineIndent > indent || (lineIndent === indent && line.trimStart().startsWith('- '))) continue;
+    return line.trim();
+  }
+  return '';
+}
+
+/**
+ * Throws, naming the file, on an unknown placeholder, a misplaced folder scope, or a tag placeholder
+ * in DataviewJS (ADR-62). A .base had its folder scope checked by basesEntry, before rendering.
+ */
 function checkPlaceholders(file, entry) {
   const used = placeholdersIn(entry.source);
-  const unknown = used.filter((name) => !TAG_PLACEHOLDERS.includes(name));
+  if (entry.engine !== 'bases') checkFolderScope(file, entry.engine, entry.source);
+  const allowed = [...TAG_PLACEHOLDERS, FOLDER_SCOPE_PLACEHOLDER];
+  const unknown = used.filter((name) => !allowed.includes(name));
   if (unknown.length > 0) {
-    throw new Error(`build-catalog: unknown placeholder(s) in ${file}: ${unknown.join(', ')} (allowed: ${TAG_PLACEHOLDERS.join(', ')})`);
+    throw new Error(`build-catalog: unknown placeholder(s) in ${file}: ${unknown.join(', ')} (allowed: ${allowed.join(', ')})`);
   }
   if (entry.engine === 'dataviewjs' && used.length > 0) {
     throw new Error(
@@ -199,7 +254,8 @@ function checkPlaceholders(file, entry) {
  *
  * Throws if any .base file fails YAML parsing or BasesConfigFile validation,
  * any note is not a valid curated Dataview view, any source names a placeholder
- * other than `{{sf:tag.<kind>}}`, or a DataviewJS entry names a tag placeholder.
+ * other than `{{sf:tag.<kind>}}` and `{{sf:folderScope}}`, uses `{{sf:folderScope}}` anywhere
+ * but as a whole `and:` list item of a .base, or a DataviewJS entry names a tag placeholder.
  */
 export async function buildCatalog({ catalogDir, outDir }) {
   // Collect *.base files and curated *.md notes, sorted for deterministic output.
