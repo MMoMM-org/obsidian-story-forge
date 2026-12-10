@@ -1,3 +1,10 @@
+# [0.5.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.3...0.5.0) (2026-12-10)
+
+
+### Features
+
+* included folders and curated Bases that follow the folder settings ([#14](https://github.com/MMoMM-org/obsidian-story-forge/issues/14)) ([#91](https://github.com/MMoMM-org/obsidian-story-forge/issues/91)) ([b4b4f03](https://github.com/MMoMM-org/obsidian-story-forge/commit/b4b4f037e0bbcd240e4adb204fa2f885d7656a42))
+
 ## [0.4.3](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.2...0.4.3) (2026-12-06)
 
 
