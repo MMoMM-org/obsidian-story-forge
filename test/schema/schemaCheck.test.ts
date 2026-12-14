@@ -32,10 +32,13 @@ let work = "";
 beforeEach(() => { work = mkdtempSync(path.join(tmpdir(), "schema-scripts-")); });
 afterEach(() => { rmSync(work, { recursive: true, force: true }); });
 
+/** The kinds module gen writes and check reads: per test, so a temp schema never meets the real one. */
+const kindsFile = (): string => path.join(work, "generatedKinds.ts");
+
 function gen(vault: string, schemaDir: string = path.join(ROOT, "schema")): void {
 	execFileSync(
 		"node",
-		["scripts/schema-gen.mjs", "--vault", vault, "--schema", schemaDir, "--no-ui-hints"],
+		["scripts/schema-gen.mjs", "--vault", vault, "--schema", schemaDir, "--no-ui-hints", "--kinds", kindsFile()],
 		{ cwd: ROOT, stdio: "pipe" },
 	);
 }
@@ -43,6 +46,7 @@ function gen(vault: string, schemaDir: string = path.join(ROOT, "schema")): void
 /**
  * `dist` defaults to a directory with no index, so a temp schema is not judged against the repo's dist/.
  * `catalog` defaults to the repo's catalog/ (the script's own default).
+ * `--kinds` reads the module `gen` wrote for this test's schema.
  */
 function check(
 	vault: string,
@@ -52,7 +56,10 @@ function check(
 ): { status: number | null; out: string } {
 	const r = spawnSync(
 		"node",
-		["scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist, ...(catalog ? ["--catalog", catalog] : [])],
+		[
+			"scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist, "--kinds", kindsFile(),
+			...(catalog ? ["--catalog", catalog] : []),
+		],
 		{ cwd: ROOT, encoding: "utf8" },
 	);
 	return { status: r.status, out: r.stdout };

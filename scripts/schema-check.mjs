@@ -17,17 +17,18 @@
 // catalog/*.md) ship too and may not carry a default entity tag literal either (spec 011, AC
 // "Drift and build").
 //
-// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>]
-//   (defaults test/StoryForge, schema, dist, catalog)
+// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>] [--kinds <file>]
+//   (defaults test/StoryForge, schema, dist, catalog, src/schema/generatedKinds.ts)
 
 import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { renderArtifacts } from './schema-artifacts.mjs';
+import { loadSchemas, renderArtifacts } from './schema-artifacts.mjs';
 import { buildArtifacts } from './build-artifacts.mjs';
 import { deriveNativeTypes, diffTypes } from './schema-types-json.mjs';
 import { collectUiHints, renderUiHintsModule, UI_HINT_FILE } from './schema-ui-hints.mjs';
+import { collectKinds, renderKindsModule, KIND_FILE } from './schema-kinds.mjs';
 import { readInfra, injectEnums, baseRefErrors, schemaLookups } from './schema-infra.mjs';
 
 const args = process.argv.slice(2);
@@ -46,6 +47,8 @@ const distIdx = args.indexOf('--dist');
 const DIST_DIR = distIdx !== -1 ? args[distIdx + 1] : 'dist';
 const catalogIdx = args.indexOf('--catalog');
 const CATALOG_DIR = catalogIdx !== -1 ? args[catalogIdx + 1] : 'catalog';
+const kindsIdx = args.indexOf('--kinds');
+const KINDS_PATH = kindsIdx !== -1 ? args[kindsIdx + 1] : KIND_FILE;
 const schemas = readdirSync(SCHEMA_DIR)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(SCHEMA_DIR, f), 'utf8')))
@@ -230,6 +233,23 @@ try {
   }
 } catch (e) {
   log.push(`✗ ui hints: ${e.message}`);
+  errors++;
+}
+
+// ── kinds — src/schema/generatedKinds.ts must equal a fresh render (ADR-7) ──
+// Rendered from schema file order (loadSchemas), as schema-gen does — not from the
+// entity-sorted `schemas` above.
+try {
+  const want = renderKindsModule(collectKinds(loadSchemas(SCHEMA_DIR).map((e) => e.schema)));
+  const have = existsSync(KINDS_PATH) ? readFileSync(KINDS_PATH, 'utf8') : null;
+  if (have === want) {
+    log.push(`✓ kinds: ${KINDS_PATH} in sync`);
+  } else {
+    log.push(`✗ kinds: ${KINDS_PATH} ${have === null ? 'missing' : 'differs from schema'} (run schema:gen)`);
+    errors++;
+  }
+} catch (e) {
+  log.push(`✗ kinds: ${e.message}`);
   errors++;
 }
 

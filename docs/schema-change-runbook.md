@@ -63,8 +63,9 @@ Every entity type has **three property-surface artifacts that must stay in sync*
 migrated types) — plus a machine-schema JSON (`Schema/<type>.json`, the runtime enum source vault
 scripts read), the vault-wide, local-only `.obsidian/types.json` widget registry, and the deployed
 vault infra (`infra/` → `00 Meta/{Scripts,Bases,dataview-views}`, schema-coupled). See
-`schema/README.md` for the full artifact list. One generated file sits in the repo rather than the
-vault: `src/editor/generatedUiHints.ts`, the `ui` hints keyed by FileClass. The three
+`schema/README.md` for the full artifact list. Two generated files sit in the repo rather than the
+vault: `src/editor/generatedUiHints.ts`, the `ui` hints keyed by FileClass, and
+`src/schema/generatedKinds.ts`, the entity kinds (every type with a non-empty `tag`). The three
 property-surface artifacts are:
 
 1. **FileClass** (metadata-menu, enforced schema): `00 Meta/FileClasses/fc-<type>.md`
@@ -97,6 +98,10 @@ FileClass in the same folder is not ours: `schema:gen` leaves it alone
   filter exists in the schema.
 - **UI hints** — `src/editor/generatedUiHints.ts` equals a fresh render of the `ui` hints. A
   mismatch means `schema:gen` was not run. An unknown `ui` value fails both scripts.
+- **Kinds** — `src/schema/generatedKinds.ts` equals a fresh render of the tagged types, in schema
+  file order. Adding or removing a tagged type without `schema:gen` fails here; `KIND_ORDER` in
+  `src/tags/entityTags.ts` is hand-written and `test/schema/generatedKinds.test.ts` pins it to the
+  same set.
 - **`types.json`** — when `.obsidian/types.json` is present, it carries every schema-derived widget
   type. It is skipped when absent (a fresh clone, CI).
 
@@ -155,7 +160,8 @@ FileClass / Schema doc**; the next `schema:gen` overwrites them.
 |---|---|---|
 | `--vault <path>` | gen, check | target vault (default `test/StoryForge`) |
 | `--schema <dir>` | gen, check | read another schema directory (default `schema`) |
-| `--no-ui-hints` | gen | skip writing the tracked `src/editor/generatedUiHints.ts` (for tests in temp vaults) |
+| `--no-ui-hints` | gen | skip writing the tracked `src/editor/generatedUiHints.ts` and `src/schema/generatedKinds.ts` (for tests in temp vaults) |
+| `--kinds <file>` | gen, check | write / verify the kinds module at another path (default `src/schema/generatedKinds.ts`); gen writes it even with `--no-ui-hints` |
 | `--force` | gen | overwrite conflicting `types.json` keys |
 
 Through npm, pass them after `--`: `npm run schema:gen -- --vault /tmp/vault --no-ui-hints`.

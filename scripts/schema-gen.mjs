@@ -12,13 +12,15 @@
 // Field `type` in the JSON is the only abstraction; it maps to metadata-menu type,
 // template default, and the doc note. `id:` is generated deterministically (internal).
 //
-// Usage: node scripts/schema-gen.mjs [--vault <path>] [--no-ui-hints] [--schema <dir>]   (default test/StoryForge)
+// Usage: node scripts/schema-gen.mjs [--vault <path>] [--no-ui-hints] [--schema <dir>] [--kinds <file>]
+//   (default test/StoryForge)
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveNativeTypes, diffTypes } from './schema-types-json.mjs';
 import { collectUiHints, renderUiHintsModule, UI_HINT_FILE } from './schema-ui-hints.mjs';
+import { collectKinds, renderKindsModule, KIND_FILE } from './schema-kinds.mjs';
 import { readInfra, injectEnums, schemaLookups } from './schema-infra.mjs';
 import { loadSchemas, renderArtifacts } from './schema-artifacts.mjs';
 
@@ -26,7 +28,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const vIdx = args.indexOf('--vault');
 const VAULT = vIdx !== -1 ? args[vIdx + 1] : 'test/StoryForge';
-const NO_UI_HINTS = args.includes('--no-ui-hints'); // skip the tracked src/ module (tests)
+const NO_UI_HINTS = args.includes('--no-ui-hints'); // skip the tracked src/ modules (tests)
+// --kinds <file>: write the kinds module there instead (tests); written even with --no-ui-hints.
+const kIdx = args.indexOf('--kinds');
+const KINDS_OUT = kIdx !== -1 ? resolve(args[kIdx + 1]) : NO_UI_HINTS ? null : join(ROOT, KIND_FILE);
 const FORCE = args.includes('--force'); // also overwrite conflicting types.json keys
 
 const sIdx = args.indexOf('--schema');
@@ -87,6 +92,13 @@ for (const { schema: s, rawText } of loaded) {
 if (!NO_UI_HINTS) {
   writeFileSync(join(ROOT, UI_HINT_FILE), renderUiHintsModule(collectUiHints(allSchemas)));
   written.push(`(src) ${UI_HINT_FILE}`);
+}
+
+// ── kinds — the entity kind vocabulary, for the bundled plugin (spec 016, ADR-7) ──
+if (KINDS_OUT) {
+  ensure(dirname(KINDS_OUT));
+  writeFileSync(KINDS_OUT, renderKindsModule(collectKinds(allSchemas)));
+  written.push(`(src) ${KINDS_OUT === join(ROOT, KIND_FILE) ? KIND_FILE : KINDS_OUT}`);
 }
 
 // ── Action 3 — deploy the schema-coupled vault infra (Scripts/Bases/dataview-views)
