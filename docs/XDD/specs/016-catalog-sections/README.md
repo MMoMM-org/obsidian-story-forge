@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-14 |
 | solution.md | completed | Approved 2026-12-14 (ADR-1..8) |
 | mockups.html | completed | C1–C8 signed off 2026-12-14 (P1–P6 accepted) |
-| plan/ | completed | Incremental tier, 5 phases, 22 tasks (2026-12-14) |
+| plan/ | completed | Incremental tier, 5 phases, 23 tasks (2026-12-14; T5.4 added at the phase-2 drift check) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
