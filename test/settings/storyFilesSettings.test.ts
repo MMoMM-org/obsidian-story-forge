@@ -29,7 +29,7 @@ const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 function status(kind: StoryFilesStatus["kind"], line: string): StoryFilesStatus {
 	return { kind, line, short: line, tone: "neutral", updates: 0, retags: 0, retagChanges: [], missing: 0, setUp: 0, total: 27 };
 }
-const NONE = status("none", "Not set up. Writes FileClasses, templates and a schema reference into the folders above, after you confirm.");
+const NONE = status("none", "Not set up. Writes FileClasses, templates, a schema reference and Codex section views into the folders above, after you confirm.");
 const UP = status("up-to-date", "27 story files set up and up to date.");
 const UPDATES = status("actions", "3 updates available.");
 /** A status read that fails (created only when read, so no rejection floats unhandled). */

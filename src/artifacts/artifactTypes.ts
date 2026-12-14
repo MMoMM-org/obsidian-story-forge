@@ -1,6 +1,6 @@
 /**
  * artifactTypes.ts — types and the closed placeholder list for shipped vault
- * artifacts (FileClasses, Templates, Schema reference).
+ * artifacts (FileClasses, Templates, Schema reference, Codex sections).
  *
  * Only relative imports: Node scripts load this file through jiti, where the
  * tsconfig `baseUrl` imports (e.g. "types") do not resolve.
