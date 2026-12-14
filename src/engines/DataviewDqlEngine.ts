@@ -14,6 +14,7 @@ import type { ViewRecord } from "store/types";
 import type { QueryEngine } from "engines/QueryEngine";
 import { getDataviewApi } from "engines/EngineRegistry";
 import { readFencedBlock } from "import/fencedBlock";
+import { rewriteThisLink } from "engines/rewriteThisLink";
 
 export class DataviewDqlEngine implements QueryEngine {
 	readonly kind = "dataview-dql" as const;
@@ -37,14 +38,7 @@ export class DataviewDqlEngine implements QueryEngine {
 		}
 
 		// Substitute [[this]] → [[<active-note-path-without-.md>]] (T3.3-this).
-		// Dataview does NOT treat the literal [[this]] token as a self-reference —
-		// it resolves it as a link to a note actually named "this", which is always
-		// empty. We rewrite the exact token [[this]] to the full-path wikilink of
-		// the active note (without .md extension) so Dataview resolves it correctly.
-		// Limitation: [[this|alias]] and [[this#heading]] are NOT substituted; only
-		// the exact [[this]] token is matched. Use the literal note name for those.
-		const activeLink = "[[" + ctx.activeFile.path.replace(/\.md$/, "") + "]]";
-		const queryBody = block.body.replace(/\[\[this\]\]/g, activeLink);
+		const queryBody = rewriteThisLink(block.body, ctx.activeFile.path);
 
 		// Component lifecycle: new Component + load() BEFORE passing to dvApi (ADR-7 / implementation gotcha)
 		this.component = new Component();
