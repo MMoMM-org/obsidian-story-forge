@@ -66,9 +66,13 @@ export function sectionEngineRefused(name: string, engine: "DataviewJS" | "Bases
 	return `${name} cannot be a section: sections must be Dataview queries (DQL). This ${subject} uses ${engine}. You can still import it as a collection.`;
 }
 
-/** A DQL query other than TABLE or LIST (TASK, CALENDAR) cannot be a section. */
+/**
+ * A DQL query other than TABLE or LIST (TASK, CALENDAR, an unknown keyword, none) cannot be a
+ * section. `keyword` is the query's first keyword, "" when it has none.
+ */
 export function sectionQueryRefused(name: string, keyword: string): string {
-	return `${name} cannot be a section: sections must be TABLE or LIST queries. This note uses ${keyword}. You can still import it as a collection.`;
+	const uses = keyword === "" ? "This note's query has no TABLE or LIST keyword." : `This note uses ${keyword}.`;
+	return `${name} cannot be a section: sections must be TABLE or LIST queries. ${uses} You can still import it as a collection.`;
 }
 
 /** C8: `sf-kinds` names kinds outside the schema. */

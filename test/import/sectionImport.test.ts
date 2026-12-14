@@ -2,7 +2,7 @@
  * Section import tests — spec 016 T4.1 (PRD F6 AC-1..4, SDD ADR-3, mockups C8).
  *
  * A view note with `sf-placement: section` imports as a Codex section record (kind "section",
- * `sectionKinds`, `sectionEmpty`); a DataviewJS or Bases view, a TASK/CALENDAR query, an unknown
+ * `sectionKinds`, `sectionEmpty`); a DataviewJS or Bases view, a query other than TABLE or LIST, an unknown
  * kind or a missing `sf-kinds` is refused with the C8 wording.
  */
 
@@ -199,6 +199,34 @@ describe("ViewImporter — section placement (spec 016 F6)", () => {
 	it("accepts a LIST query after comment lines", async () => {
 		const def = await parseSection({ "sf-kinds": "lore" }, "dataview", "// lore\n\nLIST FROM #lore");
 		expect(def.kinds).toEqual(["lore"]);
+	});
+
+	it.each([
+		["TABLE", "TABLE storyDay FROM #scene"],
+		["lowercase table", "table storyDay from #scene"],
+		["LIST", "LIST FROM #lore"],
+		["lowercase list", "list from #lore"],
+		["TABLE WITHOUT ID", "TABLE WITHOUT ID file.link FROM #scene"],
+		["LIST WITHOUT ID after a comment", "// lore\nLIST WITHOUT ID file.link FROM #lore"],
+	])("accepts a %s query as a section", async (_label, body) => {
+		const def = await parseSection({ "sf-kinds": "lore" }, "dataview", body);
+		expect(def.placement).toBe("section");
+	});
+
+	it("refuses a query with an unknown keyword as a section", async () => {
+		const err = await refusal({ "sf-kinds": "location" }, "dataview", "GRID FROM #scene");
+		expect(err.code).toBe("NOT_A_SECTION");
+		expect(err.message).toBe(
+			"Scenes here cannot be a section: sections must be TABLE or LIST queries. This note uses GRID. You can still import it as a collection.",
+		);
+	});
+
+	it("refuses an empty query as a section", async () => {
+		const err = await refusal({ "sf-kinds": "location" }, "dataview", "// nothing yet\n");
+		expect(err.code).toBe("NOT_A_SECTION");
+		expect(err.message).toBe(
+			"Scenes here cannot be a section: sections must be TABLE or LIST queries. This note's query has no TABLE or LIST keyword. You can still import it as a collection.",
+		);
 	});
 
 	// --- AC-4: kinds ---------------------------------------------------------

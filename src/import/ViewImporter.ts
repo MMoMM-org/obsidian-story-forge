@@ -31,8 +31,8 @@ const BASE_EXTENSION = "base";
 
 /** The frontmatter value that makes a view note a Codex section (spec 016 ADR-3). */
 const SECTION_PLACEMENT = "section";
-/** DQL query types a section cannot draw (sections draw TABLE and LIST only). */
-const NON_SECTION_QUERIES = new Set(["TASK", "CALENDAR"]);
+/** The DQL query types a section can draw (ADR-3 / PRD F6): anything else is refused. */
+const SECTION_QUERIES = new Set(["TABLE", "LIST"]);
 export type { ViewDefinition } from "import/ViewDefinition";
 
 /**
@@ -289,7 +289,7 @@ export class ViewImporter {
 
 	/**
 	 * The section fields of a note with `sf-placement: section` (spec 016 F6). Refuses (C8) a
-	 * DataviewJS block, a TASK/CALENDAR query, a missing `sf-kinds` and any kind outside
+	 * DataviewJS block, a query other than TABLE or LIST, a missing `sf-kinds` and any kind outside
 	 * SCHEMA_KINDS.
 	 */
 	private _readSection(
@@ -302,7 +302,7 @@ export class ViewImporter {
 			throw new ImportError("NOT_A_SECTION", sectionEngineRefused(name, "DataviewJS", "note"));
 		}
 		const keyword = dqlQueryKeyword(query);
-		if (NON_SECTION_QUERIES.has(keyword)) {
+		if (!SECTION_QUERIES.has(keyword)) {
 			throw new ImportError("NOT_A_SECTION", sectionQueryRefused(name, keyword));
 		}
 		return { placement: SECTION_PLACEMENT, kinds: this._readKinds(fm["sf-kinds"], name), empty: this._readEmpty(fm["sf-empty"]) };
