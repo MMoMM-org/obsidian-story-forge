@@ -1,6 +1,6 @@
 ---
 title: "Codex sections as catalog views"
-status: draft
+status: in_progress
 version: "1.0"
 ---
 
@@ -143,7 +143,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Vocabulary, Dataview contract and stored state](phase-1.md)
 - [x] [Phase 2: Shipped section views and the story-files set](phase-2.md)
 - [x] [Phase 3: Section rendering in the Codex tab](phase-3.md)
-- [ ] [Phase 4: User sections, Library list and redraw triggers](phase-4.md)
+- [x] [Phase 4: User sections, Library list and redraw triggers](phase-4.md)
 - [ ] [Phase 5: Integration, documentation and live run](phase-5.md)
 
 ### Traceability
@@ -153,10 +153,10 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 | F1 Shipped views | T2.1, T2.2 (re-tag), T5.1 |
 | F2 Install | T2.2, T2.3, T5.1 |
 | F3 Sections from views / fallback | T3.1, T3.2, T3.3, T3.5, T4.3, T5.1 |
-| F4 Count and empty | T3.4 |
-| F5 Links | T3.4, T3.5 |
+| F4 Count and empty | T3.4, T5.1 |
+| F5 Links | T3.4, T3.5, T5.1 |
 | F6 User sections | T1.4, T4.1, T3.5 (hint), T4.2 (hint link, P6), T5.1 |
-| F7 Library | T1.3, T4.2, T3.2, T5.1 |
+| F7 Library | T1.3, T4.2, T4.3 (live redraw), T3.2, T5.1 |
 
 | SDD component | Task |
 |---|---|

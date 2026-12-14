@@ -194,13 +194,14 @@ note); *Set up story files* offers to recreate a deleted shipped view.
   panel shows what I care about, in my order.
 - **Acceptance Criteria:**
   - [ ] Given the Library, When the writer opens the section list, Then sections are grouped by kind, each
-    row showing its name, whether it is shipped or imported, and whether it is drawn by a view or natively
+    row showing its name, whether it is shipped or imported, and whether it is drawn by a view ("view"), natively
+    ("built-in list") or, for an imported section while Dataview is off, not drawn ("needs Dataview")
   - [ ] Given the writer turns a shipped section off, When a note of that kind is open, Then the section is
     not drawn at all (neither as view nor natively)
   - [ ] Given the writer moves a section up, When a note of that kind is open, Then the panel shows it in
     the new order
-  - [ ] Given the writer removes an imported section, When confirmed, Then it leaves the list and the panel;
-    its vault note is not deleted
+  - [ ] Given the writer removes an imported section, When confirmed, Then it leaves the list and the panel,
+    and its id leaves every kind's order and off lists; its vault note is not deleted
   - [ ] Given the settings were changed, When Obsidian restarts, Then order and on/off are kept
 
 ### Should Have Features

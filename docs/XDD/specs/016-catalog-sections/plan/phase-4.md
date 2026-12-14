@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: User sections, Library list and redraw triggers"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -45,7 +45,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
 
   1. Prime: `LibrarySection` row building, C7 `[ref: mockups C7]`
   2. Test: `test/settings/SectionsList.test.ts` — after Collections and Cards; one group per kind in `KIND_ORDER` order filtered to `SCHEMA_KINDS` (only kinds with sections; matches C7); row = checkbox, name, provenance, source (`view` with path in `title` / `built-in list`), ↑/↓, *remove* for imported only; ↑ disabled on first, ↓ on last; toggling writes `off` and saves; the Codex hint "N sections need Dataview." (C2, P6) gains its link to this list; moving writes `order`; remove asks inline, deletes the record, keeps the note; accessible names carry row and kind.
-  3. Implement: `src/settings/SectionsList.ts`; mount from `LibrarySection`; source computed with `planSections`.
+  3. Implement: `src/settings/SectionsList.ts`; mount from `SettingsTab.renderLibrary`; source computed with `planSections`.
   4. Validate: tests; lint; stylelint; typecheck.
   5. Success: `[ref: PRD/F7 AC-1..4]`; C7 look; C2 hint link (P6, not a PRD criterion)
 
@@ -57,6 +57,6 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
   4. Validate: tests; existing SidebarView tests green (adjust only timing helpers); mutation-check (leading-edge debounce; missing index-ready listener); lint; typecheck.
   5. Success: start-up redraw `[ref: PRD/F3 AC-4]`; `[ref: SDD/ADR-8]`
 
-- [ ] **T4.4 Phase Validation** `[activity: validate]`
+- [x] **T4.4 Phase Validation** `[activity: validate]`
 
   - Full suite, lint, typecheck, build. Compare Library and import states with `mockups.html` C7, C8.
