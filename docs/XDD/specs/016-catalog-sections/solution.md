@@ -295,7 +295,8 @@ graph LR
 | `catalog/sections/*.md` + artifact set `section` | Ship the seven view notes and install them through story files | F1, F2 |
 | `BUILT_IN_SECTIONS` registry | Bind each shipped section to kind, label, artifact id, native drawer, native empty text | F1, F3 |
 | `sectionPlan` (pure) | Compute the ordered list of sections for a kind and how each is drawn | F3, F6, F7 |
-| `SectionSlots` | Reserve slots in order, fill them async, drop stale results, add the Dataview hint | F3 |
+| `SectionSlots` | Reserve slots in order, fill them async through an injected `SectionRunner`, drop stale results, add the Dataview hint | F3 |
+| `sectionSources` | Keep a synchronous snapshot of the view records for the planner, refreshed on every view-store write (newest read wins) | F3, F6 |
 | `SectionQuery` | Read a view note's DQL, run `dvApi.query`, return rows or an error | F3 |
 | `drawViewSection` | Draw a query result as a section: header, count, view label, rows with drill links, empty behaviour | F4, F5 |
 | Importer (section placement) | Parse `sf-placement`/`sf-kinds`/`sf-empty`, validate, store `kind: "section"` | F6 |
@@ -328,12 +329,15 @@ src/
 │   ├── sectionPlan.ts                # pure planner
 │   ├── SectionQuery.ts               # dvApi.query wrapper
 │   ├── drawViewSection.ts            # result → DOM
-│   └── SectionSlots.ts               # slot controller
+│   ├── SectionSlots.ts               # slot controller (SectionRunner injected)
+│   └── sectionSources.ts             # view-record snapshot for the synchronous planner
 ├── panel/
 │   ├── renderPanel.ts                # MODIFY: PanelDeps.kindSections (additive)
 │   └── renderers/*.ts                # MODIFY: export the seven native drawers; call the hook
-├── engines/NativeScopingEngine.ts    # MODIFY: wire SectionSlots into deps
-├── views/SidebarView.ts              # MODIFY: redraw triggers
+├── engines/NativeScopingEngine.ts    # MODIFY: wire SectionSlots into deps; own render generation ANDed with isCurrent
+├── engines/QueryEngine.ts            # MODIFY: EngineRenderOptions.isCurrent (additive, other engines ignore it)
+├── engines/rewriteThisLink.ts        # NEW: shared [[this]] rewrite (DQL engine + SectionQuery)
+├── views/SidebarView.ts              # MODIFY: passes { isCurrent } from _renderGen; redraw triggers (T4.3)
 ├── import/{ViewImporter,ViewDefinition,importMessages}.ts  # MODIFY: section placement
 ├── store/types.ts                    # MODIFY: kind "section", sectionKinds, sectionEmpty
 ├── types/index.ts                    # MODIFY: codexSections, sectionsFolder
@@ -590,8 +594,9 @@ sequenceDiagram
 | Error | Where | Behaviour |
 |---|---|---|
 | Dataview absent/disabled/too old | `planSections` (`getDataviewApi` undefined) | built-ins native, user sections hidden + hint (C2) |
-| Dataview index not ready | `planSections` (`dvApi.index.initialized` false) | treated as not ready; redraw on `dataview:index-ready` (ADR-8) |
-| View note missing (deleted/moved) | `planSections` (`fileExists` false) | built-in → native; user → section shows "Dataview: The view note <path> is missing." (the error slot of C5b) |
+| Dataview index not ready | `planSections` (`dvApi.index.initialized` false) | treated as not ready; redraw on `dataview:index-ready` (ADR-8, T4.3) |
+| Built-in view note missing (deleted/moved) | `planSections` (`fileExists` false) | native |
+| User view note missing (deleted/moved) | `SectionQuery` (read fails) | section shows "Dataview: The view note <path> is missing." (the error slot of C5b) |
 | View note has no/two DQL blocks | `SectionQuery` | `{ok:false, error:"The view note has no single dataview block."}` → C5b box |
 | Query parse/execution error | `dvApi.query` → `successful:false` | `Dataview: <error>` inside that section only (C5b) |
 | Query type TASK/CALENDAR (edited later) | `SectionQuery` | `{ok:false, error:"Sections support TABLE and LIST queries."}` |

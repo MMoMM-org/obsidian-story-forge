@@ -47,7 +47,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
   2. Test: `test/settings/SectionsList.test.ts` — after Collections and Cards; one group per kind in `KIND_ORDER` order filtered to `SCHEMA_KINDS` (only kinds with sections; matches C7); row = checkbox, name, provenance, source (`view` with path in `title` / `built-in list`), ↑/↓, *remove* for imported only; ↑ disabled on first, ↓ on last; toggling writes `off` and saves; the Codex hint "N sections need Dataview." (C2, P6) gains its link to this list; moving writes `order`; remove asks inline, deletes the record, keeps the note; accessible names carry row and kind.
   3. Implement: `src/settings/SectionsList.ts`; mount from `LibrarySection`; source computed with `planSections`.
   4. Validate: tests; lint; stylelint; typecheck.
-  5. Success: `[ref: PRD/F7 AC-1..4]`; C7 look
+  5. Success: `[ref: PRD/F7 AC-1..4]`; C7 look; C2 hint link (P6, not a PRD criterion)
 
 - [ ] **T4.3 Redraw triggers** `[activity: frontend-ui]` `[parallel: true]`
 

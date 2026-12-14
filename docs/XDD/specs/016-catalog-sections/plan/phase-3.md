@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Section rendering in the Codex tab"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -75,6 +75,6 @@ Makes the Codex tab draw each kind section from its view or natively, per sectio
   4. Validate: unit + integration tests; characterization snapshots unchanged without views; mutation-check (append in completion order; skip `isCurrent`); lint; typecheck.
   5. Success: `[ref: PRD/F3 AC-1..3,5]`; hint `[ref: PRD/F6 AC-5]`; `[ref: SDD/ADR-6]`
 
-- [ ] **T3.6 Phase Validation** `[activity: validate]`
+- [x] **T3.6 Phase Validation** `[activity: validate]`
 
-  - Full suite, lint, typecheck, build. Compare drawn states against `mockups.html` C1–C5; raise any divergence before continuing.
+  - Full suite, lint, typecheck, build. Compare drawn states against `mockups.html` C1–C5; raise any divergence before continuing. Known, recorded divergences (README decisions 2026-12-14, T3.4/T3.5): LIST as native rows, shared shimmer skeleton, hint link deferred to T4.2, C4c plotline/book empty text is the native wording ("No scenes in this plotline yet.").
