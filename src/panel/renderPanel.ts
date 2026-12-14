@@ -54,6 +54,12 @@ export interface PanelDeps {
 	 * its own Relationships, Owns and Related groupings.
 	 */
 	collections?: PanelCollections;
+	/**
+	 * Draw the active kind's sections (spec 016, SDD/ADR-5). Each renderer calls it once, where its
+	 * native relation section (`BUILT_IN_SECTIONS`) stood, and draws no native section there.
+	 * Absent: the renderer draws its native section inline, as before.
+	 */
+	kindSections?: (el: HTMLElement, ctx: NoteContext) => void;
 }
 
 /** The common signature for all per-kind panel renderers. */

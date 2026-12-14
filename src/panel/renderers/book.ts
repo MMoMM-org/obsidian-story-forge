@@ -16,7 +16,7 @@
  */
 
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection, renderReverseSceneList } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection, renderReverseSceneList } from "panel/renderers/shared";
 import type { NoteContext } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 
@@ -34,12 +34,15 @@ import type { PanelDeps } from "panel/renderPanel";
 export function renderBook(
 	ctx: NoteContext,
 	el: HTMLElement,
-	_deps: PanelDeps,
+	deps: PanelDeps,
 ): void {
-	const { frontmatter, backlinks } = ctx;
+	renderFactsSection(el, kindFields("book").facts, ctx.frontmatter);
+	drawKindSections(el, ctx, deps, drawBookScenes);
+}
 
-	renderFactsSection(el, kindFields("book").facts, frontmatter);
-	renderReverseSceneList(el, backlinks, "book", {
+/** The native Scenes section (spec 016 built-in `book.scenes`). */
+export function drawBookScenes(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderReverseSceneList(el, ctx.backlinks, "book", {
 		emptyText: "No scenes in this book yet.",
 	});
 }

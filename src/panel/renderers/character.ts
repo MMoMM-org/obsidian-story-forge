@@ -39,7 +39,7 @@ import {
 	stampLinkEl,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 import { claimLinks, type PanelCollections, type SectionCandidate } from "panel/collectionSections";
@@ -92,13 +92,18 @@ export function renderCharacter(
 	renderFantasy(el, frontmatter, tileField);
 	if (deps.collections) {
 		renderCollectionLinks(el, ctx, deps.collections);
-		renderAppearsIn(el, backlinks);
+		drawKindSections(el, ctx, deps, drawCharacterAppearsIn);
 		return;
 	}
 	renderRelationships(el, entities);
-	renderAppearsIn(el, backlinks);
+	drawKindSections(el, ctx, deps, drawCharacterAppearsIn);
 	renderOwns(el, backlinks);
 	renderRelated(el, backlinks);
+}
+
+/** The native Appears in section (spec 016 built-in `character.appears-in`). */
+export function drawCharacterAppearsIn(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderAppearsIn(el, ctx.backlinks);
 }
 
 // ---------------------------------------------------------------------------
