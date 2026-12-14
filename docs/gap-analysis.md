@@ -125,9 +125,9 @@ is corrected against this. Two obligations follow, both currently unmet: ship th
 vault artifacts (G25), and document what each add-on adds and what is missing
 without it (G14).
 
-Longform is the one integration that does *not* end as an add-on: the plan is to
-**absorb** it (§2.E / #3), because its ordering lives outside frontmatter and no
-amount of syncing fixes that.
+Longform is integrated rather than absorbed (§2.E / #3, ADR-0004): it is
+maintained again and mirrors its order into frontmatter, and we write its
+frontmatter index directly instead of syncing against it.
 
 ## 2. Gap register
 
@@ -478,35 +478,19 @@ it a deferral rather than a mid-phase contract change.
 
 | ID | Gap | Issue |
 |---|---|---|
-| **G15** | Longform: **absorb it, don't sync** — scheduled after Storyline parity | #3 |
+| **G15** | Longform: **integrate, version the manuscript layer, write the index** (ADR-0004) | #3 |
 | **G16** | **User-defined calendars** (not a Calendarium integration) | #25 |
 
-**G15 —** the division of labour says *"Longform owns the manuscript; we never
-touch it"*, and `order`/`storyDay` are kept as separate axes so the two tools do
-not fight. Two frictions make that stance temporary: Longform stores **scene
-order in its own index note** (not in frontmatter, so it is invisible to every
-frontmatter-driven view) and keeps **story versions as separate directories**.
-The current expectation is that Story Forge eventually **takes that role over and
-adapts it**, rather than syncing forever against a second source of truth. That
-is an end-game item — but it changes what "integration" means: not a bridge, a
-replacement.
-
-***Sharpened after review.*** **Do not build a sync mechanism** for scene
-sequence — it is wasted work against a second source of truth. The plan:
-
-- **When:** directly after the Storyline adaptation works. Not "someday".
-- **How:** absorb Longform and rewrite that part frontmatter-only. The candidate is
-  a **`version` property** on scenes, so versions become a *filter* over one set of
-  notes instead of duplicated directories.
-- **The two quirks being fixed:** versions as directories (duplicate notes), and a
-  version file holding scene order as a plain list *without* wikilinks — renames
-  break it, and reordering via frontmatter never reaches Longform.
-- **The boundary that stays:** Longform is *not* a full editor, and we are not
-  building one either. That is precisely what we like about it.
-- **Feasibility:** Longform is unmaintained and its author is looking for a
-  maintainer (<https://github.com/kevboh/longform>).
-- **To verify first:** what else Longform covers that we would inherit — compile
-  and export in particular.
+**G15 —** ***Resolved 2026-12-14 by [ADR-0004](XDD/adr/0004-longform-integration.md).***
+The absorb plan (2026-07-27) assumed Longform was unmaintained and its order
+invisible to frontmatter. Both changed: a new maintainer shipped 2.2.0 on
+2026-12-12, which can mirror each scene's position into `longform-order`. The
+decision: **integrate, do not absorb** (absorbing stays the fallback);
+**versions are Longform drafts and cover the manuscript layer** — scenes, not
+canon — with `revises` linking scene versions; **the index is the order's single
+source, and we write it** via `processFrontMatter`; an index health check covers
+renames made outside Obsidian. The earlier `version`-property idea is dropped:
+two versions have different prose, and one note has one body.
 
 **G16 — ~~Calendarium~~ → user-defined calendars.**
 *Reality:* `schema/scene.json` carries `storyDay` + `when` and states that an
@@ -725,7 +709,7 @@ from this document `gap-analysis`.
 children — it is a pass over the existing view set, not new work)
 
 **Unparented:** **#25** (G16 — re-scoped to user-defined calendars, no longer a
-Calendarium dependency) and **#3** (G15, Longform — carries the absorption plan).
+Calendarium dependency) and **#3** (G15, Longform — carries the integration plan, ADR-0004).
 
 **Not filed on purpose:** G17 (sample residue) and G18 (version drift) are
 minutes of work, not tracked items. **G23** (mockup discipline) is now a repo rule
@@ -771,8 +755,8 @@ size. Nothing here is scheduled — this is the argument for an order, not a pla
    subway map, now wanted in this version**, then G11 and G7.
 9. **G16 — user-defined calendars.** Self-contained; schedule it when the Timeline
    is next opened rather than as its own milestone.
-10. **G15 — absorb Longform**, deliberately after Storyline parity. A scope
-    decision, not a task.
+10. **G15 — Longform integration** (ADR-0004). Decided; it unblocks the order
+    writes of #7 and #4, so schedule it with them.
 11. **G17, G18** — minutes, not milestones; do them opportunistically.
 
 **G23 is not in this list** because it is not work — it is how the work is done.

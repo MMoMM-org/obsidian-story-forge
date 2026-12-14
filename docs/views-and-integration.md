@@ -50,7 +50,7 @@ into one Anvil view) is issue #26.
 
 | Concern | Owner |
 |---|---|
-| Manuscript authoring / compile | **Longform** — for now; the end-game is absorbing it (below) |
+| Manuscript authoring / compile | **Longform** — integrated, not absorbed (ADR-0004, below) |
 | In-world calendar / fixed dates | **ours**, with user-defined calendars; Calendarium optional |
 | Field editing + value lists | **metadata-menu** *(add-on)* — we ship the FileClasses |
 | Inline fields / portrait *in* notes | **meta-bind** *(add-on)* — `VIEW[]` / `INPUT[]` write frontmatter |
@@ -229,33 +229,23 @@ absent.
 
 ## Longform integration
 
-Our scene notes **are** the Longform scenes. Longform owns the **manuscript order**
-(in its project index) — we never write it. Our `order` (reading order) and
-`storyDay` (chronology) are **separate axes**; Kanban/Timeline operate on those
-without touching Longform's ordering. Keeping these axes distinct prevents the two
-tools from fighting.
+Decided in [ADR-0004](XDD/adr/0004-longform-integration.md) (issue #3). The earlier
+end-game, absorbing Longform, is superseded: Longform is maintained again (2.2.0,
+2026-12-12) and can mirror its order into frontmatter.
 
-### The end-game: absorb Longform, do not sync with it
+- **Integrate, do not absorb** — as long as Longform is maintained and keeps its
+  frontmatter support. Compile, word counts and writing sessions stay with Longform.
+  Absorbing is the fallback.
+- **Opt-in:** we detect Longform, offer the integration, and show its state,
+  including whether Longform's *Write scene index to frontmatter* setting is on.
+- **Versions = Longform drafts, covering the manuscript layer.** Scene notes (prose
+  and frontmatter) are versioned; canon is not. Draft membership comes from the
+  index — no `version` property. Scene versions link with `revises: [[…]]`.
+- **Order:** the draft's `longform.scenes` is the single source. We read it (Bases
+  views via `longform-order`) and write reorders into it with `processFrontMatter`,
+  through the undo journal. We never write `longform-order`/`longform-number`. Our
+  `order` stays for vaults without Longform.
+- **Index health check** for entries without a file and files without an entry —
+  renames made outside Obsidian break the index, and no link format fixes that.
 
-The separate-axes rule above is a **holding position**, not the destination. We will
-not build a synchronisation mechanism between Longform's ordering and ours.
-
-**What we like:** Longform is *not* a full editor — and we do not want to build one
-either. That boundary stays.
-
-**The two quirks that work against us:**
-
-1. **Versions as directories** → duplicate notes for every version.
-2. **A version file holding the scene order** as a plain ordered list *without*
-   wikilinks. Renaming a note breaks the entry, and reordering via frontmatter — our
-   way — never shows up in Longform.
-
-**The plan:** once the Storyline adaptation works, absorb Longform into the plugin and
-rewrite that part frontmatter-only. The candidate mechanism is a **`version`
-property** on scenes, so versions become a filter over one set of notes rather than
-duplicated directories. Ordering then lives in frontmatter like everything else.
-
-Feasible in practice: Longform is currently unmaintained and its author is looking
-for a maintainer (<https://github.com/kevboh/longform>). Scope to verify before
-committing: what else Longform covers that we would inherit (compile/export in
-particular). Tracked as issue #3.
+**The boundary that stays:** Longform is *not* a full editor, and neither are we.
