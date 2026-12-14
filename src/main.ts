@@ -218,6 +218,7 @@ export default class StoryForgePlugin extends Plugin {
 				this.library,
 				capabilities.onViewOpened,
 				() => this.entityTags.current(),
+				sections.feed,
 			),
 		);
 

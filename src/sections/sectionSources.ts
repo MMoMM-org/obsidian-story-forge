@@ -22,8 +22,19 @@ export interface SectionSources {
 	artifacts: () => ArtifactRecords;
 }
 
+/**
+ * The view records as the sections plan from them, and a signal after each newer read has landed.
+ * A view redraws on the signal, not on the store's own: then it never plans from the previous records.
+ */
+export interface SectionViewsFeed {
+	views: () => Record<string, ViewRecord>;
+	/** `listener` runs after a read has landed in the snapshot; returns the unsubscribe. */
+	onRefreshed: (listener: () => void) => () => void;
+}
+
 export interface SectionSourcesWiring {
 	readonly sources: SectionSources;
+	readonly feed: SectionViewsFeed;
 	/** Resolves once the first read of the view records has landed or failed, or the timeout passed. */
 	readonly ready: Promise<void>;
 	dispose(): void;
@@ -39,6 +50,7 @@ export function wireSectionSources(
 	options: { readyTimeoutMs?: number } = {},
 ): SectionSourcesWiring {
 	let views: Record<string, ViewRecord> = {};
+	const refreshed = new Set<() => void>();
 	let requested = 0;
 	let applied = 0;
 	const refresh = async (): Promise<void> => {
@@ -50,7 +62,9 @@ export function wireSectionSources(
 			views = next;
 		} catch (err) {
 			console.warn("[StoryForge] Codex sections: the view records could not be read.", err);
+			return;
 		}
+		for (const listener of [...refreshed]) listener();
 	};
 	const unsubscribe = store.subscribe(() => { void refresh(); });
 	let timer: number | undefined;
@@ -58,12 +72,21 @@ export function wireSectionSources(
 		timer = window.setTimeout(resolve, options.readyTimeoutMs ?? SECTION_SOURCES_READY_TIMEOUT_MS);
 	});
 	const ready = Promise.race([refresh(), timeout]).finally(() => { window.clearTimeout(timer); });
+	const current = (): Record<string, ViewRecord> => views;
 	return {
-		sources: { settings, views: () => views, artifacts },
+		sources: { settings, views: current, artifacts },
+		feed: {
+			views: current,
+			onRefreshed: (listener) => {
+				refreshed.add(listener);
+				return () => { refreshed.delete(listener); };
+			},
+		},
 		ready,
 		dispose: () => {
 			window.clearTimeout(timer);
 			unsubscribe();
+			refreshed.clear();
 		},
 	};
 }
