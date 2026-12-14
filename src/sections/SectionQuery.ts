@@ -14,7 +14,7 @@ import type { App } from "obsidian";
 import { getDataviewApi } from "engines/EngineRegistry";
 import { rewriteThisLink } from "engines/rewriteThisLink";
 import { readNoteContent } from "import/fencedBlock";
-import { extractQueryBlocks } from "import/queryBlocks";
+import { dqlQueryKeyword, extractQueryBlocks } from "import/queryBlocks";
 
 export type SectionResult =
 	| { ok: true; type: "list"; rows: unknown[] } // Dataview Literal values
@@ -24,16 +24,6 @@ export type SectionResult =
 export const NO_SINGLE_BLOCK_ERROR = "The view note has no single dataview block.";
 export const UNSUPPORTED_QUERY_ERROR = "Sections support TABLE and LIST queries.";
 export const DATAVIEW_MISSING_ERROR = "Dataview is not available.";
-
-/** First keyword of a DQL query, skipping blank lines and `//` comment lines. */
-function queryKeyword(source: string): string {
-	for (const line of source.split("\n")) {
-		const trimmed = line.trim();
-		if (trimmed === "" || trimmed.startsWith("//")) continue;
-		return (/^[A-Za-z]+/.exec(trimmed)?.[0] ?? "").toUpperCase();
-	}
-	return "";
-}
 
 function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -60,7 +50,7 @@ export async function runSectionQuery(
 		return { ok: false, error: NO_SINGLE_BLOCK_ERROR };
 	}
 
-	const keyword = queryKeyword(block.body);
+	const keyword = dqlQueryKeyword(block.body);
 	if (keyword === "TASK" || keyword === "CALENDAR") {
 		return { ok: false, error: UNSUPPORTED_QUERY_ERROR };
 	}

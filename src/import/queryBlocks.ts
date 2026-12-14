@@ -97,3 +97,16 @@ export function extractQueryBlocks(
 function isClosingFence(line: string): boolean {
 	return /^```[ \t\r]*$/.test(line);
 }
+
+/**
+ * The first keyword of a DQL query (upper-cased), skipping blank lines and `//` comment lines;
+ * "" when there is none. Shared by the section runner and the section import check (spec 016).
+ */
+export function dqlQueryKeyword(source: string): string {
+	for (const line of source.split("\n")) {
+		const trimmed = line.trim();
+		if (trimmed === "" || trimmed.startsWith("//")) continue;
+		return (/^[A-Za-z]+/.exec(trimmed)?.[0] ?? "").toUpperCase();
+	}
+	return "";
+}

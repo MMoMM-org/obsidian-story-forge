@@ -13,18 +13,26 @@
 import { parseYaml } from "obsidian";
 import type { App, TFile } from "obsidian";
 import { readNoteContent } from "import/fencedBlock";
-import { extractQueryBlocks } from "import/queryBlocks";
+import { sectionEngineRefused, sectionKindsMissing, sectionKindsUnknown, sectionQueryRefused } from "import/importMessages";
+import { dqlQueryKeyword, extractQueryBlocks } from "import/queryBlocks";
 import { validateBasesConfig } from "bases/basesConfig";
 import { computeChecksum } from "consent/checksum";
 import { ImportError } from "import/ViewDefinition";
 import type { ViewDefinition } from "import/ViewDefinition";
 import type { ViewStore } from "store/ViewStore";
-import { defaultSurfaces, type ViewRecord } from "store/types";
+import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
+import { defaultSurfaces, parseSectionEmpty, type SectionEmpty, type ViewRecord } from "store/types";
 
 export { ImportError } from "import/ViewDefinition";
 
 /** The extension of a Bases file; such a file imports as a Bases collection (T7.2). */
 const BASE_EXTENSION = "base";
+
+/** The frontmatter value that makes a view note a Codex section (spec 016 ADR-3). */
+const SECTION_PLACEMENT = "section";
+/** DQL query types a section cannot draw (sections draw TABLE and LIST only). */
+const NON_SECTION_QUERIES = new Set(["TASK", "CALENDAR"]);
+const SCHEMA_KIND_SET: ReadonlySet<string> = new Set(SCHEMA_KINDS);
 export type { ViewDefinition } from "import/ViewDefinition";
 
 /**
@@ -59,14 +67,19 @@ export class ViewImporter {
 	 */
 	async parse(file: TFile): Promise<ViewDefinition> {
 		if (file.extension === BASE_EXTENSION) return this._parseBase(file);
-		// 1. Read the note content ONCE and derive the single query block.
+		// 1. Read frontmatter from metadataCache — no extra vault.read(). A section declaring
+		//    Bases is refused first: such a note has no Dataview block to look for (C8).
+		const cache = this.app.metadataCache.getFileCache(file);
+		const fm: Record<string, unknown> = cache?.frontmatter ?? {};
+		const isSection = fm["sf-placement"] === SECTION_PLACEMENT;
+		if (isSection && fm["sf-engine"] === "bases") {
+			throw new ImportError("NOT_A_SECTION", sectionEngineRefused(this._displayName(fm, file), "Bases", "note"));
+		}
+
+		// 2. Read the note content ONCE and derive the single query block.
 		//    _readBlock reuses the shared extractQueryBlocks (single source of
 		//    truth) to distinguish 0 (NO_QUERY_BLOCK) vs >1 (MULTIPLE_QUERY_BLOCKS).
 		const block = await this._readBlock(file);
-
-		// 2. Read frontmatter from metadataCache — no extra vault.read().
-		const cache = this.app.metadataCache.getFileCache(file);
-		const fm: Record<string, unknown> = cache?.frontmatter ?? {};
 
 		// 3. Validate sf-version (must be an integer).
 		const rawVersion: unknown = fm["sf-version"];
@@ -118,7 +131,10 @@ export class ViewImporter {
 			}
 		}
 
-		// 7. Compute checksum over the block body (Web Crypto, cross-platform).
+		// 7. sf-placement: section — refused unless DQL TABLE/LIST for known kinds (C8).
+		const section = isSection ? this._readSection(fm, name, engine, block.body) : undefined;
+
+		// 8. Compute checksum over the block body (Web Crypto, cross-platform).
 		const checksum = await computeChecksum(block.body);
 
 		const rawDesc: unknown = fm["sf-description"];
@@ -131,6 +147,7 @@ export class ViewImporter {
 			command: fm["sf-command"] === true,
 			querySource: block.body,
 			checksum,
+			...section,
 		};
 	}
 
@@ -149,6 +166,7 @@ export class ViewImporter {
 	 * @ref SDD/Interface Specifications — ViewRecord mapping from ViewDefinition
 	 */
 	toRecord(def: ViewDefinition): ViewRecord {
+		if (def.placement === SECTION_PLACEMENT) return this._sectionRecord(def);
 		const rec: ViewRecord = {
 			provenance: "imported",
 			enabled: false,
@@ -257,6 +275,68 @@ export class ViewImporter {
 	// Private helpers
 	// -------------------------------------------------------------------------
 
+	/** The name a refusal uses: a usable sf-name, else the file's basename. */
+	private _displayName(fm: Record<string, unknown>, file: TFile): string {
+		const rawName = fm["sf-name"];
+		return typeof rawName === "string" && rawName.trim() !== "" ? rawName : file.basename;
+	}
+
+	/**
+	 * The section fields of a note with `sf-placement: section` (spec 016 F6). Refuses (C8) a
+	 * DataviewJS block, a TASK/CALENDAR query, a missing `sf-kinds` and any kind outside
+	 * SCHEMA_KINDS.
+	 */
+	private _readSection(
+		fm: Record<string, unknown>,
+		name: string,
+		engine: ViewDefinition["engine"],
+		query: string,
+	): { placement: "section"; kinds: SchemaKind[]; empty: SectionEmpty } {
+		if (engine === "dataviewjs") {
+			throw new ImportError("NOT_A_SECTION", sectionEngineRefused(name, "DataviewJS", "note"));
+		}
+		const keyword = dqlQueryKeyword(query);
+		if (NON_SECTION_QUERIES.has(keyword)) {
+			throw new ImportError("NOT_A_SECTION", sectionQueryRefused(name, keyword));
+		}
+		return { placement: SECTION_PLACEMENT, kinds: this._readKinds(fm["sf-kinds"], name), empty: this._readEmpty(fm["sf-empty"]) };
+	}
+
+	/** `sf-kinds` — a string or a list — as schema kinds, in order, without duplicates. */
+	private _readKinds(raw: unknown, name: string): SchemaKind[] {
+		const list: unknown[] = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+		const named = list.map((k) => (typeof k === "string" ? k.trim() : String(k))).filter((k) => k !== "");
+		if (named.length === 0) throw new ImportError("NOT_A_SECTION", sectionKindsMissing(name));
+		const unknown = named.filter((k) => !SCHEMA_KIND_SET.has(k));
+		if (unknown.length > 0) throw new ImportError("NOT_A_SECTION", sectionKindsUnknown(name, unknown));
+		return [...new Set(named as SchemaKind[])];
+	}
+
+	/** `sf-empty`: "hide", "native", or any other (non-blank) text as the empty message. */
+	private _readEmpty(raw: unknown): SectionEmpty {
+		if (raw === "hide" || raw === "native") return raw;
+		return parseSectionEmpty({ text: raw });
+	}
+
+	/** A section record (ADR-3): no command and no Workbench or Anvil surface. */
+	private _sectionRecord(def: ViewDefinition): ViewRecord {
+		const rec: ViewRecord = {
+			provenance: "imported",
+			enabled: false,
+			okayed: null,
+			source: def.sourcePath,
+			engine: def.engine,
+			command: false,
+			commandName: def.name,
+			kind: "section",
+			sectionKinds: def.kinds ?? [],
+			sectionEmpty: def.empty ?? "native",
+			surfaces: { anvil: false, workbench: false },
+		};
+		if (def.description !== undefined) rec.description = def.description;
+		return rec;
+	}
+
 	/**
 	 * Parse a vault `.base` file (T7.2). The file is the query: its YAML must parse and pass
 	 * `validateBasesConfig` (CON-6), or the import is refused with the reason. The YAML is read
@@ -265,7 +345,11 @@ export class ViewImporter {
 	private async _parseBase(file: TFile): Promise<ViewDefinition> {
 		const content = await readNoteContent(this.app, file.path);
 		if (content === null) throw new ImportError("INVALID_BASE", "This .base file could not be found", "base-not-found");
-		const result = validateBasesConfig(this._readYaml(content));
+		const yaml = this._readYaml(content);
+		if (this._declaresSection(yaml)) {
+			throw new ImportError("NOT_A_SECTION", sectionEngineRefused(file.basename, "Bases", "file"));
+		}
+		const result = validateBasesConfig(yaml);
 		if (!result.ok) {
 			throw new ImportError("INVALID_BASE", `This .base file is not a valid Bases file: ${result.error}`, "base-invalid");
 		}
@@ -278,6 +362,12 @@ export class ViewImporter {
 			querySource: content,
 			checksum: await computeChecksum(content),
 		};
+	}
+
+	/** A `.base` whose top level carries `sf-placement: section` (C8: Bases cannot be a section). */
+	private _declaresSection(yaml: unknown): boolean {
+		return typeof yaml === "object" && yaml !== null && !Array.isArray(yaml)
+			&& (yaml as Record<string, unknown>)["sf-placement"] === SECTION_PLACEMENT;
 	}
 
 	private _readYaml(content: string): unknown {
