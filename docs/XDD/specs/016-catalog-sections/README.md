@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-14 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-14 |
 
 ## Documents
@@ -15,9 +15,9 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-14 |
-| solution.md | in_progress | Draft 2026-12-14, ADR-1..8 pending confirmation |
+| solution.md | completed | Approved 2026-12-14 (ADR-1..8) |
 | mockups.html | completed | C1–C8 signed off 2026-12-14 (P1–P6 accepted) |
-| plan/ | pending | |
+| plan/ | completed | Incremental tier, 5 phases, 21 tasks (2026-12-14) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -47,6 +47,9 @@
 | 2026-12-14 | Deviation: object/lore lists include body links from any note | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
 | 2026-12-14 | Drafts in `test/StoryForge/sf-views/` are rewritten into `catalog/` | They hardcode folders, and `characters-in-scene.md` queries the wrong direction. |
 | 2026-12-14 | PRD approved, mockups C1–C8 signed off; P1–P6 accepted | P1 view label with note path on hover; P2 scene lists as Scene · Day · Status table, scene Plotlines as list; P3 skeleton while loading; P4 folder `00 Meta/Sections`; P5 Sections list on the Library page after Collections and Cards; P6 hint "N sections need Dataview." |
+| 2026-12-14 | SDD approved, ADR-1..8 confirmed | ADR-1 query-then-draw (`dvApi.query`, no `execute`) is the main change against the research assumption; it removes Component leaks, link routing and count/empty gaps. |
+| 2026-12-14 | Decomposition tier: Incremental | Classifier recommended Incremental (7 new components in the Building Block View; 7 Must-have features, 27 acceptance criteria). Accepted. |
+| 2026-12-14 | Model tier: hard | Classifier recommended hard (novel_pattern=true: "Dataview computes, Story Forge draws"; adr_count=8; high_risks=0). Accepted. |
 
 ## Context
 

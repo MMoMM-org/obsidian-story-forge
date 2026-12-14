@@ -1,6 +1,6 @@
 ---
 title: "Codex sections as catalog views"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -13,7 +13,7 @@ version: "1.0"
 - [x] All required sections are complete
 - [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Architecture pattern is clearly stated with rationale
-- [ ] **All architecture decisions confirmed by user**
+- [x] **All architecture decisions confirmed by user**
 - [x] Every interface has specification
 
 ### QUALITY CHECKS (Should Pass)
@@ -649,7 +649,7 @@ row and kind in their accessible names (C7 note).
 
 ## Architecture Decisions
 
-- [ ] ADR-1 **Dataview computes, Story Forge draws.** Sections call `dvApi.query(source, subjectPath)` and
+- [x] ADR-1 **Dataview computes, Story Forge draws.** Sections call `dvApi.query(source, subjectPath)` and
   draw the result with the panel's own components; they do not use `dvApi.execute` or a `QueryEngine`.
   - Rationale: removes Component leaks and live-refresh cost (R2/R10), keeps drill links and the
     link-click setting (R3, F5) by stamping `data-sf-link`, gives the count and empty behaviour (F4)
@@ -657,9 +657,9 @@ row and kind in their accessible names (C7 note).
   - Trade-offs: only TABLE and LIST are supported; Dataview's own value formatting is replaced by
     `value.toString` (dates/durations print as Dataview's plain text, not its rich widgets); sections do
     not live-refresh between our own redraws.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-2 **Shipped sections are a fourth story-files set `section`**, sourced from
+- [x] ADR-2 **Shipped sections are a fourth story-files set `section`**, sourced from
   `catalog/sections/*.md`, folder placeholder `{{sf:sectionsFolder}}` (default `00 Meta/Sections`),
   artifact ids `section/<name>`. A static `BUILT_IN_SECTIONS` registry binds each id to kind, label,
   native drawer and native empty text; the installed note is found through its artifact record.
@@ -667,51 +667,51 @@ row and kind in their accessible names (C7 note).
     CON-2; the registry is the one place a shipped section meets its native code.
   - Trade-offs: the registry names seven kinds in code — acceptable because each entry is tied to a
     native drawer that is itself per-kind code; the registry has a drift test against `SCHEMA_KINDS`.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-3 **User sections are `ViewRecord`s with `kind: "section"`** plus `sectionKinds` and
+- [x] ADR-3 **User sections are `ViewRecord`s with `kind: "section"`** plus `sectionKinds` and
   `sectionEmpty`, created by *Import from vault* from `sf-placement: section`, `sf-kinds`, `sf-empty`.
   Import refuses non-DQL engines, non-TABLE/LIST queries and kinds outside `SCHEMA_KINDS` (C8).
   - Rationale: one record model for everything the Library lists; spec 008 ADR-29 already uses `kind`
     as the discriminant.
   - Trade-offs: every consumer that switches on `kind` must ignore `"section"` (tabs, pills, commands);
     covered by tests on `workbenchTabs`/`anvilPills`/command registration.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-4 **One switch per section: `settings.codexSections[kind].off`**, plus `order`. `ViewRecord.enabled`
+- [x] ADR-4 **One switch per section: `settings.codexSections[kind].off`**, plus `order`. `ViewRecord.enabled`
   is not used for sections; *remove* deletes the record (the vault note stays, C7).
   - Rationale: a single source of truth for "is this section drawn"; built-ins have no record to hold
     an `enabled` flag anyway.
   - Trade-offs: sections differ from collections, whose checkbox is `ViewRecord.enabled`.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-5 **Renderers export the seven native drawers and call `deps.kindSections` at the replaced
+- [x] ADR-5 **Renderers export the seven native drawers and call `deps.kindSections` at the replaced
   section's position.** Without the hook (tests, no wiring) renderers draw the native section inline as
   today.
   - Rationale: keeps each panel's layout (C1/C3: kind sections where the old section was), keeps the
     panel characterization snapshots valid when no view is used.
   - Trade-offs: all of a kind's sections render as one contiguous group at that position.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-6 **Async slots with the existing generation guard, no engine instances.** Slots are created in
+- [x] ADR-6 **Async slots with the existing generation guard, no engine instances.** Slots are created in
   plan order with a skeleton; each fills when its query returns if `isCurrent()`; stale results are
   dropped.
   - Rationale: fixed order (F3), no layout jump (P3), nothing to tear down because no Component exists.
   - Trade-offs: a slow query leaves a skeleton until it returns.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-7 **Kind vocabulary generated from `schema/*.json`** into `src/schema/generatedKinds.ts`
+- [x] ADR-7 **Kind vocabulary generated from `schema/*.json`** into `src/schema/generatedKinds.ts`
   (`SCHEMA_KINDS` = entities with a non-empty `tag`, in schema file order), written by `schema:gen` and
   verified by `schema:check`; a test pins `SCHEMA_KINDS` as a set equal to `KIND_ORDER`.
   - Rationale: CON-5 without widening `EntityKind`; follows the `generatedUiHints` pattern.
   - Trade-offs: `KIND_ORDER` stays hand-written; the drift test makes divergence fail loudly.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
-- [ ] ADR-8 **Redraw triggers:** subject `metadataCache "changed"` re-render is debounced (200 ms,
+- [x] ADR-8 **Redraw triggers:** subject `metadataCache "changed"` re-render is debounced (200 ms,
   trailing, `DEBOUNCE_MS`); the Codex tab re-renders on `dataview:api-ready` and `dataview:index-ready`.
   - Rationale: avoids N queries per keystroke (research §6); fixes empty sections at startup (F3 AC-4).
   - Trade-offs: native Facts update up to 200 ms later while typing in frontmatter.
-  - User confirmed: _Pending_
+  - User confirmed: 2026-12-14
 
 ## Quality Requirements
 
