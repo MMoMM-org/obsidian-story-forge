@@ -74,9 +74,8 @@ function frontmatterLinksOf(fm: Record<string, unknown>): FrontmatterLink[] {
 	return out;
 }
 
-function readNote(path: string): VaultNote {
-	const text = readFileSync(path, "utf8");
-	const rel = relative(REFERENCE_VAULT, path).split("\\").join("/");
+/** One note parsed from its vault path and text, as Obsidian's metadata cache reads it. */
+export function parseNote(rel: string, text: string): VaultNote {
 	const fmMatch = /^---\n([\s\S]*?)\n---/.exec(text);
 	let frontmatter: Record<string, unknown> = {};
 	if (fmMatch) {
@@ -116,8 +115,18 @@ function expandTags(tags: string[]): string[] {
 	return [...out];
 }
 
-export function loadReferenceVault(): ReferenceVault {
-	const notes = markdownFiles(REFERENCE_VAULT).sort().map(readNote);
+/** The links, metadata cache and Dataview pages of a set of notes. */
+export interface NoteIndex {
+	notes: VaultNote[];
+	pages: DqlPage[];
+	resolvedLinks: Record<string, Record<string, number>>;
+	resolveLink(linkText: string): TFile | null;
+	/** What `metadataCache.getFileCache` reports for `path`; `null` when no note is there. */
+	cacheOf(path: string): CachedMetadata | null;
+}
+
+/** Index `notes` the way Obsidian (links, cache) and Dataview (pages) do. */
+export function indexNotes(notes: VaultNote[]): NoteIndex {
 	const byPath = new Map(notes.map((n) => [n.file.path, n]));
 
 	const resolveLink = (linkText: string): TFile | null => {
@@ -126,7 +135,6 @@ export function loadReferenceVault(): ReferenceVault {
 		return notes.find((n) => n.file.basename === linkText)?.file ?? null;
 	};
 
-	const app = new App();
 	const resolvedLinks: Record<string, Record<string, number>> = {};
 	for (const note of notes) {
 		const counts: Record<string, number> = {};
@@ -136,18 +144,15 @@ export function loadReferenceVault(): ReferenceVault {
 		}
 		resolvedLinks[note.file.path] = counts;
 	}
-	app.metadataCache.resolvedLinks = resolvedLinks;
-	app.metadataCache.getFirstLinkpathDest.mockImplementation((linkpath: string) => resolveLink(linkpath));
-	app.metadataCache.getFileCache.mockImplementation((file: TFile): CachedMetadata | null => {
-		const note = byPath.get(file.path);
+	const cacheOf = (path: string): CachedMetadata | null => {
+		const note = byPath.get(path);
 		if (!note) return null;
 		return {
 			frontmatter: note.frontmatter,
 			frontmatterLinks: note.frontmatterLinks,
 			tags: note.inlineTags.map((t) => ({ tag: `#${t}`, position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } } })),
 		} as CachedMetadata;
-	});
-	app.vault.getAbstractFileByPath.mockImplementation((p: string) => byPath.get(p)?.file ?? null);
+	};
 
 	const toValue = (value: unknown): DqlValue => {
 		if (typeof value === "string") {
@@ -169,5 +174,18 @@ export function loadReferenceVault(): ReferenceVault {
 		outlinks: new Set(Object.keys(resolvedLinks[note.file.path] ?? {})),
 	}));
 
+	return { notes, pages, resolvedLinks, resolveLink, cacheOf };
+}
+
+export function loadReferenceVault(): ReferenceVault {
+	const notes = markdownFiles(REFERENCE_VAULT).sort().map((path) =>
+		parseNote(relative(REFERENCE_VAULT, path).split("\\").join("/"), readFileSync(path, "utf8")));
+	const { pages, resolvedLinks, resolveLink, cacheOf } = indexNotes(notes);
+	const byPath = new Map(notes.map((n) => [n.file.path, n]));
+	const app = new App();
+	app.metadataCache.resolvedLinks = resolvedLinks;
+	app.metadataCache.getFirstLinkpathDest.mockImplementation((linkpath: string) => resolveLink(linkpath));
+	app.metadataCache.getFileCache.mockImplementation((file: TFile): CachedMetadata | null => cacheOf(file.path));
+	app.vault.getAbstractFileByPath.mockImplementation((p: string) => byPath.get(p)?.file ?? null);
 	return { notes, app, pages, resolveLink };
 }
