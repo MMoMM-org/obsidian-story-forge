@@ -37,6 +37,7 @@ import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 const VIEW_PATH = "00 Meta/Sections/scenes-here.md";
 const USER_PATH = "90 Views/Harbour rumours.md";
 const HARBOUR = createMockTFile({ basename: "Old Harbour", path: "Places/Old Harbour.md" });
+const LIGHTHOUSE = createMockTFile({ basename: "Lighthouse", path: "Places/Lighthouse.md" });
 const NIGHT_WATCH = '[data-sf-link="Scenes/Night Watch.md"]';
 
 const ARTIFACTS: ArtifactRecords = {
@@ -84,12 +85,12 @@ afterEach(async () => {
 
 const settle = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(0); };
 
-async function open(opts: { dataviewReady: boolean }): Promise<World> {
+async function open(opts: { dataviewReady: boolean; frontmatter?: Record<string, unknown> }): Promise<World> {
 	vi.useFakeTimers();
 	const app = new App();
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
-		f.path === HARBOUR.path
-			? createMockCachedMetadata({ tags: [createMockTagCache("#canon/location")], frontmatter: {} })
+		f.path === HARBOUR.path || f.path === LIGHTHOUSE.path
+			? createMockCachedMetadata({ tags: [createMockTagCache("#canon/location")], frontmatter: { ...opts.frontmatter } })
 			: null);
 	vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p: string) =>
 		p === VIEW_PATH || p === USER_PATH ? createMockTFile({ path: p }) : null);
@@ -145,6 +146,32 @@ async function open(opts: { dataviewReady: boolean }): Promise<World> {
 const renders = (w: World): number => w.plannedFrom.length;
 const nightWatchRows = (w: World): number => w.view.contentEl.querySelectorAll(NIGHT_WATCH).length;
 
+/** Enter edit mode and type `value` into the field `name`: it holds a draft, so it is protected (ADR-42). */
+async function typeDraft(w: World, name: string, value: string): Promise<void> {
+	if (!w.view.contentEl.querySelector(`[data-sf-inspector-input="${name}"]`)) {
+		w.view.contentEl.querySelector<HTMLElement>(".sf-edit-btn")?.click();
+		await settle();
+	}
+	const el = w.view.contentEl.querySelector<HTMLInputElement>(`[data-sf-inspector-input="${name}"]`);
+	if (!el) throw new Error(`no input for ${name}`);
+	el.value = value;
+	el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function originInput(w: World): HTMLInputElement {
+	const el = w.view.contentEl.querySelector<HTMLInputElement>('[data-sf-inspector-input="origin"]');
+	if (!el) throw new Error("no input for origin");
+	return el;
+}
+
+/** The editor moves to `file`, as Obsidian reports it (the follow is debounced too). */
+function activate(w: World, file: TFile): void {
+	const leaf = new WorkspaceLeaf();
+	leaf.view.getViewType = vi.fn(() => "markdown");
+	leaf.view.file = file;
+	w.app.workspace._trigger("active-leaf-change", leaf);
+}
+
 function selectTab(w: World, id: string): void {
 	const tab = w.view.contentEl.querySelector<HTMLElement>(`.sf-tab[data-view-id="${id}"]`);
 	if (!tab) throw new Error(`no tab ${id}`);
@@ -179,6 +206,64 @@ describe("subject changes (ADR-8): trailing debounce", () => {
 		w.app.metadataCache._trigger("changed", createMockTFile({ path: "Elsewhere.md" }));
 		await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
 		expect(renders(w)).toBe(before);
+	});
+
+	it("a pending re-render is dropped when the subject moves on during the window", async () => {
+		const w = await open({ dataviewReady: true });
+		const before = renders(w);
+
+		activate(w, LIGHTHOUSE);
+		await vi.advanceTimersByTimeAsync(1);
+		// Still on the Old Harbour: its change schedules a redraw that comes due after the follow.
+		w.app.metadataCache._trigger("changed", HARBOUR);
+		await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 1);
+		await settle();
+		expect(renders(w)).toBe(before + 1); // the follow drew the Lighthouse
+
+		await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
+		await settle();
+		// The Old Harbour's redraw came due on the Lighthouse: it draws nothing.
+		expect(renders(w)).toBe(before + 1);
+	});
+
+	it("a `changed` while a field is protected draws nothing, then or after the window", async () => {
+		const w = await open({ dataviewReady: true, frontmatter: { origin: "Coast" } });
+		await typeDraft(w, "origin", "Highlands");
+		const typedInto = originInput(w);
+		const reads = vi.mocked(w.app.metadataCache.getFileCache).mock.calls.length;
+
+		w.app.metadataCache._trigger("changed", HARBOUR);
+		// The redraw is owed (ADR-42): the editor and the context take the change, which reads the cache.
+		expect(vi.mocked(w.app.metadataCache.getFileCache).mock.calls.length).toBeGreaterThan(reads);
+
+		await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
+		await settle();
+		// No redraw replaced the field, and the draft is still in it.
+		expect(originInput(w)).toBe(typedInto);
+		expect(typedInto.value).toBe("Highlands");
+	});
+
+	it("a field turning protected cancels the pending re-render: the owed redraw is the only one", async () => {
+		const w = await open({ dataviewReady: true, frontmatter: { origin: "Coast" } });
+		await typeDraft(w, "origin", "Coast"); // edit mode, no draft yet
+
+		w.app.metadataCache._trigger("changed", HARBOUR); // clean: a redraw is scheduled
+		await vi.advanceTimersByTimeAsync(10);
+		await typeDraft(w, "origin", "Highlands");
+		w.app.metadataCache._trigger("changed", HARBOUR); // protected: the redraw is owed instead
+		await vi.advanceTimersByTimeAsync(10);
+		const beforeOwed = originInput(w);
+		// Typing the file's value back clears the guard, and the owed redraw runs at once.
+		await typeDraft(w, "origin", "Coast");
+		await settle();
+		const afterOwed = originInput(w);
+		expect(afterOwed).not.toBe(beforeOwed);
+
+		// The redraw scheduled before the field turned protected was cancelled, not merely skipped at
+		// its due time: the guard is gone by then, so it would redraw a second time.
+		await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
+		await settle();
+		expect(originInput(w)).toBe(afterOwed);
 	});
 
 	it("a pending re-render is dropped when the view closes", async () => {
