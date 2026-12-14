@@ -124,4 +124,18 @@ describe("wireSectionSources", () => {
 		wired.settingsSaved();
 		expect(seen).toHaveLength(1);
 	});
+
+	it("a throwing listener does not stop the others, and settingsSaved does not throw", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const wired = wireSectionSources(fakeStore({}), () => DEFAULT_SETTINGS, () => ({}));
+		await wired.ready;
+		const second = vi.fn();
+		wired.feed.onRefreshed(() => { throw new Error("boom"); });
+		wired.feed.onRefreshed(second);
+
+		expect(() => wired.settingsSaved()).not.toThrow();
+		expect(second).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalled();
+		warn.mockRestore();
+	});
 });

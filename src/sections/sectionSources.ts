@@ -58,7 +58,15 @@ export function wireSectionSources(
 ): SectionSourcesWiring {
 	let views: Record<string, ViewRecord> = {};
 	const refreshed = new Set<() => void>();
-	const notify = (): void => { for (const listener of [...refreshed]) listener(); };
+	const notify = (): void => {
+		for (const listener of [...refreshed]) {
+			try {
+				listener();
+			} catch (err) {
+				console.warn("[StoryForge] Codex sections: a refresh listener threw.", err);
+			}
+		}
+	};
 	let requested = 0;
 	let applied = 0;
 	const refresh = async (): Promise<void> => {
