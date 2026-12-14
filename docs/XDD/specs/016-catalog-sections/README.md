@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-14 |
-| solution.md | pending | |
+| solution.md | in_progress | Draft 2026-12-14, ADR-1..8 pending confirmation |
 | mockups.html | completed | C1–C8 signed off 2026-12-14 (P1–P6 accepted) |
 | plan/ | pending | |
 
