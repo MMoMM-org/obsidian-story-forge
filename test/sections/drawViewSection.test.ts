@@ -9,6 +9,8 @@
  * @ref spec 016 SDD/Implementation Examples — Drawing a TABLE result
  * @ref spec 016 mockups.html C1, C3, C4, C5
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { augmentEl, createMockDataviewApi } from "../__mocks__/obsidian";
 import { drawLoadingSection, drawViewSection } from "sections/drawViewSection";
@@ -202,7 +204,39 @@ describe("drawLoadingSection (C5a, P3)", () => {
 		expect(el.querySelector(".sf-count")).toBeNull();
 		const body = el.querySelector(".sf-sec-body");
 		expect(body?.getAttribute("aria-busy")).toBe("true");
-		expect(body?.querySelectorAll(".sf-skel").length).toBeGreaterThan(0);
+		expect(body?.querySelectorAll(":scope > .sf-skel").length).toBe(2);
+	});
+});
+
+// The shared `.sf-skel` shimmer also draws the sidebar's resolving/loading skeletons (S5, S13):
+// the section skeleton (C5a) may only add widths and sizing under its busy body, never restyle it.
+describe("styles.css — the section skeleton is scoped (C5a)", () => {
+	const css = readFileSync(resolve(__dirname, "../../styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+	const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+		selectors: (m[1] ?? "").split(",").map((sel) => sel.trim()),
+		body: m[2] ?? "",
+	}));
+	const SCOPE = '.sf-sec-body[aria-busy="true"] > .sf-skel';
+
+	it("declares the bare .sf-skel only as the shared shimmer and its reduced-motion override", () => {
+		const bare = rules.filter((r) => r.selectors.includes(".sf-skel"));
+		expect(bare).toHaveLength(2);
+		expect(bare[0]?.body).toMatch(/animation:\s*sf-shimmer/);
+		expect(bare[1]?.body).toMatch(/animation:\s*none/);
+	});
+
+	it("scopes every other .sf-skel rule to the sidebar's nth-of-type widths or the busy section body", () => {
+		const other = rules
+			.flatMap((r) => r.selectors)
+			.filter((sel) => sel.includes(".sf-skel") && sel !== ".sf-skel" && !/^\.sf-skel:nth-of-type\(\d\)$/.test(sel));
+		expect(other.length).toBeGreaterThan(0);
+		for (const sel of other) expect(sel.startsWith(SCOPE)).toBe(true);
+	});
+
+	it("draws the section lines at 70% and 45% (C5a)", () => {
+		const width = (sel: string) => rules.find((r) => r.selectors.includes(sel))?.body.match(/width:\s*([^;]+);/)?.[1];
+		expect(width(SCOPE)).toBe("70%");
+		expect(width(`${SCOPE} + .sf-skel`)).toBe("45%");
 	});
 });
 

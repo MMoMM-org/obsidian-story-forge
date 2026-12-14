@@ -2021,16 +2021,16 @@ body {
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-/* Skeleton lines while a view query runs (P3). */
-.sf-skel {
+/* Skeleton lines while a view query runs (P3, C5a). Scoped to the busy section body: the
+   shimmer, colours and reduced-motion handling come from the shared `.sf-skel` (S5). */
+.sf-sec-body[aria-busy="true"] > .sf-skel {
 	height: 9px;
 	width: 70%;
 	margin: 4px 0;
 	border-radius: 3px;
-	background: var(--background-secondary);
 }
 
-.sf-skel + .sf-skel {
+.sf-sec-body[aria-busy="true"] > .sf-skel + .sf-skel {
 	width: 45%;
 }
 
