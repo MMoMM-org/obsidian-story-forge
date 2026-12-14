@@ -43,7 +43,7 @@ Ships the seven view notes and installs them through *Set up story files*, with 
   4. Validate: tests; mutation-check (a hardcoded folder or an unknown field must fail the catalog check); lint.
   5. Success: the seven sections exist as editable views `[ref: PRD/F1]`; story-day sort, pov marker, body links `[ref: PRD/F1 AC-1..3]`
 
-- [ ] **T2.2 Artifact set `section`** `[activity: build-tooling]`
+- [x] **T2.2 Artifact set `section`** `[activity: build-tooling]`
 
   1. Prime: `ARTIFACT_SETS`, `FOLDER_PLACEHOLDERS`, `ID_PREFIX`, planner decision table, dev-vault generation `[ref: SDD/ADR-2]`
   2. Test: build-artifacts emits 7 entries `section/<name>` with placeholders; `planSetup` on a fresh vault plans 7 `create` into the `sectionsFolder`; an edited installed note is `skip-edited`; a changed source with an unedited note is `update`; a tag change produces `retag` for notes using that tag; `schema:check` verifies the dev vault's `00 Meta/Sections/`.
