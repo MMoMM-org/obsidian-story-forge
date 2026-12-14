@@ -7,15 +7,11 @@
  * panel is unchanged (pinned by panelCharacterization and builtinSections.test.ts).
  */
 import { describe, expect, it } from "vitest";
-import type { TFile } from "obsidian";
-import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
+import { augmentEl } from "../__mocks__/obsidian";
 import { renderPanel, type PanelDeps } from "panel/renderPanel";
 import type { PanelCollections } from "panel/collectionSections";
 import type { EntityKind, NoteContext, ResolvedEntity } from "scoping/NoteContext";
-
-const file = (name: string): TFile => createMockTFile({ basename: name, path: `${name}.md` });
-const out = (name: string, kind: EntityKind, field: string): ResolvedEntity => ({ file: file(name), kind, relation: "outgoing", field });
-const back = (name: string, kind: EntityKind, field: string): ResolvedEntity => ({ file: file(name), kind, relation: "backlink", field });
+import { LIBRARY, back, file, kindDeps, out } from "./kindSectionsFixtures";
 
 const MARKER = "HOOK";
 
@@ -40,12 +36,6 @@ const CASES: Case[] = [
 	{ kind: "scene", frontmatter: { status: "draft" }, entities: [out("Tom", "character", "pov"), out("Arc", "plotline", "plotlines"), out("Scene 2", "scene", "next")], backlinks: [], replaced: "Plotlines", order: ["Facts", "Point of view", "Characters", "Location", "Plotlines", "Reading order"] },
 ];
 
-const OWNER_OF: Record<string, string> = { "Tom.md": "character", "World.md": "location", "Cellar.md": "location", "Lens.md": "object", "Oath.md": "lore", "Myth.md": "lore" };
-const COLLECTIONS: PanelCollections = {
-	sections: [{ id: "character", label: "Characters" }, { id: "location", label: "Locations" }, { id: "object", label: "Objects" }, { id: "lore", label: "Lore" }],
-	collectionOf: (f) => OWNER_OF[f.path] ?? null,
-};
-
 function ctxOf(c: Case): NoteContext {
 	return { activeFile: file("Subject"), activeKind: c.kind, entities: c.entities, backlinks: c.backlinks, frontmatter: c.frontmatter, resolvedAt: 0 };
 }
@@ -55,11 +45,8 @@ function labels(el: HTMLElement): string[] {
 }
 
 function draw(c: Case, collections: PanelCollections | undefined, hook?: PanelDeps["kindSections"]): HTMLElement {
-	const deps: PanelDeps = {
-		onOpenLink: () => {}, collapsed: {}, toggleCollapse: () => {}, resolveAsset: (s) => s,
-		...(collections ? { collections } : {}),
-		...(hook ? { kindSections: hook } : {}),
-	};
+	const deps = kindDeps(collections);
+	if (hook) deps.kindSections = hook;
 	const el = augmentEl(document.createElement("div"));
 	renderPanel(ctxOf(c), el, deps);
 	return el;
@@ -67,7 +54,7 @@ function draw(c: Case, collections: PanelCollections | undefined, hook?: PanelDe
 
 describe.each([
 	["without collections", undefined],
-	["with collections", COLLECTIONS],
+	["with collections", LIBRARY],
 ] as const)("kindSections hook (%s)", (_name, collections) => {
 	it.each(CASES.map((c) => [c.kind, c] as const))("%s: calls the hook once with the panel element and context", (_kind, c) => {
 		const calls: Array<[HTMLElement, NoteContext]> = [];

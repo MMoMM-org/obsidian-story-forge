@@ -18,6 +18,8 @@ import { augmentEl, createMockTFile } from "../../__mocks__/obsidian";
 import { renderLore } from "panel/renderers/lore";
 import type { NoteContext } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
+import { claimLinks } from "panel/collectionSections";
+import { KIND_LINKS, LIBRARY, kindContext, kindDeps } from "../kindSectionsFixtures";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -302,5 +304,36 @@ describe("renderLore: Referenced by section (S38)", () => {
 		renderLore(ctx, el, makeDeps());
 
 		expect(el.textContent).toContain("Not referenced yet.");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// drawLoreReferencedBy and claimLinks share one claim rule (isClaimedByCollection): with the
+// Library, Referenced by lists exactly the backlinks claimLinks leaves unclaimed, and the
+// collection sections are drawn once.
+// ---------------------------------------------------------------------------
+
+describe("renderLore: Referenced by with the Library", () => {
+	const links = KIND_LINKS.lore!;
+
+	function referencedBy(el: HTMLElement): string[] {
+		const sec = [...el.querySelectorAll<HTMLElement>(".sf-section")].find((s) => s.querySelector(".sf-sec-label")?.textContent === "Referenced by");
+		return [...(sec?.querySelectorAll<HTMLElement>(".sf-lrow-lnk") ?? [])].map((r) => r.textContent ?? "");
+	}
+
+	it("lists the backlinks claimLinks leaves unclaimed: unresolved and unclaimed stay, claimed go", () => {
+		const el = makeContainer();
+		renderLore(kindContext("lore", links), el, kindDeps(LIBRARY));
+		const stays = claimLinks(makeContainer(), links.backlinks.map((entity) => ({ entity, key: entity.field ?? "related" })), LIBRARY);
+		const expected = links.backlinks.filter(stays).map((e) => e.file.basename);
+		expect(expected).toEqual(["Scene 1", "Stray", "Lens"]);
+		expect(referencedBy(el)).toEqual(expected);
+	});
+
+	it("draws each collection section once", () => {
+		const el = makeContainer();
+		renderLore(kindContext("lore", links), el, kindDeps(LIBRARY));
+		const labels = [...el.querySelectorAll<HTMLElement>(".sf-sec-label")].map((l) => l.textContent);
+		expect(labels.filter((l) => l === "Lore")).toHaveLength(1);
 	});
 });

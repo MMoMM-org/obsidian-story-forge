@@ -25,7 +25,7 @@ import { kindFields } from "panel/kindFields";
 import { drawKindSections, renderFactsSection } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
-import { claimLinks, type SectionCandidate } from "panel/collectionSections";
+import { claimLinks, isClaimedByCollection, type SectionCandidate } from "panel/collectionSections";
 
 /**
  * Render the lore context panel into `el`.
@@ -55,8 +55,7 @@ export function renderLore(
  */
 export function drawLoreReferencedBy(el: HTMLElement, ctx: NoteContext, deps: PanelDeps): void {
 	const collections = deps.collections;
-	const unclaimed = (e: ResolvedEntity): boolean =>
-		collections === undefined || e.unresolved === true || collections.collectionOf(e.file) === null;
+	const unclaimed = (e: ResolvedEntity): boolean => collections === undefined || !isClaimedByCollection(collections, e);
 	renderReferencedBy(el, ctx.backlinks.filter(unclaimed), collections !== undefined);
 }
 

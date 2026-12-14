@@ -11,9 +11,9 @@ import type { EntityKind, NoteContext, ResolvedEntity } from "scoping/NoteContex
 
 export interface KindLinks { entities: ResolvedEntity[]; backlinks: ResolvedEntity[] }
 
-const file = (name: string): TFile => createMockTFile({ basename: name, path: `${name}.md` });
-const out = (name: string, kind: EntityKind, field: string, extra: Partial<ResolvedEntity> = {}): ResolvedEntity => ({ file: file(name), kind, relation: "outgoing", field, ...extra });
-const back = (name: string, kind: EntityKind, field: string, extra: Partial<ResolvedEntity> = {}): ResolvedEntity => ({ file: file(name), kind, relation: "backlink", field, ...extra });
+export const file = (name: string): TFile => createMockTFile({ basename: name, path: `${name}.md` });
+export const out = (name: string, kind: EntityKind, field: string, extra: Partial<ResolvedEntity> = {}): ResolvedEntity => ({ file: file(name), kind, relation: "outgoing", field, ...extra });
+export const back = (name: string, kind: EntityKind, field: string, extra: Partial<ResolvedEntity> = {}): ResolvedEntity => ({ file: file(name), kind, relation: "backlink", field, ...extra });
 
 export const KIND_LINKS: Record<string, KindLinks> = {
 	character: { entities: [out("Tom", "character", "allies")], backlinks: [back("Scene 2", "scene", "characters"), back("Scene 1", "scene", "pov"), back("Scene 1", "scene", "characters"), back("Lens", "object", "owner"), back("Oath", "lore", "related")] },

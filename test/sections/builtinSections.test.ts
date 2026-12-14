@@ -59,16 +59,17 @@ describe("BUILT_IN_SECTIONS", () => {
 });
 
 // ---------------------------------------------------------------------------
-// drawNative draws the same DOM the renderer drew inline. The hook-less panel itself is pinned to
-// its pre-refactor DOM by test/panel/kindSectionsBaseline.test.ts.
+// Hook plumbing: wiring `drawNative` through `kindSections` yields the hook-less panel. The renderer
+// and `drawNative` call the same drawer, so this proves the plumbing (the entry's drawer, its
+// position, its deps), not the section's DOM: test/panel/kindSectionsBaseline.test.ts pins that to
+// its pre-refactor snapshot.
 // ---------------------------------------------------------------------------
-
 
 describe.each([
 	["without collections", undefined],
 	["with collections", LIBRARY],
 ] as const)("drawNative (%s)", (_name, collections) => {
-	it.each(EXPECTED.map((e) => [e.id] as const))("%s draws the panel's native section unchanged", (id) => {
+	it.each(EXPECTED.map((e) => [e.id] as const))("%s wired through the hook yields the hook-less panel", (id) => {
 		const entry = BUILT_IN_SECTIONS.find((s) => s.id === id)!;
 		const native = (d: PanelDeps) => (el: HTMLElement, ctx: NoteContext) => entry.drawNative(el, ctx, d);
 		for (const links of [KIND_LINKS[entry.kind]!, NO_LINKS]) {

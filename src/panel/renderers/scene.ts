@@ -31,9 +31,9 @@ import {
 	factValueEl,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
+import { drawKindSections } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
-import { drawKindSections } from "panel/renderers/shared";
 import { claimLinks, type SectionCandidate } from "panel/collectionSections";
 
 // ---------------------------------------------------------------------------
