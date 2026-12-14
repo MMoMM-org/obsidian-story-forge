@@ -44,7 +44,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
 - [ ] **T4.2 Library › Sections list** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `LibrarySection` row building, C7 `[ref: mockups C7]`
-  2. Test: `test/settings/SectionsList.test.ts` — after Collections and Cards; one group per kind in `KIND_ORDER` order filtered to `SCHEMA_KINDS` (only kinds with sections; matches C7); row = checkbox, name, provenance, source (`view` with path in `title` / `built-in list`), ↑/↓, *remove* for imported only; ↑ disabled on first, ↓ on last; toggling writes `off` and saves; moving writes `order`; remove asks inline, deletes the record, keeps the note; accessible names carry row and kind.
+  2. Test: `test/settings/SectionsList.test.ts` — after Collections and Cards; one group per kind in `KIND_ORDER` order filtered to `SCHEMA_KINDS` (only kinds with sections; matches C7); row = checkbox, name, provenance, source (`view` with path in `title` / `built-in list`), ↑/↓, *remove* for imported only; ↑ disabled on first, ↓ on last; toggling writes `off` and saves; the Codex hint "N sections need Dataview." (C2, P6) gains its link to this list; moving writes `order`; remove asks inline, deletes the record, keeps the note; accessible names carry row and kind.
   3. Implement: `src/settings/SectionsList.ts`; mount from `LibrarySection`; source computed with `planSections`.
   4. Validate: tests; lint; stylelint; typecheck.
   5. Success: `[ref: PRD/F7 AC-1..4]`; C7 look
@@ -52,7 +52,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
 - [ ] **T4.3 Redraw triggers** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: SidebarView subject `changed` handler (416-420), leaf-change debounce, `dataview:api-ready` wiring in `main.ts` `[ref: SDD/ADR-8]`
-  2. Test: `test/views/sectionRedraw.test.ts` — five `changed` events within 200 ms cause one re-render; `dataview:index-ready` on the Codex tab re-renders and draws view sections where native ones were; on another tab it does not; `api-ready` likewise; listeners unregistered on close (`_runCleanup`).
+  2. Test: `test/views/sectionRedraw.test.ts` — five `changed` events within 200 ms cause one re-render; `dataview:index-ready` on the Codex tab re-renders and draws view sections where native ones were; on another tab it does not; `api-ready` likewise; listeners unregistered on close (`_runCleanup`); a view-store change re-renders only after the section view-record snapshot (`sectionSources`) has refreshed, so the panel never plans from the previous records.
   3. Implement: trailing debounce for the subject re-render; register both Dataview events on the view with `registerEvent`.
   4. Validate: tests; existing SidebarView tests green (adjust only timing helpers); mutation-check (leading-edge debounce; missing index-ready listener); lint; typecheck.
   5. Success: start-up redraw `[ref: PRD/F3 AC-4]`; `[ref: SDD/ADR-8]`

@@ -428,8 +428,12 @@ export function drawViewSection(el: HTMLElement, s: PlannedSection, r: SectionRe
 export function drawLoadingSection(el: HTMLElement, s: PlannedSection): HTMLElement;
 
 // src/sections/SectionSlots.ts
+export interface SectionRunner {          // injected: PanelDeps has no app
+  query: (viewPath: string, subjectPath: string) => Promise<SectionResult>;
+  dv: DataviewApi["value"] | undefined;
+}
 export function fillKindSections(el: HTMLElement, ctx: NoteContext, deps: PanelDeps,
-  plan: PlannedSection[], isCurrent: () => boolean): void;
+  plan: PlannedSection[], isCurrent: () => boolean, runner: SectionRunner): void;
 
 // src/panel/renderPanel.ts (additive)
 interface PanelDeps { /* … */ kindSections?: (el: HTMLElement, ctx: NoteContext) => void; }
@@ -587,7 +591,7 @@ sequenceDiagram
 |---|---|---|
 | Dataview absent/disabled/too old | `planSections` (`getDataviewApi` undefined) | built-ins native, user sections hidden + hint (C2) |
 | Dataview index not ready | `planSections` (`dvApi.index.initialized` false) | treated as not ready; redraw on `dataview:index-ready` (ADR-8) |
-| View note missing (deleted/moved) | `planSections` (`fileExists` false) | built-in → native; user → section shows "View note not found: <path>" |
+| View note missing (deleted/moved) | `planSections` (`fileExists` false) | built-in → native; user → section shows "Dataview: The view note <path> is missing." (the error slot of C5b) |
 | View note has no/two DQL blocks | `SectionQuery` | `{ok:false, error:"The view note has no single dataview block."}` → C5b box |
 | Query parse/execution error | `dvApi.query` → `successful:false` | `Dataview: <error>` inside that section only (C5b) |
 | Query type TASK/CALENDAR (edited later) | `SectionQuery` | `{ok:false, error:"Sections support TABLE and LIST queries."}` |

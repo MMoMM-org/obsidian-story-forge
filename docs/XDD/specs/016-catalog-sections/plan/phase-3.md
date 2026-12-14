@@ -67,7 +67,7 @@ Makes the Codex tab draw each kind section from its view or natively, per sectio
   4. Validate: unit tests; `noInlineStyles` green; stylelint; mutation-check (count from headers; Link cell as plain text).
   5. Success: count and empty `[ref: PRD/F4 AC-1..4]`; links as native `[ref: PRD/F5 AC-1..3]`; C1/C3/C4/C5b look
 
-- [ ] **T3.5 `SectionSlots` and wiring** `[activity: frontend-ui]`
+- [x] **T3.5 `SectionSlots` and wiring** `[activity: frontend-ui]`
 
   1. Prime: `NativeScopingEngine.render` deps construction; `SidebarView._renderGen`; C2, C5a `[ref: SDD/Primary Flow; lines: 546-576]`
   2. Test: `test/sections/SectionSlots.test.ts` — slots in plan order regardless of resolve order (deferred promises); stale results dropped when `isCurrent()` turns false; native slots drawn synchronously; hint `role="status"` "N sections need Dataview." only when hidden user sections exist; error in one slot leaves others drawn. Integration (`test/integration/codex-sections.test.ts`): location note with mock Dataview → view table; without Dataview → native list identical to before; click on a view row drills in (and Cmd/Ctrl opens) through the real `_onBodyActivate`; edit mode unchanged.
