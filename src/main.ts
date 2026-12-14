@@ -13,7 +13,7 @@ import { buildEngineRegistry, createEngineFor, getDvSettings } from "engines/Eng
 import { ConsentGate } from "consent/ConsentGate";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { createFileClassCache } from "fileclass/fileClassVault";
-import { wireSectionSources } from "sections/sectionSources";
+import { wireSectionSources, type SectionSourcesWiring } from "sections/sectionSources";
 import { wireCapabilities } from "library/capabilitiesWiring";
 import { ViewImporter } from "import/ViewImporter";
 import type { RegisterCommandCallback } from "import/types";
@@ -78,6 +78,9 @@ export default class StoryForgePlugin extends Plugin {
 	library!: LibraryWiring;
 	/** Spec 011 T8.2 (ADR-66): every tag field changes an entity tag through `request`, one at a time. */
 	tagChanges!: TagChangeService;
+
+	/** Spec 016: the Codex section sources; told after every settings save (PRD F7 AC-2/3). */
+	private sectionSources: SectionSourcesWiring | null = null;
 
 	/** Tracks which view-ids have a registered command-palette entry. */
 	readonly _commandIds: Set<string> = new Set();
@@ -163,14 +166,24 @@ export default class StoryForgePlugin extends Plugin {
 		// the late-join dataview:api-ready handler (SDD Flow A).
 		// Spec 016 (ADR-6): the Codex kind sections are planned from these while the panel renders.
 		const sections = wireSectionSources(this.store, () => this.settings, () => this.artifactStore.all());
-		this.register(() => { sections.dispose(); });
+		this.sectionSources = sections;
+		this.register(() => {
+			this.sectionSources = null;
+			sections.dispose();
+		});
 		// Bounded: a hanging first read never blocks load; the sections plan from an empty snapshot.
 		await sections.ready;
+		// The settings tab is built last (it needs everything above); the Anvil's "Manage in settings…"
+		// and "Change tag", and the Codex Dataview hint, deep-link into it, and only ever run after
+		// onload has finished.
+		let settingsTab: SettingsTab | null = null;
 		const nativeEngine = new NativeScopingEngine(
 			this.app,
 			fileClasses,
 			() => this.library.snapshot(),
 			sections.sources,
+			// C2/P6: the hint's "Sections in the Library…" opens the Library entry (#75: no anchor).
+			() => { openLibrarySettings(this.app, this.manifest.id, settingsTab); },
 		);
 		const registry = new EngineRegistry([]);
 
@@ -221,10 +234,6 @@ export default class StoryForgePlugin extends Plugin {
 				sections.feed,
 			),
 		);
-
-		// The settings tab is built last (it needs everything above); the Anvil's "Manage in settings…"
-		// and "Change tag" deep-link into it, and only ever run after onload has finished.
-		let settingsTab: SettingsTab | null = null;
 
 		// Register the main-area AnvilView (M5): Timeline rail + Plotlines list.
 		this.registerView(
@@ -632,6 +641,11 @@ export default class StoryForgePlugin extends Plugin {
 	async saveSettings(): Promise<void> {
 		// Read-modify-write through the shared queue: keeps the views/artifacts keys and cannot
 		// interleave with a ViewStore or ArtifactStore save (T2.2).
-		await this.dataFile.update((data) => { data.settings = this.settings; });
+		try {
+			await this.dataFile.update((data) => { data.settings = this.settings; });
+		} finally {
+			// The panels read the in-memory settings: they follow a change even when the write failed.
+			this.sectionSources?.settingsSaved();
+		}
 	}
 }

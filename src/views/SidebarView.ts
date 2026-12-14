@@ -287,7 +287,10 @@ export class SidebarView extends ItemView {
 	/** Spec 016 (T4.3): the section view records the Codex tab plans from, and their landing signal. */
 	private readonly sectionViews: SectionViewsFeed | null;
 	private _unsubscribeSectionViews: (() => void) | null = null;
-	/** The section view records as last drawn, so a store write that moves no section redraws nothing. */
+	/**
+	 * The section view records and `codexSections` as last drawn, so a store write or settings save
+	 * that moves no section redraws nothing (PRD F7 AC-2/3).
+	 */
 	private _sectionViewsKey = "";
 	/** The entity tags as last drawn (spec 011, T3.4): a change re-classifies whatever tab is shown. */
 	private _drawnTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
@@ -1444,7 +1447,10 @@ export class SidebarView extends ItemView {
 		if (this.selectedViewId === null && this.subject.file) this._onSubjectChanged(this.subject.file);
 	}
 
-	/** Spec 016 T4.3: the section snapshot landed a read; redraw the Codex tab when a section record moved. */
+	/**
+	 * Spec 016 T4.3: the section snapshot landed a read, or the settings were saved; redraw the Codex
+	 * tab when a section record or the stored section layout moved.
+	 */
 	private _onSectionViewsRefreshed(): void {
 		const key = this._sectionViewsSignature();
 		if (key === this._sectionViewsKey) return;
@@ -1455,7 +1461,8 @@ export class SidebarView extends ItemView {
 	private _sectionViewsSignature(): string {
 		const views = this.sectionViews?.views() ?? {};
 		const rows = Object.keys(views).sort().filter((id) => views[id]?.kind === "section");
-		return JSON.stringify(rows.map((id) => [id, views[id]]));
+		const layout = this.sectionViews?.settings().codexSections ?? {};
+		return JSON.stringify([rows.map((id) => [id, views[id]]), layout]);
 	}
 
 	private _followSectionViews(): void {

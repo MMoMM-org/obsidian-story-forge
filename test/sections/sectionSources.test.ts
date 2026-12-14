@@ -107,4 +107,21 @@ describe("wireSectionSources", () => {
 		wired.dispose();
 		expect(store.listeners.size).toBe(0);
 	});
+
+	it("settingsSaved runs the feed's listeners, which read the settings through the feed; unsubscribed ones are not run", async () => {
+		const store = fakeStore({});
+		const settings = { codexSections: {} };
+		const wired = wireSectionSources(store, () => settings, () => ({}));
+		await wired.ready;
+		const seen: unknown[] = [];
+		const off = wired.feed.onRefreshed(() => { seen.push(wired.feed.settings()); });
+
+		wired.settingsSaved();
+		expect(seen).toEqual([settings]);
+		expect(store.getViews).toHaveBeenCalledTimes(1); // a save is not a store read
+
+		off();
+		wired.settingsSaved();
+		expect(seen).toHaveLength(1);
+	});
 });

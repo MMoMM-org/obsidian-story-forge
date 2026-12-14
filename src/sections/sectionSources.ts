@@ -23,12 +23,17 @@ export interface SectionSources {
 }
 
 /**
- * The view records as the sections plan from them, and a signal after each newer read has landed.
- * A view redraws on the signal, not on the store's own: then it never plans from the previous records.
+ * The view records and settings as the sections plan from them, and a signal after each newer read
+ * has landed or the settings were saved. A view redraws on the signal, not on the store's own: then
+ * it never plans from the previous records.
  */
 export interface SectionViewsFeed {
 	views: () => Record<string, ViewRecord>;
-	/** `listener` runs after a read has landed in the snapshot; returns the unsubscribe. */
+	settings: () => Pick<PluginSettings, "codexSections">;
+	/**
+	 * `listener` runs after a read has landed in the snapshot, and after the settings were saved
+	 * (Library › Sections writes `codexSections` in place, then saves); returns the unsubscribe.
+	 */
 	onRefreshed: (listener: () => void) => () => void;
 }
 
@@ -37,6 +42,8 @@ export interface SectionSourcesWiring {
 	readonly feed: SectionViewsFeed;
 	/** Resolves once the first read of the view records has landed or failed, or the timeout passed. */
 	readonly ready: Promise<void>;
+	/** The plugin saved its settings: the feed's listeners run, so a `codexSections` change redraws. */
+	settingsSaved(): void;
 	dispose(): void;
 }
 
@@ -51,6 +58,7 @@ export function wireSectionSources(
 ): SectionSourcesWiring {
 	let views: Record<string, ViewRecord> = {};
 	const refreshed = new Set<() => void>();
+	const notify = (): void => { for (const listener of [...refreshed]) listener(); };
 	let requested = 0;
 	let applied = 0;
 	const refresh = async (): Promise<void> => {
@@ -64,7 +72,7 @@ export function wireSectionSources(
 			console.warn("[StoryForge] Codex sections: the view records could not be read.", err);
 			return;
 		}
-		for (const listener of [...refreshed]) listener();
+		notify();
 	};
 	const unsubscribe = store.subscribe(() => { void refresh(); });
 	let timer: number | undefined;
@@ -77,12 +85,14 @@ export function wireSectionSources(
 		sources: { settings, views: current, artifacts },
 		feed: {
 			views: current,
+			settings,
 			onRefreshed: (listener) => {
 				refreshed.add(listener);
 				return () => { refreshed.delete(listener); };
 			},
 		},
 		ready,
+		settingsSaved: notify,
 		dispose: () => {
 			window.clearTimeout(timer);
 			unsubscribe();

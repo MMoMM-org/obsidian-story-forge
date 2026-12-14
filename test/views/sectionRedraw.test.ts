@@ -4,7 +4,9 @@
  * - the subject's `changed` re-render is debounced, trailing, by DEBOUNCE_MS;
  * - `dataview:index-ready` and `dataview:api-ready` redraw the Codex tab (start-up redraw, PRD F3
  *   AC-4), and only the Codex tab; the listeners go with the view;
- * - a view-store change redraws only after the section view-record snapshot has refreshed.
+ * - a view-store change redraws only after the section view-record snapshot has refreshed;
+ * - a settings save that changes `codexSections` redraws the Codex tab (PRD F7 AC-2/3), only that
+ *   tab, and through the path that protects a field being edited (ADR-42).
  *
  * A REAL `SidebarView` over a REAL `NativeScopingEngine` with REAL section sources
  * (`wireSectionSources`) and a real `ViewStore`. Obsidian and Dataview are the mocks.
@@ -28,10 +30,10 @@ import type { QueryEngine, EngineRegistry } from "engines/QueryEngine";
 import type { ConsentGate } from "consent/ConsentGate";
 import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
-import { wireSectionSources, type SectionSourcesWiring } from "sections/sectionSources";
+import { wireSectionSources, type SectionSourcesWiring, type SectionViewsFeed } from "sections/sectionSources";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
-import { DEFAULT_SETTINGS } from "types/index";
+import { DEFAULT_SETTINGS, type PluginSettings } from "types/index";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 const VIEW_PATH = "00 Meta/Sections/scenes-here.md";
@@ -69,6 +71,10 @@ interface World {
 	readonly plannedFrom: string[][];
 	/** While set, the section snapshot's reads wait for it. */
 	readonly snapshotGate: { hold: Promise<void> | null };
+	/** The settings the sections plan from; Library › Sections edits them in place, then saves. */
+	readonly settings: PluginSettings;
+	/** How many of the view's feed listeners are subscribed now. */
+	readonly feedListeners: () => number;
 }
 
 const opened: { view: SidebarView; sections: SectionSourcesWiring }[] = [];
@@ -108,13 +114,14 @@ async function open(opts: { dataviewReady: boolean; frontmatter?: Record<string,
 	};
 	const store = new ViewStore(port);
 	const snapshotGate: { hold: Promise<void> | null } = { hold: null };
+	const settings: PluginSettings = structuredClone(DEFAULT_SETTINGS);
 	// The section snapshot reads the same store, but its reads can be held back.
 	const sections = wireSectionSources(
 		{
 			getViews: async () => { await snapshotGate.hold; return store.getViews(); },
 			subscribe: (cb) => store.subscribe(cb),
 		},
-		() => DEFAULT_SETTINGS,
+		() => settings,
 		() => ARTIFACTS,
 	);
 	await sections.ready;
@@ -130,17 +137,28 @@ async function open(opts: { dataviewReady: boolean; frontmatter?: Record<string,
 	const registry = { get: (kind: QueryEngine["kind"]) => engine(kind) } as unknown as EngineRegistry;
 	const gate = { evaluate: vi.fn(async () => ({ status: "consented" })) } as unknown as ConsentGate;
 
+	let listening = 0;
+	const countingFeed: SectionViewsFeed = {
+		...sections.feed,
+		onRefreshed: (listener) => {
+			listening++;
+			const off = sections.feed.onRefreshed(listener);
+			let done = false;
+			return () => { if (!done) { done = true; listening--; } off(); };
+		},
+	};
+
 	const leaf = new WorkspaceLeaf();
 	leaf.app = app;
 	leaf.view.getViewType = vi.fn(() => SIDEBAR_VIEW_TYPE);
 	const view = new SidebarView(
 		leaf, registry, gate, native, store, () => "drill", undefined, undefined, undefined, undefined, undefined, undefined,
-		sections.feed,
+		countingFeed,
 	);
 	opened.push({ view, sections });
 	await view.onOpen();
 	await settle();
-	return { app, dv, view, store, sections, plannedFrom, snapshotGate };
+	return { app, dv, view, store, sections, plannedFrom, snapshotGate, settings, feedListeners: () => listening };
 }
 
 const renders = (w: World): number => w.plannedFrom.length;
@@ -349,5 +367,72 @@ describe("view-store changes: the panel plans from the refreshed section snapsho
 		await settle();
 		await settle();
 		expect(renders(w)).toBe(before);
+	});
+});
+
+describe("settings saves: a `codexSections` change redraws the Codex tab (PRD F7 AC-2/3)", () => {
+	/** As Library › Sections does it: edit the settings in place, then save. */
+	function switchOff(w: World, id: string): void {
+		w.settings.codexSections = { ...w.settings.codexSections, location: { order: [], off: [id] } };
+		w.sections.settingsSaved();
+	}
+
+	it("a section switched off is gone without any other trigger", async () => {
+		const w = await open({ dataviewReady: true });
+		expect(nightWatchRows(w)).toBe(1);
+		const before = renders(w);
+
+		switchOff(w, "location.scenes-here");
+		await settle();
+		await settle();
+
+		expect(renders(w)).toBe(before + 1);
+		expect(nightWatchRows(w)).toBe(0);
+	});
+
+	it("a save that leaves `codexSections` as drawn does not redraw", async () => {
+		const w = await open({ dataviewReady: true });
+		const before = renders(w);
+		w.settings.linkClickAction = "open";
+		w.sections.settingsSaved();
+		await settle();
+		expect(renders(w)).toBe(before);
+	});
+
+	it("does not redraw another tab", async () => {
+		const w = await open({ dataviewReady: true });
+		selectTab(w, NAVIGATOR_TAB_ID);
+		await settle();
+		const before = renders(w);
+		// Any redraw, of any tab, resolves the subject again: it reads the metadata cache.
+		const reads = vi.mocked(w.app.metadataCache.getFileCache).mock.calls.length;
+		switchOff(w, "location.scenes-here");
+		await settle();
+		expect(renders(w)).toBe(before);
+		expect(vi.mocked(w.app.metadataCache.getFileCache).mock.calls.length).toBe(reads);
+	});
+
+	it("while a field is protected the redraw is owed: the draft stays, the change draws once the field is clean", async () => {
+		const w = await open({ dataviewReady: true, frontmatter: { origin: "Coast" } });
+		await typeDraft(w, "origin", "Highlands");
+		const typedInto = originInput(w);
+
+		switchOff(w, "location.scenes-here");
+		await settle();
+		expect(originInput(w)).toBe(typedInto);
+		expect(typedInto.value).toBe("Highlands");
+
+		// Typing the file's value back clears the guard, and the owed redraw runs at once.
+		await typeDraft(w, "origin", "Coast");
+		await settle();
+		await settle();
+		expect(originInput(w)).not.toBe(typedInto);
+	});
+
+	it("the listener goes with the view: closing unsubscribes it", async () => {
+		const w = await open({ dataviewReady: true });
+		expect(w.feedListeners()).toBe(1);
+		await w.view.onClose();
+		expect(w.feedListeners()).toBe(0);
 	});
 });
