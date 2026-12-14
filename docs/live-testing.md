@@ -537,6 +537,52 @@ Preparation: run **Set up story files** with the **Codex sections** set ticked (
 section notes are in `00 Meta/Sections`. For C1/C2/C7, import the user-section example
 `sf-views/timeline-here.md` (it stands in for the mockups' *Events here*).
 
+### Spec 016 — automated live run (T5.3)
+
+`test/live/codexSections.test.ts` drives most of this chapter in real Obsidian through the CDP
+live harness: one launch, a journey on a temp COPY of `test/StoryForge` (the vault itself is never
+written). Run it on the Mac host:
+
+```bash
+npm run build && STORY_FORGE_LIVE_PLUGINS=dataview npx vitest run --config vitest.live.config.ts test/live/codexSections.test.ts
+```
+
+- Dataview is added to the launch even without `STORY_FORGE_LIVE_PLUGINS`; it is copied from
+  `test/StoryForge/.obsidian/plugins/dataview/` (its `main.js` must be there, else the run is skipped
+  with that reason). Without an Obsidian binary every step is skipped and the run exits 0.
+- `STORY_FORGE_LIVE_SCREENSHOTS=1` also captures the Workbench (desktop, light) at C1a, C1c, C3a,
+  C7c, C5b and C2a into `test/live/output/screenshots-016-<ts>/`; a failed capture is logged, not failed.
+- `STORY_FORGE_LIVE_KEEP=1` keeps the temp vault; `OBSIDIAN_BIN` points at another Obsidian.
+- Results: `test/live/output/results-<ts>.log` and `live-<ts>.log`.
+- The temp vault drops `00 Meta/Sections` (and the other story files), so **Set up story files**
+  writes the seven section notes fresh. It adds `sf-views/live-list-cells.md`, a scene section whose
+  cells hold a plain list (`rows.characters`) and a DataArray (`rows.file.link`) for C1f.
+
+| Automated (in journey order) | How |
+|---|---|
+| C6a | Seven section notes exist after **Set up story files** (default ticks) |
+| C1a, C1b | *The Salty Gull* in the Workbench Codex tab: *Scenes here* has the **View** label, `title` = `00 Meta/Sections/scenes-here.md`, headers Scene · Day · Status, count = rows, Day ascending, scenes = the vault's scenes at that location |
+| C1d | Click a scene row → drilled (‹ Back shown), Back → the location; vault byte-identical |
+| C3a | *Scene 2 - The Salty Gull*: *Plotlines* from `scene-plotlines.md` as link rows (*The Dying Light*) |
+| C8a, C8b | Library › Sections › **+ Import from vault…**: the section notes are not listed; *Timeline here* and the list-cells fixture show "Shows on … notes. Change this in Library › Sections." and import with "Imported … It is in Library › Sections and shows on … notes." |
+| C1c | *Timeline here* after *Scenes here*, **View** label, `title` = `sf-views/timeline-here.md` |
+| C1f / X1 (DataArray) | No table cell shows `[[…]]`; list and DataArray cells hold two or more `data-sf-link` links |
+| C7b, C7c, X2 | Library › Sections checkbox off/on and ↓/↑ with the location open: the Codex redraws live |
+| C5b | `SORT` → `SORTT` in `scenes-here.md`: `Dataview: …` in *Scenes here* only, *Timeline here* still draws; restored afterwards |
+| C5d, X3 | Six frontmatter writes 60 ms apart on the open scene: a MutationObserver sees no redraw while typing and none sooner than 200 ms after the first write, and fewer redraws than writes |
+| C2a, C2b | `app.plugins.disablePlugin("dataview")`, reopen the location: native *Scenes here* (no View label, no table, sorted by name, same scenes), *Timeline here* gone, hint "1 section needs Dataview." + **Sections in the Library…** |
+| C2d | Library › Sections: *Timeline here* **needs Dataview**, *Scenes here* **built-in list** |
+| C2c, X4 | The hint's link opens Settings with the **Library** entry highlighted |
+| X1 (stand-in) | `app.plugins.enablePlugin("dataview")`: the open Codex redraws from the views without any action (`dataview:index-ready`) |
+| X7 (Dataview on) | `app.emulateMobile(true)` (reloads the window), reopen the location: *Scenes here* drawn from its view, no prompt. Last step |
+
+Still manual: C1e, C3b, C4, C6b–C6f, C7a, C7d–C7f, C8c–C8f, X5 (AUTO in unit/integration tests,
+not repeated live); C5a (transient skeleton, no stable assertion); C5c (needs the dialog's
+Missing state); X1 true cold start (restart with a location open); X6 (a slow `data.json` read
+cannot be forced from outside); X7 with Dataview off and on a real device; looking at the
+screenshots. Timing caveat: C5d/X3 measures page-clock times on a busy host; a failure there is
+re-run once before it counts.
+
 ### 016-C1  Location, Dataview on, views installed
 
 | Step | Expected | Coverage |
