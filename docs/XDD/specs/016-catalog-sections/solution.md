@@ -366,7 +366,7 @@ interfaces:
 settings:
   sectionsFolder: string            # NEW, default "00 Meta/Sections" (folder placeholder sectionsFolder)
   codexSections:                    # NEW, default {}
-    <kind>:                         # a SCHEMA_KINDS member
+    <kind>:                         # a SchemaKind (SCHEMA_KINDS member)
       order: string[]               # section ids in display order; unknown ids dropped,
                                     # missing ids appended in default order
       off: string[]                 # section ids not drawn in any form
@@ -374,8 +374,9 @@ artifacts:
   "section/<name>": ArtifactRecord  # existing record shape (spec 010), new id prefix
 views:
   <id>: ViewRecord                  # existing; kind may now be "section"
-    sectionKinds: string[]          # NEW (kind "section" only), ⊆ SCHEMA_KINDS
-    sectionEmpty: "native" | "hide" | { text: string }   # NEW (kind "section" only), default "native"
+    sectionKinds: SchemaKind[]      # NEW (kind "section" only), ⊆ SCHEMA_KINDS
+    sectionEmpty: "native" | "hide" | { text: string }   # NEW (kind "section" only), default "native";
+                                                         # a blank text reads as "native"
 ```
 
 Section ids: built-ins `"<kind>.<slug>"` (`character.appears-in`, `location.scenes-here`,
@@ -388,7 +389,7 @@ sections use their `ViewRecord` id.
 // src/sections/builtinSections.ts
 export interface BuiltInSection {
   id: string;                    // "location.scenes-here"
-  kind: string;                  // SCHEMA_KINDS member
+  kind: SchemaKind;              // from src/schema/generatedKinds.ts
   label: string;                 // "Scenes here"
   artifactId: string;            // "section/scenes-here"
   nativeEmpty: string;           // "No scenes here yet."
@@ -406,20 +407,20 @@ export interface PlannedSection {
   empty: "native" | "hide" | { text: string }; nativeEmpty?: string;
   builtIn?: BuiltInSection;
 }
-export function planSections(kind: string, inputs: {
+export function planSections(kind: SchemaKind, inputs: {
   settings: PluginSettings; views: Record<string, ViewRecord>;
   artifacts: ArtifactRecords; fileExists: (path: string) => boolean; dataviewReady: boolean;
 }): PlannedSection[];
 
 // src/sections/SectionQuery.ts
 export type SectionResult =
-  | { ok: true; type: "list"; rows: Literal[] }
-  | { ok: true; type: "table"; headers: string[]; rows: Literal[][] }
+  | { ok: true; type: "list"; rows: unknown[] }      // Dataview Literal values
+  | { ok: true; type: "table"; headers: string[]; rows: unknown[][] }
   | { ok: false; error: string };
 export async function runSectionQuery(app: App, viewPath: string, subjectPath: string): Promise<SectionResult>;
 
 // src/sections/drawViewSection.ts
-export function drawViewSection(el: HTMLElement, s: PlannedSection, r: SectionResult, dv: DataviewValueApi): void;
+export function drawViewSection(el: HTMLElement, s: PlannedSection, r: SectionResult, dv: DataviewApi["value"]): void;
 export function drawLoadingSection(el: HTMLElement, s: PlannedSection): HTMLElement;
 
 // src/sections/SectionSlots.ts
@@ -435,7 +436,7 @@ interface PanelDeps { /* … */ kindSections?: (el: HTMLElement, ctx: NoteContex
 ```pseudocode
 ENTITY: ViewRecord (MODIFIED)
   kind: "view" | "collection" | "card" | "section"      + "section"
-  sectionKinds?: string[]                                 NEW
+  sectionKinds?: SchemaKind[]                             NEW
   sectionEmpty?: "native" | "hide" | { text }             NEW
   BEHAVIORS: a "section" record never gets a Workbench tab, Anvil pill or command
 
@@ -701,8 +702,10 @@ row and kind in their accessible names (C7 note).
   - User confirmed: 2026-12-14
 
 - [x] ADR-7 **Kind vocabulary generated from `schema/*.json`** into `src/schema/generatedKinds.ts`
-  (`SCHEMA_KINDS` = entities with a non-empty `tag`, in schema file order), written by `schema:gen` and
-  verified by `schema:check`; a test pins `SCHEMA_KINDS` as a set equal to `KIND_ORDER`.
+  (`SCHEMA_KINDS` = entities with a non-empty `tag`, in schema file order — sorted `schema/*.json` file
+  names), written by `schema:gen` and verified by `schema:check`; a test pins `SCHEMA_KINDS` as a set equal
+  to `KIND_ORDER`. `SCHEMA_KINDS` is the vocabulary, not a display order: anything shown in kind order
+  (Library groups) uses `KIND_ORDER` filtered to `SCHEMA_KINDS` (drift check phase 1, 2026-12-14).
   - Rationale: CON-5 without widening `EntityKind`; follows the `generatedUiHints` pattern.
   - Trade-offs: `KIND_ORDER` stays hand-written; the drift test makes divergence fail loudly.
   - User confirmed: 2026-12-14

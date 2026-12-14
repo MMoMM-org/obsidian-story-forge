@@ -140,7 +140,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
-- [ ] [Phase 1: Vocabulary, Dataview contract and stored state](phase-1.md)
+- [x] [Phase 1: Vocabulary, Dataview contract and stored state](phase-1.md)
 - [ ] [Phase 2: Shipped section views and the story-files set](phase-2.md)
 - [ ] [Phase 3: Section rendering in the Codex tab](phase-3.md)
 - [ ] [Phase 4: User sections, Library list and redraw triggers](phase-4.md)

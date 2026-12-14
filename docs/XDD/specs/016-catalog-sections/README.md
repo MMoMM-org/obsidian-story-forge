@@ -50,6 +50,7 @@
 | 2026-12-14 | SDD approved, ADR-1..8 confirmed | ADR-1 query-then-draw (`dvApi.query`, no `execute`) is the main change against the research assumption; it removes Component leaks, link routing and count/empty gaps. |
 | 2026-12-14 | Decomposition tier: Incremental | Classifier recommended Incremental (7 new components in the Building Block View; 7 Must-have features, 27 acceptance criteria). Accepted. |
 | 2026-12-14 | Model tier: hard | Classifier recommended hard (novel_pattern=true: "Dataview computes, Story Forge draws"; adr_count=8; high_risks=0). Accepted. |
+| 2026-12-14 | Phase 1 complete; drift check "Good"; spec updated | Commits 9868add, 933b1ea, b63da35, 168af82; suite 5805/5805 (baseline 5750, none failing). Drift fixes applied to the spec, not the code: kind types are `SchemaKind`; `SCHEMA_KINDS` is the vocabulary (alphabetical file order), display order comes from `KIND_ORDER` (phase-4 T4.2 wording aligned with mockup C7); blank `sf-empty` text reads as "native"; section rows typed `unknown` (Dataview Literal). |
 
 ## Context
 
