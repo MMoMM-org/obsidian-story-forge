@@ -1,3 +1,10 @@
+## [0.5.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.5.0...0.5.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump minimatch to 11.0.13 in the lockfile ([#96](https://github.com/MMoMM-org/obsidian-story-forge/issues/96)) ([97928d6](https://github.com/MMoMM-org/obsidian-story-forge/commit/97928d6e5ae38bb459f451053fca2f442a077e06)), closes [#94](https://github.com/MMoMM-org/obsidian-story-forge/issues/94) [#100](https://github.com/MMoMM-org/obsidian-story-forge/issues/100)
+
 # [0.5.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.4.3...0.5.0) (2026-12-10)
 
 
