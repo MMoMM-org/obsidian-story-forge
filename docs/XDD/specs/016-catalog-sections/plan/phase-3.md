@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Section rendering in the Codex tab"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -35,7 +35,7 @@ phase: 3
 
 Makes the Codex tab draw each kind section from its view or natively, per section, with count, empty behaviour, drill links, loading and error states.
 
-- [ ] **T3.1 Native drawers and the built-in registry** `[activity: refactor]`
+- [x] **T3.1 Native drawers and the built-in registry** `[activity: refactor]`
 
   1. Prime: the seven native sections (research §1–2), `PanelDeps` `[ref: SDD/ADR-5]`
   2. Test: characterization snapshots unchanged with no hook; with a recording hook, each renderer calls it exactly once at the replaced position and omits the native section; `BUILT_IN_SECTIONS` has 7 entries, unique ids, each `kind` in `SCHEMA_KINDS`, each `artifactId` among the built artifact ids, each `drawNative` drawing the same DOM as before.
@@ -43,7 +43,7 @@ Makes the Codex tab draw each kind section from its view or natively, per sectio
   4. Validate: snapshots identical; mutation-check (registry kind typo; hook called twice); lint; typecheck.
   5. Success: frame and collection sections unchanged `[ref: PRD/F3 AC-6]`; `[ref: SDD/ADR-5]`
 
-- [ ] **T3.2 `planSections`** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T3.2 `planSections`** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: traced example and Complex Logic `[ref: SDD; lines: 498-515, 590-597]`
   2. Test: `test/sections/sectionPlan.test.ts` — every row of the trace; default order (built-in first, then user by name); unknown ids in `order` dropped, missing appended; `off` removes in both forms; missing record or missing file → native; Dataview not ready (`index.initialized` false) → native / hidden; user section for two kinds appears in both; `sectionEmpty` carried; built-in `nativeEmpty` carried.
@@ -51,7 +51,7 @@ Makes the Codex tab draw each kind section from its view or natively, per sectio
   4. Validate: unit tests; mutation-check (fallback per panel instead of per section; ignore `off`); lint; typecheck.
   5. Success: per-section fallback `[ref: PRD/F3 AC-2]`; off in neither form `[ref: PRD/F7 AC-2]`; order `[ref: PRD/F7 AC-3]`
 
-- [ ] **T3.3 `runSectionQuery`** `[activity: integration]` `[parallel: true]`
+- [x] **T3.3 `runSectionQuery`** `[activity: integration]` `[parallel: true]`
 
   1. Prime: `readFencedBlock`, the `[[this]]` rewrite in `DataviewDqlEngine`, `getDataviewApi` `[ref: SDD/Error Handling; lines: 577-589]`
   2. Test: `test/sections/SectionQuery.test.ts` — passes the subject path as `originFile`; rewrites `[[this]]` (shared helper extracted from the DQL engine, engine tests unchanged); maps table/list results; `successful:false` → `{ok:false,error}`; TASK/CALENDAR → "Sections support TABLE and LIST queries."; no block or two blocks → the SDD message; Dataview gone between plan and query → error result, no throw.
@@ -59,7 +59,7 @@ Makes the Codex tab draw each kind section from its view or natively, per sectio
   4. Validate: unit tests; DQL engine tests green; lint; typecheck.
   5. Success: `[ref: SDD/ADR-1]`; error handling rows `[ref: SDD/Error Handling]`
 
-- [ ] **T3.4 `drawViewSection`** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.4 `drawViewSection`** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `section()`, `stampLinkEl`, `emptyLine`; C1, C3, C4, C5b `[ref: SDD/Implementation Examples — Drawing a TABLE; lines: 516-524]`
   2. Test: `test/sections/drawViewSection.test.ts` — header label, count = rows, view label with `title` = note path (P1); TABLE → `table.sf-vtable` with `th scope="col"`; Link cells carry `data-sf-link` = `Link.path`; arrays joined with links kept; other values via `value.toString`; LIST → link rows; empty: `hide` → nothing, `{text}` → that text, `native` → `nativeEmpty` or "Nothing yet."; error → `.sf-sec-err` "Dataview: …"; `drawLoadingSection` → header + skeleton with `aria-busy`; no inline styles.
