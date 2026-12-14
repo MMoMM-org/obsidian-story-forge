@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-14 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-14 |
@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-14 |
 | solution.md | completed | Approved 2026-12-14 (ADR-1..8) |
 | mockups.html | completed | C1–C8 signed off 2026-12-14 (P1–P6 accepted) |
-| plan/ | completed | Incremental tier, 5 phases, 21 tasks (2026-12-14) |
+| plan/ | completed | Incremental tier, 5 phases, 22 tasks (2026-12-14) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
