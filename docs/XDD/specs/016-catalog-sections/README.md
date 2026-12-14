@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-14 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-14 |
@@ -14,9 +14,9 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | in_progress | Draft 2026-12-14, awaiting review |
+| requirements.md | completed | Approved 2026-12-14 |
 | solution.md | pending | |
-| mockups.html | in_progress | C1–C8 drafted 2026-12-14; gate: sign-off before any code |
+| mockups.html | completed | C1–C8 signed off 2026-12-14 (P1–P6 accepted) |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -46,6 +46,7 @@
 | 2026-12-14 | Deviation: scene lists sort by `storyDay` | Native sorts by basename/vault order; `storyDay` is what spec 008 phase 7 chose for views. Recorded per the Storyline-fidelity rule. |
 | 2026-12-14 | Deviation: object/lore lists include body links from any note | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
 | 2026-12-14 | Drafts in `test/StoryForge/sf-views/` are rewritten into `catalog/` | They hardcode folders, and `characters-in-scene.md` queries the wrong direction. |
+| 2026-12-14 | PRD approved, mockups C1–C8 signed off; P1–P6 accepted | P1 view label with note path on hover; P2 scene lists as Scene · Day · Status table, scene Plotlines as list; P3 skeleton while loading; P4 folder `00 Meta/Sections`; P5 Sections list on the Library page after Collections and Cards; P6 hint "N sections need Dataview." |
 
 ## Context
 

@@ -1,6 +1,6 @@
 ---
 title: "Codex sections as catalog views"
-status: draft
+status: approved
 version: "1.0"
 ---
 
@@ -202,8 +202,8 @@ note); *Set up story files* offers to recreate a deleted shipped view.
   - [ ] Given the settings were changed, When Obsidian restarts, Then order and on/off are kept
 
 ### Should Have Features
-- **Section marker.** A view-drawn section can be told apart from a native one on hover (e.g. a quiet
-  "view" hint with the note name), so a writer knows which note to edit. Not required for parity.
+- **Section marker.** A view-drawn section shows a quiet "view" label; hovering shows the note path, so a
+  writer knows which note to edit (mockups P1, signed off).
 
 ### Could Have Features
 - **Remember collapsed sections** per kind across note switches and restarts (operational state).
@@ -304,8 +304,8 @@ No runtime tracking (no telemetry). Verification events are test and live-run ch
 
 - [x] Install path → *Set up story files*, fourth set (decided 2026-12-14)
 - [x] DQL-only → yes (decided 2026-12-14)
-- [ ] Target folder name for the *Codex sections* set (proposal in mockups: `00 Meta/Sections`)
-- [ ] Where the section list lives in the Library (proposal in mockups: a *Sections* list on the Library page)
+- [x] Target folder for the *Codex sections* set → `00 Meta/Sections` (mockups P4, signed off)
+- [x] Section list in the Library → a *Sections* list after Collections and Cards (mockups P5, signed off)
 
 ---
 
