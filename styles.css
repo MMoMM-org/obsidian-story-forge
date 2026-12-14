@@ -1991,6 +1991,60 @@ body {
 	font-style: italic;
 }
 
+/* --- Codex view section (spec 016, mockups C1, C3, C5) -------------------- */
+/* "view" label after the count; the header's title names the view note (P1). */
+.sf-sec-view {
+	font-size: 9.5px;
+	text-transform: lowercase;
+	font-weight: var(--font-normal);
+	color: var(--text-faint);
+}
+
+/* A TABLE view result (P2). */
+.sf-vtable {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 11px;
+}
+
+.sf-vtable th {
+	color: var(--text-faint);
+	font-weight: var(--font-semibold);
+	font-size: 10px;
+	text-align: left;
+	padding: 2px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sf-vtable td {
+	padding: 2px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Skeleton lines while a view query runs (P3). */
+.sf-skel {
+	height: 9px;
+	width: 70%;
+	margin: 4px 0;
+	border-radius: 3px;
+	background: var(--background-secondary);
+}
+
+.sf-skel + .sf-skel {
+	width: 45%;
+}
+
+/* A broken query: Dataview's error stays inside the section (C5b). */
+.sf-sec-err {
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+	color: var(--text-error);
+	background: var(--background-modifier-error);
+	border: 1px solid var(--background-modifier-error-border, var(--background-modifier-border));
+	border-radius: var(--radius-s);
+	padding: 4px 6px;
+}
+
 /* --- Unresolved link row -------------------------------------------------- */
 .sf-unres {
 	display: flex;
