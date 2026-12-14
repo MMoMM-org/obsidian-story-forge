@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Shipped section views and the story-files set"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -23,7 +23,7 @@ phase: 2
 
 **Key Decisions**:
 - ADR-2: fourth set `section`, sources `catalog/sections/*.md`, placeholder `{{sf:sectionsFolder}}`, ids `section/<name>`.
-- Shipped views sort scenes by `storyDay`, then name (recorded deviation); object/lore include body links from any note (recorded deviation).
+- Shipped views sort scenes by `storyDay`, then name (recorded deviation); lore includes body links from any note (recorded deviation); object lists scenes only, like native.
 - Only `{{sf:tag.*}}` tokens; no folder-scope token in DQL.
 
 **Dependencies**:
@@ -35,7 +35,7 @@ phase: 2
 
 Ships the seven view notes and installs them through *Set up story files*, with update, re-tag and keep-edited behaviour inherited from spec 010/011.
 
-- [ ] **T2.1 Seven shipped section views** `[activity: content]`
+- [x] **T2.1 Seven shipped section views** `[activity: content]`
 
   1. Prime: research §2 drafts; `catalog/scenes-with-this-note.md` as token model; schema field names in `schema/*.json` `[ref: SDD/Implementation Examples; lines: 467-497]`
   2. Test: extend the catalog field check (`test/catalog/catalogDataview.test.ts`) to `catalog/sections/`: each note has `sf-placement: section`, exactly one `sf-kinds` entry matching its file's built-in kind, engine `dataview-dql`, one TABLE or LIST block, only schema fields of the queried tag, only `{{sf:tag.*}}` tokens, no hardcoded folder or tag literal. A parity test runs each query against the reference-vault fixture through the Dataview mock's recorded results (`test/sections/shippedParity.test.ts`): same note set as the native section for one sample note per kind, except the two recorded deviations.

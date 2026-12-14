@@ -118,8 +118,10 @@ note); *Set up story files* offers to recreate a deleted shipped view.
     *Scenes here* lists every scene whose `location` names that note, sorted by `storyDay`, then name
   - [ ] Given the same, When a character note is open, Then *Appears in* lists every scene naming the
     character as point of view or character, once per scene, marked "pov" where it is the point of view
-  - [ ] Given the same, When an object or lore note is open, Then *Appears in* / *Referenced by* also lists
-    notes that link to it only in their text (recorded deviation: native counts only scenes' text links)
+  - [ ] Given the same, When an object note is open, Then *Appears in* lists every scene that links to it in
+    a property or in its text, as the native list does; When a lore note is open, Then *Referenced by* also
+    lists notes of any kind that link to it only in their text (recorded deviation: native counts only
+    scenes' text links)
   - [ ] Given the user renamed an entity tag in Settings, When the shipped views are re-applied by the
     story-files update, Then they select by the new tag
 

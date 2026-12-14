@@ -720,7 +720,7 @@ row and kind in their accessible names (C7 note).
 
 - **Correctness:** with no view in use, panel characterization snapshots are unchanged.
 - **Parity:** for the reference vault, each shipped view lists the same notes as its native section,
-  except the two recorded deviations (story-day sort; object/lore body links from any note).
+  except the two recorded deviations (story-day sort; lore body links from any note).
 - **Performance:** a note switch issues at most one `dvApi.query` per view section; no query runs on
   keystrokes within the 200 ms debounce. Measured in the live run only, never as a gate.
 - **No writes:** `noWriteOnLoad` stays green; no section code path calls a vault write.
@@ -731,7 +731,7 @@ row and kind in their accessible names (C7 note).
 **F1 Shipped views**
 - [ ] WHEN the `section` set is installed AND Dataview is ready, THE SYSTEM SHALL draw *Scenes here* for a location from `scenes-here.md`, sorted by `storyDay` then name.
 - [ ] WHEN a character note is open, THE SYSTEM SHALL list each scene once with a `pov` marker where the character is the point of view.
-- [ ] WHEN an object or lore note is open, THE SYSTEM SHALL include notes linking to it only in their text.
+- [ ] WHEN an object note is open, THE SYSTEM SHALL include scenes linking to it only in their text; WHEN a lore note is open, THE SYSTEM SHALL include notes of any kind linking to it only in their text.
 - [ ] WHEN an entity tag changes, THE SYSTEM SHALL re-tag unedited section notes through the story-files planner.
 
 **F2 Install**

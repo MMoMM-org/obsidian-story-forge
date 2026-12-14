@@ -45,6 +45,7 @@
 | 2026-12-14 | Kind list generated from `schema/*.json` | Generated module (the `generatedUiHints` pattern); `character-fantasy` binds as `character`. |
 | 2026-12-14 | Deviation: scene lists sort by `storyDay` | Native sorts by basename/vault order; `storyDay` is what spec 008 phase 7 chose for views. Recorded per the Storyline-fidelity rule. |
 | 2026-12-14 | Deviation: object/lore lists include body links from any note | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
+| 2026-12-14 | Deviation narrowed to lore (T2.1) | The SDD's object query `FROM [[]] AND #scene` keeps scenes only, so object *Appears in* matches native exactly (parity test). Only lore *Referenced by* lists text links from any note. PRD F1 AC-3, SDD criteria and phase 2 aligned. |
 | 2026-12-14 | Drafts in `test/StoryForge/sf-views/` are rewritten into `catalog/` | They hardcode folders, and `characters-in-scene.md` queries the wrong direction. |
 | 2026-12-14 | PRD approved, mockups C1–C8 signed off; P1–P6 accepted | P1 view label with note path on hover; P2 scene lists as Scene · Day · Status table, scene Plotlines as list; P3 skeleton while loading; P4 folder `00 Meta/Sections`; P5 Sections list on the Library page after Collections and Cards; P6 hint "N sections need Dataview." |
 | 2026-12-14 | SDD approved, ADR-1..8 confirmed | ADR-1 query-then-draw (`dvApi.query`, no `execute`) is the main change against the research assumption; it removes Component leaks, link routing and count/empty gaps. |
