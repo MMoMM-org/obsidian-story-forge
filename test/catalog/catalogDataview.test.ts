@@ -14,7 +14,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { mkdirSync, rmSync, writeFileSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { parse as parseYaml } from "yaml";
 import { App, TFile, wireMemoryVault } from "../__mocks__/obsidian";
@@ -51,12 +51,15 @@ function note(fm: string, ...blocks: Array<[string, string]>): string {
 
 const DQL_NOTE = note("sf-view: true\nsf-version: 2\nsf-name: Point of view\nsf-description: Scenes told from this note.\n", ["dataview", DQL_BODY]);
 
-/** Build `files` in a fresh folder; returns the index or the thrown error. */
+/** Build `files` (names may hold a subfolder) in a fresh folder; returns the index or the thrown error. */
 async function build(files: Record<string, string>): Promise<CatalogIndex> {
 	const root = join(tmpdir(), `sf-catalog-dv-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 	const catalogDir = join(root, "catalog");
 	mkdirSync(catalogDir, { recursive: true });
-	for (const [name, content] of Object.entries(files)) writeFileSync(join(catalogDir, name), content, "utf8");
+	for (const [name, content] of Object.entries(files)) {
+		mkdirSync(dirname(join(catalogDir, name)), { recursive: true });
+		writeFileSync(join(catalogDir, name), content, "utf8");
+	}
 	try {
 		return await (await loadBuild())({ catalogDir, outDir: join(root, "out") });
 	} finally {
@@ -274,8 +277,9 @@ function sectionSources(): Array<[string, string]> {
  */
 function sectionViolations(file: string, source: string, schemas: SchemaEntity[]): string[] {
 	const out: string[] = [];
-	const fmText = /^---\n([\s\S]*?)\n---/.exec(source)?.[1];
-	if (fmText === undefined) return ["no frontmatter"];
+	const fmMatch = /^---\n([\s\S]*?)\n---/.exec(source);
+	if (fmMatch === null) return ["no frontmatter"];
+	const fmText = fmMatch[1]!;
 	const fm = parseYaml(fmText) as Record<string, unknown>;
 	const expectedKind = SECTION_FILE_KINDS[file];
 	if (expectedKind === undefined) out.push("not one of the seven built-in sections");
@@ -288,7 +292,7 @@ function sectionViolations(file: string, source: string, schemas: SchemaEntity[]
 	const kinds = ([] as unknown[]).concat(fm["sf-kinds"] ?? []);
 	if (kinds.length !== 1 || kinds[0] !== expectedKind) out.push(`sf-kinds is ${JSON.stringify(kinds)}, not [${expectedKind}]`);
 	if (!(SCHEMA_KINDS as readonly unknown[]).includes(kinds[0])) out.push(`sf-kinds names no schema kind`);
-	const body = source.slice(fmText.length + 8);
+	const body = source.slice(fmMatch[0].length);
 	if (body.split(/```dataview/)[0]!.trim().length < 40) out.push("no explanatory paragraph before the query");
 
 	for (const name of placeholdersIn(source)) {
@@ -333,9 +337,10 @@ describe("the shipped catalog/sections/", () => {
 		expect(sectionViolations(file, source, readSchemaEntities())).toEqual([]);
 	});
 
-	it("is not part of the browsable catalog: buildCatalog reads only catalog/ itself", async () => {
-		const index = await build(shipped());
-		expect(index.entries.map((e) => e.id)).not.toContain("scenes-here");
+	it("is not part of the browsable catalog: buildCatalog skips a sections/ subfolder", async () => {
+		const [, view] = sectionSources().find(([f]) => f === "scenes-here.md")!;
+		const index = await build({ "point-of-view.md": DQL_NOTE, "sections/scenes-here.md": view });
+		expect(index.entries.map((e) => e.id)).toEqual(["point-of-view"]);
 	});
 
 	// The check must catch what it claims to: each mutation of a sound view is refused.
@@ -349,6 +354,7 @@ describe("the shipped catalog/sections/", () => {
 		["two kinds", (s: string) => s.replace("sf-kinds: [location]", "sf-kinds: [location, scene]"), /sf-kinds/],
 		["no section placement", (s: string) => s.replace("sf-placement: section", "sf-placement: tab"), /sf-placement/],
 		["a folder token", (s: string) => s.replace("FROM #{{sf:tag.scene}}", "FROM #{{sf:tag.scene}} AND {{sf:folderScope}}"), /not a tag token/],
+		["no explanatory paragraph", (s: string) => s.replace(/\n---\n[\s\S]*?```dataview/, "\n---\n\n```dataview"), /explanatory paragraph/],
 	])("refuses scenes-here.md with %s", (_label, mutate, reason) => {
 		const [, source] = sectionSources().find(([f]) => f === "scenes-here.md")!;
 		const mutated = mutate(source);

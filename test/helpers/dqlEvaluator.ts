@@ -10,13 +10,16 @@
  *   TABLE [WITHOUT ID] expr [AS name], …  |  LIST [WITHOUT ID] [expr]
  *   FROM  #tag | [[]] | (…) | … AND … | … OR …
  *   WHERE expr          FLATTEN expr AS name          SORT expr [ASC|DESC], …
- *   expr: or/and, `=`, string/number literals, `contains(a, b)`, `choice(c, x, y)`,
- *         paths (`field`, `file.link`, `this.file.link`, `this.field`, a FLATTEN name)
+ *   expr: or/and, `=`, string/number literals, `contains(a, b)`, `econtains(a, b)`, `choice(c, x, y)`,
+ *         paths (`field`, `file.link|path|name|tags|etags`, `this.file.link`, `this.field`, a FLATTEN name)
  *
  * Semantics follow Dataview 0.5.x: `#tag` also matches child tags; `[[]]` is every page linking
- * to the origin (frontmatter or body); frontmatter wikilinks are resolved links; `contains` on a
- * list recurses into its elements, on strings is a substring test, on links compares paths;
- * `null` sorts before every value.
+ * to the origin (frontmatter or body); frontmatter wikilinks are resolved links; `null` sorts
+ * before every value. `contains` and `econtains` follow blacksmithgu/obsidian-dataview
+ * `src/expression/functions.ts`: `contains` on a list recurses into its elements with `contains`
+ * again, so a string element is substring-tested (`contains(["#a/bc"], "#a/b")` is true);
+ * `econtains` compares each list element with `=` (exact). Both are a substring test on two
+ * strings and `=` otherwise; links compare by path.
  *
  * The parse tree is exported so the catalog check can read which fields a query names.
  */
@@ -39,6 +42,8 @@ export interface DqlPage {
 	name: string;
 	/** `file.tags` — every tag with `#`, parents expanded (`#a/b` gives `#a` and `#a/b`). */
 	tags: string[];
+	/** `file.etags` — every explicit tag with `#`, parents NOT expanded. */
+	etags: string[];
 	/** Frontmatter, wikilink strings already turned into {@link DqlLink}s. */
 	fields: Record<string, DqlValue>;
 	/** Paths of every page this page links to (frontmatter or body). */
@@ -52,7 +57,7 @@ export interface DqlPage {
 export type Expr =
 	| { type: "literal"; value: string | number }
 	| { type: "path"; segments: string[] }
-	| { type: "call"; name: "contains" | "choice"; args: Expr[] }
+	| { type: "call"; name: "contains" | "econtains" | "choice"; args: Expr[] }
 	| { type: "binary"; op: "and" | "or" | "="; left: Expr; right: Expr };
 
 export type Source =
@@ -261,11 +266,12 @@ class Parser {
 			this.pos += 1;
 			if (this.acceptPunct("(")) {
 				const fn = tok.v.toLowerCase();
-				if (fn !== "contains" && fn !== "choice") throw new Error(`dqlEvaluator: unsupported function ${tok.v}`);
+				if (fn !== "contains" && fn !== "econtains" && fn !== "choice") throw new Error(`dqlEvaluator: unsupported function ${tok.v}`);
 				const args: Expr[] = [];
 				if (!this.isPunct(")")) do args.push(this.expr()); while (this.acceptPunct(","));
 				this.expectPunct(")");
-				if (args.length !== (fn === "contains" ? 2 : 3)) throw new Error(`dqlEvaluator: ${fn} takes ${fn === "contains" ? 2 : 3} arguments`);
+				const arity = fn === "choice" ? 3 : 2;
+				if (args.length !== arity) throw new Error(`dqlEvaluator: ${fn} takes ${arity} arguments`);
 				return { type: "call", name: fn, args };
 			}
 			const segments = [tok.v];
@@ -351,12 +357,18 @@ export type DqlResult =
 	| { type: "list"; values: DqlValue[] }
 	| { type: "table"; headers: string[]; values: DqlValue[][] };
 
+/** `Object.hasOwn` (ES2022, outside this project's ES2020 lib): a prototype member is no field. */
+function hasOwn(record: Record<string, DqlValue>, key: string): boolean {
+	return Object.prototype.hasOwnProperty.call(record, key);
+}
+
 function fileValue(page: DqlPage, key: string | undefined): DqlValue {
 	switch (key) {
 		case "link": return new DqlLink(page.path);
 		case "path": return page.path;
 		case "name": return page.name;
 		case "tags": return page.tags;
+		case "etags": return page.etags;
 		default: throw new Error(`dqlEvaluator: unsupported file field file.${String(key)}`);
 	}
 }
@@ -367,8 +379,9 @@ function pageField(page: DqlPage, rest: string[]): DqlValue {
 		if (tail.length !== 1) throw new Error(`dqlEvaluator: unsupported path file.${tail.join(".")}`);
 		return fileValue(page, tail[0]);
 	}
+	if (head === undefined) throw new Error("dqlEvaluator: empty field path");
 	if (tail.length > 0) throw new Error(`dqlEvaluator: unsupported nested path ${rest.join(".")}`);
-	return page.fields[head!] ?? null;
+	return hasOwn(page.fields, head) ? page.fields[head]! : null;
 }
 
 function equals(a: DqlValue, b: DqlValue): boolean {
@@ -376,9 +389,18 @@ function equals(a: DqlValue, b: DqlValue): boolean {
 	return a === b;
 }
 
+/** Dataview `contains`: recurses into list elements, so string elements are substring-tested. */
 function contains(haystack: DqlValue, needle: DqlValue): boolean {
 	if (haystack === null) return false;
 	if (Array.isArray(haystack)) return haystack.some((e) => contains(e, needle));
+	if (typeof haystack === "string" && typeof needle === "string") return haystack.includes(needle);
+	return equals(haystack, needle);
+}
+
+/** Dataview `econtains`: a list holds the needle only as an element equal to it (no recursion). */
+function econtains(haystack: DqlValue, needle: DqlValue): boolean {
+	if (haystack === null) return false;
+	if (Array.isArray(haystack)) return haystack.some((e) => equals(e, needle));
 	if (typeof haystack === "string" && typeof needle === "string") return haystack.includes(needle);
 	return equals(haystack, needle);
 }
@@ -404,7 +426,7 @@ function evaluate(e: Expr, row: Row, origin: DqlPage): DqlValue {
 		case "path": {
 			const [head, ...rest] = e.segments;
 			if (head === "this") return pageField(origin, rest);
-			if (head !== undefined && head in row.bindings) {
+			if (head !== undefined && hasOwn(row.bindings, head)) {
 				if (rest.length > 0) throw new Error(`dqlEvaluator: unsupported path on ${head}`);
 				return row.bindings[head]!;
 			}
@@ -413,6 +435,7 @@ function evaluate(e: Expr, row: Row, origin: DqlPage): DqlValue {
 		case "call": {
 			const args = e.args.map((a) => evaluate(a, row, origin));
 			if (e.name === "contains") return contains(args[0]!, args[1]!);
+			if (e.name === "econtains") return econtains(args[0]!, args[1]!);
 			return truthy(args[0]!) ? args[1]! : args[2]!;
 		}
 		case "binary": {

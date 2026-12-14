@@ -14,7 +14,7 @@ text. Edit the query to change what the lore panel lists; delete this note to ge
 back.
 
 ```dataview
-TABLE WITHOUT ID file.link AS Note, choice(contains(file.tags, "#{{sf:tag.character}}"), "character", choice(contains(file.tags, "#{{sf:tag.location}}"), "location", choice(contains(file.tags, "#{{sf:tag.object}}"), "object", choice(contains(file.tags, "#{{sf:tag.lore}}"), "lore", choice(contains(file.tags, "#{{sf:tag.scene}}"), "scene", choice(contains(file.tags, "#{{sf:tag.plotline}}"), "plotline", choice(contains(file.tags, "#{{sf:tag.book}}"), "book", ""))))))) AS Kind
+TABLE WITHOUT ID file.link AS Note, choice(econtains(file.etags, "#{{sf:tag.character}}"), "character", choice(econtains(file.etags, "#{{sf:tag.location}}"), "location", choice(econtains(file.etags, "#{{sf:tag.object}}"), "object", choice(econtains(file.etags, "#{{sf:tag.lore}}"), "lore", choice(econtains(file.etags, "#{{sf:tag.scene}}"), "scene", choice(econtains(file.etags, "#{{sf:tag.plotline}}"), "plotline", choice(econtains(file.etags, "#{{sf:tag.book}}"), "book", ""))))))) AS Kind
 FROM [[]]
 SORT file.name ASC
 ```

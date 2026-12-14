@@ -164,6 +164,7 @@ export function loadReferenceVault(): ReferenceVault {
 		path: note.file.path,
 		name: note.file.basename,
 		tags: expandTags(tagsOf(note)),
+		etags: [...new Set(tagsOf(note))],
 		fields: Object.fromEntries(Object.entries(note.frontmatter).map(([k, v]) => [k, toValue(v)])),
 		outlinks: new Set(Object.keys(resolvedLinks[note.file.path] ?? {})),
 	}));

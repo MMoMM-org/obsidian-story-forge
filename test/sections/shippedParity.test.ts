@@ -17,8 +17,9 @@
  * Every note of each kind is checked, not one sample. The comparison is of note SETS, and only the
  * two deviations recorded in the spec decision log are allowed:
  *  1. scene lists are sorted by `storyDay`, then name (native: basename / vault order);
- *  2. object and lore lists may include notes that link to the open note only in their text,
- *     from any note (native: only scenes' text links count).
+ *  2. the lore *Referenced by* list may include notes that link to the open note only in their
+ *     text, from any note (native: only scenes' text links count). The object *Appears in* list
+ *     takes no such deviation: it must list exactly the native section's notes.
  */
 
 import { describe, it, expect, beforeAll } from "vitest";
@@ -28,17 +29,18 @@ import { parse as parseYaml } from "yaml";
 import { augmentEl, createMockDataviewApi, type MockDataviewApi } from "../__mocks__/obsidian";
 import { renderPanel, type PanelDeps } from "panel/renderPanel";
 import { ScopingService } from "scoping/ScopingService";
-import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
+import { classifyEntityKind } from "scoping/NoteContext";
 import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 import { resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
 import { extractQueryBlocks } from "import/queryBlocks";
-import { DqlLink, runDql, type DqlValue } from "../helpers/dqlEvaluator";
+import { DqlLink, runDql, type DqlPage, type DqlValue } from "../helpers/dqlEvaluator";
 import { loadReferenceVault, type ReferenceVault, type VaultNote } from "../helpers/referenceVault";
 
 const SECTIONS_DIR = resolve(__dirname, "../../catalog/sections");
 
-/** Deviation 2 (spec decision log): these views may list notes that link only in their text. */
-const BODY_LINK_DEVIATION = new Set(["object-appears-in.md", "referenced-by.md"]);
+/** Deviation 2 (spec decision log): only this view may list notes that link only in their text. */
+const BODY_LINK_DEVIATION = new Set(["referenced-by.md"]);
 
 interface ShippedSection {
 	file: string;
@@ -56,6 +58,8 @@ interface NativeSection {
 interface ViewRow {
 	path: string;
 	cells: string[];
+	/** Header of each cell in `cells` (the row's note column excluded); empty for a LIST. */
+	headers: string[];
 }
 
 function loadSections(): ShippedSection[] {
@@ -115,10 +119,11 @@ async function viewRows(dv: MockDataviewApi, section: ShippedSection, note: Vaul
 	if (!result.successful) throw new Error(String(result.error));
 	const value = result.value;
 	const rows = value.type === "list" ? value.values.map((v) => [v]) : value.type === "table" ? value.values : [];
+	const headers = value.type === "table" ? value.headers.slice(1) : [];
 	return rows.map((cells) => {
 		const [first, ...rest] = cells;
 		expect(dv.value.isLink(first), `${section.file}: the first column is the row's note`).toBe(true);
-		return { path: (first as { path: string }).path, cells: rest.map((c) => dv.value.toString(c)) };
+		return { path: (first as { path: string }).path, cells: rest.map((c) => dv.value.toString(c)), headers };
 	});
 }
 
@@ -191,6 +196,27 @@ describe("shipped section views — parity with the native sections on the refer
 		expect(compared).toBeGreaterThan(0);
 	});
 
+	it("shows each scene row's own storyDay under Day and status under Status", async () => {
+		const dv = recordingDataview(vault);
+		let compared = 0;
+		for (const section of sections) {
+			for (const subject of notesOfKind(section.kind)) {
+				for (const row of await viewRows(dv, section, subject)) {
+					const day = row.headers.indexOf("Day");
+					const status = row.headers.indexOf("Status");
+					if (day < 0 && status < 0) continue;
+					expect([day, status], `${section.file}: a scene table shows both Day and Status`).not.toContain(-1);
+					const fm = byPath(row.path)!.frontmatter;
+					const where = `${section.file} on ${subject.file.path}, row ${row.path}`;
+					expect(row.cells[day], `${where}: Day`).toBe(dv.value.toString(fm["storyDay"]));
+					expect(row.cells[status], `${where}: Status`).toBe(dv.value.toString(fm["status"]));
+					compared++;
+				}
+			}
+		}
+		expect(compared).toBeGreaterThan(0);
+	});
+
 	it("sorts scene lists by story day, then name (recorded deviation 1)", async () => {
 		const dv = recordingDataview(vault);
 		const day = (path: string): number => {
@@ -214,7 +240,7 @@ describe("shipped section views — parity with the native sections on the refer
 
 	it("lists lore notes referenced only in another note's text (PRD F1 AC-3)", async () => {
 		const dv = recordingDataview(vault);
-		const section = sections.find((s) => BODY_LINK_DEVIATION.has(s.file) && s.kind === "lore")!;
+		const section = sections.find((s) => s.file === "referenced-by.md")!;
 		const textOnly: string[] = [];
 		for (const subject of notesOfKind("lore")) {
 			const native = nativeSection(scoping, subject, section.name);
@@ -227,5 +253,42 @@ describe("shipped section views — parity with the native sections on the refer
 			}
 		}
 		expect(textOnly.length).toBeGreaterThan(0);
+	});
+});
+
+/**
+ * Dataview's `contains` recurses into a list and substring-tests its string elements, and
+ * `file.tags` expands parents. The lore kind column must still classify like the native
+ * `classifyEntityKind` — exact tag, no child tags — including under user tags that share a prefix.
+ */
+describe("referenced-by.md — the kind column classifies by exact tag", () => {
+	const raw = readFileSync(join(SECTIONS_DIR, "referenced-by.md"), "utf8");
+	const kindColumn = (tags: Readonly<EntityTags>, linker: string[]): string => {
+		const installed = resolveCatalogPlaceholders(raw, { folders: DEFAULT_FOLDER_SCOPE, tags });
+		const query = extractQueryBlocks(installed)[0]!.body;
+		const expand = (t: string): string[] => t.slice(1).split("/").map((_, i, parts) => `#${parts.slice(0, i + 1).join("/")}`);
+		const pages: DqlPage[] = [
+			{ path: "Lore.md", name: "Lore", tags: [], etags: [], fields: {}, outlinks: new Set() },
+			{ path: "Linker.md", name: "Linker", tags: [...new Set(linker.flatMap(expand))], etags: linker, fields: {}, outlinks: new Set(["Lore.md"]) },
+		];
+		const result = runDql(query, pages, "Lore.md");
+		if (result.type !== "table") throw new Error("not a table");
+		return String(result.values[0]![1]);
+	};
+	const native = (tags: Readonly<EntityTags>, linker: string[]): string => {
+		const kind = classifyEntityKind(linker.map((t) => t.slice(1)), undefined, tags);
+		return kind === "unknown" ? "" : kind;
+	};
+	const PREFIXED: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "char", lore: "charlore" };
+
+	it.each([
+		["a tag sharing the character tag's prefix", DEFAULT_ENTITY_TAGS, ["#canon/character-fantasy"], ""],
+		["a child of the character tag", DEFAULT_ENTITY_TAGS, ["#canon/character/hero"], ""],
+		["the exact character tag", DEFAULT_ENTITY_TAGS, ["#canon/character"], "character"],
+		["a lore tag that starts with the character tag", PREFIXED, ["#charlore"], "lore"],
+		["the exact prefix tag", PREFIXED, ["#char"], "character"],
+	])("%s", (_label, tags, linker, expected) => {
+		expect(native(tags, linker)).toBe(expected);
+		expect(kindColumn(tags, linker)).toBe(expected);
 	});
 });
