@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: User sections, Library list and redraw triggers"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
@@ -33,7 +33,7 @@ phase: 4
 
 Lets writers add their own sections, manage all sections per kind, and keeps the panel correct across Dataview start-up and typing.
 
-- [ ] **T4.1 Import with section placement** `[activity: backend-api]` `[parallel: true]`
+- [x] **T4.1 Import with section placement** `[activity: backend-api]` `[parallel: true]`
 
   1. Prime: importer parse order and `ImportError` messages; C8 `[ref: mockups C8]`
   2. Test: `test/import/sectionImport.test.ts` — `sf-placement: section` + `sf-kinds: location` (string) or `[location, lore]` → record `kind:"section"`, `sectionKinds`; `sf-empty` `hide` / `native` / any text; refusals with the C8 wording for DataviewJS, Bases, TASK/CALENDAR queries, unknown kind (lists known kinds from `SCHEMA_KINDS`), missing `sf-kinds`; a note without `sf-placement` imports as before.
@@ -41,7 +41,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
   4. Validate: import tests and existing import suite; mutation-check (accept DataviewJS placement); lint (sentence case); typecheck.
   5. Success: `[ref: PRD/F6 AC-1..4]`
 
-- [ ] **T4.2 Library › Sections list** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T4.2 Library › Sections list** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `LibrarySection` row building, C7 `[ref: mockups C7]`
   2. Test: `test/settings/SectionsList.test.ts` — after Collections and Cards; one group per kind in `KIND_ORDER` order filtered to `SCHEMA_KINDS` (only kinds with sections; matches C7); row = checkbox, name, provenance, source (`view` with path in `title` / `built-in list`), ↑/↓, *remove* for imported only; ↑ disabled on first, ↓ on last; toggling writes `off` and saves; the Codex hint "N sections need Dataview." (C2, P6) gains its link to this list; moving writes `order`; remove asks inline, deletes the record, keeps the note; accessible names carry row and kind.
@@ -49,7 +49,7 @@ Lets writers add their own sections, manage all sections per kind, and keeps the
   4. Validate: tests; lint; stylelint; typecheck.
   5. Success: `[ref: PRD/F7 AC-1..4]`; C7 look; C2 hint link (P6, not a PRD criterion)
 
-- [ ] **T4.3 Redraw triggers** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T4.3 Redraw triggers** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: SidebarView subject `changed` handler (416-420), leaf-change debounce, `dataview:api-ready` wiring in `main.ts` `[ref: SDD/ADR-8]`
   2. Test: `test/views/sectionRedraw.test.ts` — five `changed` events within 200 ms cause one re-render; `dataview:index-ready` on the Codex tab re-renders and draws view sections where native ones were; on another tab it does not; `api-ready` likewise; listeners unregistered on close (`_runCleanup`); a view-store change re-renders only after the section view-record snapshot (`sectionSources`) has refreshed, so the panel never plans from the previous records.
