@@ -51,7 +51,7 @@ Ships the seven view notes and installs them through *Set up story files*, with 
   4. Validate: `npm run schema:gen && npm run schema:check`; artifact/planner tests; `noWriteOnLoad` green; mutation-check (planner overwriting an edited section note must fail); lint; typecheck.
   5. Success: installed only on confirm `[ref: PRD/F2 AC-2,4]`; edited kept `[ref: PRD/F2 AC-3]`; re-tag `[ref: PRD/F1 AC-4]`
 
-- [ ] **T2.3 Setup dialog shows the fourth set** `[activity: frontend-ui]`
+- [x] **T2.3 Setup dialog shows the fourth set** `[activity: frontend-ui]`
 
   1. Prime: `StoryFilesModal.ts`, spec 010 mockups S2, this spec's C6 `[ref: mockups C6]`
   2. Test: modal test — fresh vault lists four sets; *Codex sections* shows "7 files", folder `00 Meta/Sections`, ticked by default; expanded state shows the one-line description; unticking drops 7 from the button count; the folder field edits `sectionsFolder`.

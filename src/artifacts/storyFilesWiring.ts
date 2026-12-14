@@ -6,7 +6,7 @@
  * - `command`: `set-up-story-files`, "Set up story files", no default hotkey (S1c, ADR-42).
  * - `open(onClose?)`: the setup dialog; `onClose` runs after it closes (the settings tab redraws
  *   its status line and hint then).
- * - `getStatus()`: the read-only status (S1b) with the current three folders and entity tags.
+ * - `getStatus()`: the read-only status (S1b) with the current four folders and entity tags.
  * - `isHintDismissed(kind, pending?)` / `dismissHint(kind, pending?)`: the Library hints' dismissals, one id each in
  *   `dismissedHints` — operational state in data.json, never story data. `setup` is S7a's
  *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version and pending tag changes.
