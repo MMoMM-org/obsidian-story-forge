@@ -17,7 +17,7 @@
 		"useUnknownInCatchVariables": true,
 		"forceConsistentCasingInFileNames": true,
 		"resolveJsonModule": true,
-		"lib": ["DOM", "DOM.Iterable", "ES2020"]
+		"lib": ["DOM", "DOM.Iterable", "ES2020", "ES2022.Error"]
 	},
 	"include": ["src/**/*.ts"]
 }

@@ -909,7 +909,7 @@ export class SidebarView extends ItemView {
 			if (allTabs.length === 0) return;
 			const current = (e.target as HTMLElement).closest(".sf-tab");
 			const idx = current ? allTabs.indexOf(current as HTMLElement) : -1;
-			let next: HTMLElement | null = null;
+			let next: HTMLElement | null;
 			if (e.key === "Home") {
 				next = allTabs[0] ?? null;
 			} else if (e.key === "End") {
