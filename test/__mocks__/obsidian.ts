@@ -24,6 +24,7 @@
 
 import { vi, type Mock } from "vitest";
 import { parse as yamlParse, stringify as yamlStringify } from "yaml";
+import type { DataviewApi, DataviewLink } from "../../src/types/dataview";
 
 // --- Obsidian globals not present in jsdom ---
 
@@ -784,6 +785,17 @@ export class App {
 			if (idx !== -1) list.splice(idx, 1);
 			if (list.length === 0) this._eventRegistrations.delete(ref.e);
 		}),
+		/**
+		 * Events.trigger (obsidian.d.ts) — MetadataCache extends Events. Plugins
+		 * such as Dataview fire their own events here (`dataview:index-ready`).
+		 */
+		trigger: function(
+			this: { _trigger: (event: string, ...args: unknown[]) => void },
+			name: string,
+			...data: unknown[]
+		): void {
+			this._trigger(name, ...data);
+		},
 		/** Trigger metadataCache event — fires only LIVE registrations. */
 		_trigger: function(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2074,21 +2086,67 @@ export class MarkdownRenderer {
 //   delete (app as any).plugins.plugins["dataview"]  // simulate absent Dataview
 // ---------------------------------------------------------------------------
 
+/**
+ * Stand-in for Dataview's `Link` class (data-model/value.ts). A class, not a
+ * plain object, because the real `Values.isLink` is `val instanceof Link`.
+ */
+export class MockDataviewLink implements DataviewLink {
+	path: string;
+	display?: string;
+	subpath?: string;
+	embed = false;
+	type: "file" | "header" | "block" = "file";
+
+	constructor(path: string, display?: string) {
+		this.path = path;
+		this.display = display;
+	}
+
+	/** Link.markdown() for a file link: `[[path|display]]`, display defaulting to the file title. */
+	markdown(): string {
+		const name = this.path.slice(this.path.lastIndexOf("/") + 1);
+		const title = name.endsWith(".md") ? name.slice(0, -3) : name;
+		return `${this.embed ? "!" : ""}[[${this.path}|${this.display ?? title}]]`;
+	}
+}
+
+/** Dataview's default `renderNullAs` setting. */
+const DATAVIEW_RENDER_NULL_AS = "\\-";
+
+/** Values.toString (data-model/value.ts) for the literal kinds the mock produces. */
+function dataviewValueToString(field: unknown, recursive = false): string {
+	if (field === null || field === undefined) return DATAVIEW_RENDER_NULL_AS;
+	if (field instanceof MockDataviewLink) return field.markdown();
+	if (Array.isArray(field)) {
+		const joined = field.map((f) => dataviewValueToString(f, true)).join(", ");
+		return recursive ? `[${joined}]` : joined;
+	}
+	return String(field);
+}
+
 /** Minimal Dataview API test double (v0.5.68 shape). */
 export interface MockDataviewApi {
 	execute: Mock;
 	executeJs: Mock;
 	version: { satisfies: Mock };
 	settings: { enableDataviewJs: boolean };
+	/** plugin-api.ts `query` — default resolves an empty successful LIST; override with mockResolvedValueOnce. */
+	query: Mock<DataviewApi["query"]>;
+	value: DataviewApi["value"];
+	index: DataviewApi["index"];
+	/** Test helper (not on the real api): build a Link the way Dataview hands one back. */
+	link(path: string, display?: string): MockDataviewLink;
 }
 
 /**
  * Create a fresh Dataview API test double.
- * By default version.satisfies returns true and enableDataviewJs is false.
+ * By default version.satisfies returns true, enableDataviewJs is false and
+ * the index is initialized.
  */
 export function createMockDataviewApi(overrides?: Partial<{
 	satisfies: boolean;
 	enableDataviewJs: boolean;
+	initialized: boolean;
 }>): MockDataviewApi {
 	return {
 		execute: vi.fn(async () => {}),
@@ -2099,6 +2157,18 @@ export function createMockDataviewApi(overrides?: Partial<{
 		settings: {
 			enableDataviewJs: overrides?.enableDataviewJs ?? false,
 		},
+		query: vi.fn<DataviewApi["query"]>(async () => ({
+			successful: true,
+			value: { type: "list", values: [] },
+		})),
+		value: {
+			isLink: (val: unknown): val is DataviewLink => val instanceof MockDataviewLink,
+			toString: (field: unknown): string => dataviewValueToString(field),
+		},
+		index: {
+			initialized: overrides?.initialized ?? true,
+		},
+		link: (path: string, display?: string) => new MockDataviewLink(path, display),
 	};
 }
 
