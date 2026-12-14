@@ -73,6 +73,7 @@
 | 2026-12-14 | Remove also scrubs `codexSections` (T4.2) | Removing an imported section drops its id from every kind's `order` and `off`, so a re-import starts clean. The label is capitalised "Remove" like the collection rows (C7 shows lowercase). |
 | 2026-12-14 | Mutation checks for T4.1 to T4.3 run | All mutations were killed; two that first survived led to stronger tests. Details are in the task reports. |
 | 2026-12-14 | Phase 4 complete; drift check: no FAIL, spec aligned, importer allowlist | Commits 95380f2, f1edfba, 030a86b, 6714145, 7f88439, 69bf23f, 814d07b, a7a56df, 1dbea60, e5abd51. Suite 6152/6152 with build (phase-3 baseline 6047, none failing); lint, typecheck, `schema:check` clean. C7/C8 compared: recorded deviations only. |
+| 2026-12-14 | T5.2: example section `timeline-here.md`, drafts removed | The plan named `events-here.md`, but the schema has no event field; the example is a location TABLE of scenes (When, POV, sorted by story day) and hard-codes `#manuscript/scene` because user sections get no tag tokens. The spec-004 drafts and their test (`test/import/curatedViews.test.ts`) are removed; `characters-in-scene.md` and `scene-debug-dvjs.md` stay as fixtures for other tests (query direction fixed). |
 
 ## Context
 
@@ -80,7 +81,7 @@ Issue #11 (gap G2, epic #9): the `_forge` note-scoped views (Characters-in-scene
 were meant to prove the "views as data" substrate but shipped as TypeScript renderers
 (`src/panel/renderers/*.ts`, dispatched from `src/panel/renderPanel.ts`). Spec 008 made the catalog
 carry Dataview views and shipped one note-scoped view (`catalog/scenes-with-this-note.md`), but only as
-its own Workbench tab. Draft note-scoped view definitions exist in `test/StoryForge/sf-views/`.
+its own Workbench tab. Draft note-scoped view definitions existed in `test/StoryForge/sf-views/` (superseded by `catalog/sections/`; removed in T5.2).
 
 Done when: the note-scoped sections ship as catalog view definitions, the native renderers remain the
 fallback when Dataview is absent, and changing what a panel shows is a view edit, not a release.

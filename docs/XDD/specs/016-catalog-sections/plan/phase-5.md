@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Integration, documentation and live run"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
@@ -46,7 +46,7 @@ Proves the feature end to end, documents it, and prepares #11 for closing.
   4. Validate: review against PRD wording; no stale references to the drafts.
   5. Success: a writer can edit and add sections from the README alone `[ref: PRD/Value Proposition]`
 
-- [ ] **T5.4 Sections folder in Settings** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.4 Sections folder in Settings** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `SettingsTab.ts` `FOLDER_KEYS` and the three artifact folder controls; `docs/configuration.md` folder rows `[ref: SDD/Data Storage Changes]`
   2. Test: settings test — a fourth folder field "Sections folder" next to the other three, showing `00 Meta/Sections` by default; editing it normalises like the others and saves `sectionsFolder`; the story-files status and the setup dialog plan into the new folder.

@@ -541,7 +541,7 @@ section notes are in `00 Meta/Sections`. For C1/C2/C7, import the user-section e
 
 | Step | Expected | Coverage |
 |------|----------|----------|
-| C1a. Open *Old Harbour* in the Codex tab | Tile, Facts, Within and the Characters collection section as before; *Scenes here* from `00 Meta/Sections/scenes-here.md` as a Scene · Day · Status table sorted by story day; header count = rows | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/sections/shippedParity.test.ts`; `test/integration/codex-sections.test.ts` |
+| C1a. Open the location *The Salty Gull* (`30 Canon/32 Locations/The Salty Gull.md`) in the Codex tab | Tile, Facts, Within and the Characters collection section as before; *Scenes here* from `00 Meta/Sections/scenes-here.md` as a Scene · Day · Status table sorted by story day; header count = rows | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/sections/shippedParity.test.ts`; `test/integration/codex-sections.test.ts` |
 | C1b. Hover the **view** label | The title shows the note path | PARTIAL — `test/sections/drawViewSection.test.ts` |
 | C1c. The imported *Timeline here* section | Drawn after *Scenes here* (Library order), with the **view** label | PARTIAL — `test/sections/sectionPlan.test.ts` |
 | C1d. Click a scene row; then Cmd/Ctrl-click one | Click drills into the scene in the Workbench, ‹ Back returns; Cmd/Ctrl-click opens it in the editor; no note changes | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/settings/linkClickAction.test.ts` |
@@ -554,7 +554,7 @@ Status:
 
 | Step | Expected | Coverage |
 |------|----------|----------|
-| C2a. Disable Dataview, open *Old Harbour* | *Scenes here* is the built-in list (sorted by name, no columns, no **view** label); *Timeline here* is not drawn | AUTO — `test/sections/sectionPlan.test.ts`; `test/sections/SectionSlots.test.ts` |
+| C2a. Disable Dataview, open the location *The Salty Gull* | *Scenes here* is the built-in list (sorted by name, no columns, no **view** label); *Timeline here* is not drawn | AUTO — `test/sections/sectionPlan.test.ts`; `test/sections/SectionSlots.test.ts` |
 | C2b. The hint | One line "1 section needs Dataview." with the link **Sections in the Library…** | AUTO — `test/sections/SectionSlots.test.ts` |
 | C2c. Select the link | Settings opens on the Library page (#75: the Library entry, not the Sections anchor; scroll to Sections) | MANUAL |
 | C2d. Library › Sections | *Timeline here* reads **needs Dataview**; *Scenes here* reads **built-in list** | AUTO — `test/settings/SectionsList.test.ts` |
@@ -565,7 +565,7 @@ Status:
 
 | Step | Expected | Coverage |
 |------|----------|----------|
-| C3a. Open *The Salty Gull* | *Plotlines* from `scene-plotlines.md` as native link rows (LIST); POV, Characters, Location, Reading order unchanged | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/panel/kindSectionsBaseline.test.ts` |
+| C3a. Open the scene *Scene 2 - The Salty Gull* (`10 Manuscript/…/Scene 2 - The Salty Gull.md`) | *Plotlines* from `scene-plotlines.md` as native link rows (LIST); POV, Characters, Location, Reading order unchanged | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/panel/kindSectionsBaseline.test.ts` |
 | C3b. Toggle edit mode ✎ | Edit mode behaves as before | AUTO — `test/integration/codex-sections.test.ts` |
 
 Status:
