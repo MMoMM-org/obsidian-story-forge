@@ -13,6 +13,7 @@ import { buildEngineRegistry, createEngineFor, getDvSettings } from "engines/Eng
 import { ConsentGate } from "consent/ConsentGate";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { createFileClassCache } from "fileclass/fileClassVault";
+import { wireSectionSources } from "sections/sectionSources";
 import { wireCapabilities } from "library/capabilitiesWiring";
 import { ViewImporter } from "import/ViewImporter";
 import type { RegisterCommandCallback } from "import/types";
@@ -160,7 +161,16 @@ export default class StoryForgePlugin extends Plugin {
 		// Construct the shared engine infrastructure injected into SidebarView
 		// and SettingsTab. Registry starts empty; populated in onLayoutReady and
 		// the late-join dataview:api-ready handler (SDD Flow A).
-		const nativeEngine = new NativeScopingEngine(this.app, fileClasses, () => this.library.snapshot());
+		// Spec 016 (ADR-6): the Codex kind sections are planned from these while the panel renders.
+		const sections = wireSectionSources(this.store, () => this.settings, () => this.artifactStore.all());
+		this.register(() => { sections.dispose(); });
+		await sections.ready;
+		const nativeEngine = new NativeScopingEngine(
+			this.app,
+			fileClasses,
+			() => this.library.snapshot(),
+			sections.sources,
+		);
 		const registry = new EngineRegistry([]);
 
 		// DvSettingsReader: wraps getDvSettings (CON-8 any-cast isolated to

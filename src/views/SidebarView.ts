@@ -1718,6 +1718,8 @@ export class SidebarView extends ItemView {
 		// Generation guard (FIX 3): stamp before any await so that stale dispatches
 		// bail after their own awaits rather than clobbering a newer render.
 		const gen = ++this._renderGen;
+		// Spec 016 (ADR-6): a Codex view section that returns after a newer render is dropped.
+		const isCurrent = (): boolean => gen === this._renderGen;
 
 		const view = this.currentRecord;
 
@@ -1736,7 +1738,7 @@ export class SidebarView extends ItemView {
 			if (model) {
 				this._renderInspector(body, ctx, model);
 			} else {
-				await this.nativeEngine.render(null, ctx, body);
+				await this.nativeEngine.render(null, ctx, body, { isCurrent });
 				if (gen !== this._renderGen) return;
 				this.currentEngine = this.nativeEngine;
 			}
@@ -1749,7 +1751,7 @@ export class SidebarView extends ItemView {
 			// S11 engine-missing — ADR-7: _prepareBody → repaint hint → native render
 			this._prepareBody(body);
 			this._renderEngineMissing(body, view.engine);   // S11 hint repainted after empty
-			await this.nativeEngine.render(view, ctx, body);
+			await this.nativeEngine.render(view, ctx, body, { isCurrent });
 			if (gen !== this._renderGen) return;
 			this.currentEngine = this.nativeEngine;
 			return;

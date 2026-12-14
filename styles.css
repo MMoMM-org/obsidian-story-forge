@@ -2045,6 +2045,18 @@ body {
 	padding: 4px 6px;
 }
 
+/* One hint after a kind's sections when user sections are hidden for lack of Dataview (C2, P6).
+   The amber treatment of the drift banner, at the mockup's smaller size. */
+.sf-dv-hint {
+	margin: 8px 0;
+	padding: 6px 8px;
+	border: 1px solid color-mix(in srgb, var(--sf-warn) 30%, transparent);
+	border-radius: var(--radius-s);
+	background: color-mix(in srgb, var(--sf-warn) 12%, transparent);
+	font-size: 10.5px;
+	color: var(--text-muted);
+}
+
 /* --- Unresolved link row -------------------------------------------------- */
 .sf-unres {
 	display: flex;

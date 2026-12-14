@@ -1,0 +1,64 @@
+/**
+ * sectionSources.test.ts — the synchronous inputs the Codex section plan reads while rendering
+ * (spec 016 T3.5). View records come from an async store, so they are kept as a snapshot that
+ * follows every store write; only the newest read may land.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { wireSectionSources } from "sections/sectionSources";
+import type { ViewRecord } from "store/types";
+import { DEFAULT_SETTINGS } from "types/index";
+
+const rec = (name: string): ViewRecord => ({ kind: "section", source: `${name}.md` } as unknown as ViewRecord);
+
+function fakeStore(first: Record<string, ViewRecord>) {
+	const listeners = new Set<() => void>();
+	let next: Promise<Record<string, ViewRecord>> = Promise.resolve(first);
+	return {
+		getViews: vi.fn(() => next),
+		subscribe: vi.fn((cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; }),
+		setNext(p: Promise<Record<string, ViewRecord>>): void { next = p; },
+		fire(): void { for (const l of listeners) l(); },
+		listeners,
+	};
+}
+
+describe("wireSectionSources", () => {
+	it("reads the views once loaded and passes settings and artifact records through", async () => {
+		const store = fakeStore({ a: rec("a") });
+		const artifacts = { "section/scenes-here": { path: "x.md" } } as never;
+		const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => artifacts);
+		expect(wired.sources.views()).toEqual({});
+
+		await wired.ready;
+
+		expect(Object.keys(wired.sources.views())).toEqual(["a"]);
+		expect(wired.sources.settings()).toBe(DEFAULT_SETTINGS);
+		expect(wired.sources.artifacts()).toBe(artifacts);
+	});
+
+	it("follows store writes, and a slow older read cannot overwrite a newer one", async () => {
+		const store = fakeStore({});
+		const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => ({}));
+		await wired.ready;
+
+		let releaseSlow: (v: Record<string, ViewRecord>) => void = () => {};
+		store.setNext(new Promise((r) => { releaseSlow = r; }));
+		store.fire();
+		store.setNext(Promise.resolve({ fresh: rec("fresh") }));
+		store.fire();
+		await Promise.resolve();
+		await Promise.resolve();
+		releaseSlow({ stale: rec("stale") });
+		await new Promise((r) => setTimeout(r, 0));
+
+		expect(Object.keys(wired.sources.views())).toEqual(["fresh"]);
+	});
+
+	it("dispose stops following the store", async () => {
+		const store = fakeStore({});
+		const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => ({}));
+		await wired.ready;
+		wired.dispose();
+		expect(store.listeners.size).toBe(0);
+	});
+});
