@@ -84,6 +84,57 @@ drill-down form of the Codex; the Anvil holds the full card grid. Content by not
 value building block — e.g. "in the Codex on a character, see where they appear".
 **Write-back:** optional inline via meta-bind / metadata-menu.
 
+#### Sections as views *(spec 016, issue #11)*
+
+The frame stays native: the profile tile, Facts, Fantasy, Reading order, Within, edit mode and
+the collection sections (Characters, Locations, Objects, Lore, which follow Library order, the
+per-collection Workbench switch and folder scope). The **reverse lists** of each kind are
+**sections**, and a section is a catalog view:
+
+| Kind | Section | Shipped view (`catalog/sections/`) | Engine |
+|---|---|---|---|
+| character | Appears in | `appears-in.md` | DQL `TABLE` (Scene · Day · Status · pov) |
+| location | Scenes here | `scenes-here.md` | DQL `TABLE` (Scene · Day · Status) |
+| object | Appears in | `object-appears-in.md` | DQL `TABLE` |
+| lore | Referenced by | `referenced-by.md` | DQL `TABLE` (Note · Kind) |
+| plotline | Scenes | `plotline-scenes.md` | DQL `TABLE` |
+| book | Scenes | `book-scenes.md` | DQL `TABLE` |
+| scene | Plotlines | `scene-plotlines.md` | DQL `LIST` |
+
+- **Install:** *Set up story files*, fourth set **Codex sections**, into `00 Meta/Sections`
+  (the `sectionsFolder` setting). The notes use `{{sf:tag.*}}` tokens, resolved at install and
+  re-applied on a tag change. Nothing is written on load.
+- **Bind:** view frontmatter, `sf-placement: section` and `sf-kinds` (kinds read from
+  `schema/*.json`; `character-fantasy` binds as `character`), plus `sf-empty: hide | native |
+  <text>`. Sections are **DQL only** (`TABLE` or `LIST`): consent-free, mobile-safe, read-only.
+  DataviewJS, Bases, `TASK` and `CALENDAR` are refused at import.
+- **Draw:** query-then-draw. Dataview computes the rows (`dvApi.query`), Story Forge draws them:
+  the count in the header, native empty texts, links that drill into the Workbench like native
+  rows, a **view** label with the note path on hover. A LIST section draws native link rows.
+- **Fallback, per section:** view note not set up or deleted, or Dataview off or not ready →
+  the built-in renderer draws that one section (a section turned off in the Library is drawn in
+  neither form) (`src/sections/builtinSections.ts` binds each to
+  its native drawer). A user section has no native form: it is hidden, and one hint
+  ("N sections need Dataview.") links to the Library. The panel redraws when Dataview's index is
+  ready.
+- **Manage:** Library › Sections, per kind: on/off, order, source label (**view**, **built-in
+  list**, **needs Dataview**), Remove for imported ones. Order and on/off are operational state
+  in `data.json` (`codexSections`), not story data.
+- **User sections:** *Import from vault* with `sf-placement: section`; story-files section notes
+  are skipped by the import scan, so a shipped section cannot be imported twice. Writer-facing
+  guide: [README › Codex sections](../README.md#codex-sections).
+
+**Recorded deviations from the native lists** (spec 016 decision log):
+
+1. **Scene lists sort by `storyDay`, then name.** The native lists sort by basename; `storyDay`
+   is what spec 008 phase 7 chose for views.
+2. **Lore *Referenced by* also lists notes of any kind that link to the lore note only in their
+   text.** The native list counts only scenes' text links; DQL `FROM [[]]` cannot restrict body
+   links to scenes. Object *Appears in* (`FROM [[]] AND #scene`) matches native exactly.
+
+Not in this spec: collection sections as views, folder scope for view sections, richer variants
+(facts per linked character, the full `world` chain, characters involved in a plotline).
+
 ### Anvil — the Codex tab
 
 *Signed-off design: `docs/XDD/specs/008-codex-surface/mockups.html` S91–S103.*

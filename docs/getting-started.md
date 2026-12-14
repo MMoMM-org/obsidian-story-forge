@@ -5,7 +5,7 @@ scenes in Story Forge. New words are explained in the [Glossary](glossary.md).
 
 ## Set up story files
 
-Story Forge brings three sets of ready-made notes. You write them into your vault once, with
+Story Forge brings four sets of ready-made notes. You write them into your vault once, with
 **Set up story files**:
 
 - **FileClasses**: tell the editor which fields each story type has. See
@@ -13,6 +13,9 @@ Story Forge brings three sets of ready-made notes. You write them into your vaul
 - **Templates**: one for each entity type and one for scenes, for Obsidian's core **Templates**
   plugin.
 - **Schema reference**: one note per story type that explains each Property and its values.
+- **Codex sections**: Dataview views for the lists in the Workbench's Codex tab, such as a
+  location's *Scenes here*. Without Dataview the built-in lists are used. See
+  [Codex sections](../README.md#codex-sections).
 
 Story Forge works without them, but the editor then shows no sections or option lists, and you
 have no templates. Nothing is written until you ask. The files are written with your
@@ -29,9 +32,9 @@ Open the dialog in any of these ways:
 
 The dialog shows what it would do, before it does anything:
 
-- **One card per set**: **FileClasses**, **Templates** and **Schema reference**. Each card has a
-  checkbox, a file count and a **Folder** field. The defaults are `00 Meta/FileClasses`,
-  `00 Meta/Templates` and `00 Meta/Schema`. Change a folder and the dialog shows the new plan;
+- **One card per set**: **FileClasses**, **Templates**, **Schema reference** and **Codex
+  sections**. Each card has a checkbox, a file count and a **Folder** field. The defaults are
+  `00 Meta/FileClasses`, `00 Meta/Templates`, `00 Meta/Schema` and `00 Meta/Sections`. Change a folder and the dialog shows the new plan;
   the folder is saved only when you confirm.
 - **One row per file**, with what will happen to it: **Create**, **Update**, **Up to date**,
   **Not updated**, **Already there**, **Missing**, **Unreadable** or **Damaged**. Rows that
@@ -58,7 +61,7 @@ a file you have not edited since it was set up. A file you edited shows **Not up
 left as it is. Your own story notes are never touched by this dialog. See
 [Updating story files](fileclasses.md#updating-story-files).
 
-For a first novel, keep the default folders and all three sets ticked.
+For a first novel, keep the default folders and all four sets ticked.
 
 ## How Story Forge reads your notes
 

@@ -520,3 +520,138 @@ Status: ✅ verified by maintainer 2026-11-17
 - [x] 008-L Migration from 0.2.0 (L1–L2)
 - [ ] 008-M Mobile, if a device is available (M1–M3)
 - [x] 008-N Truth preservation (N1–N3)
+
+## Spec 016 — Codex sections as catalog views
+
+> **Vault:** `test/StoryForge/` · **Build:** `npm run dev` or `npm run build` (deploys into the vault's plugin folder)
+> **Scope:** spec 016-catalog-sections, T5.3 live run (issue #11). **Mockups:** `docs/XDD/specs/016-catalog-sections/mockups.html` (C1–C8, signed off).
+> **Writer guide:** [README › Codex sections](../README.md#codex-sections) · [Library › Sections](library.md#sections)
+
+Same coverage key as above. Coverage cites test files; `test/integration/codex-sections-e2e.test.ts`
+is the end-to-end suite of T5.1. Run every item with **Dataview on**, then the ones marked "off"
+with **Dataview disabled**, then on **mobile emulation** (`app.emulateMobile(true)` in the
+console). Record findings in the spec README decision log. Any divergence from a signed-off
+mockup is raised, not silently fixed. Restore touched vault notes from git afterwards.
+
+Preparation: run **Set up story files** with the **Codex sections** set ticked (C6), so the seven
+section notes are in `00 Meta/Sections`. For C1/C2/C7, import the user-section example
+`sf-views/timeline-here.md` (it stands in for the mockups' *Events here*).
+
+### 016-C1  Location, Dataview on, views installed
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C1a. Open *Old Harbour* in the Codex tab | Tile, Facts, Within and the Characters collection section as before; *Scenes here* from `00 Meta/Sections/scenes-here.md` as a Scene · Day · Status table sorted by story day; header count = rows | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/sections/shippedParity.test.ts`; `test/integration/codex-sections.test.ts` |
+| C1b. Hover the **view** label | The title shows the note path | PARTIAL — `test/sections/drawViewSection.test.ts` |
+| C1c. The imported *Timeline here* section | Drawn after *Scenes here* (Library order), with the **view** label | PARTIAL — `test/sections/sectionPlan.test.ts` |
+| C1d. Click a scene row; then Cmd/Ctrl-click one | Click drills into the scene in the Workbench, ‹ Back returns; Cmd/Ctrl-click opens it in the editor; no note changes | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/settings/linkClickAction.test.ts` |
+| C1e. Open a character, an object, a lore note, a plotline, a book | *Appears in* marks "pov"; object *Appears in* matches the built-in list; lore *Referenced by* also lists non-scene notes that link in their text (recorded deviation); plotline and book *Scenes* sorted by story day | AUTO — `test/sections/shippedParity.test.ts` |
+| C1f. Real `dvApi.query` cells holding lists (e.g. a scene with two `plotlines`) | Links inside list cells stay links, not text (DataArray vs plain array, T3.4 review) | MANUAL |
+
+Status:
+
+### 016-C2  The same location, Dataview off
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C2a. Disable Dataview, open *Old Harbour* | *Scenes here* is the built-in list (sorted by name, no columns, no **view** label); *Timeline here* is not drawn | AUTO — `test/sections/sectionPlan.test.ts`; `test/sections/SectionSlots.test.ts` |
+| C2b. The hint | One line "1 section needs Dataview." with the link **Sections in the Library…** | AUTO — `test/sections/SectionSlots.test.ts` |
+| C2c. Select the link | Settings opens on the Library page (#75: the Library entry, not the Sections anchor; scroll to Sections) | MANUAL |
+| C2d. Library › Sections | *Timeline here* reads **needs Dataview**; *Scenes here* reads **built-in list** | AUTO — `test/settings/SectionsList.test.ts` |
+
+Status:
+
+### 016-C3  Scene, Dataview on
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C3a. Open *The Salty Gull* | *Plotlines* from `scene-plotlines.md` as native link rows (LIST); POV, Characters, Location, Reading order unchanged | PARTIAL — `test/sections/drawViewSection.test.ts`; `test/panel/kindSectionsBaseline.test.ts` |
+| C3b. Toggle edit mode ✎ | Edit mode behaves as before | AUTO — `test/integration/codex-sections.test.ts` |
+
+Status:
+
+### 016-C4  Empty view sections
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C4a. A section with `sf-empty: hide` and no rows (a location with no scenes, *Timeline here*) | The section is not drawn | AUTO — `test/sections/drawViewSection.test.ts` |
+| C4b. Set `sf-empty: Not woven in yet.` on a section note, open a plotline with no scenes | The section shows "Not woven in yet." | AUTO — same file |
+| C4c. No `sf-empty` | The native empty text of that list ("No scenes in this plotline yet."), never Dataview's "No results to show" | AUTO — same file |
+
+Status:
+
+### 016-C5  Loading and a broken query
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C5a. Switch notes quickly between two locations | Slots keep the configured order; a running query shows the shimmer skeleton; no section shows the previous note's rows | PARTIAL — `test/sections/SectionSlots.test.ts` |
+| C5b. Break the query in `scenes-here.md` (e.g. `SORT` → `SORTT`) | Dataview's error inside that section only; the other sections draw | PARTIAL — `test/sections/drawViewSection.test.ts` |
+| C5c. Delete `scenes-here.md` | *Scenes here* is the built-in list; **Set up story files** offers it as **Missing** / **Set up again** | PARTIAL — `test/sections/sectionPlan.test.ts`; `test/artifacts/planSetup.test.ts` |
+| C5d. Type in a scene's frontmatter while its location is open in the Codex tab | The panel updates debounced, without flicker | MANUAL |
+
+Status:
+
+### 016-C6  Set up story files — fourth set
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C6a. Fresh vault (or none of the section notes present), open the dialog | Fourth card **Codex sections**, 7 files, folder `00 Meta/Sections`, ticked; it opens collapsed and shows its description when expanded | AUTO — `test/artifacts/StoryFilesModal.test.ts` |
+| C6b. Untick the set, confirm | No section note written; the Codex tab stays native | PARTIAL — `test/artifacts/StoryFilesModal.test.ts`; `test/integration/codex-sections-e2e.test.ts` (T5.1) |
+| C6c. Reload Obsidian before confirming anything | No file written on load | AUTO — `test/integration/noWriteOnLoad.test.ts` |
+| C6d. Edit a section note; simulate an update (older `sourceChecksum` in `data.json`) | The edited note reads **Not updated** and is kept | PARTIAL — `test/artifacts/planSetup.test.ts` |
+| C6e. Rename the scene tag in Settings › Entity tags | Unedited section notes are rewritten with the new tag and still match | PARTIAL — `test/tags/planTagChange.test.ts`; `test/integration/codex-sections-e2e.test.ts` (T5.1) |
+| C6f. **Sections folder** in Settings › Story Forge › Story files (T5.4) | Shows `00 Meta/Sections`; a changed folder is where the dialog plans the set | PARTIAL — `test/settings/storyFilesSettings.test.ts` |
+
+Status:
+
+### 016-C7  Library › Sections
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C7a. Open the Library | *Sections* after Collections and Cards; one group per kind; each row: checkbox · name · built-in / imported (with engine) · source · ↑/↓ · Remove (imported only) | AUTO — `test/settings/SectionsList.test.ts` |
+| C7b. Turn *Appears in* (Objects) off with an object open in the Codex tab | It is gone at once, in neither form; the row reads **built-in list** or **view** as it would draw | AUTO — `test/settings/SectionsList.test.ts`; `test/views/sectionRedraw.test.ts` |
+| C7c. Move *Timeline here* above *Scenes here* | The open Codex redraws live in the new order | AUTO — `test/views/sectionRedraw.test.ts` |
+| C7d. Restart Obsidian | Order and on/off are kept | AUTO — `test/settings/codexSections.test.ts` |
+| C7e. Remove *Timeline here* | Inline confirmation; it leaves the list and the panel; its note stays in the vault; a re-import starts at the end of the order | AUTO — `test/settings/SectionsList.test.ts` |
+| C7f. Keyboard | Checkbox → ↑ → ↓ → Remove per row; each control names its row and kind | AUTO — `test/settings/SectionsList.test.ts` |
+
+Status:
+
+### 016-C8  Import from vault — section rules
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| C8a. Open **+ Import from vault…**, select `timeline-here.md` | The picker shows "Shows on location notes. Change this in Library › Sections."; Import says "Imported Timeline here. It is in Library › Sections and shows on location notes." | AUTO — `test/import/sectionImport.test.ts`; `test/import/ImportPickerModal.test.ts` |
+| C8b. The section notes in `00 Meta/Sections` | Not listed (installed by story files) | AUTO — `test/import/sectionImport.test.ts` |
+| C8c. A note with `sf-placement: section` and a `dataviewjs` block; a `.base` with `sf-placement: section` | "… cannot be a section: sections must be Dataview queries (DQL). This note uses DataviewJS. …" / "This file uses Bases." | AUTO — `test/import/sectionImport.test.ts` |
+| C8d. A `TASK` (or `CALENDAR`) query with `sf-placement: section` | "… sections must be TABLE or LIST queries. This note uses TASK. …" | AUTO — same file |
+| C8e. `sf-kinds: vessel`; no `sf-kinds` | "… names the kind vessel, which Story Forge does not know. Known kinds: book, character, location, lore, object, plotline, scene." / "… it names no kind in sf-kinds. …" | AUTO — same file |
+| C8f. `sf-kinds: [location, lore]` | Listed under Locations and Lore; drawn on both kinds' notes | AUTO — same file |
+
+Status:
+
+### 016-X  Extra live checks (T5.3)
+
+| Step | Expected | Coverage |
+|------|----------|----------|
+| X1. Cold start: restart Obsidian with a location open in the Workbench | The panel first draws natively (user sections hidden behind the hint), then redraws from the views on `dataview:index-ready` without any action | PARTIAL — `test/views/sectionRedraw.test.ts` |
+| X2. A Library toggle or move with the Codex tab open | The open Codex redraws live (see C7b/C7c) | AUTO — `test/views/sectionRedraw.test.ts` |
+| X3. Typing in frontmatter (see C5d) | Debounced redraw, no flicker | MANUAL |
+| X4. The hint link (see C2c) | Opens the Library page | MANUAL |
+| X5. **needs Dataview** label with Dataview off (see C2d) | Shown on imported sections only | AUTO — `test/settings/SectionsList.test.ts` |
+| X6. The first view-record read at startup | Bounded to 1 s: with a slow `data.json` read the panel still draws (natively) within about a second | PARTIAL — `test/main.sectionSources.test.ts` |
+| X7. Mobile emulation, Dataview on and off | As desktop; DQL sections draw; no consent prompt | MANUAL |
+
+Status:
+
+### Spec 016 — items still to walk
+
+- [ ] 016-C1 Location, Dataview on (C1a–C1f)
+- [ ] 016-C2 Location, Dataview off (C2a–C2d)
+- [ ] 016-C3 Scene (C3a–C3b)
+- [ ] 016-C4 Empty sections (C4a–C4c)
+- [ ] 016-C5 Loading and a broken query (C5a–C5d)
+- [ ] 016-C6 Set up story files (C6a–C6f)
+- [ ] 016-C7 Library › Sections (C7a–C7f)
+- [ ] 016-C8 Import rules (C8a–C8f)
+- [ ] 016-X Extra checks (X1–X7)
