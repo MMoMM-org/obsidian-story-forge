@@ -33,6 +33,7 @@ const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
 	templatesFolder: "Story/Templates",
 	schemaFolder: "Story/Schema",
+	sectionsFolder: "Story/Sections",
 };
 const VERSION = "1.2.3";
 
@@ -44,6 +45,7 @@ const FOLDER: Record<ArtifactSet, string> = {
 	fileclasses: folders.fileClassesFolder,
 	templates: folders.templatesFolder,
 	schema: folders.schemaFolder,
+	section: folders.sectionsFolder,
 };
 
 async function entry(name: string, set: ArtifactSet = "fileclasses", source = SOURCE): Promise<ArtifactEntry> {
@@ -188,7 +190,7 @@ describe("executePlan — writes and records", () => {
 });
 
 describe("executePlan — folders named in content", () => {
-	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema" };
+	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema", sectionsFolder: "Old/Sections" };
 	const OLD_SCHEMA = "---\nfileClass: x\n---\nsee Old/Schema and {{title}}\n";
 
 	it("an update resolves with the record's params and keeps them in the new record", async () => {
@@ -265,7 +267,7 @@ describe("executePlan — tags named in content (spec 011, ADR-59)", () => {
 describe("executePlan — retag (spec 011, ADR-59)", () => {
 	const TAGGED = "---\ntagNames: [{{sf:tag.character}}]\n---\nsee {{sf:schemaFolder}}\n";
 	const CAST: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast" };
-	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema" };
+	const OTHER: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema", sectionsFolder: "Old/Sections" };
 	const PATH = "Old/Classes/fc-a.md";
 	const OLD_TAG = "---\ntagNames: [canon/character]\n---\nsee Old/Schema\n";
 	const NEW_TAG = "---\ntagNames: [cast]\n---\nsee Old/Schema\n";

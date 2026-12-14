@@ -15,7 +15,7 @@
 
 import type { DataFile } from "store/dataFileQueue";
 import { normalizeEntityTags } from "../tags/entityTags";
-import { FOLDER_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords } from "./artifactTypes";
+import { DEFAULT_ARTIFACT_FOLDERS, FOLDER_PLACEHOLDERS, type ArtifactRecord, type ArtifactRecords, type FolderPlaceholder } from "./artifactTypes";
 
 const SHA256 = /^sha256:[0-9a-f]{64}$/;
 
@@ -23,12 +23,21 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-/** The folder values; extra keys are ignored (not carried over), a missing or non-string folder drops it. */
+/**
+ * Folders added after spec 010: a record written before one existed lacks it and reads as its
+ * default — that record's source could not use the folder (spec 016, ADR-2).
+ */
+const LATER_FOLDERS: ReadonlySet<FolderPlaceholder> = new Set(["sectionsFolder"]);
+
+/**
+ * The folder values; extra keys are ignored (not carried over), a missing or non-string folder
+ * drops it — except a missing later folder, which reads as its default.
+ */
 function parseParams(raw: unknown): ArtifactRecord["params"] | undefined {
 	if (!isPlainObject(raw)) return undefined;
 	const out: Partial<ArtifactRecord["params"]> = {};
 	for (const name of FOLDER_PLACEHOLDERS) {
-		const value = raw[name];
+		const value = raw[name] === undefined && LATER_FOLDERS.has(name) ? DEFAULT_ARTIFACT_FOLDERS[name] : raw[name];
 		if (typeof value !== "string") return undefined;
 		out[name] = value;
 	}

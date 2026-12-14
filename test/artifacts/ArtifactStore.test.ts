@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ArtifactStore } from "../../src/artifacts/ArtifactStore";
-import type { ArtifactRecord } from "../../src/artifacts/artifactTypes";
+import { DEFAULT_ARTIFACT_FOLDERS, type ArtifactRecord } from "../../src/artifacts/artifactTypes";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { PluginDataPort } from "../../src/store/types";
 import { ViewStore } from "../../src/store/ViewStore";
@@ -37,7 +37,7 @@ function record(over: Record<string, unknown> = {}): ArtifactRecord {
 		path: "00 Meta/FileClasses/fc-scene.md",
 		sourceChecksum: HASH_A,
 		instanceChecksum: HASH_B,
-		params: { fileClassesFolder: "fc", templatesFolder: "tpl", schemaFolder: "sch" },
+		params: { fileClassesFolder: "fc", templatesFolder: "tpl", schemaFolder: "sch", sectionsFolder: "sec" },
 		pluginVersion: "0.1.0",
 		tags: { ...DEFAULT_ENTITY_TAGS },
 		...over,
@@ -101,9 +101,22 @@ describe("ArtifactStore.load", () => {
 	});
 
 	it("keeps a record whose params carry an extra key, without the extra key (spec 011)", async () => {
-		const params = { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c" };
+		const params = { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c", sectionsFolder: "s" };
 		const loaded = await loadWith({ a: record({ params: { ...params, extra: "d" } }) });
 		expect(loaded["a"]?.params).toEqual(params);
+	});
+
+	it("reads a record written before the section set with the default sections folder (spec 016, ADR-2)", async () => {
+		const params = { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c" };
+		const loaded = await loadWith({ a: record({ params }) });
+		expect(DEFAULT_ARTIFACT_FOLDERS.sectionsFolder).toBe("00 Meta/Sections");
+		expect(loaded["a"]?.params).toStrictEqual({ ...params, sectionsFolder: "00 Meta/Sections" });
+	});
+
+	it("drops a record whose sectionsFolder is present but not a string", async () => {
+		const params = { fileClassesFolder: "a", templatesFolder: "b", schemaFolder: "c", sectionsFolder: 4 };
+		const loaded = await loadWith({ bad: record({ params }), good: record() });
+		expect(Object.keys(loaded)).toEqual(["good"]);
 	});
 
 	it("reads an old record without tags with the default tags (spec 011, ADR-59)", async () => {

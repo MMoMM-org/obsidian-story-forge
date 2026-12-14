@@ -30,7 +30,7 @@ import { buildAnvilCodexOpts } from "anvil/anvilCodexOpts";
 import { ArtifactStore } from "artifacts/ArtifactStore";
 import { artifactIndex } from "artifacts/artifactIndex";
 import { wireStoryFiles } from "artifacts/storyFilesWiring";
-import type { ArtifactIndex } from "artifacts/artifactTypes";
+import { artifactFoldersOf, type ArtifactIndex } from "artifacts/artifactTypes";
 import { EntityTagRegistry } from "tags/EntityTagRegistry";
 import { countStillCarrying, trackPreviousEntityTags } from "tags/previousEntityTags";
 import { tagChangeDialog } from "tags/TagChangeModal";
@@ -383,7 +383,7 @@ export default class StoryForgePlugin extends Plugin {
 			artifactStore: this.artifactStore,
 			artifactIndex: this.artifactIndex,
 			viewStore: this.store,
-			folders: () => ({ fileClassesFolder: this.settings.fileClassesFolder, templatesFolder: this.settings.templatesFolder, schemaFolder: this.settings.schemaFolder }),
+			folders: () => artifactFoldersOf(this.settings),
 			folderScope: () => globalFolderScope(this.settings),
 			pluginVersion: this.manifest.version,
 			catalog: catalogService,

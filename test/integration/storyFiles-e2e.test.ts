@@ -10,8 +10,8 @@
  * metadataCache "changed", and answer getFileCache from the file's frontmatter.
  *
  * Journey (PRD Primary User Journey, SDD Primary Flow):
- *  1. fresh vault → set up all three sets through the dialog → every index entry at its default
- *     path, one record per file, nothing written outside the three folders;
+ *  1. fresh vault → set up all four sets through the dialog → every index entry at its default
+ *     path, one record per file, nothing written outside the four folders;
  *  2. a scene created from the written template (as core Templates does) gets its enum options
  *     from the written FileClass, picked up by a cache that was already running (no reload);
  *  3. a plugin update with one changed source, one user-edited file whose source also changed,
@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Notice, parseYaml, wireMemoryVault, type CachedMetadata, type EventRef, type MemoryVault, type TFile } from "obsidian";
 import { artifactIndex } from "../../src/artifacts/artifactIndex";
 import { ArtifactStore } from "../../src/artifacts/ArtifactStore";
-import type { ArtifactEntry, ArtifactFileRead, ArtifactFolders, ArtifactIndex, PlanAction } from "../../src/artifacts/artifactTypes";
+import { ARTIFACT_SETS, type ArtifactEntry, type ArtifactFileRead, type ArtifactFolders, type ArtifactIndex, type PlanAction } from "../../src/artifacts/artifactTypes";
 import { planSetup, targetPathOf } from "../../src/artifacts/planSetup";
 import { resolvePlaceholders } from "../../src/artifacts/resolvePlaceholders";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
@@ -46,9 +46,9 @@ const DEFAULTS: ArtifactFolders = {
 	fileClassesFolder: "00 Meta/FileClasses",
 	templatesFolder: "00 Meta/Templates",
 	schemaFolder: "00 Meta/Schema",
+	sectionsFolder: "00 Meta/Sections",
 };
-const ALL_SETS = ["fileclasses", "templates", "schema"] as const;
-const THREE_FOLDERS = Object.values(DEFAULTS);
+const SET_FOLDERS = Object.values(DEFAULTS);
 
 /** The three outcomes of the simulated update (step 3). */
 const CHANGED_ID = "fileclass/fc-book";
@@ -172,7 +172,7 @@ async function openDialog(index: ArtifactIndex, tags: Readonly<EntityTags> = DEF
 		pluginVersion: VERSION,
 		tags: () => ({ ...tags }),
 	});
-	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(3));
+	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(4));
 	await vi.waitFor(() => expect(primary().disabled).toBe(false));
 	return store;
 }
@@ -187,7 +187,7 @@ async function confirm(): Promise<string[]> {
 	return [...notice.messageEl.querySelectorAll(".sf-story-notice > span")].map((s) => s.textContent ?? "");
 }
 
-/** Set up all three sets through the dialog, as a first-time user does. */
+/** Set up all four sets through the dialog, as a first-time user does. */
 async function setUpAll(tags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS): Promise<string[]> {
 	await openDialog(artifactIndex, tags);
 	expect(primary().textContent).toBe(`Set up ${artifactIndex.entries.length} files`);
@@ -263,13 +263,13 @@ describe("story files end to end — set up all in a fresh vault", () => {
 		expect(Object.keys(saved["fileclass/fc-scene"]!.tags as object)).toHaveLength(7);
 	});
 
-	it("writes nothing outside the three folders", async () => {
+	it("writes nothing outside the four set folders", async () => {
 		await setUpAll();
 		const { files, folders } = writtenPaths();
 		expect(files).toHaveLength(artifactIndex.entries.length);
-		for (const f of files) expect(THREE_FOLDERS.some((d) => f.startsWith(`${d}/`)), f).toBe(true);
-		// A folder is one of the three, or a parent one of them needs.
-		for (const d of folders) expect(THREE_FOLDERS.some((t) => t === d || t.startsWith(`${d}/`)), d).toBe(true);
+		for (const f of files) expect(SET_FOLDERS.some((d) => f.startsWith(`${d}/`)), f).toBe(true);
+		// A folder is one of the four, or a parent one of them needs.
+		for (const d of folders) expect(SET_FOLDERS.some((t) => t === d || t.startsWith(`${d}/`)), d).toBe(true);
 		const v = app.vault;
 		for (const other of [v.modify, v.delete, v.trash, v.rename, v.append, v.copy, app.fileManager.trashFile]) {
 			expect(vi.mocked(other)).not.toHaveBeenCalled();
@@ -349,7 +349,7 @@ describe("story files end to end — a plugin update", () => {
 		await userChanges();
 		const next = await updatedIndex();
 		const store = new ArtifactStore(createDataFile(port));
-		const plan = await planSetup(next, await store.load(), readFile, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }, ALL_SETS);
+		const plan = await planSetup(next, await store.load(), readFile, { folders: DEFAULTS, tags: DEFAULT_ENTITY_TAGS }, ARTIFACT_SETS);
 
 		const expected = (id: string): PlanAction =>
 			id === CHANGED_ID ? "update" : id === EDITED_ID ? "skip-edited" : id === DELETED_ID ? "missing" : "up-to-date";

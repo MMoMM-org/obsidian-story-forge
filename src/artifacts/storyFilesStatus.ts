@@ -51,6 +51,7 @@ const SET_NAMES: Record<ArtifactSet, string> = {
 	fileclasses: "FileClasses",
 	templates: "Templates",
 	schema: "Schema reference",
+	section: "Codex sections",
 };
 
 function plural(n: number, one: string, many: string): string {

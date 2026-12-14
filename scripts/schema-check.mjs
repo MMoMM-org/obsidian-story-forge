@@ -9,8 +9,8 @@
 // The human reference (00 Meta/Schema/<type>.md) must document EXACTLY those
 // properties, one `### \`prop\`` subsection each. Drift → non-zero exit.
 //
-// Shipped artifacts (spec 010, ADR-39): the dev vault's FileClasses / Templates / Schema
-// notes must equal the rendered artifacts resolved with the default folders and default tags,
+// Shipped artifacts (spec 010, ADR-39; spec 016, ADR-2): the dev vault's FileClasses / Templates /
+// Schema / Sections notes must equal the rendered artifacts resolved with the default folders and default tags,
 // byte for byte; dist/artifact-index.json (when present) must equal a fresh build; and no
 // shipped source may carry dev-vault-only text (BANNED) or a default entity tag literal
 // (spec 011, ADR-58: tags ship as `{{sf:tag.<kind>}}`). The catalog sources (catalog/*.base,
@@ -303,7 +303,7 @@ const { resolvePlaceholders } = jiti(join(ROOT, 'src/artifacts/resolvePlaceholde
 const { DEFAULT_ARTIFACT_FOLDERS } = jiti(join(ROOT, 'src/artifacts/artifactTypes.ts'));
 const { DEFAULT_ENTITY_TAGS } = jiti(join(ROOT, 'src/tags/entityTags.ts'));
 const DEFAULTS = { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS };
-const SET_FOLDER = { fileclasses: 'fileClassesFolder', templates: 'templatesFolder', schema: 'schemaFolder' };
+const SET_FOLDER = { fileclasses: 'fileClassesFolder', templates: 'templatesFolder', schema: 'schemaFolder', section: 'sectionsFolder' };
 
 // Text that belongs to the dev vault only; a shipped (unresolved) source must not carry it.
 const BANNED = ['00 Meta/', '30 Canon', '10 Manuscript', '20 Planning', '95 Assets', '%title%', '%name%', '"Forge"'];

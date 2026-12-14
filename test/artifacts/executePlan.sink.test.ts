@@ -13,7 +13,7 @@ import { computeChecksum } from "../../src/consent/checksum";
 import { createDataFile } from "../../src/store/dataFileQueue";
 import type { ManagedEntry } from "../../src/undo/journalTypes";
 
-const FOLDERS: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema" };
+const FOLDERS: ArtifactFolders = { fileClassesFolder: "Old/Classes", templatesFolder: "Old/Templates", schemaFolder: "Old/Schema", sectionsFolder: "Old/Sections" };
 const TAGGED = "---\ntagNames: [{{sf:tag.character}}]\n---\n";
 const OLD_TAG = "---\ntagNames: [canon/character]\n---\n";
 const NEW_TAG = "---\ntagNames: [cast]\n---\n";

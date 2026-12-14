@@ -8,6 +8,7 @@
 //   - FileClass  00 Meta/FileClasses/fc-<type>.md                  (metadata-menu schema)
 //                00 Meta/FileClasses/fc-<list>.md                  (empty value-list notes)
 //   - Reference  00 Meta/Schema/<type>.md, Schema/README.md        (human property doc + index)
+//   - Section    00 Meta/Sections/<name>.md                        (Codex section views, catalog/sections/)
 //
 // Field `type` in the JSON is the only abstraction; it maps to metadata-menu type,
 // template default, and the doc note. `id:` is generated deterministically (internal).
@@ -41,6 +42,7 @@ const OUT = {
   templates: join(META, 'Templates'),
   fileclasses: join(META, 'FileClasses'),
   docs: join(META, 'Schema'),
+  sections: join(META, 'Sections'),
 };
 
 // The shipped artifacts (FileClasses, Templates, Schema reference + index) are
@@ -58,6 +60,7 @@ const SET = {
   fileclasses: { dir: OUT.fileclasses, label: 'FileClasses' },
   templates: { dir: OUT.templates, label: 'Templates' },
   schema: { dir: OUT.docs, label: 'Schema' },
+  section: { dir: OUT.sections, label: 'Sections' },
 };
 
 // ── run ─────────────────────────────────────────────────────────────────────

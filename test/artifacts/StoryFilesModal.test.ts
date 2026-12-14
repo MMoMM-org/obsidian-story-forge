@@ -38,6 +38,7 @@ const DEFAULTS: ArtifactFolders = {
 	fileClassesFolder: "00 Meta/FileClasses",
 	templatesFolder: "00 Meta/Templates",
 	schemaFolder: "00 Meta/Schema",
+	sectionsFolder: "00 Meta/Sections",
 };
 
 async function entry(set: ArtifactSet, relPath: string, source = `---\nkind: ${relPath}\n---\nbody\n`): Promise<ArtifactEntry> {
@@ -139,7 +140,7 @@ function deps(): StoryFilesDeps {
 
 async function open(): Promise<StoryFilesModal> {
 	modal = openStoryFiles(deps());
-	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(3));
+	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(4));
 	return modal;
 }
 
@@ -223,8 +224,9 @@ describe("StoryFilesModal — fresh vault (S2)", () => {
 		await open();
 		expect($(".modal-title").textContent).toBe("Set up story files");
 		const names = [...document.querySelectorAll(".sf-story-set-name")].map((n) => n.textContent);
-		expect(names).toEqual(["FileClasses", "Templates", "Schema reference"]);
-		expect([...document.querySelectorAll(".sf-story-set-count")].map((n) => n.textContent)).toEqual(["3 files", "1 file", "2 files"]);
+		// The section set (spec 016, T2.2) is a fourth card; this fixture index ships no section, so it lists none.
+		expect(names).toEqual(["FileClasses", "Templates", "Schema reference", "Codex sections"]);
+		expect([...document.querySelectorAll(".sf-story-set-count")].map((n) => n.textContent)).toEqual(["3 files", "1 file", "2 files", "0 files"]);
 		expect(folderInput("fileclasses").value).toBe("00 Meta/FileClasses");
 		expect(folderInput("templates").value).toBe("00 Meta/Templates");
 		expect(folderInput("schema").value).toBe("00 Meta/Schema");
@@ -489,7 +491,7 @@ describe("StoryFilesModal — folder not excluded (S4)", () => {
 	it("with no excluded folders it warns for every set and says so", async () => {
 		settings = { ...settings, excludedFolders: [] };
 		await open();
-		expect(document.querySelectorAll(".sf-story-warn")).toHaveLength(3);
+		expect(document.querySelectorAll(".sf-story-warn")).toHaveLength(4);
 		expect($(".sf-story-warn").textContent).toContain("You have no excluded folders.");
 	});
 

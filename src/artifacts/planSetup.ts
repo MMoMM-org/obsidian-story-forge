@@ -36,6 +36,7 @@ const FOLDER_OF: Record<ArtifactSet, FolderPlaceholder> = {
 	fileclasses: "fileClassesFolder",
 	templates: "templatesFolder",
 	schema: "schemaFolder",
+	section: "sectionsFolder",
 };
 
 /** Normalised vault path for `entry` under the current folder settings. */

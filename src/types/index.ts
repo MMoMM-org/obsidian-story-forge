@@ -159,7 +159,7 @@ export const LIBRARY_MIGRATED_HINT_ID = "library-migrated";
  */
 export const DEFAULT_FILE_CLASSES_FOLDER = "00 Meta/FileClasses";
 /** Shipped default for `sectionsFolder` (spec 016, mockup P4). */
-export const DEFAULT_SECTIONS_FOLDER = "00 Meta/Sections";
+export const DEFAULT_SECTIONS_FOLDER = DEFAULT_ARTIFACT_FOLDERS.sectionsFolder;
 const DEFAULT_EDITOR_DOCK: PluginSettings["editorDock"] = "bottom";
 
 /**

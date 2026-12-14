@@ -149,7 +149,7 @@ describe("onload — journal and recorder", () => {
 		expect(targets?.entityTags).toBe(plugin.entityTags);
 		await plugin.artifactStore.setRecord("fc", {
 			path: "fc.md", sourceChecksum: `sha256:${"a".repeat(64)}`, instanceChecksum: `sha256:${"b".repeat(64)}`,
-			params: { fileClassesFolder: "f", templatesFolder: "t", schemaFolder: "s" }, pluginVersion: "0", tags: plugin.entityTags.current(),
+			params: { fileClassesFolder: "f", templatesFolder: "t", schemaFolder: "s", sectionsFolder: "x" }, pluginVersion: "0", tags: plugin.entityTags.current(),
 		});
 		expect(targets?.managed.artifacts.checksumOf(await targets.managed.artifacts.get("fc"))).toBe(`sha256:${"b".repeat(64)}`);
 		const view = { provenance: "curated", enabled: true, installedSourceChecksum: `sha256:${"c".repeat(64)}` } as Awaited<ReturnType<typeof plugin.store.getViews>>[string];

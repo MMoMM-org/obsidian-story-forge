@@ -22,7 +22,7 @@ import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags"
 const TAGS: EntityTags = { ...DEFAULT_ENTITY_TAGS };
 const FROM = TAGS.character;
 const TO = "cast";
-const FOLDERS: ArtifactFolders = { fileClassesFolder: "Meta/FC", templatesFolder: "Meta/T", schemaFolder: "Meta/S" };
+const FOLDERS: ArtifactFolders = { fileClassesFolder: "Meta/FC", templatesFolder: "Meta/T", schemaFolder: "Meta/S", sectionsFolder: "Meta/Sec" };
 /** The folder scope in force (spec 015): a tag change re-resolves catalog installs with it. */
 const SCOPE: FolderScope = { included: ["Novels"], excluded: ["Meta"] };
 

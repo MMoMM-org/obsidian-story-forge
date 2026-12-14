@@ -29,12 +29,13 @@ import { Modal, Notice, TFolder } from "obsidian";
 import type { App } from "obsidian";
 import { attachFolderSuggest } from "settings/suggesters";
 import { globalFolderScope, inFolderScope } from "scoping/folderScope";
-import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeTemplatesFolder } from "types/index";
+import { normalizeFileClassesFolder, normalizeSchemaFolder, normalizeSectionsFolder, normalizeTemplatesFolder } from "types/index";
 import type { PluginSettings } from "types/index";
 import { normalizeEntityTags, type EntityTags } from "../tags/entityTags";
 import { parentFolderOf, readExisting } from "../vault/managedFileWriter";
 import type { ArtifactStore } from "./ArtifactStore";
 import {
+	artifactFoldersOf,
 	rewritesFile,
 	type ArtifactEntry,
 	type ArtifactFileRead,
@@ -76,6 +77,8 @@ const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder }[
 	{ set: "fileclasses", name: "FileClasses", key: "fileClassesFolder" },
 	{ set: "templates", name: "Templates", key: "templatesFolder" },
 	{ set: "schema", name: "Schema reference", key: "schemaFolder" },
+	// Minimal entry (spec 016, T2.2) so the shipped sections are set up on confirm; T2.3 adds its description.
+	{ set: "section", name: "Codex sections", key: "sectionsFolder" },
 ];
 
 const INSTALLED = "Not installed";
@@ -85,6 +88,7 @@ const NORMALIZE: Record<FolderPlaceholder, (v: unknown) => string> = {
 	fileClassesFolder: normalizeFileClassesFolder,
 	templatesFolder: normalizeTemplatesFolder,
 	schemaFolder: normalizeSchemaFolder,
+	sectionsFolder: normalizeSectionsFolder,
 };
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -174,7 +178,7 @@ export class StoryFilesModal extends Modal {
 	constructor(private readonly deps: StoryFilesDeps) {
 		super(deps.app);
 		const s = deps.settings();
-		this.saved = { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
+		this.saved = artifactFoldersOf(s);
 		this.folders = { ...this.saved };
 		this.tags = normalizeEntityTags(deps.tags());
 	}

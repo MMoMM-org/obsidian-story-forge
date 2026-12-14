@@ -124,10 +124,10 @@ describe("wireStoryFiles — the dialog's dependencies", () => {
 		expect(doubles.opened[0]!.tags().character).toBe("people");
 	});
 
-	it("saves the three folders as settings", async () => {
+	it("saves the four folders as settings", async () => {
 		const { wiring, saveSettings } = setup();
 		wiring.open();
-		const folders = { fileClassesFolder: "A", templatesFolder: "B", schemaFolder: "C" };
+		const folders = { fileClassesFolder: "A", templatesFolder: "B", schemaFolder: "C", sectionsFolder: "D" };
 		await doubles.opened[0]!.saveFolders(folders);
 		expect(saveSettings).toHaveBeenCalledWith(folders);
 	});
@@ -164,13 +164,13 @@ describe("wireStoryFiles — the dialog's dependencies", () => {
 });
 
 describe("wireStoryFiles — the status (one settings → folders mapping)", () => {
-	it("reads the status with the current three folders, the current tags and the store's records", async () => {
+	it("reads the status with the current four folders, the current tags and the store's records", async () => {
 		const { wiring, set, setTags, app } = setup();
-		set({ fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S" });
+		set({ fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S", sectionsFolder: "X" });
 		const tags = { ...DEFAULT_ENTITY_TAGS, scene: "beat" };
 		setTags(tags);
 		await wiring.getStatus();
-		expect(doubles.statusCalls[0]).toEqual([app, index, records, { folders: { fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S" }, tags }]);
+		expect(doubles.statusCalls[0]).toStrictEqual([app, index, records, { folders: { fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S", sectionsFolder: "X" }, tags }]);
 	});
 });
 

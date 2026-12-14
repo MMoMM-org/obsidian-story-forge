@@ -16,11 +16,15 @@
 //   fileclasses  fc-<type>.md, plus the empty value-list notes a FileClass points at
 //   templates    scene.md | entity-<type>.md   (frontmatter from the schema, body from schema/templates/)
 //   schema       <type>.md (property reference) and README.md (the index note)
+//   section      <name>.md, the shipped Codex section views, copied verbatim from
+//                catalog/sections/ (spec 016, ADR-2): their DQL names entities only through
+//                `{{sf:tag.<kind>}}`; the install folder is the set's `{{sf:sectionsFolder}}`
 //
-// No file is written and nothing outside schemaDir is read.
+// No file is written; nothing outside schemaDir and the sections directory is read.
 //
 // @ref docs/XDD/specs/010-ship-vault-artifacts/solution.md — ADR-38, ADR-43
 // @ref docs/XDD/specs/011-configurable-entity-tags/solution.md — ADR-58
+// @ref docs/XDD/specs/016-catalog-sections/solution.md — ADR-2
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -284,11 +288,23 @@ function loadTemplateBodies(schemaDir) {
   return bodies;
 }
 
+/** The shipped section views: catalog/sections/ by default. */
+export const SECTIONS_DIR = join(ROOT, 'catalog', 'sections');
+
+/** `<sectionsDir>/*.md`, sorted by file name, each with its text. */
+function loadSections(sectionsDir) {
+  if (!existsSync(sectionsDir)) return [];
+  return readdirSync(sectionsDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((name) => ({ name, source: readFileSync(join(sectionsDir, name), 'utf8') }));
+}
+
 /**
  * Every shipped artifact, unresolved: `{ set, relPath, source }`, in a stable order.
  * Dev-only vault files (Schema/<type>.json copies, infra) are not artifacts.
  */
-export function renderArtifacts(schemaDir) {
+export function renderArtifacts(schemaDir, sectionsDir = SECTIONS_DIR) {
   const schemas = loadSchemas(schemaDir).map((e) => e.schema);
   const bodies = loadTemplateBodies(schemaDir);
   const tags = tagTexts(schemas);
@@ -306,5 +322,8 @@ export function renderArtifacts(schemaDir) {
     out.push({ set: 'fileclasses', relPath: name, source: '' });
   }
   out.push({ set: 'schema', relPath: 'README.md', source: genIndex(schemas) });
+  for (const { name, source } of loadSections(sectionsDir)) {
+    out.push({ set: 'section', relPath: name, source });
+  }
   return out;
 }

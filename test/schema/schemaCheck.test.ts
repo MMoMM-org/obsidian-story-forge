@@ -126,6 +126,20 @@ describe("schema-check shipped artifacts", () => {
 		expect(r.status).toBe(1);
 	});
 
+	it("verifies the shipped section views in 00 Meta/Sections (spec 016, ADR-2)", () => {
+		const vault = genVault();
+		const rel = "00 Meta/Sections/appears-in.md";
+		expect(readFileSync(path.join(vault, rel), "utf8")).toContain("FROM #manuscript/scene");
+		appendFileSync(path.join(vault, rel), " ");
+		const changed = check(vault, path.join(ROOT, "schema"));
+		expect(changed.out).toContain(`✗ artifacts: ${rel}`);
+		expect(changed.status).toBe(1);
+		rmSync(path.join(vault, rel));
+		const missing = check(vault, path.join(ROOT, "schema"));
+		expect(missing.out).toContain(`✗ artifacts: missing ${rel}`);
+		expect(missing.status).toBe(1);
+	});
+
 	it("ignores files in those folders that are not shipped", () => {
 		const vault = genVault();
 		writeFileSync(path.join(vault, "00 Meta/Templates/my-own.md"), "mine");

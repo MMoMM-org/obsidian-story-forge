@@ -18,6 +18,7 @@ type RenderArtifacts = (schemaDir: string) => { set: string; relPath: string; so
 
 const ROOT = resolve(__dirname, "../..");
 const SCHEMA_DIR = join(ROOT, "schema");
+const SECTIONS_DIR = join(ROOT, "catalog", "sections");
 
 let buildArtifacts: BuildArtifacts;
 let renderArtifacts: RenderArtifacts;
@@ -47,7 +48,7 @@ describe("buildArtifacts", () => {
 		expect(index.entries.map((e) => [e.set, e.relPath, e.source])).toEqual(
 			rendered.map((r) => [r.set, r.relPath, r.source]),
 		);
-		const prefix = { fileclasses: "fileclass", templates: "template", schema: "schema" } as const;
+		const prefix = { fileclasses: "fileclass", templates: "template", schema: "schema", section: "section" } as const;
 		for (const e of index.entries) {
 			expect(e.id).toBe(`${prefix[e.set]}/${e.relPath.replace(/\.md$/, "")}`);
 		}
@@ -92,7 +93,7 @@ describe("buildArtifacts", () => {
 			expect(e.relPath).not.toMatch(/\.(json|base|js)$/);
 			expect(e.relPath).not.toMatch(/^CLAUDE\.md$/);
 			expect(e.relPath).not.toMatch(/^(Processes|Bases|Scripts|dataview-views)\//);
-			expect(["fileclasses", "templates", "schema"]).toContain(e.set);
+			expect(["fileclasses", "templates", "schema", "section"]).toContain(e.set);
 		}
 		// Value-list notes inside the FileClass set are .md, never copies of schema JSON.
 		expect(index.entries.every((e) => e.relPath.endsWith(".md"))).toBe(true);
@@ -121,6 +122,22 @@ describe("buildArtifacts", () => {
 		expect(scene?.placeholders).toEqual(
 			expect.arrayContaining(["tag.scene", "tag.book", "tag.character", "tag.location"]),
 		);
+	});
+
+	it("emits one section/<name> entry per shipped section view in catalog/sections (spec 016, ADR-2)", async () => {
+		const index = await buildArtifacts({ outDir: tmp() });
+		const sections = index.entries.filter((e) => e.set === "section");
+		const names = readdirSync(SECTIONS_DIR).filter((f) => f.endsWith(".md")).sort();
+		expect(names).toHaveLength(7);
+		expect(sections.map((e) => e.id)).toEqual(names.map((f) => `section/${f.replace(/\.md$/, "")}`));
+		for (const e of sections) {
+			expect(e.relPath).toBe(`${e.id.slice("section/".length)}.md`);
+			expect(e.source).toBe(readFileSync(join(SECTIONS_DIR, e.relPath), "utf8"));
+			// DQL names its entities through tag tokens only; the install folder is the set's, not the source's.
+			expect(e.placeholders).toEqual(placeholdersIn(e.source));
+			expect(e.placeholders.every((p) => p.startsWith("tag."))).toBe(true);
+		}
+		expect(sections.find((e) => e.id === "section/appears-in")?.placeholders).toEqual(["tag.scene"]);
 	});
 
 	it("stays within the 200 KB size budget", async () => {

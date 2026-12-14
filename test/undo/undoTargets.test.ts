@@ -26,7 +26,7 @@ function port(initial: unknown = {}): PluginDataPort & { data: unknown } {
 
 const artifact = (instanceChecksum = HASH_B): ArtifactRecord => ({
 	path: "00 Meta/fc-scene.md", sourceChecksum: HASH_A, instanceChecksum,
-	params: { fileClassesFolder: "fc", templatesFolder: "tpl", schemaFolder: "sch" },
+	params: { fileClassesFolder: "fc", templatesFolder: "tpl", schemaFolder: "sch", sectionsFolder: "sec" },
 	pluginVersion: "0.2.2", tags: { ...DEFAULT_ENTITY_TAGS },
 });
 

@@ -17,16 +17,18 @@ import type { FolderScope } from "../../src/scoping/folderScope";
 import {
 	ARTIFACT_PLACEHOLDERS,
 	DEFAULT_ARTIFACT_FOLDERS,
+	artifactFoldersOf,
 	FOLDER_PLACEHOLDERS,
 	type ArtifactFolders,
 } from "../../src/artifacts/artifactTypes";
-import { DEFAULT_FILE_CLASSES_FOLDER } from "../../src/types";
+import { DEFAULT_FILE_CLASSES_FOLDER, DEFAULT_SECTIONS_FOLDER, DEFAULT_SETTINGS } from "../../src/types";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags } from "../../src/tags/entityTags";
 
 const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
 	templatesFolder: "Story/Templates",
 	schemaFolder: "Story/Schema",
+	sectionsFolder: "Story/Sections",
 };
 
 /** Resolution values with the given folders and the default tags. */
@@ -84,6 +86,19 @@ describe("resolvePlaceholders", () => {
 		).toBe("00 Meta/FileClasses/fc-armor.md");
 		expect(DEFAULT_ARTIFACT_FOLDERS.fileClassesFolder).toBe(DEFAULT_FILE_CLASSES_FOLDER);
 	});
+
+	it("has a sectionsFolder placeholder, defaulting to the sectionsFolder setting (spec 016, ADR-2)", () => {
+		expect(FOLDER_PLACEHOLDERS).toContain("sectionsFolder");
+		expect(resolvePlaceholders("{{sf:sectionsFolder}}/a.md", at(DEFAULT_ARTIFACT_FOLDERS))).toBe("00 Meta/Sections/a.md");
+		expect(DEFAULT_ARTIFACT_FOLDERS.sectionsFolder).toBe(DEFAULT_SECTIONS_FOLDER);
+	});
+});
+
+describe("artifactFoldersOf", () => {
+	it("picks exactly the folder settings, one per folder placeholder", () => {
+		const settings = { ...DEFAULT_SETTINGS, fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S", sectionsFolder: "X" };
+		expect(artifactFoldersOf(settings)).toStrictEqual({ fileClassesFolder: "F", templatesFolder: "T", schemaFolder: "S", sectionsFolder: "X" });
+	});
 });
 
 describe("placeholdersIn", () => {
@@ -127,7 +142,7 @@ describe("resolvePlaceholders follow-ups", () => {
 describe("tag placeholders (spec 011, ADR-58)", () => {
 	const tags: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "cast", lore: "World/Lore" };
 
-	it("closes the list over the three folders and one tag per kind", () => {
+	it("closes the list over the four folders and one tag per kind", () => {
 		expect([...ARTIFACT_PLACEHOLDERS]).toEqual([
 			...FOLDER_PLACEHOLDERS,
 			...KIND_ORDER.map((kind) => `tag.${kind}`),
