@@ -21,6 +21,7 @@ import type { StoryFilesStatus } from "../../src/artifacts/storyFilesStatus";
 import type { PendingRetags } from "../../src/artifacts/storyFilesWiring";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
 import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
+import { artifactFoldersOf, DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
@@ -48,14 +49,14 @@ interface Harness {
 	tab: SettingsTab;
 }
 
-async function render(opts: { statuses?: Array<Promise<StoryFilesStatus> | StoryFilesStatus | typeof FAIL>; dismissed?: boolean; dismissedUpdates?: boolean; noDeps?: boolean; page?: "root" | "library" } = {}): Promise<Harness> {
+async function render(opts: { settings?: Partial<PluginSettings>; statuses?: Array<Promise<StoryFilesStatus> | StoryFilesStatus | typeof FAIL>; dismissed?: boolean; dismissedUpdates?: boolean; noDeps?: boolean; page?: "root" | "library" } = {}): Promise<Harness> {
 	const app = new App();
 	const data = { views: {} };
 	const store = new ViewStore({ load: vi.fn(async () => data), save: vi.fn(async () => {}) });
 	const plugin = {
 		app,
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
-		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
+		settings: { ...DEFAULT_SETTINGS, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
 		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
@@ -102,7 +103,7 @@ function expectNoVaultWrite(app: App): void {
 }
 
 describe("S1a · root page, the Story files group", () => {
-	it("adds the Story files group after Vault folders, with both folder settings and the setup row", async () => {
+	it("adds the Story files group after Vault folders, with its three folder settings and the setup row", async () => {
 		const { root } = await render();
 		const groups = [...root.querySelectorAll<HTMLElement>(".setting-group")].filter((g) => g.querySelector(".setting-item-heading")).map((g) => [
 			g.querySelector(".setting-item-heading")?.textContent?.trim(),
@@ -110,7 +111,7 @@ describe("S1a · root page, the Story files group", () => {
 		]);
 		expect(groups).toEqual([
 			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
-			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
+			["Story files", ["Templates folder", "Schema reference folder", "Sections folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
 	});
@@ -128,6 +129,8 @@ describe("S1a · root page, the Story files group", () => {
 			"Where Set up story files… places the entity and scene templates. Point Obsidian's core Templates plugin at the same folder to use them. Default: 00 Meta/Templates"],
 		["Schema reference folder", "00 Meta/Schema",
 			"Where Set up story files… places the notes that explain each story Property and its values. Default: 00 Meta/Schema"],
+		["Sections folder", "00 Meta/Sections",
+			"Where Set up story files… places the Dataview views for the lists in the Workbench's Codex tab. Default: 00 Meta/Sections"],
 	])("draws %s with its description, default and Obsidian's folder control", async (name, value, desc) => {
 		const { root } = await render();
 		const r = row(root, name);
@@ -141,6 +144,7 @@ describe("S1a · root page, the Story files group", () => {
 	it.each([
 		["Templates folder", "templatesFolder", "00 Meta/Templates"],
 		["Schema reference folder", "schemaFolder", "00 Meta/Schema"],
+		["Sections folder", "sectionsFolder", "00 Meta/Sections"],
 	] as const)("%s: a change is trimmed and saved, an emptied field falls back to the default, no file is written", async (name, key, fallback) => {
 		const { root, plugin, app } = await render();
 		const input = row(root, name).querySelector("input")!;
@@ -154,6 +158,23 @@ describe("S1a · root page, the Story files group", () => {
 		await flush();
 		expect(plugin.settings[key]).toBe(fallback);
 		expectNoVaultWrite(app);
+	});
+
+	it("Sections folder: trailing slashes are removed like the other folders, and the other folders stay as they were", async () => {
+		const { root, plugin } = await render();
+		const input = row(root, "Sections folder").querySelector("input")!;
+		input.value = " Story/Views// ";
+		input.dispatchEvent(new Event("input"));
+		await flush();
+		expect(plugin.settings.sectionsFolder).toBe("Story/Views");
+		expect(artifactFoldersOf(plugin.settings)).toStrictEqual({ ...DEFAULT_ARTIFACT_FOLDERS, sectionsFolder: "Story/Views" });
+	});
+
+	it("Sections folder shows a stored value normalised, and a malformed stored value as the default", async () => {
+		const a = await render({ settings: { sectionsFolder: "Story/Views/" } });
+		expect(row(a.root, "Sections folder").querySelector("input")!.value).toBe("Story/Views");
+		const b = await render({ settings: { sectionsFolder: 4 as unknown as string } });
+		expect(row(b.root, "Sections folder").querySelector("input")!.value).toBe("00 Meta/Sections");
 	});
 });
 

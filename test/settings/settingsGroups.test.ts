@@ -48,7 +48,7 @@ describe("settings groups (T7.1, spec 013 D1/D3)", () => {
 			["", ["Link click action", "Open note from card title"]],
 			["", ["Library"]],
 			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
-			["Story files", ["Templates folder", "Schema reference folder", "Set up story files"]],
+			["Story files", ["Templates folder", "Schema reference folder", "Sections folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
 	});
@@ -70,7 +70,7 @@ describe("settings groups (T7.1, spec 013 D1/D3)", () => {
 		const all = [...onRoot, ...names(await openLibraryPage(tab))];
 		for (const name of [
 			"Folder for collections from the repo", "FileClasses folder", "Included folders", "Excluded folders", "Templates folder",
-			"Schema reference folder", "Set up story files", "Link click action",
+			"Schema reference folder", "Sections folder", "Set up story files", "Link click action",
 			"Open note from card title", "Keep undo history across restarts", "Clear undo history",
 		]) expect(all.filter((n) => n === name), name).toHaveLength(1);
 	});

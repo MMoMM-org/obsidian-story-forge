@@ -252,6 +252,7 @@ describe("D1 · the root page", () => {
 			"Excluded folders",
 			"Templates folder",
 			"Schema reference folder",
+			"Sections folder",
 			"Set up story files",
 			"Keep undo history across restarts",
 			"Clear undo history",

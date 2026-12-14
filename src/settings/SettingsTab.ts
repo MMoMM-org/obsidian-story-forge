@@ -23,6 +23,7 @@ import {
 	normalizeIncludedFolders,
 	normalizeFileClassesFolder,
 	normalizeSchemaFolder,
+	normalizeSectionsFolder,
 	normalizeTemplatesFolder,
 	type PluginSettings,
 } from "types/index";
@@ -147,6 +148,7 @@ const FOLDER_KEYS = {
 	fileClassesFolder: normalizeFileClassesFolder,
 	templatesFolder: normalizeTemplatesFolder,
 	schemaFolder: normalizeSchemaFolder,
+	sectionsFolder: normalizeSectionsFolder,
 } as const;
 
 type FolderKey = keyof typeof FOLDER_KEYS;
@@ -375,6 +377,13 @@ export class SettingsTab extends PluginSettingTab {
 							"Where Set up story files… places the notes that explain each story Property and its values. " +
 							"Default: 00 Meta/Schema",
 						control: { type: "folder", key: "schemaFolder", placeholder: "00 Meta/Schema" },
+					},
+					{
+						name: "Sections folder",
+						desc:
+							"Where Set up story files… places the Dataview views for the lists in the Workbench's Codex tab. " +
+							"Default: 00 Meta/Sections",
+						control: { type: "folder", key: "sectionsFolder", placeholder: "00 Meta/Sections" },
 					},
 					{
 						name: STORY_FILES_ROW,
