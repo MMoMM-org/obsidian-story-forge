@@ -1213,12 +1213,12 @@ export class SidebarView extends ItemView {
 	/**
 	 * The collection tabs, in order (P7): with a Library, the imported and from-repo collections whose
 	 * effective Workbench switch is on, in Library order, once their record has loaded. Without one,
-	 * every record except a Card.
+	 * every record except a Card or a section (spec 016, ADR-3).
 	 */
 	private _collectionTabs(): Array<{ id: string; label: string }> {
 		if (!this.library) {
 			return Object.entries(this._views)
-				.filter(([, rec]) => rec.kind !== "card")
+				.filter(([, rec]) => rec.kind !== "card" && rec.kind !== "section")
 				.map(([id, rec]) => ({ id, label: rec.commandName ?? this._sourceBasename(rec.source) }));
 		}
 		return workbenchTabs(this.library.snapshot())
