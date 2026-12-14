@@ -141,7 +141,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
 - [x] [Phase 1: Vocabulary, Dataview contract and stored state](phase-1.md)
-- [ ] [Phase 2: Shipped section views and the story-files set](phase-2.md)
+- [x] [Phase 2: Shipped section views and the story-files set](phase-2.md)
 - [ ] [Phase 3: Section rendering in the Codex tab](phase-3.md)
 - [ ] [Phase 4: User sections, Library list and redraw triggers](phase-4.md)
 - [ ] [Phase 5: Integration, documentation and live run](phase-5.md)
@@ -163,7 +163,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 | `generatedKinds.ts` | T1.1 |
 | Dataview contract | T1.2 |
 | Settings / `ViewRecord` | T1.3, T1.4 |
-| `catalog/sections` + set `section` | T2.1, T2.2, T2.3 |
+| `catalog/sections` + set `section` | T2.1, T2.2, T2.3, T5.4 (Settings folder field) |
 | `BUILT_IN_SECTIONS` + native drawers | T3.1 |
 | `sectionPlan` | T3.2 |
 | `SectionQuery` | T3.3 |

@@ -50,6 +50,10 @@ Class: **F** = native frame (stays native), **R** = relation section (view candi
 | any | Collection sections (Characters/Locations/Objects/Lore) | R\* | one view per collection per kind with hardcoded keys | Library order, per-collection Workbench switch, collection folder scope, merged keys |
 | unknown | flat fallback list | F | — | — |
 
+These are drafts. The shipped forms are in `solution.md` (Implementation Examples) and `catalog/sections/*.md`:
+lore *Referenced by* is plain `FROM [[]]` with an `econtains(file.etags, …)` kind column, and character
+*Appears in* uses a pov marker column instead of a Role column.
+
 No section relies on a field missing from `schema/*.json`. Schema drift the other way (fields the
 native Facts/Fantasy ignore) is out of scope. `plotlines`, lore `related`, `beat`,
 `first_appearance` have no `"relation"` key in the schema — bindings must not rely on it.
@@ -119,7 +123,10 @@ native Facts/Fantasy ignore) is out of scope. `plotlines`, lore `related`, `beat
 ## 7. Semantic differences DQL vs native
 
 - `FROM #tag` matches child tags (native: exact); DQL never sees notes classified only via `type:`.
-- `[[]]` includes body links from any note (native fuzzy links: from scenes only, object/lore only).
+- `[[]]` includes body links from any note; native counts text links from scenes only. Object *Appears in*
+  keeps parity with `FROM [[]] AND #scene`; lore *Referenced by* keeps the difference (recorded deviation).
+- `contains(list, x)` substring-matches list items, so a tag test must be `econtains(file.etags, "#tag")`
+  (`file.tags` also holds parent tags).
 - Native backlinks are not folder-scoped; DQL has no folder-scope token (`{{sf:folderScope}}` is
   Bases-only, spec 015).
 - Native sort is link/vault/basename order; DQL views sort by `storyDay` — better, but a change.

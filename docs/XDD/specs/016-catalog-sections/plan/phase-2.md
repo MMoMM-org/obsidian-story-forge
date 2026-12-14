@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Shipped section views and the story-files set"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -54,11 +54,11 @@ Ships the seven view notes and installs them through *Set up story files*, with 
 - [x] **T2.3 Setup dialog shows the fourth set** `[activity: frontend-ui]`
 
   1. Prime: `StoryFilesModal.ts`, spec 010 mockups S2, this spec's C6 `[ref: mockups C6]`
-  2. Test: modal test — fresh vault lists four sets; *Codex sections* shows "7 files", folder `00 Meta/Sections`, ticked by default; expanded state shows the one-line description; unticking drops 7 from the button count; the folder field edits `sectionsFolder`.
+  2. Test: modal test — fresh vault lists four sets; *Codex sections* shows "7 files", folder `00 Meta/Sections`, ticked by default; opens collapsed like the other sets; expanded state shows the one-line description; unticking drops 7 from the button count; the folder field edits `sectionsFolder`.
   3. Implement: set label, description text, folder field binding.
   4. Validate: modal tests; lint (sentence case); typecheck.
   5. Success: matches C6 `[ref: PRD/F2 AC-1,2]`
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - Run all Phase 2 tests and the full suite; `schema:check`; open the dev vault's `00 Meta/Sections/` notes and confirm resolved tags. Codex tab still unchanged (no consumer yet).

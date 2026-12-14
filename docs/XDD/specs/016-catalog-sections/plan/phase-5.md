@@ -46,6 +46,14 @@ Proves the feature end to end, documents it, and prepares #11 for closing.
   4. Validate: review against PRD wording; no stale references to the drafts.
   5. Success: a writer can edit and add sections from the README alone `[ref: PRD/Value Proposition]`
 
+- [ ] **T5.4 Sections folder in Settings** `[activity: frontend-ui]` `[parallel: true]`
+
+  1. Prime: `SettingsTab.ts` `FOLDER_KEYS` and the three artifact folder controls; `docs/configuration.md` folder rows `[ref: SDD/Data Storage Changes]`
+  2. Test: settings test — a fourth folder field "Sections folder" next to the other three, showing `00 Meta/Sections` by default; editing it normalises like the others and saves `sectionsFolder`; the story-files status and the setup dialog plan into the new folder.
+  3. Implement: add `sectionsFolder` to the folder keys and controls; `docs/configuration.md` row.
+  4. Validate: settings tests; lint (sentence case); typecheck; mutation-check (field bound to another key).
+  5. Success: the sections folder is configured where the other story-files folders are (decided at the phase-2 drift check)
+
 - [ ] **T5.3 Live run in Obsidian** `[activity: validate]`
 
   - With the user: run `docs/live-testing.md` C1–C8 in the dev vault with Dataview on, off, and on mobile emulation; record findings in the spec README. Any divergence from the signed-off mockups is raised, not silently fixed.

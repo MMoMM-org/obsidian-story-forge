@@ -44,7 +44,7 @@
 | 2026-12-14 | Parity only | Richer variants (facts per linked character, the full `world` chain) are later. |
 | 2026-12-14 | Kind list generated from `schema/*.json` | Generated module (the `generatedUiHints` pattern); `character-fantasy` binds as `character`. |
 | 2026-12-14 | Deviation: scene lists sort by `storyDay` | Native sorts by basename/vault order; `storyDay` is what spec 008 phase 7 chose for views. Recorded per the Storyline-fidelity rule. |
-| 2026-12-14 | Deviation: object/lore lists include body links from any note | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
+| 2026-12-14 | Deviation: object/lore lists include body links from any note (narrowed to lore, see the T2.1 row below) | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
 | 2026-12-14 | Deviation narrowed to lore (T2.1) | The SDD's object query `FROM [[]] AND #scene` keeps scenes only, so object *Appears in* matches native exactly (parity test). Only lore *Referenced by* lists text links from any note. PRD F1 AC-3, SDD criteria and phase 2 aligned. |
 | 2026-12-14 | Old install records read with the default `sectionsFolder` (T2.2) | Records written before the fourth set lack the new folder param; dropping them would turn every installed file into "Already there". A present non-string value still drops the record. |
 | 2026-12-14 | `renderArtifacts` reads `catalog/sections/` beside the schema dir (T2.2) | Section views are catalog content, not schema output; a fixture `--schema` still gets the repo's sections. A minimal fourth dialog card landed with T2.2 so confirm installs sections; T2.3 owns its description, C6 look and modal tests. |
@@ -55,6 +55,9 @@
 | 2026-12-14 | Decomposition tier: Incremental | Classifier recommended Incremental (7 new components in the Building Block View; 7 Must-have features, 27 acceptance criteria). Accepted. |
 | 2026-12-14 | Model tier: hard | Classifier recommended hard (novel_pattern=true: "Dataview computes, Story Forge draws"; adr_count=8; high_risks=0). Accepted. |
 | 2026-12-14 | Phase 1 complete; drift check "Good"; spec updated | Commits 9868add, 933b1ea, b63da35, 168af82; suite 5805/5805 (baseline 5750, none failing). Drift fixes applied to the spec, not the code: kind types are `SchemaKind`; `SCHEMA_KINDS` is the vocabulary (alphabetical file order), display order comes from `KIND_ORDER` (phase-4 T4.2 wording aligned with mockup C7); blank `sf-empty` text reads as "native"; section rows typed `unknown` (Dataview Literal). |
+| 2026-12-14 | Parity test runs a DQL subset evaluator (T2.1) | `test/helpers/dqlEvaluator.ts` evaluates the shipped queries against the reference vault and feeds the Dataview mock, instead of hand-recorded results: recorded results cannot catch a wrong field or a reversed direction. It throws on syntax outside the subset and mirrors Dataview's `contains`/`econtains` semantics (verified against upstream `functions.ts`). |
+| 2026-12-14 | Sections folder also editable in Settings (phase-2 drift check, user decision) | `sectionsFolder` was editable only in the setup dialog, unlike the other three folders. New task T5.4 adds the field and the `docs/configuration.md` row. |
+| 2026-12-14 | Phase 2 complete; drift check "Good" after fixes | Commits 04d6b91, 4a4d80e (fix: lore kind column by exact tag), 7a06387, 3001470, 6fa4a4c (notice and status name the fourth set); suite 5864/5864 with build (baseline 5805 after phase 1, none failing); `schema:check` PASS; dev vault `00 Meta/Sections/` resolves tags; Codex tab unchanged. Spec texts aligned (research §2/§7, SDD econtains and old-record notes, T5.4 added). |
 
 ## Context
 

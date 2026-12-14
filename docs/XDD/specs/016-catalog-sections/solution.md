@@ -340,6 +340,7 @@ src/
 ├── types/dataview.d.ts               # MODIFY: query(), value
 ├── artifacts/{artifactTypes,StoryFilesModal}.ts            # MODIFY: set + folder placeholder + description
 └── settings/
+    ├── SettingsTab.ts                # MODIFY: Sections folder field (T5.4)
     ├── LibrarySection.ts             # MODIFY: mount SectionsList
     └── SectionsList.ts               # NEW
 styles.css                            # MODIFY: .sf-sec-view, .sf-vtable, .sf-skel, .sf-sec-err, .sf-dv-hint
@@ -364,7 +365,10 @@ interfaces:
 
 ```yaml
 settings:
-  sectionsFolder: string            # NEW, default "00 Meta/Sections" (folder placeholder sectionsFolder)
+  sectionsFolder: string            # NEW, default "00 Meta/Sections" (folder placeholder sectionsFolder);
+                                    # editable in the setup dialog and in Settings next to the other folders
+                                    # (T5.4); an install record written before this key existed reads it
+                                    # as the default
   codexSections:                    # NEW, default {}
     <kind>:                         # a SchemaKind (SCHEMA_KINDS member)
       order: string[]               # section ids in display order; unknown ids dropped,
@@ -491,7 +495,9 @@ SORT storyDay ASC, file.name ASC
 
 Character *Appears in* uses
 `choice(contains(pov, this.file.link), "pov", "") AS " "` as a marker column; object *Appears in* uses
-`FROM [[]] AND #{{sf:tag.scene}}`; lore *Referenced by* uses `FROM [[]]` with a `choice()` kind column;
+`FROM [[]] AND #{{sf:tag.scene}}`; lore *Referenced by* uses `FROM [[]]` with a `choice()` kind column that tests
+`econtains(file.etags, "#{{sf:tag.<kind>}}")` (Dataview's `contains` substring-matches list items and
+`file.tags` holds parent tags, so `contains(file.tags, …)` would misclassify prefix-sharing and child tags);
 scene *Plotlines* is `LIST WITHOUT ID p FLATTEN this.plotlines AS p WHERE file.path = this.file.path`.
 Drafts for all seven are in `research.md` §2 and are verified against `schema/*.json` by the existing
 catalog field check (`test/catalog/catalogDataview.test.ts:198`), extended to `catalog/sections/`.
