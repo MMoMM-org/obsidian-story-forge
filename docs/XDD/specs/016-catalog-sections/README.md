@@ -1,0 +1,62 @@
+# Specification: 016-catalog-sections
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-14 |
+| **Current Phase** | PRD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-14 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | in_progress | Draft 2026-12-14, awaiting review |
+| solution.md | pending | |
+| mockups.html | in_progress | C1–C8 drafted 2026-12-14; gate: sign-off before any code |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-14 | Sections become views, the frame stays native (option B) | A whole-panel DQL view would lose the tile, grouped sections and reading-order trail — a regression against the Storyline reference. Header/tile, Facts and the Inspector edit mode stay native; the relation sections of each per-kind renderer become catalog view definitions. Decided with the user. |
+| 2026-12-14 | Views bind to kinds via view frontmatter (e.g. `sf-kinds`, `sf-placement: section`) | Binding is part of the view definition, so a user view can add or replace a section without a release. Kinds are read from `schema/*.json`, never hardcoded. |
+| 2026-12-14 | Native section renderers stay as the fallback | Zero-dependency path when Dataview is absent (issue #11 "Done when"). |
+| 2026-12-14 | Per-kind section order and visibility live in `data.json` | Operational UI state, not story data (CLAUDE.md invariant). |
+| 2026-12-14 | Scope narrowed after research: collection sections stay native | In production the Library's collection sections (`collectionSections.ts`, spec 008 P6) already draw every character/location/object/lore link, honouring Library order, the per-collection Workbench switch and folder scope — DQL would have to hardcode all of that. View candidates are the reverse scene lists (character Appears in, location Scenes here, object Appears in, lore Referenced by, plotline/book Scenes) and scene Plotlines. See `research.md` §1–2. |
+| 2026-12-14 | Section views are DQL-only | DQL is consent-free (ConsentGate 4c), mobile-safe, runs no arbitrary code per note switch, has no write affordances. `dataviewjs`/`bases` are refused for section placement. |
+| 2026-12-14 | Section views are catalog entries installed as vault notes, via "Set up story files" (4th set) | User's proposal. Reuses the existing user-initiated install path (token resolution, records, re-tag), keeps `noWriteOnLoad`, and renders from vault notes as the DQL engine already does — no in-memory render path from the bundled index. Installed notes are editable without drift (DQL has no checksum gate), which is the point: change a panel by editing a note. |
+| 2026-12-14 | Each section view is a Library row | Enable/disable per section in the Library; user-imported views with section placement join the same list. |
+| 2026-12-14 | Fallback per section | Not installed, disabled or Dataview absent → that section draws natively. A user section with no native counterpart is hidden, with one panel-level hint. |
+| 2026-12-14 | Links in section output keep Workbench behaviour | Dataview `a.internal-link` clicks are intercepted so they drill in and honour the link-click setting. |
+| 2026-12-14 | `sf-empty: hide \| "<text>"`; count in the section header | Replaces Dataview's "No results to show" and keeps native parity. |
+| 2026-12-14 | No folder scope for DQL sections (for now) | Native backlinks are not folder-scoped either; a DQL scope token is later work. |
+| 2026-12-14 | Parity only | Richer variants (facts per linked character, the full `world` chain) are later. |
+| 2026-12-14 | Kind list generated from `schema/*.json` | Generated module (the `generatedUiHints` pattern); `character-fantasy` binds as `character`. |
+| 2026-12-14 | Deviation: scene lists sort by `storyDay` | Native sorts by basename/vault order; `storyDay` is what spec 008 phase 7 chose for views. Recorded per the Storyline-fidelity rule. |
+| 2026-12-14 | Deviation: object/lore lists include body links from any note | DQL `[[]]` cannot restrict body links to scenes as the native fuzzy rule does; slightly more hits. Accepted. |
+| 2026-12-14 | Drafts in `test/StoryForge/sf-views/` are rewritten into `catalog/` | They hardcode folders, and `characters-in-scene.md` queries the wrong direction. |
+
+## Context
+
+Issue #11 (gap G2, epic #9): the `_forge` note-scoped views (Characters-in-scene, Locations-in-scene, …)
+were meant to prove the "views as data" substrate but shipped as TypeScript renderers
+(`src/panel/renderers/*.ts`, dispatched from `src/panel/renderPanel.ts`). Spec 008 made the catalog
+carry Dataview views and shipped one note-scoped view (`catalog/scenes-with-this-note.md`), but only as
+its own Workbench tab. Draft note-scoped view definitions exist in `test/StoryForge/sf-views/`.
+
+Done when: the note-scoped sections ship as catalog view definitions, the native renderers remain the
+fallback when Dataview is absent, and changing what a panel shows is a view edit, not a release.
+
+---
+*This file is managed by the xdd-meta skill.*
