@@ -90,14 +90,26 @@ function whereItShows(engine: ViewDefinition["engine"]): string {
 }
 
 /**
+ * A section's kinds as the import texts name them: "location", "location and lore",
+ * "character, location and lore".
+ */
+export function kindsPhrase(kinds: readonly string[]): string {
+	// `slice(-1)`, not `.at(-1)`: the build's lib is ES2020, which has no `Array.prototype.at`.
+	return kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds.slice(-1).join("")}` : kinds.join("");
+}
+
+/** The picker's one line for a section candidate (user decision, T4.1). */
+export function sectionShowsOnText(kinds: readonly string[]): string {
+	return `Shows on ${kindsPhrase(kinds)} notes. Change this in Library › Sections.`;
+}
+
+/**
  * L11f(i), R4: "Imported <name>. It is in Library › Collections and shows in the <Anvil | Workbench>."
  * A section (spec 016 F6) is in Library › Sections and shows on its kinds' notes.
  */
 export function successText(def: ViewDefinition): string {
 	if (def.placement === "section") {
-		const kinds = def.kinds ?? [];
-		const list = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} and ${kinds.slice(-1).join("")}` : kinds.join("");
-		return `Imported ${def.name}. It is in Library › Sections and shows on ${list} notes.`;
+		return `Imported ${def.name}. It is in Library › Sections and shows on ${kindsPhrase(def.kinds ?? [])} notes.`;
 	}
 	const where = whereItShows(def.engine);
 	const tail = where.length > 0 ? ` and shows in ${where}` : "";

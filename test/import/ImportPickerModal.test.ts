@@ -441,6 +441,27 @@ describe("ImportPickerModal — detail pane", () => {
 		expect(actionButtons().map((b) => b.textContent)).toEqual(["Import"]);
 	});
 
+	it("a section note says, in one line, which kinds' notes it shows on and where to change that", async () => {
+		const path = "Views/scenes-here.md";
+		await openPicker({ [path]: dqlDef(path, { placement: "section", kinds: ["location", "lore"], empty: "native" }) });
+		rows()[0]!.click();
+		const pane = detail();
+		expect(pane.querySelector(".sf-import-surfaces")).toBeNull();
+		expect(pane.textContent).not.toContain(CHANGE);
+		expect(Array.from(pane.querySelectorAll(".sf-catalog-label")).map((l) => l.textContent)).toEqual(["Source file", "Query"]);
+		expect(pane.querySelector(".sf-import-shows-on")?.textContent)
+			.toBe("Shows on location and lore notes. Change this in Library › Sections.");
+		expect(actionButtons().map((b) => b.textContent)).toEqual(["Import"]);
+	});
+
+	it("a section for one kind names that kind alone", async () => {
+		const path = "Views/scenes-here.md";
+		await openPicker({ [path]: dqlDef(path, { placement: "section", kinds: ["location"], empty: "native" }) });
+		rows()[0]!.click();
+		expect(detail().querySelector(".sf-import-shows-on")?.textContent)
+			.toBe("Shows on location notes. Change this in Library › Sections.");
+	});
+
 	it("L11e: a DataviewJS note shows the consent note and 'Review and import…'", async () => {
 		const path = "00 Meta/Views/family-tree.md";
 		await openPicker({ [path]: dvjsDef(path) });

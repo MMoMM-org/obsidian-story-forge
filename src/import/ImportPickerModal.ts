@@ -31,7 +31,7 @@ import type { CatalogEngine } from "catalog/catalogView";
 import type { ConsentGate } from "consent/ConsentGate";
 import { runImportFlow } from "import/ImportFlow";
 import type { ImportOutcome } from "import/ImportFlow";
-import { CLOSED_REVIEW, refusalFor, successText } from "import/importMessages";
+import { CLOSED_REVIEW, refusalFor, sectionShowsOnText, successText } from "import/importMessages";
 import { ImportError } from "import/ViewDefinition";
 import type { ViewDefinition } from "import/ViewDefinition";
 import type { ViewImporter } from "import/ViewImporter";
@@ -229,13 +229,21 @@ export class ImportPickerModal extends Modal {
 			pane.createDiv({ cls: "sf-catalog-act" }).createSpan({ cls: "sf-catalog-aside", text: "Fix the file, then open this window again." });
 			return;
 		}
-		this._renderShowsIn(pane, c.engine);
+		this._renderShowsIn(pane, c);
 		if (!this.imported.has(c.path)) this._renderBody(pane, c);
 		if (feedback) renderFeedback(pane, feedback);
 	}
 
-	/** R5: the P2 default, read-only; the switches live in Library › Collections. */
-	private _renderShowsIn(pane: HTMLElement, engine: CatalogEngine): void {
+	/**
+	 * R5: the P2 default, read-only; the switches live in Library › Collections. A section (spec 016)
+	 * has no surfaces: one line names its kinds and points to Library › Sections.
+	 */
+	private _renderShowsIn(pane: HTMLElement, c: Importable): void {
+		if (c.def.placement === "section") {
+			pane.createDiv({ cls: "sf-catalog-hint sf-import-shows-on", text: sectionShowsOnText(c.def.kinds ?? []) });
+			return;
+		}
+		const engine = c.engine;
 		const block = renderLabelled(pane, "Shows in");
 		const surfaces = defaultSurfaces(engine);
 		const row = block.createDiv({ cls: "sf-import-surfaces" });

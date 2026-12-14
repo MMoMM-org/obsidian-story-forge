@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { App, TFile, createMockTFile } from "../__mocks__/obsidian";
 import { ViewImporter } from "import/ViewImporter";
 import { ImportError } from "import/ViewDefinition";
-import { refusalFor, successText } from "import/importMessages";
+import { kindsPhrase, refusalFor, successText } from "import/importMessages";
 import { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import { SCHEMA_KINDS } from "schema/generatedKinds";
@@ -240,6 +240,14 @@ describe("ViewImporter — section placement (spec 016 F6)", () => {
 	it("says where an imported section shows", async () => {
 		const def = await parseSection({ "sf-kinds": ["location", "lore"] });
 		expect(successText(def)).toBe("Imported Scenes here. It is in Library › Sections and shows on location and lore notes.");
+	});
+
+	it.each([
+		[["location"], "location"],
+		[["location", "lore"], "location and lore"],
+		[["character", "location", "lore"], "character, location and lore"],
+	] as const)("phrases the kinds %j as \"%s\" (shared by the success line and the picker)", (kinds, phrase) => {
+		expect(kindsPhrase(kinds)).toBe(phrase);
 	});
 });
 
