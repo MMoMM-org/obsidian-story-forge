@@ -42,7 +42,7 @@ function parseBase(yaml: string): Record<string, unknown> {
 	try {
 		doc = parse(yaml);
 	} catch (e) {
-		throw new Error(`Collection file is not valid YAML: ${e instanceof Error ? e.message : String(e)}`);
+		throw new Error(`Collection file is not valid YAML: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
 	}
 	const base = asRecord(doc);
 	if (!base) throw new Error("Collection file is not a .base document.");

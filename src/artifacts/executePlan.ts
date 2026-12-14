@@ -165,7 +165,7 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 	try {
 		content = resolvePlaceholders(entry.source, { folders: params, tags });
 	} catch (err) {
-		throw new Error(`${prefix}: ${messageOf(err)}`);
+		throw new Error(`${prefix}: ${messageOf(err)}`, { cause: err });
 	}
 
 	let expectedPrevious: string | null = null;
@@ -187,7 +187,7 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 	try {
 		written = rewrites(item) ? await write(app, path, content) : await createNew(app, path, content);
 	} catch (err) {
-		throw new Error(`${prefix}: could not write ${path}: ${messageOf(err)}`);
+		throw new Error(`${prefix}: could not write ${path}: ${messageOf(err)}`, { cause: err });
 	}
 	if (written.previous !== expectedPrevious) {
 		// Only an update or retag gets here: its file held other bytes inside the atomic write (or was gone).
@@ -205,7 +205,7 @@ async function writeItem(item: PlanItem, values: PlaceholderValues, deps: Execut
 	try {
 		await store.setRecord(entry.id, after);
 	} catch (err) {
-		throw new Error(`${prefix}: could not record ${path}: ${messageOf(err)}${await undoNote(app, written)}`);
+		throw new Error(`${prefix}: could not record ${path}: ${messageOf(err)}${await undoNote(app, written)}`, { cause: err });
 	}
 	return {
 		kind: "managed", path: written.path, store: "artifacts", id: entry.id,
