@@ -171,13 +171,18 @@ export function isKind(value: unknown): value is ViewRecord["kind"] {
 
 const SCHEMA_KIND_SET: ReadonlySet<string> = new Set(SCHEMA_KINDS);
 
+/** Type guard: one of the schema's entity kinds (`SCHEMA_KINDS`), matched exactly. */
+export function isSchemaKind(value: unknown): value is SchemaKind {
+  return typeof value === "string" && SCHEMA_KIND_SET.has(value);
+}
+
 /**
  * parseSectionKinds — a stored kind list (or a single kind) reduced to the schema's kinds, in
  * order, without duplicates. Anything else is an empty list.
  */
 export function parseSectionKinds(raw: unknown): SchemaKind[] {
   const list: unknown[] = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw : [];
-  const kinds = list.filter((k): k is SchemaKind => typeof k === "string" && SCHEMA_KIND_SET.has(k));
+  const kinds = list.filter(isSchemaKind);
   return [...new Set(kinds)];
 }
 

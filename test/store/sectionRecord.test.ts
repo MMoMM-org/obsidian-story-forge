@@ -13,7 +13,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { App } from "obsidian";
-import { applyDefaults, isKind, type ViewRecord } from "../../src/store/types";
+import { applyDefaults, isKind, isSchemaKind, type ViewRecord } from "../../src/store/types";
+import { SCHEMA_KINDS } from "../../src/schema/generatedKinds";
 import {
 	addableCollections,
 	anvilPills,
@@ -151,4 +152,15 @@ describe("a section record registers no command", () => {
 		expect(plugin.addCommand).not.toHaveBeenCalledWith(expect.objectContaining({ id: "view-sec" }));
 		expect(plugin.addCommand).toHaveBeenCalledWith(expect.objectContaining({ id: "view-col" }));
 	});
+});
+
+describe("isSchemaKind — the one schema-kind guard (importer and stored records)", () => {
+	it("accepts every schema kind", () => {
+		for (const kind of SCHEMA_KINDS) expect(isSchemaKind(kind)).toBe(true);
+	});
+
+	it.each([["character-fantasy"], ["Location"], [" location"], [""], [3], [null], [undefined], [{ kind: "location" }]])(
+		"refuses %j",
+		(value) => { expect(isSchemaKind(value)).toBe(false); },
+	);
 });

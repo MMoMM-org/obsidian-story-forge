@@ -124,6 +124,15 @@ describe("ViewImporter — section placement (spec 016 F6)", () => {
 		expect(importer.toRecord(def).sectionEmpty).toEqual({ text: "No scenes play here yet." });
 	});
 
+	it("matches hide and native by exact case: sf-empty: Hide is the section's empty message", async () => {
+		// The SDD names "hide" and "native" as keywords; any other string is text. A capitalised one
+		// is that text, so a sentence like "Hide" can still be shown.
+		const hide = await parseSection({ "sf-kinds": "location", "sf-empty": "Hide" });
+		const native = await parseSection({ "sf-kinds": "location", "sf-empty": "Native" });
+		expect(importer.toRecord(hide).sectionEmpty).toEqual({ text: "Hide" });
+		expect(importer.toRecord(native).sectionEmpty).toEqual({ text: "Native" });
+	});
+
 	it("reads a missing or blank sf-empty as 'native'", async () => {
 		const missing = await parseSection({ "sf-kinds": "location" });
 		const blank = await parseSection({ "sf-kinds": "location", "sf-empty": "   " });
@@ -203,6 +212,13 @@ describe("ViewImporter — section placement (spec 016 F6)", () => {
 	it("names every unknown kind", async () => {
 		const err = await refusal({ "sf-kinds": ["vessel", "location", "fleet"] });
 		expect(err.message).toBe(`Scenes here names the kinds vessel, fleet, which Story Forge does not know. ${KNOWN}`);
+	});
+
+	it("names a kind that is no text readably, never as [object Object]", async () => {
+		const err = await refusal({ "sf-kinds": ["location", { region: "north" }, 3] });
+		expect(err.code).toBe("NOT_A_SECTION");
+		expect(err.message).not.toContain("[object Object]");
+		expect(err.message).toBe(`Scenes here names the kinds {"region":"north"}, 3, which Story Forge does not know. ${KNOWN}`);
 	});
 
 	it("takes the known-kinds list from the schema, where character-fantasy is no kind", async () => {

@@ -24,15 +24,11 @@ import { buildPanelCollections } from "panel/collectionSections";
 import type { LibraryCollection } from "library/collectionStore";
 import type { PanelDeps } from "panel/renderPanel";
 import { getDataviewApi } from "engines/EngineRegistry";
-import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
+import { isSchemaKind } from "store/types";
 import { planSections } from "sections/sectionPlan";
 import { runSectionQuery } from "sections/SectionQuery";
 import { fillKindSections } from "sections/SectionSlots";
 import type { SectionSources } from "sections/sectionSources";
-
-function isSchemaKind(kind: string): kind is SchemaKind {
-	return (SCHEMA_KINDS as readonly string[]).includes(kind);
-}
 
 export class NativeScopingEngine implements QueryEngine {
 	/** Discriminant sentinel — "native" is NOT a ViewRecord.engine value. */

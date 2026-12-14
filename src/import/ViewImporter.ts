@@ -21,8 +21,8 @@ import { ImportError } from "import/ViewDefinition";
 import type { ViewDefinition } from "import/ViewDefinition";
 import type { ViewStore } from "store/ViewStore";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
-import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
-import { defaultSurfaces, parseSectionEmpty, type SectionEmpty, type ViewRecord } from "store/types";
+import type { SchemaKind } from "schema/generatedKinds";
+import { defaultSurfaces, isSchemaKind, parseSectionEmpty, type SectionEmpty, type ViewRecord } from "store/types";
 
 export { ImportError } from "import/ViewDefinition";
 
@@ -33,7 +33,6 @@ const BASE_EXTENSION = "base";
 const SECTION_PLACEMENT = "section";
 /** DQL query types a section cannot draw (sections draw TABLE and LIST only). */
 const NON_SECTION_QUERIES = new Set(["TASK", "CALENDAR"]);
-const SCHEMA_KIND_SET: ReadonlySet<string> = new Set(SCHEMA_KINDS);
 export type { ViewDefinition } from "import/ViewDefinition";
 
 /**
@@ -309,14 +308,17 @@ export class ViewImporter {
 		return { placement: SECTION_PLACEMENT, kinds: this._readKinds(fm["sf-kinds"], name), empty: this._readEmpty(fm["sf-empty"]) };
 	}
 
-	/** `sf-kinds` — a string or a list — as schema kinds, in order, without duplicates. */
+	/**
+	 * `sf-kinds` — a string or a list — as schema kinds, in order, without duplicates. An entry that
+	 * is no text is an unknown kind, named in the refusal as JSON (`{"region":"north"}`, `3`).
+	 */
 	private _readKinds(raw: unknown, name: string): SchemaKind[] {
 		const list: unknown[] = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
-		const named = list.map((k) => (typeof k === "string" ? k.trim() : String(k))).filter((k) => k !== "");
+		const named = list.map((k) => (typeof k === "string" ? k.trim() : k)).filter((k) => k !== "");
 		if (named.length === 0) throw new ImportError("NOT_A_SECTION", sectionKindsMissing(name));
-		const unknown = named.filter((k) => !SCHEMA_KIND_SET.has(k));
+		const unknown = named.filter((k) => !isSchemaKind(k)).map((k) => (typeof k === "string" ? k : JSON.stringify(k) ?? String(k)));
 		if (unknown.length > 0) throw new ImportError("NOT_A_SECTION", sectionKindsUnknown(name, unknown));
-		return [...new Set(named as SchemaKind[])];
+		return [...new Set(named.filter(isSchemaKind))];
 	}
 
 	/** `sf-empty`: "hide", "native", or any other (non-blank) text as the empty message. */
