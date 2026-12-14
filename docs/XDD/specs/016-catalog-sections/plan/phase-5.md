@@ -30,7 +30,7 @@ phase: 5
 
 Proves the feature end to end, documents it, and prepares #11 for closing.
 
-- [ ] **T5.1 End-to-end integration suite** `[activity: testing]`
+- [x] **T5.1 End-to-end integration suite** `[activity: testing]`
 
   1. Prime: SDD acceptance criteria F1–F7; existing `test/integration/*` patterns `[ref: SDD/Acceptance Criteria]`
   2. Test: `test/integration/codex-sections-e2e.test.ts` — fresh vault: load (no write) → setup with sections → Codex for location/character/scene/plotline draws views; Dataview removed → same notes natively; user section imported → appears in Library and panel, then hidden with hint without Dataview; section turned off → gone in both forms; reordered → new order; tag renamed → section notes re-tagged and still match; edited section note kept on update; Import from vault does not list story-files section notes; a Library toggle or move redraws the open Codex live; cold start with the Dataview index not ready, then `dataview:index-ready` redraws the view sections.
@@ -38,7 +38,7 @@ Proves the feature end to end, documents it, and prepares #11 for closing.
   4. Validate: full `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run schema:check`.
   5. Success: every SDD acceptance criterion F1–F7 covered by at least one passing test `[ref: SDD/Acceptance Criteria]`
 
-- [ ] **T5.2 Documentation** `[activity: documentation]` `[parallel: true]`
+- [x] **T5.2 Documentation** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: README feature list, `views-and-integration.md` view list, `gap-analysis.md` G2 row, `DESIGN.md` §3
   2. Test: docs build/lint where applicable; links resolve.
