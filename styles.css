@@ -4881,6 +4881,13 @@ body {
 	cursor: var(--cursor);
 }
 
+/* Spec 016 C6: a set's one-line description, under its name while the set is expanded. */
+.sf-story-desc {
+	grid-column: 2 / -1;
+	color: var(--text-muted);
+	font-size: 11.5px;
+}
+
 .sf-story-folder {
 	display: flex;
 	flex-wrap: wrap;

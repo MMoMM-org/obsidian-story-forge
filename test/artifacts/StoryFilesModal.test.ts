@@ -220,7 +220,7 @@ async function confirm(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 describe("StoryFilesModal — fresh vault (S2)", () => {
-	it("opens with three sets, each with checkbox, name, count, folder and chips, collapsed", async () => {
+	it("opens with four sets, each with checkbox, name, count, folder and chips, collapsed", async () => {
 		await open();
 		expect($(".modal-title").textContent).toBe("Set up story files");
 		const names = [...document.querySelectorAll(".sf-story-set-name")].map((n) => n.textContent);
@@ -1129,5 +1129,67 @@ describe("StoryFilesModal — construction", () => {
 		const m = await open();
 		expect(m).toBeInstanceOf(StoryFilesModal);
 		expect(m.open).toHaveBeenCalledTimes(1);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Spec 016 C6 — the fourth set, Codex sections
+// ---------------------------------------------------------------------------
+
+describe("StoryFilesModal — Codex sections set (spec 016 C6)", () => {
+	const SECTIONS = ["appears-in.md", "scenes-here.md", "object-appears-in.md", "referenced-by.md", "plotline-scenes.md", "book-scenes.md", "scene-plotlines.md"];
+	const DESCRIPTION = "Dataview views for the lists in the Workbench's Codex tab. Without Dataview, the built-in lists are used.";
+	const descOf = (set: ArtifactSet): HTMLElement | null => setEl(set).querySelector<HTMLElement>(".sf-story-desc");
+
+	beforeEach(async () => {
+		index = { ...index, entries: [...index.entries, ...(await Promise.all(SECTIONS.map((p) => entry("section", p))))] };
+	});
+
+	it("a fresh vault lists four sets; Codex sections shows 7 files in 00 Meta/Sections, ticked (F2 AC-1)", async () => {
+		await open();
+		expect([...document.querySelectorAll(".sf-story-set-name")].map((n) => n.textContent)).toEqual(["FileClasses", "Templates", "Schema reference", "Codex sections"]);
+		expect($(".sf-story-set-count", setEl("section")).textContent).toBe("7 files");
+		expect(folderInput("section").value).toBe("00 Meta/Sections");
+		expect(setBox("section").checked).toBe(true);
+		expect(chips("section")).toEqual(["7 create"]);
+		expect(rowPaths("section")).toEqual(SECTIONS.map((p) => `00 Meta/Sections/${p}`));
+		for (const p of SECTIONS) expect(actOf(`00 Meta/Sections/${p}`)).toBe("Create");
+		expect(primary().textContent).toBe("Set up 13 files");
+	});
+
+	it("shows the one-line description under its name in the expanded state only", async () => {
+		await open();
+		const desc = descOf("section");
+		expect(desc?.textContent).toBe(DESCRIPTION);
+		expect(desc?.style.display).toBe("none");
+		$<HTMLButtonElement>(".sf-story-toggle", setEl("section")).click();
+		expect(desc?.style.display).not.toBe("none");
+		expect(sentenceCaseViolations(DESCRIPTION, [])).toEqual([]);
+		$<HTMLButtonElement>(".sf-story-toggle", setEl("section")).click();
+		expect(desc?.style.display).toBe("none");
+	});
+
+	it("gives no description to the other three sets", async () => {
+		await open();
+		for (const set of ["fileclasses", "templates", "schema"] as const) expect(descOf(set)).toBeNull();
+	});
+
+	it("unticking the set drops its 7 files from the button count and writes none of them (F2 AC-2)", async () => {
+		await open();
+		toggle(setBox("section"));
+		expect(primary().textContent).toBe("Set up 6 files");
+		await confirm();
+		for (const p of SECTIONS) expect(mem.files.has(`00 Meta/Sections/${p}`)).toBe(false);
+		expect(mem.files.has("00 Meta/FileClasses/fc-a.md")).toBe(true);
+	});
+
+	it("the folder field edits sectionsFolder: replans into it and saves it on confirm", async () => {
+		await open();
+		await changeFolder("section", "Meta/Views");
+		expect(rowPaths("section")).toEqual(SECTIONS.map((p) => `Meta/Views/${p}`));
+		expect(folderInput("fileclasses").value).toBe("00 Meta/FileClasses");
+		await confirm();
+		expect(saveFolders).toHaveBeenCalledWith({ ...DEFAULTS, sectionsFolder: "Meta/Views" });
+		expect(mem.files.has("Meta/Views/appears-in.md")).toBe(true);
 	});
 });

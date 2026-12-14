@@ -2,8 +2,9 @@
  * StoryFilesModal — the "Set up story files" dialog, one dialog for setup and update, built to
  * the signed-off mockups `docs/XDD/specs/010-ship-vault-artifacts/mockups.html` S2–S5.
  *
- * - Three set cards (D4): checkbox, name, file count, folder field, chips; rows collapsed unless
- *   the set holds something to look at (a skip, missing, unreadable or damaged file).
+ * - Four set cards (D4; spec 016 C6): checkbox, name, file count, folder field, chips; rows
+ *   collapsed unless the set holds something to look at (a skip, missing, unreadable or damaged
+ *   file). A set with a description shows it under its name while expanded.
  * - One row per planned file (D5): rows that write carry their own checkbox; a Missing row starts
  *   unticked with the visible label "Set up again" (PRD F4.5, O5). Reason lines are the writer's
  *   refusal texts word for word (O4), except a file already there without a record: "Already
@@ -59,7 +60,7 @@ export interface StoryFilesDeps {
 	app: App;
 	/** Current settings, read on open and after the excluded folders change. */
 	settings: () => StoryFilesSettings;
-	/** Save the three folder settings; called on confirm only, and only when one changed. */
+	/** Save the four folder settings; called on confirm only, and only when one changed. */
 	saveFolders: (folders: ArtifactFolders) => Promise<void>;
 	/** Append `folder` to the Excluded folders setting (the Vault folders setting's store call). */
 	addExcludedFolder: (folder: string) => Promise<void>;
@@ -73,12 +74,16 @@ export interface StoryFilesDeps {
 	tags: () => Readonly<EntityTags>;
 }
 
-const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder }[] = [
+const SETS: readonly { set: ArtifactSet; name: string; key: FolderPlaceholder; description?: string }[] = [
 	{ set: "fileclasses", name: "FileClasses", key: "fileClassesFolder" },
 	{ set: "templates", name: "Templates", key: "templatesFolder" },
 	{ set: "schema", name: "Schema reference", key: "schemaFolder" },
-	// Minimal entry (spec 016, T2.2) so the shipped sections are set up on confirm; T2.3 adds its description.
-	{ set: "section", name: "Codex sections", key: "sectionsFolder" },
+	{
+		set: "section",
+		name: "Codex sections",
+		key: "sectionsFolder",
+		description: "Dataview views for the lists in the Workbench's Codex tab. Without Dataview, the built-in lists are used.",
+	},
 ];
 
 const INSTALLED = "Not installed";
@@ -147,6 +152,8 @@ interface SetView {
 	dyn: HTMLElement;
 	rows: HTMLElement;
 	toggle: HTMLButtonElement;
+	/** The set's one-line description (spec 016 C6), shown while expanded; null when it has none. */
+	desc: HTMLElement | null;
 	expanded: boolean;
 	/** The folder the shown plan was computed for: what confirm saves and writes with. */
 	planned: string;
@@ -330,6 +337,7 @@ export class StoryFilesModal extends Modal {
 			cls: "sf-story-toggle",
 			attr: { type: "button", "aria-expanded": String(expanded), "aria-controls": rowsId },
 		});
+		const desc = s.description === undefined ? null : head.createDiv({ cls: "sf-story-desc", text: s.description });
 		const fold = head.createDiv({ cls: "sf-story-folder" });
 		const inputId = this._id("folder");
 		fold.createEl("label", { text: "Folder", attr: { for: inputId } });
@@ -339,7 +347,7 @@ export class StoryFilesModal extends Modal {
 		input.addEventListener("change", () => this._onFolder(s.set, input));
 		const dyn = head.createDiv({ cls: "sf-story-dyn" });
 		const rows = card.createDiv({ cls: "sf-story-rows", attr: { id: rowsId } });
-		const view: SetView = { card, box, input, dyn, rows, toggle, expanded, planned: this.folders[s.key], error: null, gen: 0 };
+		const view: SetView = { card, box, input, dyn, rows, toggle, desc, expanded, planned: this.folders[s.key], error: null, gen: 0 };
 		toggle.addEventListener("click", () => {
 			view.expanded = !view.expanded;
 			this._applyExpanded(view);
@@ -354,6 +362,7 @@ export class StoryFilesModal extends Modal {
 		view.toggle.textContent = view.expanded ? "▾ Hide files" : "▸ Show files";
 		view.toggle.setAttribute("aria-expanded", String(view.expanded));
 		view.rows.toggle(view.expanded);
+		view.desc?.toggle(view.expanded);
 	}
 
 	private _onFolder(set: ArtifactSet, input: HTMLInputElement): void {
