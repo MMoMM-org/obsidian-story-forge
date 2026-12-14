@@ -20,6 +20,7 @@ import { computeChecksum } from "consent/checksum";
 import { ImportError } from "import/ViewDefinition";
 import type { ViewDefinition } from "import/ViewDefinition";
 import type { ViewStore } from "store/ViewStore";
+import type { ArtifactRecords } from "artifacts/artifactTypes";
 import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 import { defaultSurfaces, parseSectionEmpty, type SectionEmpty, type ViewRecord } from "store/types";
 
@@ -44,9 +45,15 @@ export type { ViewDefinition } from "import/ViewDefinition";
  * @ref SDD/Key Decisions — "ViewImporter is STATELESS"
  */
 export class ViewImporter {
+	/**
+	 * @param installed  the story files' install records (spec 010). A note they installed is the
+	 *        plugin's own (a shipped section keeps `sf-view: true`), so the scan never lists it.
+	 *        Omitted: no note counts as installed.
+	 */
 	constructor(
 		private readonly app: App,
 		private readonly store: ViewStore,
+		private readonly installed: () => ArtifactRecords = () => ({}),
 	) {}
 
 	// -------------------------------------------------------------------------
@@ -247,7 +254,7 @@ export class ViewImporter {
 	/**
 	 * Return all vault notes whose CachedMetadata has sf-view === true (strict
 	 * boolean), then every `.base` file (T7.2), excluding any paths already
-	 * present in the store.
+	 * present in the store and any note a story file installed (spec 016).
 	 *
 	 * Uses vault.getMarkdownFiles() / getFiles() + metadataCache.getFileCache — NO
 	 * vault.read() calls. (ADR-6: auto-scan is cache-only.)
@@ -255,11 +262,12 @@ export class ViewImporter {
 	 * @ref SDD/ADR-6 — metadataCache-only scan; no vault reads at scan time
 	 */
 	async scanVault(): Promise<TFile[]> {
-		// Pre-load the set of already-imported source paths.
+		// Pre-load the paths that are not offered: already imported, or installed by a story file.
 		const views = await this.store.getViews();
-		const importedSources = new Set(
-			Object.values(views).map((r) => r.source),
-		);
+		const excluded = new Set([
+			...Object.values(views).map((r) => r.source),
+			...Object.values(this.installed()).map((r) => r.path),
+		]);
 
 		const notes = this.app.vault.getMarkdownFiles().filter((file) => {
 			// Strict boolean true — exclude absent, false, or non-boolean truthy.
@@ -267,8 +275,7 @@ export class ViewImporter {
 			return fm?.["sf-view"] === true;
 		});
 		const bases = this.app.vault.getFiles().filter((file) => file.extension === BASE_EXTENSION);
-		// Exclude already-imported paths.
-		return [...notes, ...bases].filter((file) => !importedSources.has(file.path));
+		return [...notes, ...bases].filter((file) => !excluded.has(file.path));
 	}
 
 	// -------------------------------------------------------------------------

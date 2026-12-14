@@ -210,7 +210,8 @@ export default class StoryForgePlugin extends Plugin {
 			getCurrentSourceChecksum,
 			() => legacyGeneratedParams,
 		);
-		const importer = new ViewImporter(this.app, this.store);
+		// Import from vault never offers a note the story files installed (spec 016, user decision).
+		const importer = new ViewImporter(this.app, this.store, () => this.artifactStore.all());
 
 		// registerCommand + removeCommand callbacks passed to SettingsTab/BindModal.
 		const registerCommand: RegisterCommandCallback = this._registerViewCommand.bind(this);

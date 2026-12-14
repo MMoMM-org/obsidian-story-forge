@@ -14,6 +14,8 @@ import { refusalFor, successText } from "import/importMessages";
 import { ViewStore } from "store/ViewStore";
 import type { ViewRecord } from "store/types";
 import { SCHEMA_KINDS } from "schema/generatedKinds";
+import { DEFAULT_ARTIFACT_FOLDERS, type ArtifactRecords } from "artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 
 function makeStore(initial: Record<string, ViewRecord> = {}): ViewStore {
 	const data = { views: { ...initial } };
@@ -238,5 +240,46 @@ describe("ViewImporter — section placement (spec 016 F6)", () => {
 	it("says where an imported section shows", async () => {
 		const def = await parseSection({ "sf-kinds": ["location", "lore"] });
 		expect(successText(def)).toBe("Imported Scenes here. It is in Library › Sections and shows on location and lore notes.");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Import from vault skips the notes story files installed (user decision 2026-12-14)
+// ---------------------------------------------------------------------------
+
+describe("ViewImporter.scanVault — notes installed by story files", () => {
+	const SHIPPED = "00 Meta/Sections/scenes-here.md";
+	const USER = "Views/Harbour rumours.md";
+	const installed: ArtifactRecords = {
+		"section/scenes-here": {
+			path: SHIPPED, sourceChecksum: "sha256:s", instanceChecksum: "sha256:i", params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0.0.0", tags: DEFAULT_ENTITY_TAGS,
+		},
+	};
+
+	function vaultWith(app: App): void {
+		const files = [makeNote(SHIPPED), makeNote(USER)];
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue(files);
+		vi.mocked(app.vault.getFiles).mockReturnValue(files);
+		// Both carry the section frontmatter; the shipped note keeps sf-view: true.
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue({
+			frontmatter: { "sf-view": true, "sf-version": 1, "sf-placement": "section", "sf-kinds": "location" },
+		});
+	}
+
+	it("does not list a section note a story file installed; a user note with sf-placement: section is listed", async () => {
+		const app = new App();
+		vaultWith(app);
+		const importer = new ViewImporter(app, makeStore(), () => installed);
+		expect((await importer.scanVault()).map((f) => f.path)).toEqual([USER]);
+	});
+
+	it("reads the install records at scan time, so a later install is skipped too", async () => {
+		const app = new App();
+		vaultWith(app);
+		let records: ArtifactRecords = {};
+		const importer = new ViewImporter(app, makeStore(), () => records);
+		expect((await importer.scanVault()).map((f) => f.path)).toEqual([SHIPPED, USER]);
+		records = installed;
+		expect((await importer.scanVault()).map((f) => f.path)).toEqual([USER]);
 	});
 });

@@ -5,6 +5,7 @@
  *   link opens the Library through the settings opener (#75: the Library entry, not an anchor).
  * - PRD F7 AC-2/3: toggling or reordering a section in Library › Sections redraws an open Codex tab
  *   at once, with no other trigger.
+ * - Import from vault, as the plugin builds it, never lists a note a story file installed.
  *
  * Everything runs through the real `onload`: the Workbench is built by the plugin's own
  * `registerView` factory, and the Sections list is the settings tab's own. Obsidian and Dataview
@@ -25,6 +26,9 @@ import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
 import type { SidebarView } from "views/SidebarView";
 import type { SectionsList } from "settings/SectionsList";
 import type { StoryForgeData, ViewRecord } from "store/types";
+import type { ViewImporter } from "import/ViewImporter";
+import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
 import { SECTIONS_LINK_TEXT } from "sections/SectionSlots";
 
 vi.mock("bases/BasesAdapter", () => ({
@@ -43,6 +47,18 @@ vi.mock("library/openLibrary", async (importOriginal) => {
 			actual.openLibrarySettings(...args);
 		},
 	};
+});
+
+const importers = vi.hoisted(() => ({ built: [] as unknown[] }));
+vi.mock("import/ViewImporter", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("import/ViewImporter")>();
+	class CapturingViewImporter extends actual.ViewImporter {
+		constructor(...args: ConstructorParameters<typeof actual.ViewImporter>) {
+			super(...args);
+			importers.built.push(this);
+		}
+	}
+	return { ...actual, ViewImporter: CapturingViewImporter };
 });
 
 type Plugin = InstanceType<typeof import("main").default>;
@@ -71,6 +87,7 @@ afterEach(async () => {
 		plugin._runCleanup();
 	}
 	opener.calls.length = 0;
+	importers.built.length = 0;
 	document.body.innerHTML = "";
 });
 
@@ -188,5 +205,36 @@ describe("Library › Sections changes reach an open Codex tab (PRD F7 AC-2/3)",
 		await new Promise((r) => { setTimeout(r, 0); });
 
 		expect(view.contentEl.querySelector(".sf-sec-label")).toBe(drawn);
+	});
+});
+
+describe("Import from vault in the running plugin", () => {
+	it("skips the section note a story file installed and lists a user section note", async () => {
+		const shipped = "00 Meta/Sections/scenes-here.md";
+		const user = "Views/Events here.md";
+		const { default: StoryForgePlugin } = await import("main");
+		const app = new App();
+		const files = [createMockTFile({ path: shipped }), createMockTFile({ path: user })];
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue(files);
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) =>
+			files.some((x) => x.path === f.path)
+				? createMockCachedMetadata({ frontmatter: { "sf-view": true, "sf-version": 1, "sf-placement": "section", "sf-kinds": "location" } })
+				: null);
+		const blob: StoryForgeData = {
+			views: {},
+			artifacts: {
+				"section/scenes-here": {
+					path: shipped, sourceChecksum: `sha256:${"a".repeat(64)}`, instanceChecksum: `sha256:${"b".repeat(64)}`, params: DEFAULT_ARTIFACT_FOLDERS, pluginVersion: "0.0.0", tags: DEFAULT_ENTITY_TAGS,
+				},
+			},
+		};
+		const plugin = new StoryForgePlugin(app) as Plugin;
+		plugin.loadData.mockImplementation(async () => structuredClone(blob));
+		await plugin.onload();
+
+		const importer = importers.built[0] as ViewImporter | undefined;
+		if (!importer) throw new Error("the plugin built no importer");
+		expect((await importer.scanVault()).map((f) => f.path)).toEqual([user]);
+		plugin._runCleanup();
 	});
 });
