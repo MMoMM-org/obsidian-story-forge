@@ -13,7 +13,8 @@
  * - source, decided per section (one unusable view never takes the others down):
  *   built-in → its installed view when Dataview is ready and the file exists, else native;
  *   user → its view note when Dataview is ready (a missing note stays a `view` source, so the
- *   slot reports "View note not found"), else hidden and counted for the Dataview hint.
+ *   slot reports "Dataview: The view note <path> is missing."), else hidden and counted for the
+ *   Dataview hint.
  *
  * @ref docs/XDD/specs/016-catalog-sections/solution.md — Traced example, Error Handling, Complex Logic
  */

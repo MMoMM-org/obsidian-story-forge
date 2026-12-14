@@ -88,6 +88,18 @@ export interface DataviewLink {
 }
 
 /**
+ * api/data-array.ts `DataArray` — the members Story Forge reads. At runtime it is a Proxy over
+ * `DataArrayImpl` (`values` is the plain backing array, `array()` copies it). Dataview's own
+ * discriminator is `instanceof DataArrayImpl` (not exported); it also patches `Array.isArray`
+ * to accept data arrays, but a reader must not depend on that global patch.
+ */
+export interface DataviewDataArray<T = unknown> {
+	length: number;
+	values: T[];
+	array(): T[];
+}
+
+/**
  * Shape of the undocumented plugin registry EngineRegistry reads (ADR-2).
  * Usage: app.plugins.plugins["dataview"]?.api, read via Reflect.get + narrowing
  *

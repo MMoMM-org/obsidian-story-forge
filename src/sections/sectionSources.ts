@@ -5,6 +5,9 @@
  * `ViewStore`. They are kept as a snapshot that follows every store write; only the newest read
  * may land, so a slow older one cannot undo it. Settings and artifact records are already held in
  * memory by the plugin and are read through.
+ *
+ * Plugin load awaits `ready`, so it is bounded: a first read that hangs never blocks the load. The
+ * sections plan from the empty snapshot meanwhile, and the read still lands when it resolves.
  */
 
 import type { ArtifactRecords } from "artifacts/artifactTypes";
@@ -21,15 +24,19 @@ export interface SectionSources {
 
 export interface SectionSourcesWiring {
 	readonly sources: SectionSources;
-	/** Resolves once the first read of the view records has landed (or failed). */
+	/** Resolves once the first read of the view records has landed or failed, or the timeout passed. */
 	readonly ready: Promise<void>;
 	dispose(): void;
 }
+
+/** How long plugin load waits for the first read before it goes on with the empty snapshot. */
+export const SECTION_SOURCES_READY_TIMEOUT_MS = 1000;
 
 export function wireSectionSources(
 	store: Pick<ViewStore, "getViews" | "subscribe">,
 	settings: () => Pick<PluginSettings, "codexSections">,
 	artifacts: () => ArtifactRecords,
+	options: { readyTimeoutMs?: number } = {},
 ): SectionSourcesWiring {
 	let views: Record<string, ViewRecord> = {};
 	let requested = 0;
@@ -46,9 +53,17 @@ export function wireSectionSources(
 		}
 	};
 	const unsubscribe = store.subscribe(() => { void refresh(); });
+	let timer: number | undefined;
+	const timeout = new Promise<void>((resolve) => {
+		timer = window.setTimeout(resolve, options.readyTimeoutMs ?? SECTION_SOURCES_READY_TIMEOUT_MS);
+	});
+	const ready = Promise.race([refresh(), timeout]).finally(() => { window.clearTimeout(timer); });
 	return {
 		sources: { settings, views: () => views, artifacts },
-		ready: refresh(),
-		dispose: unsubscribe,
+		ready,
+		dispose: () => {
+			window.clearTimeout(timer);
+			unsubscribe();
+		},
 	};
 }

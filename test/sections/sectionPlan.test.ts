@@ -192,7 +192,7 @@ describe("planSections — source per section", () => {
 		expect(p.find((s) => s.id === "location.scenes-here")?.source).toEqual({ type: "view", path: "00 Meta/Sections/scenes-here.md" });
 	});
 
-	it("a user section whose view note is missing stays a view source (the slot reports 'View note not found')", () => {
+	it("a user section whose view note is missing stays a view source (the slot reports 'The view note <path> is missing.')", () => {
 		const p = plan("location", { ...TRACE, files: ["00 Meta/Sections/scenes-here.md"] });
 		expect(p.find((s) => s.id === "v-events")?.source).toEqual({ type: "view", path: "Notes/Views/events-here.md" });
 	});

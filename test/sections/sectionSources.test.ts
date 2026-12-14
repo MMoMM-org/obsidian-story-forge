@@ -54,6 +54,52 @@ describe("wireSectionSources", () => {
 		expect(Object.keys(wired.sources.views())).toEqual(["fresh"]);
 	});
 
+	it("a hanging first read does not hold `ready`: it settles after the timeout, the snapshot fills when the read lands", async () => {
+		vi.useFakeTimers();
+		try {
+			const store = fakeStore({});
+			let release: (v: Record<string, ViewRecord>) => void = () => {};
+			store.setNext(new Promise((r) => { release = r; }));
+			const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => ({}), { readyTimeoutMs: 50 });
+			let settled = false;
+			void wired.ready.then(() => { settled = true; });
+
+			await vi.advanceTimersByTimeAsync(49);
+			expect(settled).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(settled).toBe(true);
+			expect(wired.sources.views()).toEqual({});
+
+			release({ late: rec("late") });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(Object.keys(wired.sources.views())).toEqual(["late"]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("a late first read cannot overwrite a newer read that landed after the timeout", async () => {
+		vi.useFakeTimers();
+		try {
+			const store = fakeStore({});
+			let releaseFirst: (v: Record<string, ViewRecord>) => void = () => {};
+			store.setNext(new Promise((r) => { releaseFirst = r; }));
+			const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => ({}), { readyTimeoutMs: 50 });
+			await vi.advanceTimersByTimeAsync(50);
+			await wired.ready;
+
+			store.setNext(Promise.resolve({ fresh: rec("fresh") }));
+			store.fire();
+			await vi.advanceTimersByTimeAsync(0);
+			releaseFirst({ stale: rec("stale") });
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(Object.keys(wired.sources.views())).toEqual(["fresh"]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("dispose stops following the store", async () => {
 		const store = fakeStore({});
 		const wired = wireSectionSources(store, () => DEFAULT_SETTINGS, () => ({}));

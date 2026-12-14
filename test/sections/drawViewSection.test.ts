@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { augmentEl, createMockDataviewApi } from "../__mocks__/obsidian";
+import { augmentEl, createMockDataArray, createMockDataviewApi } from "../__mocks__/obsidian";
 import { drawLoadingSection, drawViewSection } from "sections/drawViewSection";
 import type { PlannedSection } from "sections/sectionPlan";
 import type { SectionResult } from "sections/SectionQuery";
@@ -124,6 +124,19 @@ describe("drawViewSection — TABLE (C1, P2)", () => {
 			headers: ["Scene", "Characters"],
 			rows: [[dv.link("A.md"), [dv.link("People/Mara Stoneway.md"), "a stranger", dv.link("People/Tobias Ferro.md")]]],
 		});
+		const cell = el.querySelectorAll("tbody td")[1]!;
+		expect(cell.textContent).toBe("Mara Stoneway, a stranger, Tobias Ferro");
+		expect([...cell.querySelectorAll("[data-sf-link]")].map((a) => a.getAttribute("data-sf-link"))).toEqual([
+			"People/Mara Stoneway.md",
+			"People/Tobias Ferro.md",
+		]);
+	});
+});
+
+describe("drawViewSection — Dataview DataArray cells", () => {
+	it("joins a DataArray cell like an array and keeps the links inside it links", () => {
+		const cellValue = createMockDataArray([dv.link("People/Mara Stoneway.md"), "a stranger", dv.link("People/Tobias Ferro.md")]);
+		const el = draw({ ok: true, type: "table", headers: ["Scene", "Characters"], rows: [[dv.link("A.md"), cellValue]] });
 		const cell = el.querySelectorAll("tbody td")[1]!;
 		expect(cell.textContent).toBe("Mara Stoneway, a stranger, Tobias Ferro");
 		expect([...cell.querySelectorAll("[data-sf-link]")].map((a) => a.getAttribute("data-sf-link"))).toEqual([

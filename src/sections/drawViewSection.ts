@@ -10,7 +10,7 @@
  * @ref spec 016 mockups.html C1, C3, C4, C5
  */
 
-import type { DataviewApi } from "types/dataview";
+import type { DataviewApi, DataviewDataArray } from "types/dataview";
 import { emptyLine, linkRow, section, stampLinkEl } from "panel/components";
 import type { PlannedSection } from "./sectionPlan";
 import type { SectionResult } from "./SectionQuery";
@@ -42,14 +42,26 @@ function linkText(display: string | undefined, path: string): string {
 	return name.endsWith(".md") ? name.slice(0, -3) : name;
 }
 
-/** Append one Dataview value: links as native link elements, arrays joined with ", ". */
+/**
+ * A Dataview `DataArray` proxy. Dataview tells them apart by `instanceof DataArrayImpl`, which it
+ * does not export, so the shape is checked: a backing `values` array and an `array()` function.
+ * Its global `Array.isArray` patch is not relied on.
+ */
+function isDataArray(value: unknown): value is DataviewDataArray {
+	if (typeof value !== "object" || value === null) return false;
+	const candidate = value as Partial<DataviewDataArray>;
+	return typeof candidate.array === "function" && Array.isArray(candidate.values);
+}
+
+/** Append one Dataview value: links as native link elements, arrays (and DataArrays) joined with ", ". */
 function appendValue(parent: HTMLElement, value: unknown, dv: DvValue): void {
 	if (dv.isLink(value)) {
 		parent.appendChild(stampLinkEl(linkText(value.display, value.path), value.path));
 		return;
 	}
-	if (Array.isArray(value)) {
-		value.forEach((item, i) => {
+	const items = isDataArray(value) ? value.array() : value;
+	if (Array.isArray(items)) {
+		items.forEach((item: unknown, i) => {
 			if (i > 0) parent.appendText(", ");
 			appendValue(parent, item, dv);
 		});

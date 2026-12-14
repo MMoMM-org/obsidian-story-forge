@@ -164,6 +164,7 @@ export default class StoryForgePlugin extends Plugin {
 		// Spec 016 (ADR-6): the Codex kind sections are planned from these while the panel renders.
 		const sections = wireSectionSources(this.store, () => this.settings, () => this.artifactStore.all());
 		this.register(() => { sections.dispose(); });
+		// Bounded: a hanging first read never blocks load; the sections plan from an empty snapshot.
 		await sections.ready;
 		const nativeEngine = new NativeScopingEngine(
 			this.app,

@@ -24,7 +24,7 @@
 
 import { vi, type Mock } from "vitest";
 import { parse as yamlParse, stringify as yamlStringify } from "yaml";
-import type { DataviewApi, DataviewLink } from "../../src/types/dataview";
+import type { DataviewApi, DataviewDataArray, DataviewLink } from "../../src/types/dataview";
 
 // --- Obsidian globals not present in jsdom ---
 
@@ -2122,6 +2122,23 @@ function dataviewValueToString(field: unknown, recursive = false): string {
 		return recursive ? `[${joined}]` : joined;
 	}
 	return String(field);
+}
+
+/**
+ * A Dataview `DataArray` (api/data-array.ts) as a Proxy over a backing object, the way
+ * `DataArrayImpl.wrap` builds one: `values`/`length`/`array()` are real members, and an
+ * unknown property maps every element to that field (`to(prop)`). Deliberately NOT accepted
+ * by the unpatched `Array.isArray` — Dataview's global `Array.isArray` polyfill is not applied.
+ */
+export function createMockDataArray<T>(items: T[]): DataviewDataArray<T> {
+	const impl = { values: items, length: items.length, array: (): T[] => [...items] };
+	return new Proxy(impl, {
+		get(target, prop): unknown {
+			if (typeof prop === "symbol" || prop in target) return Reflect.get(target, prop);
+			if (!Number.isNaN(Number.parseInt(prop, 10))) return target.values[Number.parseInt(prop, 10)];
+			return createMockDataArray(target.values.map((v) => (v as Record<string, unknown> | null)?.[prop]));
+		},
+	});
 }
 
 /** Minimal Dataview API test double (v0.5.68 shape). */
