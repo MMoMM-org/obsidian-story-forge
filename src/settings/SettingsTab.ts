@@ -30,6 +30,7 @@ import {
 import { HeaderSection } from "./HeaderSection";
 import { LibrarySection } from "./LibrarySection";
 import { CardsSection } from "./CardsSection";
+import { SectionsList } from "./SectionsList";
 import { EntityTagsSection, type EntityTagsSectionDeps } from "./EntityTagsSection";
 import { LibraryTagFields } from "./libraryTagField";
 import { attachFolderSuggest } from "./suggesters";
@@ -178,6 +179,7 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly undo: UndoHistoryControl;
 	private readonly library: LibrarySection;
 	private readonly cards: CardsSection;
+	private readonly sections: SectionsList;
 	private readonly entityTagFields: EntityTagsSection | null;
 	/** The registry the Entity tags page follows; a change repaints the Library too (T8.5). */
 	private readonly tagSource: EntityTagSource | undefined;
@@ -244,6 +246,15 @@ export class SettingsTab extends PluginSettingTab {
 			app, collections, notes, kindOf: createCardKindOf(entityTags),
 			...(library.fileClasses ? { fileClasses: library.fileClasses } : {}),
 		});
+		// Spec 016 T4.2 (C7, P5): the Codex sections per kind, after Collections and Cards.
+		this.sections = new SectionsList({
+			app,
+			settings: () => this.plugin.settings,
+			save: () => this.plugin.saveSettings(),
+			views: store,
+			artifacts: () => this.plugin.artifactStore.all(),
+			importFromVault: this.importFromVault,
+		});
 		this.library = new LibrarySection({
 			app,
 			collections,
@@ -306,7 +317,7 @@ export class SettingsTab extends PluginSettingTab {
 						type: "page",
 						name: SETTINGS_PAGES.library,
 						desc: "Collections and Cards: what the Codex and the Workbench show, and how.",
-						aliases: ["Collections", "Cards", "Import from vault", "Browse repo", "Configure", "Included folders", "Excluded folders", "Folder for collections from the repo"],
+						aliases: ["Collections", "Cards", "Sections", "Import from vault", "Browse repo", "Configure", "Included folders", "Excluded folders", "Folder for collections from the repo"],
 						displayValue: () => this.libraryValue,
 						page: () => this.libraryPage(),
 					},
@@ -607,12 +618,18 @@ export class SettingsTab extends PluginSettingTab {
 		const slot = panel.createDiv({ cls: "sf-lb-cards-slot", attr: { "data-slot": "cards" } });
 		new Setting(slot).setName("Cards").setDesc("How entries are drawn. Chosen per collection and remembered.").setHeading();
 		const cardList = slot.createDiv({ cls: "sf-lb-list" });
+		const sectionsSlot = panel.createDiv({ cls: "sf-cs-slot", attr: { "data-slot": "sections" } });
+		new Setting(sectionsSlot)
+			.setName("Sections")
+			.setDesc("The lists in the Workbench's Codex tab, per kind of note. A section drawn by a view uses its note in your vault; without Dataview the built-in list is used.")
+			.setHeading();
+		const sectionList = sectionsSlot.createDiv({ cls: "sf-lb-list" });
 		this.renderCuratedFolder(panel);
 		const foot = panel.createDiv({ cls: "sf-lb-foot" });
 		const link = foot.createEl("button", { cls: "sf-lb-link", text: "What Story Forge can use…", attr: { type: "button" } });
 		link.addEventListener("click", () => this.openCapabilities());
 		this.refreshStoryFiles();
-		await Promise.all([this.library.render(list), this.cards.render(cardList)]);
+		await Promise.all([this.library.render(list), this.cards.render(cardList), this.sections.render(sectionList)]);
 	}
 
 	private renderCuratedFolder(panel: HTMLElement): void {
@@ -642,6 +659,7 @@ export class SettingsTab extends PluginSettingTab {
 		this.unsubscribeStore = null;
 		this.library.suspend();
 		this.cards.suspend();
+		this.sections.suspend();
 	}
 
 	/**
@@ -651,7 +669,7 @@ export class SettingsTab extends PluginSettingTab {
 	 * while the write runs: the write's own signal follows it, and reads the finished state.
 	 */
 	private subscribeToChanges(): () => void {
-		const repaint = (): void => { void this.library.refresh(); void this.cards.refresh(); };
+		const repaint = (): void => { void this.library.refresh(); void this.cards.refresh(); void this.sections.refresh(); };
 		const offs = [
 			this.collections.subscribe(repaint),
 			// A built-in's tag is its kind's entity tag: its panel and count follow a change (T8.5).

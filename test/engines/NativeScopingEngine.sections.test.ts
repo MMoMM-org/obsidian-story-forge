@@ -92,4 +92,25 @@ describe("NativeScopingEngine — Codex sections", () => {
 		const labels = [...el.querySelectorAll(".sf-sec-label")].map((n) => n.textContent);
 		expect(labels).toContain("Scenes here");
 	});
+
+	it("links the Dataview hint to the Library when given a way to open it (T4.2, P6)", async () => {
+		const app = new App();
+		const openSections = vi.fn();
+		const sources: SectionSources = {
+			...SOURCES,
+			views: () => ({
+				"events-here": {
+					provenance: "imported", enabled: true, okayed: null, source: "Notes/Views/events-here.md", engine: "dataview-dql",
+					command: false, kind: "section", sectionKinds: ["location"], sectionEmpty: "native", surfaces: { anvil: false, workbench: false },
+				},
+			}),
+		};
+		const engine = new NativeScopingEngine(app, undefined, undefined, sources, openSections);
+		const el = augmentEl(document.createElement("div"));
+		await engine.render(null, ctx, el);
+		const link = el.querySelector<HTMLButtonElement>(".sf-dv-hint button");
+		expect(link?.textContent).toBe("Sections in the Library…");
+		link?.click();
+		expect(openSections).toHaveBeenCalledTimes(1);
+	});
 });

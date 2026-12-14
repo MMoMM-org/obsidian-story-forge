@@ -2057,6 +2057,76 @@ body {
 	color: var(--text-muted);
 }
 
+/* The hint's way to the Library's Sections list (C2, P6): a link-styled button. */
+.sf-dv-hint button.sf-dv-hint-link {
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: inherit;
+	cursor: pointer;
+}
+
+.sf-dv-hint button.sf-dv-hint-link:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+/* --- Library › Sections (spec 016 C7): the collections' rows, grouped by kind --- */
+.sf-cs-kind {
+	margin: 12px 0 4px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.sf-cs-src {
+	margin-left: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	white-space: nowrap;
+}
+
+.sf-cs-src.is-view {
+	color: var(--color-green);
+}
+
+.sf-cs-ord {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.sf-settings button.sf-cs-move {
+	height: auto;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+.sf-settings button.sf-cs-move:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.sf-settings button.sf-cs-move:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.sf-cs-add {
+	display: flex;
+	gap: 14px;
+	padding: 8px 0;
+}
+
 /* --- Unresolved link row -------------------------------------------------- */
 .sf-unres {
 	display: flex;

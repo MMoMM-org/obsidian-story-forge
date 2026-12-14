@@ -4,7 +4,8 @@
  * Synchronous: native sections draw at once; each view section gets a loading slot (header +
  * skeleton, C5a) at its plan position and fills when its query returns, if the render it belongs
  * to is still current. A stale result is dropped. User sections hidden for lack of Dataview are
- * counted into one `role="status"` hint after the kind's sections (C2, P6).
+ * counted into one `role="status"` hint after the kind's sections (C2, P6), which links to the
+ * Library's Sections list when the runner can open it (T4.2).
  *
  * Errors stay per section: a query that rejects is drawn as that section's error (C5b).
  *
@@ -23,7 +24,12 @@ export interface SectionRunner {
 	query: (viewPath: string, subjectPath: string) => Promise<SectionResult>;
 	/** Absent when Dataview is not available; a successful result then draws as an error. */
 	dv: DataviewApi["value"] | undefined;
+	/** Opens Settings › Library, where the Sections list is (C2, P6). Absent: the hint has no link. */
+	openSections?: () => void;
 }
+
+/** The hint's link text (mockups C2). */
+export const SECTIONS_LINK_TEXT = "Sections in the Library…";
 
 export function dataviewHintText(hidden: number): string {
 	return hidden === 1 ? "1 section needs Dataview." : `${hidden} sections need Dataview.`;
@@ -86,7 +92,13 @@ export function fillKindSections(
 			hidden++;
 		}
 	}
-	if (hidden > 0) {
-		el.createDiv({ cls: "sf-dv-hint", text: dataviewHintText(hidden), attr: { role: "status" } });
-	}
+	if (hidden > 0) drawDataviewHint(el, hidden, runner.openSections);
+}
+
+function drawDataviewHint(el: HTMLElement, hidden: number, openSections: (() => void) | undefined): void {
+	const hint = el.createDiv({ cls: "sf-dv-hint", text: dataviewHintText(hidden), attr: { role: "status" } });
+	if (!openSections) return;
+	hint.appendText(" ");
+	const link = hint.createEl("button", { cls: "sf-dv-hint-link", text: SECTIONS_LINK_TEXT, attr: { type: "button" } });
+	link.addEventListener("click", () => openSections());
 }

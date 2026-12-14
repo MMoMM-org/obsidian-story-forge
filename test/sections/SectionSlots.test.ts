@@ -158,6 +158,29 @@ describe("fillKindSections — Dataview hint (C2, P6)", () => {
 		expect(el.querySelector(".sf-dv-hint")?.textContent).toBe("1 section needs Dataview.");
 	});
 
+	it("links the hint to the Library's Sections list when the runner can open it (T4.2, P6)", () => {
+		const el = container();
+		const openSections = vi.fn();
+		const runner: SectionRunner = { ...deferredRunner().runner, openSections };
+		fillKindSections(el, ctx, deps, [hiddenSection("X"), hiddenSection("Y")], () => true, runner);
+
+		const hint = el.querySelector<HTMLElement>(".sf-dv-hint");
+		expect(hint?.getAttribute("role")).toBe("status");
+		const link = hint?.querySelector<HTMLButtonElement>("button.sf-dv-hint-link");
+		expect(link?.textContent).toBe("Sections in the Library…");
+		expect(link?.getAttribute("type")).toBe("button");
+		expect(hint?.textContent).toBe("2 sections need Dataview. Sections in the Library…");
+		expect(openSections).not.toHaveBeenCalled();
+		link?.click();
+		expect(openSections).toHaveBeenCalledTimes(1);
+	});
+
+	it("draws no link when the runner cannot open the Library", () => {
+		const el = container();
+		fillKindSections(el, ctx, deps, [hiddenSection("X")], () => true, deferredRunner().runner);
+		expect(el.querySelector(".sf-dv-hint button")).toBeNull();
+	});
+
 	it("shows no hint when no user section is hidden", () => {
 		const el = container();
 		fillKindSections(el, ctx, deps, [nativeSection("N"), viewSection("A")], () => true, deferredRunner().runner);

@@ -57,12 +57,15 @@ export class NativeScopingEngine implements QueryEngine {
 	 *        its own link groupings instead of one section per built-in collection.
 	 * @param sections  where the Codex kind sections are planned from (spec 016). Omitted, every
 	 *        renderer draws its native section inline, as before sections became views.
+	 * @param openSections  opens Settings › Library, where the Sections list is: the Dataview hint's
+	 *        link (spec 016 T4.2, P6). Omitted, the hint has no link.
 	 */
 	constructor(
 		private readonly app: App,
 		private readonly fileClasses?: FileClassSource,
 		private readonly library?: () => readonly LibraryCollection[],
 		private readonly sections?: SectionSources,
+		private readonly openSections?: () => void,
 	) {}
 
 	/**
@@ -158,6 +161,7 @@ export class NativeScopingEngine implements QueryEngine {
 		fillKindSections(el, ctx, deps, plan, isCurrent, {
 			query: (viewPath, subjectPath) => runSectionQuery(this.app, viewPath, subjectPath),
 			dv: dvApi?.value,
+			...(this.openSections ? { openSections: this.openSections } : {}),
 		});
 	}
 
