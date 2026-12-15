@@ -13,6 +13,11 @@
  * - An Enter the popover does not take (it is closed, e.g. after Escape) reaches the box's own
  *   `keydown`; the box adds the typed text once that keypress is over, unless the popover took the
  *   same event — Obsidian's keymap may see an Enter before or after the box does.
+ * - Escape closes the popover first; an Escape with the popover already closed reports `onCancel`
+ *   (the chip row drops the box). The popover is the single owner of Enter and Escape on the box
+ *   (spec 017 T3.1). "Open" is tracked from what the popover last listed and from its own closes:
+ *   `PopoverSuggest` exposes no open state, and the test mock's `open`/`close` are instance fields,
+ *   so overriding them would not be seen there.
  *
  * @ref docs/XDD/specs/017-relation-editing/solution.md — ADR-4, ADR-5
  * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K5, K9; P1, P2
@@ -43,6 +48,8 @@ export interface LinkSuggestOptions {
 	readonly onPick: (link: string) => void;
 	/** Enter added the typed text (trimmed, never empty) as a new link (F3). */
 	readonly onTyped: (text: string) => void;
+	/** Escape with the popover already closed: the writer is leaving the box. */
+	readonly onCancel?: () => void;
 	/** A note's kind, for the label in multi-kind fields (P1); null when it has none. */
 	readonly kindOf?: (file: TFile) => string | null;
 }
@@ -56,6 +63,8 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 	private readonly arrows: ArrowPick;
 	/** The last keyboard event the popover took, so the box does not add the same Enter again. */
 	private lastTaken: Event | null = null;
+	/** Whether the popover is listing anything, as far as this class has seen. */
+	private listed = false;
 
 	constructor(app: App, private readonly input: HTMLInputElement, private readonly opts: LinkSuggestOptions) {
 		super(app, input);
@@ -67,8 +76,9 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 		const { source, targets, held, sourcePath } = this.opts;
 		const files = source.candidates(query, targets, held(), sourcePath);
 		const typed = query.trim();
-		if (files.length > 0 || typed === "") return files;
-		return [{ noMatch: typed }];
+		const list: LinkSuggestion[] = files.length > 0 || typed === "" ? files : [{ noMatch: typed }];
+		this.listed = list.length > 0;
+		return list;
 	}
 
 	renderSuggestion(value: LinkSuggestion, el: HTMLElement): void {
@@ -84,6 +94,7 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 	selectSuggestion(value: LinkSuggestion, evt?: MouseEvent | KeyboardEvent): void {
 		if (evt !== undefined && "key" in evt) this.lastTaken = evt;
 		const takes = this.arrows.takes(evt);
+		this.listed = false;
 		this.close();
 		if (isHint(value) || !takes) {
 			this.commitTyped();
@@ -95,7 +106,10 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 	private onKeyDown(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		if (e.key === "Escape") {
+			const wasListed = this.listed;
+			this.listed = false;
 			this.close();
+			if (!wasListed) this.opts.onCancel?.();
 		} else if (e.key === "Enter") {
 			window.setTimeout(() => { if (this.lastTaken !== e) this.commitTyped(); }, 0);
 		}

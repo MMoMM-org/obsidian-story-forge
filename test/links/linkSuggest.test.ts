@@ -24,6 +24,7 @@ function setup(opts: { targets?: readonly string[]; files?: TFile[]; held?: read
 	};
 	const onPick = vi.fn();
 	const onTyped = vi.fn();
+	const onCancel = vi.fn();
 	attachLinkSuggest(new App() as never, input, {
 		source,
 		...(opts.targets ? { targets: opts.targets } : {}),
@@ -31,12 +32,13 @@ function setup(opts: { targets?: readonly string[]; files?: TFile[]; held?: read
 		sourcePath: SOURCE_PATH,
 		onPick,
 		onTyped,
+		onCancel,
 		kindOf: (f) => opts.kinds?.[f.basename] ?? null,
 	});
 	const suggest = AbstractInputSuggest._byInput.get(input) as unknown as AbstractInputSuggest<LinkSuggestion> & {
 		renderSuggestion(v: LinkSuggestion, el: HTMLElement): void;
 	};
-	return { input, source, onPick, onTyped, suggest };
+	return { input, source, onPick, onTyped, onCancel, suggest };
 }
 
 const type = (input: HTMLInputElement, text: string): void => {
@@ -168,6 +170,35 @@ describe("the Enter rule (ADR-4)", () => {
 		type(input, "to");
 		key(input, "Escape");
 		expect(suggest.close).toHaveBeenCalled();
+	});
+});
+
+describe("Escape: popover first, then the box (spec 017 T3.1)", () => {
+	it("with suggestions listed, Escape only closes the popover; the next Escape cancels the box", async () => {
+		const { input, suggest, onCancel } = setup();
+		type(input, "to");
+		await suggest._suggest();
+		key(input, "Escape");
+		expect(suggest.close).toHaveBeenCalledTimes(1);
+		expect(onCancel).not.toHaveBeenCalled();
+		key(input, "Escape");
+		expect(onCancel).toHaveBeenCalledTimes(1);
+	});
+
+	it("with nothing listed, Escape cancels the box at once", async () => {
+		const { input, suggest, onCancel } = setup({ files: [] });
+		await suggest._suggest();
+		key(input, "Escape");
+		expect(onCancel).toHaveBeenCalledTimes(1);
+	});
+
+	it("after a suggestion was taken the popover is closed, so Escape cancels the box", async () => {
+		const { input, suggest, onCancel } = setup();
+		type(input, "to");
+		await suggest._suggest();
+		suggest.selectSuggestion(TOBIAS, new MouseEvent("click"));
+		key(input, "Escape");
+		expect(onCancel).toHaveBeenCalledTimes(1);
 	});
 });
 

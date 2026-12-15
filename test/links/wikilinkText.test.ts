@@ -34,6 +34,14 @@ describe("wikilinkLabel", () => {
 	it("returns plain text unchanged", () => {
 		expect(wikilinkLabel("Elke Stoneway")).toBe("Elke Stoneway");
 	});
+
+	it("falls back to the target when the alias is empty", () => {
+		expect(wikilinkLabel("[[A|]]")).toBe("A");
+	});
+
+	it("returns an empty link as written", () => {
+		expect(wikilinkLabel("[[]]")).toBe("[[]]");
+	});
 });
 
 describe("wikilinkTarget", () => {
@@ -84,6 +92,10 @@ describe("isWikilink", () => {
 describe("toWikilink", () => {
 	it("wraps plain text", () => {
 		expect(toWikilink("A")).toBe("[[A]]");
+	});
+
+	it("leaves an embed unchanged", () => {
+		expect(toWikilink("![[a.png]]")).toBe("![[a.png]]");
 	});
 
 	it("never double-wraps", () => {
