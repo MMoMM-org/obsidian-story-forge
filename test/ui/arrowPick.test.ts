@@ -18,7 +18,10 @@ function setup(): { field: HTMLInputElement; arrows: ArrowPick } {
 	return { field, arrows: new ArrowPick(field) };
 }
 
-afterEach(() => { document.body.innerHTML = ""; });
+afterEach(() => {
+	document.body.innerHTML = "";
+	vi.restoreAllMocks();
+});
 
 describe("ArrowPick", () => {
 	it("is inactive until ↑ or ↓, and other keys do not activate it", () => {
@@ -87,7 +90,6 @@ describe("ArrowPick", () => {
 		press(document.body, "ArrowDown");
 		expect(remove).toHaveBeenCalledWith("keydown", expect.any(Function), true);
 		expect(arrows.active).toBe(false);
-		remove.mockRestore();
 	});
 
 	it("taking uses the arrow up", () => {

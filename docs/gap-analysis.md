@@ -429,7 +429,7 @@ validation)"*). Live editing is scalar/enum commits through
 the thing the model is made of.
 *Revised 2026-11-02 (spec 008):* `src/inspector/inspectorFields.ts` is deleted, and
 the Workbench's fields come from the `FieldModel`. The Anvil's editor pane now has
-wikilink chips. Relations stay read-only in the Workbench until #18.
+wikilink chips. Relations stay read-only in the Workbench until #18 (since delivered, spec 017).
 
 **G14 — ~~The "reuse over rebuild" pillar is unrealised for editing~~ → closed.**
 *Resolution:* provision by spec 010 (2026-11-20, see G25); documentation by #19

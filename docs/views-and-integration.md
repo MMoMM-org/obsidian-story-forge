@@ -89,8 +89,8 @@ drill-down form of the Codex; the Anvil holds the full card grid. Content by not
 ("appears in" = backlinks / `contains(characters, this)`). This is the highest-
 value building block — e.g. "in the Codex on a character, see where they appear".
 **Write-back:** our own edit mode (✎): scalars, choices, lists and relation chips with
-kind-aware suggestions, written on **Save** (spec 017, #18). No add-on is needed;
-*corrected 2026-12-15, this line once delegated write-back to meta-bind / metadata-menu.*
+kind-aware suggestions, written on **Save** (spec 017, #18). No add-on is needed.
+*Corrected 2026-12-15 (#18):* this line once delegated write-back to meta-bind / metadata-menu.
 
 #### Sections as views *(spec 016, issue #11)*
 

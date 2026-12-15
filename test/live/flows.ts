@@ -316,10 +316,12 @@ return leaf?.view?.getViewType?.() === "bases" ? __text(leaf.view.containerEl) :
 
 // --- relation chips and the link popover (spec 017) ---------------------------------------
 //
-// Keys and taps go through CDP's Input domain, not `__key`: a trusted event reaches Obsidian's
-// keymap (which owns the popover's ↑/↓/Enter/Escape) AND the entry box's own listener as ONE event,
-// which is what the popover's Enter guard (keyboard-event identity, T2.2) and its Escape order
-// (T3.1) depend on. A synthetic `dispatchEvent` would not prove either.
+// Keys and taps go through CDP's Input domain, not `__key`: only a trusted event walks the real
+// path. While a PopoverSuggest is open, Obsidian's keymap (a capture keydown on the window) handles
+// ↑/↓/Enter/Escape in the popover's Scope and stops them (preventDefault + stopPropagation) before
+// the entry box sees them; that is why `src/ui/arrowPick.ts` listens in capture on the field's
+// window. The popover's Enter guard (T2.2) and its Escape order (T3.1) depend on that path, and a
+// synthetic `dispatchEvent` on the input would skip the keymap and prove neither.
 
 /** What the input helpers need: the session's driver and its CDP client (a `Session` fits). */
 export interface Pilot {
