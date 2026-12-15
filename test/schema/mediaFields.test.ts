@@ -15,7 +15,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { nativeType } from "../../scripts/schema-types-json.mjs";
-import { wikilinkTarget } from "panel/assetResolver";
+import { wikilinkTarget } from "links/wikilinkText";
 
 const ROOT = path.resolve(__dirname, "../..");
 const VAULT = path.join(ROOT, "test/StoryForge");

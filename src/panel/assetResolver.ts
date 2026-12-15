@@ -29,10 +29,6 @@ import { TFile, type App } from "obsidian";
 
 import { wikilinkTarget } from "links/wikilinkText";
 
-// Moved to `links/wikilinkText` (spec 017 ADR-6). Re-exported only for
-// `test/schema/mediaFields.test.ts`; new code imports from `links/wikilinkText`.
-export { stripLinkSuffix, wikilinkTarget } from "links/wikilinkText";
-
 /** Anything already carrying a scheme is a URL, not a vault path. */
 const PROTOCOL_RE = /^(https?:|data:|app:|blob:)/;
 
