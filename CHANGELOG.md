@@ -1,3 +1,10 @@
+## [0.7.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.1...0.7.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **workbench:** keep a half-typed entry box when the note changes ([#102](https://github.com/MMoMM-org/obsidian-story-forge/issues/102)) ([#109](https://github.com/MMoMM-org/obsidian-story-forge/issues/109)) ([ec63e13](https://github.com/MMoMM-org/obsidian-story-forge/commit/ec63e13cb502d99197e30d406ec6ddcb22f52427))
+
 ## [0.7.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.0...0.7.1) (2026-12-15)
 
 
