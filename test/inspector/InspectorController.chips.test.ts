@@ -200,6 +200,28 @@ describe("Workbench chip fields: Save", () => {
 		expect(wb.controller.isBusy(PATH)).toBeNull();
 	});
 
+	it("a chip added while the write is in flight stays unsaved, and the next Save writes it (#101)", async () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		const write = vi.mocked(wb.app.fileManager.processFrontMatter);
+		const real = write.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+		let release!: () => void;
+		const held = new Promise<void>((r) => { release = r; });
+		write.mockImplementationOnce(async (...args: unknown[]) => { await held; return real(...args); });
+		addChip(wb, "characters", "Tobias Ferro");
+
+		saveButton(wb, "characters")!.click();
+		addChip(wb, "characters", "Jonas Kell");
+		release();
+		await settled();
+
+		expect(wb.app.fileManager._getFrontmatter(PATH)["characters"]).toEqual(["[[Mara Stoneway]]", "[[Tobias Ferro]]"]);
+		expect(isMarked(wb, "characters")).toBe(true);
+		saveButton(wb, "characters")!.click();
+		await settled();
+		expect(wb.app.fileManager._getFrontmatter(PATH)["characters"]).toEqual(["[[Mara Stoneway]]", "[[Tobias Ferro]]", "[[Jonas Kell]]"]);
+		expect(isMarked(wb, "characters")).toBe(false);
+	});
+
 	it("a single link writes a scalar", async () => {
 		const wb = openWorkbench({ owner: "" }, [OWNER]);
 		addChip(wb, "owner", "Mara Stoneway");

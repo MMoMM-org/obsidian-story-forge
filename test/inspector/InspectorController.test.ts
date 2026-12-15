@@ -406,6 +406,28 @@ describe("InspectorController: commit → saved", () => {
 		commitSpy.mockRestore();
 	});
 
+	it("an edit made while the write is in flight stays unsaved, with Save offered (#101)", async () => {
+		let answer!: (r: { ok: true }) => void;
+		vi.spyOn(frontmatterWriter, "commit").mockReturnValue(new Promise((r) => { answer = r; }));
+		const ctx = makeCtx(file, "character", { nickname: "Spark" });
+		const { controller, container } = buildController(app, file, ctx, [makeTextField("nickname")]);
+
+		const input = container.querySelector("input") as HTMLInputElement;
+		input.value = "Ember";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		(container.querySelector("[data-sf-inspector-commit]") as HTMLButtonElement).click();
+		// Typed on while "Ember" is being written.
+		input.value = "Embers";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		answer({ ok: true });
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(container.querySelector("[data-sf-inspector-commit]")).not.toBeNull();
+		// Leaving the note still asks about the unwritten draft.
+		expect(controller.isBusy(file.path)).toBe("draft");
+	});
+
 	it("successful commit → saved state shown (no error, no commit button)", async () => {
 		vi.spyOn(frontmatterWriter, "commit").mockResolvedValue({ ok: true });
 		const ctx = makeCtx(file, "character", { nickname: "Spark" });
