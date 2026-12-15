@@ -25,7 +25,7 @@ import { note, rig, split, stopRigs } from "./fixtures/renameRig";
 const FROM = DEFAULT_ENTITY_TAGS.character;
 const NOTE = "20 Characters/Mara.md";
 const RECORDED = "Meta/Classes/fc-character.md";
-const FOLDERS = { fileClassesFolder: "Meta/Classes", templatesFolder: "Meta/Templates", schemaFolder: "Meta/Schema" };
+const FOLDERS = { fileClassesFolder: "Meta/Classes", templatesFolder: "Meta/Templates", schemaFolder: "Meta/Schema", sectionsFolder: "Meta/Sections" };
 
 afterEach(() => {
 	stopRigs();

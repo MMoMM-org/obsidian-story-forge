@@ -268,8 +268,9 @@ describe("SidebarView: follow lifecycle", () => {
 			"resolve",
 		);
 
-		// Fire metadataCache 'changed' for this file
+		// Fire metadataCache 'changed' for this file; the redraw is debounced (spec 016 ADR-8)
 		app.metadataCache._trigger("changed", file);
+		vi.advanceTimersByTime(250);
 
 		expect(resolveSpy).toHaveBeenCalledWith(file);
 	});
@@ -289,6 +290,7 @@ describe("SidebarView: follow lifecycle", () => {
 		);
 
 		app.metadataCache._trigger("changed", otherFile);
+		vi.advanceTimersByTime(250);
 
 		expect(resolveSpy).not.toHaveBeenCalled();
 	});
@@ -306,6 +308,7 @@ describe("SidebarView: follow lifecycle", () => {
 		);
 
 		app.metadataCache._trigger("changed", file);
+		vi.advanceTimersByTime(250);
 
 		expect(resolveSpy).not.toHaveBeenCalled();
 	});

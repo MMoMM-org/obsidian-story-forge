@@ -21,6 +21,11 @@ export interface EngineRenderOptions {
 	 * applying only the parts of the file the Anvil uses (`collectionBase.ts`, P9).
 	 */
 	readonly cardViewType?: string;
+	/**
+	 * Native only (spec 016, ADR-6): the host's render guard. A Codex view section whose query
+	 * returns once it is false is dropped. Absent: always current.
+	 */
+	readonly isCurrent?: () => boolean;
 }
 
 /**

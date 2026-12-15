@@ -1991,6 +1991,142 @@ body {
 	font-style: italic;
 }
 
+/* --- Codex view section (spec 016, mockups C1, C3, C5) -------------------- */
+/* "view" label after the count; the header's title names the view note (P1). */
+.sf-sec-view {
+	font-size: 9.5px;
+	text-transform: lowercase;
+	font-weight: var(--font-normal);
+	color: var(--text-faint);
+}
+
+/* A TABLE view result (P2). */
+.sf-vtable {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 11px;
+}
+
+.sf-vtable th {
+	color: var(--text-faint);
+	font-weight: var(--font-semibold);
+	font-size: 10px;
+	text-align: left;
+	padding: 2px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sf-vtable td {
+	padding: 2px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* Skeleton lines while a view query runs (P3, C5a). Scoped to the busy section body: the
+   shimmer, colours and reduced-motion handling come from the shared `.sf-skel` (S5). */
+.sf-sec-body[aria-busy="true"] > .sf-skel {
+	height: 9px;
+	width: 70%;
+	margin: 4px 0;
+	border-radius: 3px;
+}
+
+.sf-sec-body[aria-busy="true"] > .sf-skel + .sf-skel {
+	width: 45%;
+}
+
+/* A broken query: Dataview's error stays inside the section (C5b). */
+.sf-sec-err {
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+	color: var(--text-error);
+	background: var(--background-modifier-error);
+	border: 1px solid var(--background-modifier-error-border, var(--background-modifier-border));
+	border-radius: var(--radius-s);
+	padding: 4px 6px;
+}
+
+/* One hint after a kind's sections when user sections are hidden for lack of Dataview (C2, P6).
+   The amber treatment of the drift banner, at the mockup's smaller size. */
+.sf-dv-hint {
+	margin: 8px 0;
+	padding: 6px 8px;
+	border: 1px solid color-mix(in srgb, var(--sf-warn) 30%, transparent);
+	border-radius: var(--radius-s);
+	background: color-mix(in srgb, var(--sf-warn) 12%, transparent);
+	font-size: 10.5px;
+	color: var(--text-muted);
+}
+
+/* The hint's way to the Library's Sections list (C2, P6): a link-styled button. */
+.sf-dv-hint button.sf-dv-hint-link {
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: inherit;
+	cursor: pointer;
+}
+
+.sf-dv-hint button.sf-dv-hint-link:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+/* --- Library › Sections (spec 016 C7): the collections' rows, grouped by kind --- */
+.sf-cs-kind {
+	margin: 12px 0 4px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.sf-cs-src {
+	margin-left: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+	white-space: nowrap;
+}
+
+.sf-cs-src.is-view {
+	color: var(--color-green);
+}
+
+.sf-cs-ord {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.sf-settings button.sf-cs-move {
+	height: auto;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+.sf-settings button.sf-cs-move:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.sf-settings button.sf-cs-move:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.sf-cs-add {
+	display: flex;
+	gap: 14px;
+	padding: 8px 0;
+}
+
 /* --- Unresolved link row -------------------------------------------------- */
 .sf-unres {
 	display: flex;
@@ -4879,6 +5015,13 @@ body {
 	font-size: 11px;
 	white-space: nowrap;
 	cursor: var(--cursor);
+}
+
+/* Spec 016 C6: a set's one-line description, under its name while the set is expanded. */
+.sf-story-desc {
+	grid-column: 2 / -1;
+	color: var(--text-muted);
+	font-size: 11.5px;
 }
 
 .sf-story-folder {

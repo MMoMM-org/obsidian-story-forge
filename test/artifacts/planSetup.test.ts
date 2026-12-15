@@ -22,12 +22,14 @@ import type {
 	PlanAction,
 	PlanItem,
 } from "../../src/artifacts/artifactTypes";
+import { ARTIFACT_SETS } from "../../src/artifacts/artifactTypes";
 import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
 
 const folders: ArtifactFolders = {
 	fileClassesFolder: "Story/Classes",
 	templatesFolder: "Story/Templates",
 	schemaFolder: "Story/Schema",
+	sectionsFolder: "Story/Sections",
 };
 
 const values = { folders, tags: DEFAULT_ENTITY_TAGS };
@@ -370,5 +372,75 @@ describe("planSetup retag (spec 011, ADR-59)", () => {
 		expect(edited?.action).toBe("skip-edited");
 		expect(edited?.note).toBeUndefined();
 		expect(edited?.tagChanges).toBeUndefined();
+	});
+});
+
+describe("planSetup and the shipped section set (spec 016, ADR-2)", () => {
+	const DEFAULTS = { folders, tags: { ...DEFAULT_ENTITY_TAGS } };
+	const sections = (): ArtifactEntry[] => artifactIndex.entries.filter((e) => e.set === "section");
+	const sectionIndex = (): ArtifactIndex => ({ version: "1", entries: sections() });
+
+	/** Records for every section as installed with `DEFAULTS`, the source checksum overridable. */
+	async function installed(sourceChecksum?: string): Promise<{ records: ArtifactRecords; files: Record<string, ArtifactFileRead> }> {
+		const records: ArtifactRecords = {};
+		const files: Record<string, ArtifactFileRead> = {};
+		for (const e of sections()) {
+			const written = resolvePlaceholders(e.source, DEFAULTS);
+			const path = targetPathOf(e, folders);
+			records[e.id] = {
+				path,
+				sourceChecksum: sourceChecksum ?? e.checksum,
+				instanceChecksum: await computeChecksum(written),
+				params: folders,
+				pluginVersion: "0.1.0",
+				tags: { ...DEFAULT_ENTITY_TAGS },
+			};
+			files[path] = content(written);
+		}
+		return { records, files };
+	}
+
+	it("plans seven creates into the sections folder on a fresh vault", async () => {
+		const { readFile } = fakeVault({});
+		const plan = await planSetup(artifactIndex, {}, readFile, DEFAULTS, ARTIFACT_SETS);
+		const planned = plan.filter((i) => i.entry.set === "section");
+		expect(planned).toHaveLength(7);
+		for (const item of planned) {
+			expect(item.action).toBe("create");
+			expect(item.path).toBe(`Story/Sections/${item.entry.relPath}`);
+		}
+	});
+
+	it("keeps an edited installed section note (skip-edited) when its source changed", async () => {
+		const { records, files } = await installed(`sha256:${"0".repeat(64)}`);
+		const edited = sections()[0];
+		if (edited === undefined) throw new Error("no section entry");
+		files[targetPathOf(edited, folders)] = content("my own query\n");
+		const { readFile } = fakeVault(files);
+		const plan = await planSetup(sectionIndex(), records, readFile, DEFAULTS, ARTIFACT_SETS);
+		expect(plan.find((i) => i.entry.id === edited.id)?.action).toBe("skip-edited");
+		expect(plan.filter((i) => i.entry.id !== edited.id).every((i) => i.action === "update")).toBe(true);
+	});
+
+	it("updates an unedited section note whose shipped source changed", async () => {
+		const { records, files } = await installed(`sha256:${"0".repeat(64)}`);
+		const { readFile } = fakeVault(files);
+		const plan = await planSetup(sectionIndex(), records, readFile, DEFAULTS, ARTIFACT_SETS);
+		expect(plan).toHaveLength(7);
+		expect(plan.every((i) => i.action === "update")).toBe(true);
+	});
+
+	it("retags exactly the section notes that use a changed tag", async () => {
+		const { records, files } = await installed();
+		const { readFile } = fakeVault(files);
+		const tags = { ...DEFAULT_ENTITY_TAGS, plotline: "arc" };
+		const plan = await planSetup(sectionIndex(), records, readFile, { folders, tags }, ARTIFACT_SETS);
+		const users = plan.filter((i) => i.entry.placeholders.includes("tag.plotline"));
+		expect(users.length).toBeGreaterThan(0);
+		expect(users.length).toBeLessThan(plan.length);
+		for (const item of plan) {
+			const uses = item.entry.placeholders.includes("tag.plotline");
+			expect(item.action).toBe(uses ? "retag" : "up-to-date");
+		}
 	});
 });

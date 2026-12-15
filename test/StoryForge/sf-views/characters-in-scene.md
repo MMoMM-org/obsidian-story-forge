@@ -3,14 +3,16 @@ sf-view: true
 sf-version: 1
 sf-name: Characters in scene
 sf-engine: dataview-dql
-sf-description: Lists all canon characters linked from the active scene note.
+sf-description: Lists the canon characters the active scene names as point of view or as a character.
 ---
 
-Lists all canon characters linked from the active scene note.
+Lists the canon characters the active scene names as point of view or as a character. An
+example of a collection (a Workbench tab), not a Codex section: the Codex tab draws a scene's
+characters natively.
 
 ```dataview
-TABLE file.name AS Character
-FROM [[this]]
-WHERE contains(tags, "canon/character")
+TABLE WITHOUT ID file.link AS Character
+FROM #canon/character
+WHERE contains(this.pov, file.link) OR contains(this.characters, file.link)
 SORT file.name ASC
 ```

@@ -32,7 +32,7 @@ import {
 	stampLinkEl,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 import { claimLinks, type SectionCandidate } from "panel/collectionSections";
@@ -59,8 +59,13 @@ export function renderLocation(
 	// T7.1d3: the people and places a Workbench-on built-in claims are its sections, not these.
 	const stays = claimLinks(el, linkCandidates(ctx), deps.collections);
 	renderInhabitants(el, entities.filter(stays), deps.collections !== undefined);
-	renderScenesHere(el, backlinks);
+	drawKindSections(el, ctx, deps, drawLocationScenesHere);
 	renderLocations(el, backlinks.filter(stays));
+}
+
+/** The native Scenes here section (spec 016 built-in `location.scenes-here`). */
+export function drawLocationScenesHere(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderScenesHere(el, ctx.backlinks);
 }
 
 /** The links to built-in collections this panel draws: inhabitants (outgoing) and child locations (backlinks). */

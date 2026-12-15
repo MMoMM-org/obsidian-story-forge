@@ -59,6 +59,8 @@ const FIXTURE_ALL_FIELDS_STORED = {
 		previousEntityTags: { character: "canon/character" },
 		disabledCards: ["table"],
 		libraryMigratedCount: 2,
+		sectionsFolder: "Custom/Sections",
+		codexSections: { scene: { order: ["b", "a"], off: ["a"] } },
 	},
 	views: LEGACY_VIEWS_RAW,
 };
@@ -189,7 +191,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 		expect("exampleSetting" in plugin.settings).toBe(false);
 	});
 
-	it("round-trips all seventeen declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
+	it("round-trips all nineteen declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
 		const plugin = await makePlugin();
 		plugin.loadData.mockResolvedValue(FIXTURE_ALL_FIELDS_STORED);
 
@@ -213,6 +215,8 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 			previousEntityTags: { character: "canon/character" },
 			disabledCards: ["table"],
 			libraryMigratedCount: 2,
+			sectionsFolder: "Custom/Sections",
+			codexSections: { scene: { order: ["b", "a"], off: ["a"] } },
 		});
 		expect(Object.keys(plugin.settings).sort()).toEqual(
 			Object.keys(DEFAULT_SETTINGS).sort(),
@@ -252,6 +256,8 @@ describe("Phase 3 upgrade — settings save through main.ts's saveSettings()", (
 			previousEntityTags: {},
 			disabledCards: [],
 			libraryMigratedCount: 0,
+			sectionsFolder: "00 Meta/Sections",
+			codexSections: {},
 		});
 		expect("exampleSetting" in (persisted.settings as object)).toBe(false);
 	});

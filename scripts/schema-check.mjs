@@ -9,25 +9,26 @@
 // The human reference (00 Meta/Schema/<type>.md) must document EXACTLY those
 // properties, one `### \`prop\`` subsection each. Drift → non-zero exit.
 //
-// Shipped artifacts (spec 010, ADR-39): the dev vault's FileClasses / Templates / Schema
-// notes must equal the rendered artifacts resolved with the default folders and default tags,
+// Shipped artifacts (spec 010, ADR-39; spec 016, ADR-2): the dev vault's FileClasses / Templates /
+// Schema / Sections notes must equal the rendered artifacts resolved with the default folders and default tags,
 // byte for byte; dist/artifact-index.json (when present) must equal a fresh build; and no
 // shipped source may carry dev-vault-only text (BANNED) or a default entity tag literal
 // (spec 011, ADR-58: tags ship as `{{sf:tag.<kind>}}`). The catalog sources (catalog/*.base,
 // catalog/*.md) ship too and may not carry a default entity tag literal either (spec 011, AC
 // "Drift and build").
 //
-// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>]
-//   (defaults test/StoryForge, schema, dist, catalog)
+// Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>] [--kinds <file>]
+//   (defaults test/StoryForge, schema, dist, catalog, src/schema/generatedKinds.ts)
 
 import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { renderArtifacts } from './schema-artifacts.mjs';
+import { loadSchemas, renderArtifacts } from './schema-artifacts.mjs';
 import { buildArtifacts } from './build-artifacts.mjs';
 import { deriveNativeTypes, diffTypes } from './schema-types-json.mjs';
 import { collectUiHints, renderUiHintsModule, UI_HINT_FILE } from './schema-ui-hints.mjs';
+import { collectKinds, renderKindsModule, KIND_FILE } from './schema-kinds.mjs';
 import { readInfra, injectEnums, baseRefErrors, schemaLookups } from './schema-infra.mjs';
 
 const args = process.argv.slice(2);
@@ -46,6 +47,8 @@ const distIdx = args.indexOf('--dist');
 const DIST_DIR = distIdx !== -1 ? args[distIdx + 1] : 'dist';
 const catalogIdx = args.indexOf('--catalog');
 const CATALOG_DIR = catalogIdx !== -1 ? args[catalogIdx + 1] : 'catalog';
+const kindsIdx = args.indexOf('--kinds');
+const KINDS_PATH = kindsIdx !== -1 ? args[kindsIdx + 1] : KIND_FILE;
 const schemas = readdirSync(SCHEMA_DIR)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(SCHEMA_DIR, f), 'utf8')))
@@ -233,6 +236,23 @@ try {
   errors++;
 }
 
+// ── kinds — src/schema/generatedKinds.ts must equal a fresh render (ADR-7) ──
+// Rendered from schema file order (loadSchemas), as schema-gen does — not from the
+// entity-sorted `schemas` above.
+try {
+  const want = renderKindsModule(collectKinds(loadSchemas(SCHEMA_DIR).map((e) => e.schema)));
+  const have = existsSync(KINDS_PATH) ? readFileSync(KINDS_PATH, 'utf8') : null;
+  if (have === want) {
+    log.push(`✓ kinds: ${KINDS_PATH} in sync`);
+  } else {
+    log.push(`✗ kinds: ${KINDS_PATH} ${have === null ? 'missing' : 'differs from schema'} (run schema:gen)`);
+    errors++;
+  }
+} catch (e) {
+  log.push(`✗ kinds: ${e.message}`);
+  errors++;
+}
+
 // ── Action 2 — types.json drift gate (present-only; local dev-vault artifact) ──
 // .obsidian/ is gitignored, so types.json may be absent in a fresh clone / CI —
 // then SKIP (it is a local convenience for live testing). When present, it must
@@ -283,7 +303,7 @@ const { resolvePlaceholders } = jiti(join(ROOT, 'src/artifacts/resolvePlaceholde
 const { DEFAULT_ARTIFACT_FOLDERS } = jiti(join(ROOT, 'src/artifacts/artifactTypes.ts'));
 const { DEFAULT_ENTITY_TAGS } = jiti(join(ROOT, 'src/tags/entityTags.ts'));
 const DEFAULTS = { folders: DEFAULT_ARTIFACT_FOLDERS, tags: DEFAULT_ENTITY_TAGS };
-const SET_FOLDER = { fileclasses: 'fileClassesFolder', templates: 'templatesFolder', schema: 'schemaFolder' };
+const SET_FOLDER = { fileclasses: 'fileClassesFolder', templates: 'templatesFolder', schema: 'schemaFolder', section: 'sectionsFolder' };
 
 // Text that belongs to the dev vault only; a shipped (unresolved) source must not carry it.
 const BANNED = ['00 Meta/', '30 Canon', '10 Manuscript', '20 Planning', '95 Assets', '%title%', '%name%', '"Forge"'];

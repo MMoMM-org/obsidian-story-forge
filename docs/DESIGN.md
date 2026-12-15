@@ -69,7 +69,13 @@ trust machinery, with **"view"** as the unit instead of "script":
 - **Curated catalog** — reviewed view definitions shipped via an in-plugin catalog
   (`catalog/` → `build-catalog.mjs` → checksummed, versioned `dist/index.json`), installed
   through a "Browse official" modal with update notifications. Seeded with the `_forge` view
-  set (Characters-in-scene, Locations-in-scene, …).
+  set (Characters-in-scene, Locations-in-scene, …). *Delivered for the reverse lists by spec 016:*
+  the Codex tab's note-scoped sections (character *Appears in*, location *Scenes here*, …) ship as
+  DQL views in `catalog/sections/`, installed by *Set up story files* and bound to kinds by view
+  frontmatter (`sf-placement: section`, `sf-kinds`, `sf-empty`); the native renderers stay as the
+  per-section fallback. The collection sections that list a note's linked characters, locations,
+  objects and lore stay native (they follow Library order and folder scope). See
+  `views-and-integration.md` › *Sections as views*.
 - **User views** — import a view definition from your vault; bind it to a **Workbench tab, an
   Anvil tab**, and/or a command. Both interfaces take user views: the Anvil's Codex tab is
   substitutable (bring your own `.base` instead of ours), while its management tabs stay
@@ -126,8 +132,9 @@ surface, is **withdrawn** — §2 resolves it as a misconception; the editor pan
 Anvil and the Workbench instead.
 
 **Known deltas** — the catalog ships Bases entries only while import accepts Dataview only
-(G1); the `_forge` note-scoped views are hardcoded rather than catalog data (G2); the plugin
-ships no vault artifacts to a real user (G25). See the gap register.
+(G1); the `_forge` note-scoped views are hardcoded rather than catalog data (G2, since resolved
+by spec 016); the plugin ships no vault artifacts to a real user (G25, since resolved by spec
+010). See the gap register.
 
 **Later — Storyline feature parity.** Partly shipped: Timeline (rail + swimlanes + zoom),
 Plotlines (list), Board/Kanban (drag → `status`/`order`), Plotgrid (read-only). Outstanding:

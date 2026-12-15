@@ -25,7 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER } from "../../src/tags/entityTags";
 
 interface RenderedArtifact {
-	set: "fileclasses" | "templates" | "schema";
+	set: "fileclasses" | "templates" | "schema" | "section";
 	relPath: string;
 	source: string;
 }
@@ -36,6 +36,7 @@ const SET_DIR: Record<RenderedArtifact["set"], string> = {
 	fileclasses: "FileClasses",
 	templates: "Templates",
 	schema: "Schema",
+	section: "Sections",
 };
 const VALUE_LISTS = ["fc-armor.md", "fc-combat-skills.md", "fc-magical-abilities.md"];
 const BANNED = ["30 Canon", "10 Manuscript", "20 Planning", "95 Assets", "00 Meta/", "%title%", "%name%", '"Forge"'];

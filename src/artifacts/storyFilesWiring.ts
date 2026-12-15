@@ -6,7 +6,7 @@
  * - `command`: `set-up-story-files`, "Set up story files", no default hotkey (S1c, ADR-42).
  * - `open(onClose?)`: the setup dialog; `onClose` runs after it closes (the settings tab redraws
  *   its status line and hint then).
- * - `getStatus()`: the read-only status (S1b) with the current three folders and entity tags.
+ * - `getStatus()`: the read-only status (S1b) with the current four folders and entity tags.
  * - `isHintDismissed(kind, pending?)` / `dismissHint(kind, pending?)`: the Library hints' dismissals, one id each in
  *   `dismissedHints` — operational state in data.json, never story data. `setup` is S7a's
  *   "Don't show again"; `updates` is R3's "Not now", one id per plugin version and pending tag changes.
@@ -22,7 +22,7 @@ import { normalizeExcludedFolders, type PluginSettings } from "types/index";
 import { openStoryFiles } from "artifacts/StoryFilesModal";
 import { readStoryFilesStatus, type StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { ArtifactStore } from "./ArtifactStore";
-import type { ArtifactFolders, ArtifactIndex, TagChange } from "./artifactTypes";
+import { artifactFoldersOf, type ArtifactFolders, type ArtifactIndex, type TagChange } from "./artifactTypes";
 import { DEFAULT_ENTITY_TAGS, KIND_ORDER, type EntityTags } from "../tags/entityTags";
 
 export const STORY_FILES_COMMAND_ID = "set-up-story-files";
@@ -97,10 +97,7 @@ export interface StoryFilesWiring {
 }
 
 export function wireStoryFiles(d: StoryFilesWiringDeps): StoryFilesWiring {
-	const folders = (): ArtifactFolders => {
-		const s = d.settings();
-		return { fileClassesFolder: s.fileClassesFolder, templatesFolder: s.templatesFolder, schemaFolder: s.schemaFolder };
-	};
+	const folders = (): ArtifactFolders => artifactFoldersOf(d.settings());
 	const hintId = (kind: StoryFilesHintKind, pending?: PendingRetags): string =>
 		kind === "setup" ? STORY_FILES_HINT_ID : storyFilesUpdatesHintId(d.pluginVersion, d.tags(), pending);
 	const open = (onClose?: () => void): void => {

@@ -55,6 +55,18 @@ describe("composeNotice — set lines (R2)", () => {
 		expect(n.setLines).toEqual(["2 templates in S/Templates", "2 schema reference notes in S/Schema"]);
 	});
 
+	it("names the Codex sections set, after schema", () => {
+		const written = ["M/Sections/a.md", "M/Sections/b.md", "M/Schema/s.md"];
+		const n = composeNotice(
+			result({ written }),
+			planned({ "M/Sections/a.md": { set: "section" }, "M/Sections/b.md": { set: "section" }, "M/Schema/s.md": { set: "schema" } }),
+			[],
+		);
+		expect(n.setLines).toEqual(["1 schema reference note in M/Schema", "2 Codex section views in M/Sections"]);
+		const one = composeNotice(result({ written: ["M/Sections/a.md"] }), planned({ "M/Sections/a.md": { set: "section" } }), []);
+		expect(one.setLines).toEqual(["1 Codex section view in M/Sections"]);
+	});
+
 	it("names updates, and a set with both says set up and updated", () => {
 		const written = ["M/FileClasses/a.md", "M/FileClasses/b.md", "S/Templates/t1.md", "S/Templates/t2.md", "S/Templates/t3.md"];
 		const n = composeNotice(

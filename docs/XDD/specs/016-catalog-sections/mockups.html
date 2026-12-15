@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Codex sections as catalog views (spec 016, #11)</title>
+<!-- CSS reused verbatim: spec 010 mockups.html (setup dialog) then spec 008 mockups-library.html (Library, Workbench). -->
+<style>
+  /* ════════════════════════════════════════════════════════════════════════
+   * Tokens and page scaffolding copied from spec 008 mockups-catalog.html
+   * (light default, dark behind [data-theme="dark"] and .th-dark). The md-
+   * prefix draws the Obsidian modal shell, set-/lb- the settings tab (from
+   * mockups-library.html), cp- the capability screen (mockups-capabilities.html).
+   * New mockup classes use the sx- prefix (story files).
+   * ════════════════════════════════════════════════════════════════════════ */
+  :root{
+    --bg:#ececec; --panel:#ffffff; --panel-2:#f5f5f6; --header:#fafafa;
+    --border:#e0e0e0; --border-2:#cfcfd4; --hover:#f0f0f2;
+    --text:#222222; --muted:#5c5c5c; --faint:#7d7d7d;
+    --accent:#8a5cf5; --link:#6b45d6;
+    --pill:#efeaff; --pill-text:#5f43b8;
+    --st-draft:#a85f00; --st-outline:#3a69b0; --st-written:#1d8a44;
+    --shadow:0 3px 12px rgba(0,0,0,.10);
+    --miss-bg:rgba(200,40,40,.08); --miss-bd:rgba(200,40,40,.40); --miss-tx:#b02a2a;
+    --ok-bg:rgba(29,138,68,.08); --ok-bd:rgba(29,138,68,.35);
+    --warn-bg:rgba(168,95,0,.08); --warn-bd:rgba(168,95,0,.35);
+    --mk-proposal:#a85f00; --mk-decision:#c0263a;
+    --notice-bg:#2b2b2b; --notice-tx:#f2f2f2;
+    color-scheme:light;
+  }
+  [data-theme="dark"], .th-dark{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    --st-draft:#e0a34a; --st-outline:#5b8bd0; --st-written:#6ac47a;
+    --shadow:0 4px 14px rgba(0,0,0,.35);
+    --miss-bg:rgba(214,92,92,.15); --miss-bd:rgba(214,92,92,.42); --miss-tx:#e79a9a;
+    --ok-bg:rgba(106,196,122,.12); --ok-bd:rgba(106,196,122,.38);
+    --warn-bg:rgba(224,163,74,.12); --warn-bd:rgba(224,163,74,.40);
+    --mk-proposal:#e0a34a; --mk-decision:#fb464c;
+    --notice-bg:#3a3a3a; --notice-tx:#e8e8e8;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:96ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:110ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  table.inv{border-collapse:collapse;font-size:12px;margin:0 0 8px}
+  table.inv th,table.inv td{border:1px solid var(--border);padding:4px 10px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--faint);font-weight:600}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start;margin-bottom:6px}
+  figure{margin:0}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:40px;max-width:76ch}
+  figcaption b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--faint);margin-top:7px;max-width:76ch}
+  .note b{color:var(--muted)}
+  .oq{font-size:11px;color:var(--mk-proposal);margin-top:6px;max-width:76ch}
+  .oq b{color:var(--mk-proposal)}
+  .oq.res{color:var(--muted)}
+  .oq.res b{color:var(--st-written)}
+
+  .mk-toggle{position:fixed;top:14px;right:18px;display:flex;border:1px solid var(--border-2);
+    border-radius:6px;overflow:hidden;background:var(--panel);z-index:20}
+  .mk-toggle button{border:0;background:transparent;color:var(--muted);padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .mk-toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .mk-open{border:1px solid var(--mk-proposal);border-left:4px solid var(--mk-proposal);background:var(--panel);
+    border-radius:6px;padding:12px 16px;margin:0 0 22px;max-width:110ch}
+  .mk-open h3{margin:0 0 6px;font-size:13px;color:var(--mk-proposal);text-transform:uppercase;letter-spacing:.04em}
+  .mk-open ol{margin:0 0 6px;padding-left:22px}
+  .mk-open li{margin:0 0 9px;color:var(--muted);font-size:12.5px}
+  .mk-open li b{color:var(--text)}
+  .mk-open li .rec{display:block;color:var(--text);margin-top:2px}
+  .mk-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:0 6px;border-radius:9px;vertical-align:middle;margin-left:4px}
+  .mk-tag.prop{color:var(--mk-proposal);border:1px solid var(--mk-proposal)}
+  .mk-tag.sdd{color:var(--st-written);border:1px solid var(--st-written)}
+  .mk-wrap{overflow-x:auto;max-width:100%}
+
+  /* ---- Obsidian modal shell (spec 008) ---- */
+  .md{width:760px;max-width:100%;background:var(--panel);border:1px solid var(--border-2);border-radius:10px;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+  .md.nar{width:400px}
+  .md-head{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 4px}
+  .md-head .t{font-size:15px;font-weight:600;color:var(--text);margin:0}
+  .md-head .x{margin-left:auto;color:var(--faint);font-size:13px;cursor:pointer}
+  .md-sub{padding:0 16px 10px;font-size:12px;color:var(--muted)}
+  .md-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--border)}
+  .btn{font:inherit;font-size:12px;border:1px solid var(--border-2);border-radius:5px;padding:4px 12px;
+    background:var(--panel);color:var(--text);cursor:pointer;white-space:nowrap}
+  .btn.cta{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.foc{outline:2px solid var(--accent);outline-offset:2px}
+  .btn[disabled]{opacity:.45;cursor:default}
+  .ct-fb{font-size:11.5px;border-radius:6px;padding:7px 10px;border:1px solid}
+  .ct-fb .raw{display:block;margin-top:3px;font:10px ui-monospace,Menlo,Consolas,monospace;color:var(--faint);overflow-wrap:anywhere}
+  .ct-path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;background:var(--panel-2);
+    border:1px solid var(--border);border-radius:4px;padding:1px 6px;overflow-wrap:anywhere}
+
+  /* ---- settings tab (spec 008 mockups-library.html L1) ---- */
+  .view{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:var(--shadow)}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border)}
+  .brand{font-weight:700;font-size:13px;color:var(--text);padding-right:6px}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 9px;border-radius:6px;color:var(--muted);cursor:pointer}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .set{width:560px;max-width:100%}
+  .set-sec{padding:11px 13px;border-bottom:1px solid var(--border)}
+  .set-sec h4{margin:0 0 2px;font-size:12px;color:var(--text);font-weight:600}
+  .set-sec .d{font-size:10.5px;color:var(--faint);margin-bottom:8px}
+  .lb-ident{padding:10px 13px 8px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)}
+  .lb-ident b{color:var(--text);font-size:12.5px}
+  .lb-ident a{color:var(--link);text-decoration:none}
+  .lb-f{background:var(--panel);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;min-height:21px;
+    display:flex;align-items:center;gap:6px;color:var(--text);flex-wrap:wrap;font-size:11.5px}
+  /* the group heading a SettingGroup draws */
+  .set-grp{padding:12px 13px 4px;font-size:12.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
+  .set-grp.new{box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .set-sec.new{box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .set-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+  /* ---- S1 status line ---- */
+  .sx-status{font-size:11px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+  .sx-status.none{color:var(--muted)}
+  .sx-status.ok{color:var(--st-written)}
+  .sx-status.ok::before{content:"✓"}
+  .sx-status.upd{color:var(--st-draft);font-weight:600}
+  .sx-status.miss{color:var(--st-draft);font-weight:600}
+  .sx-status .aside{color:var(--faint);font-weight:400}
+  .sx-variants{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 12px;font-size:11px;align-items:center;
+    background:var(--panel);border:1px solid var(--border-2);border-radius:8px;padding:10px 13px;width:560px;max-width:100%}
+  .sx-variants .k{color:var(--faint)}
+
+  /* ---- S2/S3 setup dialog ---- */
+  .sx-body{padding:2px 16px 12px;display:flex;flex-direction:column;gap:10px;max-height:640px;overflow-y:auto}
+  .sx-set{border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+  .sx-set.off{opacity:.55}
+  .sx-sh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 12px}
+  .sx-cb{width:14px;height:14px;border-radius:3px;border:1px solid var(--border-2);display:inline-flex;align-items:center;
+    justify-content:center;font-size:9.5px;flex:none;background:var(--panel)}
+  .sx-cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .sx-cb.mixed{background:var(--accent);border-color:var(--accent);color:#fff}
+  .sx-cb.foc{outline:2px solid var(--accent);outline-offset:2px}
+  .sx-sn{font-size:13px;font-weight:600;color:var(--text)}
+  .sx-sn .n{font-weight:400;color:var(--faint);font-size:11.5px;margin-left:4px}
+  .sx-tog{font-size:11px;color:var(--link);cursor:pointer;white-space:nowrap}
+  .sx-fold{grid-column:2/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--faint)}
+  .sx-fold .lb-f{min-width:200px;flex:0 1 260px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+  .sx-fold .lb-f::after{content:"📁";margin-left:auto;font-size:10px;opacity:.6}
+  .sx-sum{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}
+  .sx-chip{font-size:10px;padding:0 7px;border-radius:9px;border:1px solid var(--border-2);color:var(--muted);line-height:17px;white-space:nowrap}
+  .sx-chip.create{border-color:var(--accent);color:var(--link)}
+  .sx-chip.upd{border-color:var(--st-draft);color:var(--st-draft)}
+  .sx-chip.ok{border-color:var(--ok-bd);color:var(--st-written)}
+  .sx-chip.skip{border-color:var(--border-2);color:var(--faint)}
+  .sx-chip.bad{border-color:var(--miss-bd);color:var(--miss-tx)}
+  .sx-chip.miss{border-color:var(--st-draft);color:var(--st-draft);border-style:dashed}
+  .sx-warn{grid-column:2/-1;font-size:11.5px;color:var(--text);background:var(--warn-bg);border:1px solid var(--warn-bd);
+    border-radius:6px;padding:7px 10px}
+  .sx-warn b{color:var(--st-draft)}
+  .sx-warn .btn{margin-top:6px;font-size:11px;padding:2px 9px}
+  .sx-moved{grid-column:2/-1;font-size:11px;color:var(--muted);background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;padding:6px 10px}
+  .sx-rows{border-top:1px solid var(--border);padding:2px 0 4px}
+  .sx-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:1px 10px;align-items:center;padding:5px 12px 5px 12px}
+  .sx-row + .sx-row{border-top:1px solid var(--border)}
+  .sx-row .f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sx-row .f i{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-style:normal;color:var(--faint);font-size:10.5px;margin-left:6px}
+  .sx-row .why{grid-column:2/-1;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+  .sx-row .why.err{color:var(--miss-tx)}
+  .sx-row .why .raw{display:block;font:10px ui-monospace,Menlo,Consolas,monospace;color:var(--faint)}
+  .sx-row.dim .f{color:var(--faint)}
+  .sx-act{font-size:10.5px;white-space:nowrap;padding:0 7px;border-radius:9px;line-height:17px;border:1px solid transparent}
+  .sx-act.create{color:var(--link);border-color:var(--accent)}
+  .sx-act.ok{color:var(--st-written)}
+  .sx-act.ok::before{content:"✓ "}
+  .sx-act.upd{color:var(--st-draft);border-color:var(--st-draft);font-weight:600}
+  .sx-act.skip{color:var(--faint);border-color:var(--border-2)}
+  .sx-act.bad{color:var(--miss-tx);border-color:var(--miss-bd)}
+  .sx-act.miss{color:var(--st-draft);border-color:var(--st-draft);border-style:dashed}
+  .sx-again{font-size:11px;color:var(--text);display:inline-flex;gap:5px;align-items:center}
+  .sx-foot-sum{margin-right:auto;font-size:11px;color:var(--faint)}
+
+  /* ---- S5 Obsidian notice ---- */
+  .notice-stack{display:flex;flex-direction:column;gap:8px;align-items:flex-end;width:380px;max-width:100%}
+  .notice{background:var(--notice-bg);color:var(--notice-tx);border-radius:6px;padding:10px 14px;font-size:12.5px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);width:100%;white-space:pre-line;line-height:1.45}
+  .notice .h{font-weight:600}
+  .notice .l{display:block;padding-left:10px;text-indent:-10px;font-size:12px;opacity:.92}
+  .notice .l::before{content:"• "}
+  .notice .more{display:block;margin-top:4px;font-size:11.5px;opacity:.75}
+
+  /* ---- S6 capability screen (spec 008 mockups-capabilities.html L12) ---- */
+  .md.cp{width:620px}
+  .cp-body{padding:4px 16px 12px;display:flex;flex-direction:column;gap:12px}
+  .cp-grp{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:700;margin:4px 0 -4px}
+  .cp-grp span{text-transform:none;letter-spacing:0;font-weight:400}
+  .cp-row{border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--panel)}
+  .cp-row.new{box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .cp-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .cp-h .n{font-size:13px;font-weight:600;color:var(--text)}
+  .cp-kind{font-size:9.5px;padding:0 6px;border-radius:9px;border:1px solid var(--border-2);color:var(--muted);line-height:16px}
+  .cp-kind.core{border-color:var(--accent);color:var(--link)}
+  .cp-st{margin-left:auto;font-size:10.5px;white-space:nowrap;color:var(--muted)}
+  .cp-st.on{color:var(--st-written)}
+  .cp-st.on::before{content:"✓ "}
+  .cp-st.off::before{content:"○ "}
+  .cp-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cp-cols h5{margin:0 0 2px;font-size:10.5px;color:var(--faint);font-weight:600}
+  .cp-cols ul{margin:0;padding-left:16px;font-size:11.5px;color:var(--text)}
+  .cp-cols li{margin:0 0 2px}
+  .cp-how{font-size:11px;color:var(--faint)}
+  .cp-how i{color:var(--muted)}
+  .cp-intro{font-size:12px;color:var(--text);margin:0}
+  .cp-later{font-size:11px;color:var(--faint);margin-right:auto;align-self:center}
+  .cp-desc{font-size:11.5px;color:var(--text);margin:0}
+  .cp-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .cp-act .aside{font-size:11px;color:var(--faint)}
+  .cp-trim{font-size:11px;color:var(--faint);text-align:center;border:1px dashed var(--border-2);border-radius:8px;padding:6px}
+  .ins{background:var(--warn-bg);border-radius:3px;padding:0 2px}
+  .sx-hint{margin:10px 13px 2px;padding:9px 11px;border:1px solid var(--border);border-left:3px solid var(--st-draft);border-radius:6px;display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;font-size:12px;box-shadow:inset 3px 0 0 var(--mk-proposal)}
+  .sx-hint .txt{flex:1 1 260px;min-width:0}
+  .sx-hint .lnk{color:var(--faint);text-decoration:underline;cursor:pointer;font-size:11px}
+  .del{text-decoration:line-through;color:var(--faint)}
+
+  @media (max-width:560px){
+    body{padding:16px}
+    .cp-cols{grid-template-columns:1fr}
+  }
+</style>
+<style>
+  /* ── Copied verbatim from docs/mockups/anvil-workbench-codex.html (lines 8–503). Do not edit here; see the addendum block below. ── */
+  :root{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    /* status badges (map: draft→amber, outline→blue, written/final→green) */
+    --st-draft:#e0a34a; --st-outline:#5b8bd0; --st-written:#6ac47a;
+    /* plotline palette (per-tag colours, like StoryLine's dots/lanes) */
+    --pl-dying:#d9a441;   /* The Dying Light  */
+    --pl-oath:#5b8bd0;    /* The Warden's Oath */
+    --pl-shadow:#b06a86;  /* Shadow Trade      */
+    --pl-unres:#7a6a55;   /* unresolved lane   */
+    --pl-none:#6b6b6b;    /* Unassigned        */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:96ch}
+  .sub code,.legend code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .legend{color:var(--muted);font-size:12.5px;max-width:96ch;margin:0 0 10px}
+  .legend b{color:var(--text)}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:96ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  table.inv{border-collapse:collapse;font-size:12.5px;margin:0 0 8px}
+  table.inv th,table.inv td{border:1px solid var(--border);padding:4px 10px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--faint);font-weight:600}
+  table.inv tr.superseded td,table.inv tr.superseded th{color:var(--faint);text-decoration:line-through}
+  table.inv tr.superseded td:first-child{text-decoration:none}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start}
+  figure{margin:0}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:40px;max-width:60ch}
+  figcaption b{color:var(--text);font-weight:600}
+  .note{font-size:11px;color:var(--faint);margin-top:7px;max-width:64ch}
+  .note b{color:var(--muted)}
+  .sd{color:var(--st-draft)} .so{color:var(--st-outline)} .sw{color:var(--st-written)}
+
+  /* ---- superseded figure banner ---- */
+  .superseded-banner{
+    border:1px solid var(--border-2);border-left:3px solid var(--st-draft);
+    background:rgba(224,163,74,.07);border-radius:6px;padding:7px 12px;
+    font-size:11.5px;color:var(--st-draft);margin-bottom:8px;max-width:60ch}
+  .superseded-banner b{color:var(--text)}
+  figure.superseded figcaption{opacity:.55}
+  figure.superseded .view{opacity:.40;pointer-events:none;filter:grayscale(.5)}
+
+  /* ---- generic view shell (Obsidian leaf) ---- */
+  .view{background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border)}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 9px;border-radius:6px;color:var(--muted);cursor:pointer}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .vhead .sp{flex:1}
+  .icons{display:flex;gap:6px}
+  .icons span{width:20px;height:20px;display:grid;place-items:center;border-radius:4px;color:var(--faint);font-size:12px}
+  .icons span.on{color:var(--accent)}
+
+  /* ================= NAVIGATOR (sidebar, next to Context) ================= */
+  .nav{width:290px}
+  .nav .filter{display:flex;align-items:center;gap:6px;margin:8px 10px 6px;padding:5px 9px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:7px;color:var(--faint);font-size:12px}
+  .nav .filter .sort{margin-left:auto;color:var(--faint)}
+  .nsec{border-top:1px solid var(--border)}
+  .nsec-head{display:flex;align-items:center;gap:6px;padding:6px 11px;cursor:pointer;
+    font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .nsec-head .chev{width:9px;color:var(--faint)}
+  .nsec-head .n{margin-left:auto;color:var(--faint);font-weight:600}
+  .pl{max-height:150px;overflow:auto;padding:0 0 4px}
+  .pl-row{display:flex;align-items:center;gap:9px;padding:3px 12px;font-size:12.5px;cursor:pointer}
+  .pl-row:hover{background:var(--hover)}
+  .pl-row.sel{background:var(--panel-2)}
+  .pl-row .cnt{margin-left:auto;color:var(--faint);font-size:11px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.25) inset}
+  .dot.dying{background:var(--pl-dying)} .dot.oath{background:var(--pl-oath)}
+  .dot.shadow{background:var(--pl-shadow)} .dot.none{background:var(--pl-none)}
+  .dot.unres{background:transparent;box-shadow:0 0 0 1.5px var(--pl-unres)}
+  .dot.all{background:#8a8a8a}
+  .agrp-head{display:flex;align-items:center;gap:6px;padding:5px 11px;cursor:pointer;
+    font-size:12px;font-weight:700;color:var(--text);border-top:1px solid var(--border)}
+  .agrp-head .chev{width:9px;color:var(--faint)}
+  .agrp-head .n{margin-left:auto;color:var(--faint);font-size:10px;background:var(--panel-2);border-radius:8px;padding:0 7px;font-weight:600}
+  .sc-row{display:grid;grid-template-columns:9px 16px 1fr auto;align-items:center;gap:8px;
+    padding:4px 12px 4px 16px;font-size:12.5px;cursor:pointer}
+  .sc-row:hover{background:var(--hover)}
+  .sc-row .idx{color:var(--faint);font-size:11px;text-align:right}
+  .sc-row .ti{color:var(--link);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-row.sel .ti{color:#fff}
+  .sc-row .meta{color:var(--faint);font-size:10.5px;white-space:nowrap}
+  .prog{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--border);font-size:11px;color:var(--faint)}
+  .bar{flex:1;height:6px;border-radius:4px;background:var(--panel-2);overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--st-written),var(--accent))}
+
+  /* ================= main-area toolbar ================= */
+  .main{width:720px}
+  .brand{font-weight:700;font-size:13px;color:var(--text);padding-right:6px}
+  .mtabs{display:flex;gap:2px}
+  .mtabs span{font-size:11.5px;padding:3px 8px;border-radius:6px;color:var(--muted);cursor:pointer;display:flex;gap:5px;align-items:center}
+  .mtabs span.sel{color:var(--accent);border-bottom:2px solid var(--accent);border-radius:0}
+  .ctrl{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .seg{display:flex;border:1px solid var(--border-2);border-radius:6px;overflow:hidden}
+  .seg span{font-size:11px;padding:2px 9px;color:var(--muted);cursor:pointer}
+  .seg span.sel{background:var(--accent);color:#fff}
+  .drop{font-size:11px;padding:2px 9px;border:1px solid var(--border-2);border-radius:6px;color:var(--muted)}
+  .mbody{padding:14px 16px 18px;max-height:560px;overflow:auto}
+
+  /* ---- Timeline toolbar row (sf-ws-tlbar): seg + group-by select + zoom slot in one row ---- */
+  .tlbar{
+    display:flex;align-items:center;gap:8px;padding:4px 10px;
+    background:var(--header);border-bottom:1px solid var(--border);
+    font-size:11px}
+  .tlbar .seg{/* inherits */}
+  .tlbar select{
+    font-size:11px;padding:2px 8px;border:1px solid var(--border-2);border-radius:6px;
+    background:var(--panel);color:var(--muted);cursor:pointer}
+  .tlbar select:disabled{opacity:.45;cursor:default}
+  /* zoom bar inside tlbar */
+  .zoombar{display:flex;align-items:center;border:1px solid var(--border-2);border-radius:6px;overflow:hidden;margin-left:auto}
+  .zoombar span{font-size:11px;padding:2px 9px;color:var(--muted);cursor:pointer;border-right:1px solid var(--border-2)}
+  .zoombar span:last-child{border-right:none}
+  .zoombar span.lvl{color:var(--text);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+
+  /* act divider pill */
+  .actpill{display:inline-block;background:var(--panel-2);color:var(--accent);font-weight:700;
+    font-size:11px;letter-spacing:.04em;padding:4px 12px;border-radius:14px;margin:10px 0 8px}
+
+  /* ---- Timeline: rail mode ---- */
+  .rail{position:relative;padding-left:26px}
+  .rail::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--border-2)}
+  .tl-item{position:relative;margin:0 0 12px}
+  .tl-node{position:absolute;left:-22px;top:14px;width:12px;height:12px;border-radius:50%;border:2px solid var(--panel)}
+  .tl-node.dying{background:var(--pl-dying)} .tl-node.oath{background:var(--pl-oath)} .tl-node.none{background:var(--pl-none)}
+  .tl-when{position:absolute;left:-84px;top:12px;width:52px;text-align:right;color:var(--faint);font-size:10.5px}
+  .rail.withwhen{padding-left:96px}
+  .rail.withwhen::before{left:78px}
+  .rail.withwhen .tl-node{left:64px}
+  .card{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 13px}
+  .card .ct{font-weight:600;font-size:13.5px;margin:0 0 3px}
+  .card .cm{color:var(--muted);font-size:11.5px;display:flex;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+  .card .cm .pin::before{content:"\1F4CD  ";}
+  .stat{font-size:10.5px;font-weight:600}
+  .words{color:var(--faint);font-size:10.5px;margin-left:6px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .chip{font-size:10px;padding:1px 8px;border-radius:9px;background:var(--pill);color:var(--muted)}
+  .chip.pov{color:var(--pill-text);background:#33304a}
+  .fb{background:rgba(224,163,74,.10);color:var(--st-draft);border:1px dashed rgba(224,163,74,.4);
+    font-size:10px;padding:1px 8px;border-radius:9px}
+
+  /* ---- Timeline: swimlane GRID mode (sf-sw-*) ----
+     COLUMNS per group value (one per lane); ROWS per scene.
+     Column 1 = sequence axis (#/storyDay); header row = lane values.
+     Act-divider rows span ALL columns. Multi-plotline scene appears in each column. */
+  .sw-grid{
+    display:grid;
+    /* --sf-sw-cols is set inline per figure to match the dynamic lane count */
+    grid-template-columns:var(--sf-sw-cols);
+    border:1px solid var(--border);border-radius:8px;overflow:hidden;
+    font-size:12px}
+  .sw-corner{
+    background:var(--header);font-weight:700;font-size:11px;color:var(--muted);
+    padding:7px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+    position:sticky;left:0;z-index:2}
+  .sw-lanehead{
+    background:var(--header);font-weight:700;font-size:11px;color:var(--text);
+    padding:7px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .sw-lanehead.unresolved{color:var(--pl-unres);opacity:.7}
+  .sw-lanehead.neutral{color:var(--pl-none)}
+  .sw-actrow{
+    /* span all columns — set grid-column inline */
+    background:var(--panel-2);color:var(--accent);font-weight:700;font-size:10.5px;
+    letter-spacing:.04em;padding:5px 10px;border-top:1px solid var(--border)}
+  .sw-seq{
+    background:var(--panel);border-right:1px solid var(--border);border-top:1px solid var(--border);
+    padding:6px 8px;display:flex;flex-direction:column;gap:2px;
+    font-size:10.5px;color:var(--faint);position:sticky;left:0;z-index:1}
+  .sw-seq .seqn{font-weight:700;color:var(--muted)}
+  .sw-seq .seqwhen{font-size:9.5px;color:var(--faint)}
+  .sw-cell{
+    border-right:1px solid var(--border);border-top:1px solid var(--border);
+    padding:6px 8px;min-height:52px}
+  .sw-mini{
+    background:var(--panel);border:1px solid var(--border-2);border-radius:6px;
+    padding:6px 8px;position:relative;font-size:11.5px}
+  .sw-mini-dot{
+    width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+  .sw-mini-title{color:var(--link);font-weight:600;font-size:12px;display:block;margin:0 0 3px}
+  .sw-mini-meta{color:var(--faint);font-size:10px;display:flex;gap:6px;align-items:center}
+
+  /* ---- Plotlines: subway map ---- */
+  .subway{position:relative;padding:6px 0}
+  .actbound{position:absolute;top:0;bottom:0;border-left:1px dashed var(--border-2)}
+  .actlabel{position:absolute;top:-2px;font-size:11px;font-weight:700;color:var(--muted)}
+  .lane{position:relative;height:74px}
+  .lane .llabel{position:absolute;left:0;top:8px;width:110px;font-weight:700;font-size:12.5px}
+  .lane .track{position:absolute;left:120px;right:8px;top:15px;height:8px;border-radius:5px;opacity:.9}
+  .lane .station{position:absolute;top:9px;width:20px;height:20px;border-radius:50%;
+    background:var(--panel);border:3px solid #999;transform:translateX(-50%)}
+  .lane .slabel{position:absolute;top:32px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+  .lane .slabel .sn{font-size:10.5px;color:var(--text)}
+  .lane .slabel .tp{display:flex;gap:3px;justify-content:center;margin-top:3px}
+  .lane .slabel .tp b{font-size:8.5px;font-weight:500;color:#111;padding:0 5px;border-radius:7px}
+  .connector{position:absolute;width:3px;border-radius:2px;opacity:.55}
+  .lane.dying .llabel{color:var(--pl-dying)} .lane.dying .track{background:var(--pl-dying)} .lane.dying .station{border-color:var(--pl-dying)}
+  .lane.oath .llabel{color:var(--pl-oath)} .lane.oath .track{background:var(--pl-oath)} .lane.oath .station{border-color:var(--pl-oath)}
+  .lane.shadow .llabel{color:var(--pl-shadow)} .lane.shadow .track{background:var(--pl-shadow)} .lane.shadow .station{border-color:var(--pl-shadow)}
+  .lane.unres .llabel{color:var(--pl-unres)} .lane.unres .track{background:var(--pl-unres);opacity:.4}
+  .lane.unres .station{border-color:var(--pl-unres);border-style:dashed}
+  .flag{font-size:9px;color:var(--pl-unres);margin-left:6px}
+
+  /* empty + trail */
+  .emptybox{padding:46px 24px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .emptybox .glyph{font-size:26px;color:var(--faint)}
+  .emptybox .lead{color:var(--text);font-size:13px}
+  .emptybox .hint{font-size:12px;color:var(--faint);max-width:44ch}
+  .scopehint{font-size:11.5px;color:var(--st-draft);padding:6px 14px;border-bottom:1px solid var(--border);background:rgba(224,163,74,.07)}
+  .trail{font-size:11.5px;color:var(--faint);padding:8px 12px}
+  .trail .lnk{color:var(--link)}
+  .arrow{display:flex;align-items:center;color:var(--faint);font-size:24px;align-self:center;padding:0 4px}
+
+  /* ============================================================= */
+  /* ===== M6 interaction affordances — extend, don't fork ======= */
+  /* ============================================================= */
+  .grab{cursor:grab}
+  /* sf-dragging: original card while its ghost follows pointer — dimmed, no grab cursor */
+  .sf-dragging{opacity:.4;cursor:grabbing;border-style:dashed!important}
+  /* Legacy alias used in older figures */
+  .dragging{opacity:.5;border-style:double;border-width:3px;cursor:grabbing}
+  /* sf-drag-ghost: floating clone following pointer — tilted, elevated, semi-opaque.
+     Matches .sf-drag-ghost in styles.css: position:fixed, rotate:2deg, opacity:.85,
+     box-shadow, pointer-events:none, z-index:9999.
+     In the mockup we approximate with absolute positioning inside a relative container. */
+  .drag-ghost-wrap{position:relative;height:0}
+  .sf-drag-ghost{
+    position:absolute;right:-20px;top:-50px;
+    opacity:.85;
+    transform:rotate(2deg);
+    box-shadow:0 8px 24px rgba(0,0,0,.55);
+    border-radius:7px;
+    pointer-events:none;
+    z-index:9;
+    max-width:220px;
+    background:var(--panel);border:1px solid var(--border-2);padding:8px 10px}
+  .sf-drag-ghost .kt{font-weight:600;font-size:12.5px;margin:0 0 3px;color:var(--link)}
+  .sf-drag-ghost .km{color:var(--faint);font-size:10.5px;display:flex;align-items:center;gap:7px}
+  .sf-drag-ghost .kdot{width:8px;height:8px;border-radius:50%;flex:none}
+  /* drop line */
+  .ghost{opacity:.5;border:2px dashed var(--accent);background:rgba(124,108,240,.08)}
+  .drop-line{height:0;border-top:2px solid var(--accent);margin:6px 0;position:relative;border-radius:2px}
+  .drop-line::before{content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  /* toast / write feedback */
+  .toast{display:flex;align-items:center;gap:7px;font-size:11.5px;padding:6px 14px;
+    border-bottom:1px solid var(--border);background:rgba(106,196,122,.10);color:var(--st-written)}
+  .toast.err{background:rgba(224,163,74,.10);color:var(--st-draft)}
+  /* Kanban board */
+  .kanban{display:flex;gap:12px;align-items:flex-start;overflow-x:auto}
+  .col{flex:1;min-width:150px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:8px}
+  .col-head{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--faint);padding:2px 2px 6px;border-bottom:1px solid var(--border)}
+  .col-head .n{margin-left:auto;color:var(--faint);font-size:10px;background:var(--panel);border-radius:8px;padding:0 7px}
+  .col.drop-target{outline:2px dashed var(--accent);outline-offset:2px}
+  .kcard{background:var(--panel);border:1px solid var(--border-2);border-radius:7px;padding:8px 10px;position:relative}
+  .kcard .kt{font-weight:600;font-size:12.5px;margin:0 0 3px;color:var(--link)}
+  .kcard .km{color:var(--faint);font-size:10.5px;display:flex;align-items:center;gap:7px}
+  .kcard .kdot{width:8px;height:8px;border-radius:50%;flex:none}
+  .kcard .kbadge{font-size:9.5px;font-weight:700;padding:0 6px;border-radius:8px}
+
+  /* ---- Plotgrid — SCENES as ROWS × PLOTLINES as COLUMNS (sf-pg-*, M3 orientation) ----
+     Row 1 = header (corner + plotline col heads with colour dots).
+     Each subsequent row = one scene (row-header = order+title; cells = plotline membership).
+     Filled cell = status badge + when (interactive: click/Space/Enter toggles). */
+  .pg-table{
+    display:flex;flex-direction:column;
+    border:1px solid var(--border);border-radius:8px;overflow:auto;font-size:12px}
+  .pg-thead,.pg-tbody{display:contents}
+  .pg-tr{display:flex}
+  .pg-th{
+    background:var(--header);font-size:10.5px;font-weight:700;color:var(--muted);
+    padding:7px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+    min-width:110px;flex:none}
+  .pg-corner{min-width:160px;text-align:left;color:var(--faint)}
+  .pg-col-head{
+    min-width:130px;flex:1;display:flex;align-items:center;gap:5px;
+    border-left:3px solid var(--border-2)}
+  .pg-col-head.dying{border-left-color:var(--pl-dying)}
+  .pg-col-head.oath{border-left-color:var(--pl-oath)}
+  .pg-col-head.shadow{border-left-color:var(--pl-shadow)}
+  .pg-col-head.unresolved{opacity:.5}
+  .pg-col-dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .pg-col-name{color:var(--link);font-size:10.5px}
+  .pg-row-head{
+    min-width:160px;flex:none;padding:7px 10px;
+    border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+    font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--link)}
+  .pg-cell{
+    flex:1;min-width:130px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);
+    min-height:36px;cursor:pointer;padding:5px 8px;position:relative;display:flex;align-items:center}
+  .pg-cell:hover{outline:1.5px solid var(--accent);outline-offset:-1px;z-index:1}
+  .pg-cell.filled{
+    border-left:3px solid currentColor}
+  .pg-cell.filled.dying{color:var(--pl-dying);background:rgba(217,164,65,.14)}
+  .pg-cell.filled.oath{color:var(--pl-oath);background:rgba(91,139,208,.14)}
+  .pg-cell.filled.shadow{color:var(--pl-shadow);background:rgba(176,106,134,.14)}
+  .pg-cell-inner{display:flex;align-items:center;gap:6px;font-size:10.5px}
+  .pg-cell-status{font-size:9.5px;font-weight:700;padding:0 5px;border-radius:7px;
+    background:rgba(255,255,255,.07)}
+  .pg-cell-when{color:var(--faint);font-size:10px}
+  .pg-cell[aria-disabled="true"]{opacity:.3;cursor:default}
+  .pg-cell.hovering{outline:1.5px solid var(--accent);outline-offset:-1px;background:rgba(124,108,240,.10)}
+
+  /* Locations tree (legacy — kept for superseded figures S79/S80) */
+  .tree{font-size:12.5px}
+  .node{display:flex;align-items:center;gap:7px;padding:3px 6px;border-radius:5px;cursor:pointer}
+  .node:hover{background:var(--hover)}
+  .node .chv{width:10px;color:var(--faint);font-size:10px}
+  .node .loc{color:var(--link);text-decoration:underline;text-decoration-color:var(--border-2);text-underline-offset:2px}
+  .node .kind{color:var(--faint);font-size:10px}
+  .node .cnt{margin-left:auto;color:var(--faint);font-size:10px;background:var(--panel-2);border-radius:8px;padding:0 7px}
+  .node.scene .loc{color:var(--text);text-decoration:none}
+  .node.flagged .loc{color:var(--pl-unres);text-decoration-style:dashed}
+  .indent-1{padding-left:22px} .indent-2{padding-left:44px} .indent-3{padding-left:66px}
+  /* zoom controls (legacy .zoom alias; real implementation uses .zoombar above) */
+  .zoom{display:flex;align-items:center;border:1px solid var(--border-2);border-radius:6px;overflow:hidden}
+  .zoom span{font-size:11px;padding:2px 9px;color:var(--muted);cursor:pointer;border-right:1px solid var(--border-2)}
+  .zoom span:last-child{border-right:none}
+  .zoom span.lvl{color:var(--text);min-width:44px;text-align:center}
+
+  /* ================= NEW for the surface taxonomy (S91–S101) ================= */
+  .anvil{width:760px}
+  .wb{width:300px}
+
+  /* --- Codex: category switcher + card selector --- */
+  .cx-cats{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+    padding:8px 10px;border-bottom:1px solid var(--border);background:var(--panel-2)}
+  .cx-cats span{font-size:11px;padding:3px 9px;border-radius:20px;color:var(--muted);
+    border:1px solid var(--border-2);cursor:pointer;white-space:nowrap}
+  .cx-cats span.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .cx-cats span.usr{border-style:dashed;color:var(--pill-text)}
+  .cx-cats span.add{color:var(--faint);border-style:dashed}
+  .cx-cats span.usr.sel{color:#fff;border-style:solid}
+  .cx-cats .sp{flex:1}
+  .cardsel{position:relative;font-size:11px;color:var(--muted);border:1px solid var(--border-2);
+    border-radius:6px;padding:3px 9px;white-space:nowrap;cursor:pointer}
+  .cardsel b{color:var(--text);font-weight:600}
+  .dd{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:168px;
+    background:var(--panel);border:1px solid var(--border-2);border-radius:6px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5);padding:4px;text-align:left}
+  .dd i{display:block;font-style:normal;font-size:11px;padding:4px 8px;border-radius:4px;
+    color:var(--muted)}
+  .dd i.sel{background:var(--accent);color:#fff}
+  .dd i.usr{color:var(--pill-text)}
+  .dd hr{border:none;border-top:1px solid var(--border);margin:4px 2px}
+  .dd .hd{font-size:9.5px;color:var(--faint);padding:2px 8px;text-transform:uppercase;
+    letter-spacing:.05em}
+
+  /* --- Codex: hero-card grid --- */
+  .cx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px}
+  .cx-grid.one{grid-template-columns:1fr}
+  .hero{background:var(--panel-2);border:1px solid var(--border-2);border-radius:8px;
+    padding:9px;display:flex;gap:9px;cursor:pointer}
+  .hero.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .hero .por{width:44px;height:56px;border-radius:5px;flex:none;
+    background:linear-gradient(150deg,#3a3a48,#2a2a33);border:1px solid var(--border-2);
+    display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--faint)}
+  .hero .hb{min-width:0;display:flex;flex-direction:column;gap:3px}
+  .hero .hn{font-size:12.5px;font-weight:600;color:var(--text);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero .hf{font-size:10.5px;color:var(--muted)}
+  .hero .hp{display:flex;flex-wrap:wrap;gap:3px;margin-top:1px}
+  .hero .hp i{font-style:normal;font-size:9.5px;padding:1px 6px;border-radius:10px;
+    background:var(--pill);color:var(--pill-text)}
+  .hero .hx{font-size:9.5px;color:var(--faint)}
+  /* table card style */
+  .cx-tab{width:100%;border-collapse:collapse;font-size:11px}
+  .cx-tab th{font-size:9.5px;color:var(--faint);text-align:left;font-weight:600;
+    padding:5px 10px;border-bottom:1px solid var(--border)}
+  .cx-tab td{padding:4px 10px;border-bottom:1px solid var(--border);color:var(--text)}
+
+  /* --- Codex: editor pane --- */
+  .ed{border-top:2px solid var(--border-2);background:var(--header)}
+  .ed-head{display:flex;align-items:center;gap:8px;padding:6px 11px;
+    border-bottom:1px solid var(--border);font-size:11.5px}
+  .ed-head b{color:var(--text)}
+  .ed-head .sp{flex:1}
+  .ed-head .st{font-size:10px;color:var(--faint)}
+  .ed-tools{display:flex;gap:4px}
+  .ed-tools span{font-size:11px;color:var(--muted);border:1px solid var(--border-2);
+    border-radius:4px;padding:1px 6px;cursor:pointer;line-height:1.4}
+  .ed-grid{display:grid;grid-template-columns:96px 1fr 96px 1fr;gap:6px 10px;padding:10px 11px}
+  .ed-grid.narrow{grid-template-columns:88px 1fr}
+  .ed-grid label{font-size:10.5px;color:var(--faint);align-self:center}
+  .ed-f{background:var(--panel-2);border:1px solid var(--border-2);border-radius:4px;
+    padding:2px 7px;font-size:11px;color:var(--text);min-height:20px;display:flex;
+    align-items:center;gap:4px;flex-wrap:wrap}
+  .ed-f.sel-f::after{content:"▾";margin-left:auto;color:var(--faint);font-size:9px}
+  .ed-f .chipx{font-size:9.5px;padding:1px 5px;border-radius:10px;background:var(--pill);
+    color:var(--pill-text);display:flex;gap:4px;align-items:center}
+  .ed-f .chipx s{text-decoration:none;color:var(--faint);cursor:pointer}
+  .ed-f .addx{font-size:9.5px;color:var(--faint);border:1px dashed var(--border-2);
+    border-radius:10px;padding:1px 5px;cursor:pointer}
+  .ed-f.ro{background:transparent;border-style:dashed;color:var(--muted)}
+  .ed-foot{padding:5px 11px 9px;font-size:10px;color:var(--faint)}
+  .span2{grid-column:span 3}
+  .span1{grid-column:span 1}
+  /* side-by-side variant */
+  .cx-split{display:flex;min-height:0}
+  .cx-split .left{width:236px;flex:none;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;gap:9px;padding:11px}
+  .cx-split .right{flex:1;background:var(--header);min-width:0}
+  .cx-split .ed{border-top:none}
+
+  /* --- Workbench body --- */
+  .wb-sec{padding:8px 10px;border-bottom:1px solid var(--border)}
+  .wb-sec h4{margin:0 0 5px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--faint);font-weight:600;display:flex;align-items:center;gap:5px}
+  .wb-sec h4 .cnt{color:var(--faint);font-weight:400}
+  .wb-row{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:11.5px}
+  .wb-row .nm{color:var(--link);cursor:pointer;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .wb-row .mt{color:var(--faint);font-size:10px;margin-left:auto;white-space:nowrap}
+  .wb-hero{display:flex;gap:8px;padding:9px 10px;border-bottom:1px solid var(--border);
+    background:var(--panel-2)}
+  .wb-hero .por{width:38px;height:48px;border-radius:5px;flex:none;
+    background:linear-gradient(150deg,#3a3a48,#2a2a33);border:1px solid var(--border-2);
+    display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--faint)}
+  .wb-hero .hn{font-size:12.5px;font-weight:600}
+  .wb-hero .hf{font-size:10.5px;color:var(--muted)}
+  .crumb{font-size:10px;color:var(--faint);padding:5px 10px;border-bottom:1px solid var(--border)}
+  .crumb b{color:var(--muted)}
+
+  /* --- settings mockup --- */
+  .set{width:560px}
+  .set-sec{padding:11px 13px;border-bottom:1px solid var(--border)}
+  .set-sec h4{margin:0 0 2px;font-size:12px;color:var(--text);font-weight:600}
+  .set-sec .d{font-size:10.5px;color:var(--faint);margin-bottom:8px}
+  .set-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px;
+    border-top:1px solid var(--border)}
+  .set-row .cb{width:13px;height:13px;border-radius:3px;border:1px solid var(--border-2);
+    flex:none;display:flex;align-items:center;justify-content:center;font-size:9px}
+  .set-row .cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .set-row .nm{color:var(--text)}
+  .set-row .tagx{font-size:9.5px;padding:1px 6px;border-radius:10px;background:var(--pill);
+    color:var(--pill-text)}
+  .set-row .tagx.b{background:transparent;border:1px solid var(--border-2);color:var(--faint)}
+  .set-row .sp{flex:1}
+  .set-row .act{font-size:10px;color:var(--faint);cursor:pointer}
+  .set-row .act.rm{color:var(--st-draft)}
+  .set-add{font-size:10.5px;color:var(--accent);cursor:pointer;padding-top:7px;display:inline-block}
+
+  /* --- property missing marker (v5) --- */
+  .miss{background:rgba(214,92,92,.15);border:1px solid rgba(214,92,92,.42);
+    border-radius:4px;padding:1px 6px;display:flex;gap:6px;align-items:center;
+    font-size:10px;color:#e79a9a;cursor:help}
+  .miss b{color:#f2bcbc;font-weight:600}
+  .miss i{font-style:normal;margin-left:auto;opacity:.9;letter-spacing:.02em}
+  .hero .hm{display:flex;flex-direction:column;gap:3px;margin-top:2px}
+  .revtag{font-size:9px;color:var(--st-draft);border:1px solid var(--st-draft);
+    border-radius:10px;padding:0 6px;margin-left:6px;vertical-align:middle;
+    text-transform:uppercase;letter-spacing:.05em}
+
+  /* --- callouts inside figures --- */
+  .q{border:1px solid var(--border-2);border-left:3px solid var(--st-draft);
+    background:rgba(224,163,74,.06);border-radius:5px;padding:6px 10px;margin-top:7px;
+    font-size:10.5px;color:var(--st-draft);max-width:60ch}
+  .q b{color:var(--text)}
+  .ok{border-left-color:var(--st-written);background:rgba(106,196,122,.06);color:var(--st-written)}
+
+  /* --- editor sections driven by the FileClass chain (S102/S103) --- */
+  .ed-sec{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:9px 0 1px}
+  .ed-sec:first-child{margin-top:0}
+  .ed-sec b{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+    font-weight:600}
+  .ed-sec code{font-size:9.5px;color:var(--faint);background:var(--panel-2);
+    padding:1px 5px;border-radius:4px}
+  .ed-sec .ln{flex:1;height:1px;background:var(--border)}
+  .ed-sec.usr b{color:var(--pill-text)}
+  .ed-sec.other b{color:var(--faint)}
+
+  /* --- portrait / image control + width rule (v4) --- */
+  .ed-por{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;
+    background:var(--panel-2);border:1px solid var(--border-2);border-radius:6px;padding:8px}
+  .ed-por .pv{width:52px;height:66px;border-radius:5px;flex:none;
+    background:linear-gradient(150deg,#3a3a48,#2a2a33);border:1px solid var(--border-2);
+    display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--faint)}
+  .ed-por .pc{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .ed-por .pp{font-size:10.5px;color:var(--muted);background:var(--panel);
+    border:1px solid var(--border-2);border-radius:4px;padding:3px 7px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ed-por .pb{display:flex;gap:5px}
+  .ed-por .pb span{font-size:10px;color:var(--muted);border:1px solid var(--border-2);
+    border-radius:4px;padding:2px 8px;cursor:pointer}
+  .ed-por .pb span.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  .whint{font-size:9px;color:var(--faint);margin-left:5px;font-weight:400;
+    text-transform:none;letter-spacing:0}
+
+  /* ════════════════════════════════════════════════════════════════════════
+   * ADDENDUM STYLES (L1–L9). Everything above this line is copied verbatim
+   * from docs/mockups/anvil-workbench-codex.html (S91–S104), so L-figures
+   * look like S93/S95/S101. That file is dark-only; this page adds a LIGHT
+   * palette as the default and keeps the original dark values behind
+   * [data-theme="dark"] (page toggle) and .th-dark (a per-figure variant).
+   * New mockup classes use the lb- prefix (Library), scaffolding the mk- prefix.
+   * ════════════════════════════════════════════════════════════════════════ */
+  :root{
+    --bg:#ececec; --panel:#ffffff; --panel-2:#f5f5f6; --header:#fafafa;
+    --border:#e0e0e0; --border-2:#cfcfd4; --hover:#f0f0f2;
+    --text:#222222; --muted:#5c5c5c; --faint:#7d7d7d;
+    --accent:#8a5cf5; --link:#6b45d6;
+    --pill:#efeaff; --pill-text:#5f43b8;
+    --st-draft:#a85f00; --st-outline:#3a69b0; --st-written:#1d8a44;
+    --pl-none:#8a8a8a;
+    --por-a:#e6e3f2; --por-b:#d9d6e8; --shadow:0 3px 12px rgba(0,0,0,.10);
+    --miss-bg:rgba(200,40,40,.08); --miss-bd:rgba(200,40,40,.40); --miss-tx:#b02a2a; --miss-b:#8a1d1d;
+    --mk-proposal:#a85f00; --mk-decision:#c0263a;
+    color-scheme:light;
+  }
+  [data-theme="dark"], .th-dark{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2f2f38; --pill-text:#b9b3e6;
+    --st-draft:#e0a34a; --st-outline:#5b8bd0; --st-written:#6ac47a;
+    --pl-none:#6b6b6b;
+    --por-a:#3a3a48; --por-b:#2a2a33; --shadow:0 4px 14px rgba(0,0,0,.35);
+    --miss-bg:rgba(214,92,92,.15); --miss-bd:rgba(214,92,92,.42); --miss-tx:#e79a9a; --miss-b:#f2bcbc;
+    --mk-proposal:#e0a34a; --mk-decision:#fb464c;
+    color-scheme:dark;
+  }
+  .th-dark{background:var(--bg);color:var(--text);padding:14px;border-radius:8px}
+  /* re-point the copied hard-coded colours at tokens so both themes work */
+  .view{box-shadow:var(--shadow)}
+  .hero .por,.wb-hero .por{background:linear-gradient(150deg,var(--por-a),var(--por-b))}
+  .dd{box-shadow:var(--shadow)}
+  .miss{background:var(--miss-bg);border-color:var(--miss-bd);color:var(--miss-tx)}
+  .miss b{color:var(--miss-b)}
+
+  /* ---- page scaffolding (from the 009 house format) ---- */
+  .mk-toggle{position:fixed;top:14px;right:18px;display:flex;border:1px solid var(--border-2);
+    border-radius:6px;overflow:hidden;background:var(--panel);z-index:20}
+  .mk-toggle button{border:0;background:transparent;color:var(--muted);padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .mk-toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  .mk-open{border:1px solid var(--mk-proposal);border-left:4px solid var(--mk-proposal);background:var(--panel);
+    border-radius:6px;padding:12px 16px;margin:0 0 22px;max-width:110ch}
+  .mk-open h3{margin:0 0 6px;font-size:13px;color:var(--mk-proposal);text-transform:uppercase;letter-spacing:.04em}
+  .mk-open ol{margin:0 0 6px;padding-left:22px}
+  .mk-open li{margin:0 0 8px;color:var(--muted);font-size:12.5px}
+  .mk-open li b{color:var(--text)}
+  .mk-open li .rec{display:block;color:var(--text);margin-top:2px}
+  .mk-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:0 6px;border-radius:9px;vertical-align:middle;margin-left:4px}
+  .mk-tag.prop{color:var(--mk-proposal);border:1px solid var(--mk-proposal)}
+  .mk-tag.dec{color:var(--mk-decision);border:1px solid var(--mk-decision)}
+  .mk-tag.sdd{color:var(--st-written);border:1px solid var(--st-written)}
+  .mk-tag.new{color:var(--accent);border:1px solid var(--accent)}
+  .mk-wrap{overflow-x:auto;max-width:100%}
+  table.inv td code,table.inv td{font-size:12px}
+  .gallery{margin-bottom:6px}
+
+  /* ---- Library rows: settings shell is S101's .view.set; widened for the toggles ---- */
+  .set.lb-wide{width:700px}
+  .set.lb-narrow{width:400px}
+  .lb-ident{padding:10px 13px 8px;border-bottom:1px solid var(--border);font-size:11px;color:var(--muted)}
+  .lb-ident b{color:var(--text);font-size:12.5px}
+  .lb-ident a{color:var(--link);text-decoration:none}
+  .lb-ident .tl{color:var(--faint);margin-top:2px}
+  .set-row{flex-wrap:wrap}
+  .set-row.lb-off .nm{color:var(--faint)}
+  .set-row .act{border:1px solid transparent;border-radius:4px;padding:1px 4px}
+  .set-row .act.open{color:var(--text);border-color:var(--border-2);background:var(--panel-2)}
+  .set-row .act.foc{outline:2px solid var(--accent);outline-offset:1px}
+  .lb-eng{font-size:9.5px;padding:0 6px;border-radius:4px;border:1px solid var(--border-2);color:var(--muted);
+    font-family:ui-monospace,Menlo,Consolas,monospace}
+  .lb-stat{font-size:9.5px;font-weight:600;padding:0 6px;border-radius:9px}
+  .lb-stat.warn{color:var(--st-draft);border:1px solid var(--st-draft)}
+  .lb-surf{display:flex;gap:10px;align-items:center}
+  .lb-sw{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .lb-sw i{width:22px;height:12px;border-radius:7px;background:var(--border-2);position:relative;flex:none}
+  .lb-sw i::after{content:"";position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:var(--panel)}
+  .lb-sw.on{color:var(--text)}
+  .lb-sw.on i{background:var(--accent)}
+  .lb-sw.on i::after{left:12px;background:#fff}
+  .lb-sw.inert{opacity:.45;cursor:default}
+  .lb-hint{flex-basis:100%;font-size:10px;color:var(--st-draft);padding-left:21px}
+  .lb-hint.f{color:var(--faint)}
+  .lb-break{flex-basis:100%;height:0}
+  .lb-indent{padding-left:21px}
+  .lb-used{font-size:10px;color:var(--faint)}
+  .lb-mig{font-size:10.5px;color:var(--muted);background:var(--panel-2);border:1px solid var(--border-2);
+    border-left:3px solid var(--accent);border-radius:5px;padding:6px 9px;margin:0 0 8px;display:flex;gap:8px;align-items:flex-start}
+  .lb-mig b{color:var(--text)}
+  .lb-mig .x{margin-left:auto;color:var(--faint);cursor:pointer}
+
+  /* configure / preview / confirm panels open under their row */
+  .lb-panel{margin:0 0 6px 21px;padding:9px 11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;display:grid;grid-template-columns:118px 1fr;gap:7px 10px;font-size:11px}
+  .lb-panel label{color:var(--faint);font-size:10.5px;align-self:center}
+  .lb-panel .full{grid-column:1/-1}
+  .lb-f{background:var(--panel);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;min-height:21px;
+    display:flex;align-items:center;gap:6px;color:var(--text);flex-wrap:wrap}
+  .lb-f.ro{background:transparent;border-style:dashed;color:var(--muted)}
+  .lb-f code{font-size:10.5px}
+  .lb-f .chipx{font-size:9.5px;padding:1px 6px;border-radius:10px;background:var(--pill);color:var(--pill-text)}
+  .lb-cb{display:inline-flex;gap:5px;align-items:center;color:var(--text)}
+  .lb-cb .cb{width:12px;height:12px;border-radius:3px;border:1px solid var(--border-2);display:inline-flex;
+    align-items:center;justify-content:center;font-size:8px}
+  .lb-cb .cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lb-btn{font-size:10.5px;border:1px solid var(--border-2);border-radius:4px;padding:1px 8px;color:var(--text);
+    background:var(--panel);cursor:pointer;white-space:nowrap}
+  .lb-btn.cta{background:var(--accent);border-color:var(--accent);color:#fff}
+  .lb-btn.warn{border-color:var(--st-draft);color:var(--st-draft)}
+  .lb-btn.foc{outline:2px solid var(--accent);outline-offset:1px}
+  .lb-desc{color:var(--faint);font-size:10px}
+  .lb-desc b{color:var(--muted)}
+  .lb-count{color:var(--st-written);font-size:10px}
+  .lb-confirm{margin:0 0 6px 21px;padding:8px 11px;border:1px solid var(--st-draft);border-left:3px solid var(--st-draft);
+    background:var(--panel-2);border-radius:6px;font-size:11px;color:var(--text);display:flex;flex-direction:column;gap:6px}
+  .lb-confirm .bt{display:flex;gap:6px}
+  .lb-prev{margin:0 0 6px 21px;border:1px solid var(--border-2);border-radius:6px;background:var(--panel-2);overflow:hidden}
+  .lb-prev-head{display:flex;align-items:center;gap:8px;padding:5px 9px;border-bottom:1px solid var(--border);font-size:10.5px;color:var(--muted)}
+  .lb-prev-head b{color:var(--text)}
+  .lb-prev-head .sp{flex:1}
+  .lb-prev-body{padding:10px;display:flex;justify-content:flex-start}
+  .lb-prev-body .hero{width:240px;background:var(--panel)}
+  .lb-prev-foot{padding:0 10px 8px;font-size:10px;color:var(--faint)}
+  .lb-src{font-size:10.5px;color:var(--faint)}
+  .lb-embed{position:relative}
+  .lb-embed-tag{position:absolute;right:12px;bottom:4px;font-size:9.5px;color:var(--faint)}
+  .lb-dvout{padding:12px}
+  .lb-dvout table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .lb-dvout th{font-size:10px;color:var(--faint);text-align:left;font-weight:600;padding:4px 8px;border-bottom:1px solid var(--border)}
+  .lb-dvout td{padding:4px 8px;border-bottom:1px solid var(--border)}
+  .lb-dvout td a{color:var(--link);text-decoration:none}
+  .lb-notice{display:inline-block;background:var(--panel);border:1px solid var(--border-2);box-shadow:var(--shadow);
+    border-radius:6px;padding:7px 12px;font-size:11.5px;color:var(--text);max-width:340px}
+  .lb-flow{font-size:11px;color:var(--muted);max-width:64ch;margin-top:6px}
+  .lb-flow code{background:var(--panel-2);padding:0 4px;border-radius:3px}
+  table.lb-rel{border-collapse:collapse;font-size:11.5px;margin-top:8px}
+  table.lb-rel th,table.lb-rel td{border:1px solid var(--border);padding:3px 8px;text-align:left;vertical-align:top}
+  table.lb-rel th{color:var(--faint);font-weight:600}
+</style>
+</head>
+<body>
+<style>
+  /* spec 016 additions — prefix cs- (codex sections) */
+  .cs-view{font-size:9.5px;color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0;margin-left:6px}
+  .cs-dv table{border-collapse:collapse;width:100%;font-size:11px}
+  .cs-dv th{color:var(--faint);font-weight:600;text-align:left;border-bottom:1px solid var(--border);padding:2px 4px;font-size:10px}
+  .cs-dv td{padding:2px 4px;border-bottom:1px solid var(--border)}
+  .cs-dv a{color:var(--link);cursor:pointer;text-decoration:none}
+  .cs-dv ul{margin:0;padding-left:16px;font-size:11.5px}
+  .cs-empty{font-size:11px;color:var(--faint);font-style:italic}
+  .cs-hint{margin:8px 10px;padding:6px 8px;border:1px solid var(--warn-bd);background:var(--warn-bg);
+    border-radius:5px;font-size:10.5px;color:var(--muted)}
+  .cs-err{font-size:10.5px;color:var(--miss-tx);background:var(--miss-bg);border:1px solid var(--miss-bd);
+    border-radius:4px;padding:4px 6px;font-family:ui-monospace,Menlo,monospace}
+  .cs-skel{height:9px;border-radius:3px;background:var(--panel-2);margin:4px 0}
+  .cs-kind{margin:12px 0 4px;font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .cs-ord{display:inline-flex;gap:2px;color:var(--faint);font-size:11px}
+  .cs-ord span{border:1px solid var(--border-2);border-radius:3px;padding:0 4px;cursor:pointer}
+  .cs-src{font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .cs-src.v{color:var(--st-written)}
+  .cs-refuse{border:1px solid var(--miss-bd);background:var(--miss-bg);border-radius:6px;padding:8px 10px;
+    font-size:12px;color:var(--text);margin:8px 0}
+</style>
+
+<h1>Story Forge — Codex sections as catalog views <span style="color:var(--faint);font-weight:400">(spec 016, #11)</span></h1>
+<p class="sub">Mockups for sign-off before any code. The Codex tab keeps its frame; the seven scene lists become
+Dataview views installed with <i>Set up story files</i>, managed in the Library, drawn natively when no view can be
+used. Tags: <span class="mk-tag prop">P</span> = proposal to confirm, <span class="mk-tag sdd">PRD</span> = requirement.</p>
+
+<div class="mk-open">
+  <h3>Open points for sign-off</h3>
+  <ol>
+    <li><b>P1 · View marker.</b> A view-drawn section shows a quiet <i>view</i> label in its header; hovering shows the
+      note path. <span class="rec">Recommendation: yes (PRD Should-have). Without it a writer cannot tell which note to edit.</span></li>
+    <li><b>P2 · Columns of the shipped views.</b> Scene lists show <i>Scene · Day · Status</i> in a table; scene
+      <i>Plotlines</i> is a plain list. <span class="rec">Recommendation: as drawn — the sidebar is narrow; no <code>order</code> column.</span></li>
+    <li><b>P3 · Loading.</b> While a view runs, its slot shows header plus a faint skeleton line, so the layout does not jump.
+      <span class="rec">Recommendation: yes.</span></li>
+    <li><b>P4 · Folder.</b> The <i>Codex sections</i> set installs into <code>00 Meta/Sections</code>.
+      <span class="rec">Recommendation: yes; editable in the dialog like the other sets.</span></li>
+    <li><b>P5 · Library placement.</b> A <i>Sections</i> list on the Library page after Collections and Cards, grouped by kind.
+      <span class="rec">Recommendation: yes.</span></li>
+    <li><b>P6 · Hint wording without Dataview.</b> "2 sections need Dataview." with a link to the Library.
+      <span class="rec">Recommendation: as drawn; shown once per panel, only when a user section is hidden.</span></li>
+  </ol>
+</div>
+
+<h2>State inventory</h2>
+<table class="inv">
+  <tr><th>ID</th><th>State</th><th>PRD</th></tr>
+  <tr><td>C1</td><td>Location, Dataview on, views installed</td><td>F1, F3, F4</td></tr>
+  <tr><td>C2</td><td>Same location, Dataview absent — native fallback + hint</td><td>F3, F6</td></tr>
+  <tr><td>C3</td><td>Scene, Dataview on — Plotlines as view, frame unchanged</td><td>F1, F3</td></tr>
+  <tr><td>C4</td><td>Empty view section: hide / own text / native text</td><td>F4</td></tr>
+  <tr><td>C5</td><td>Loading slots and a broken query</td><td>F3</td></tr>
+  <tr><td>C6</td><td>Set up story files — fourth set</td><td>F2</td></tr>
+  <tr><td>C7</td><td>Library › Sections</td><td>F7, F6</td></tr>
+  <tr><td>C8</td><td>Import refused</td><td>F6</td></tr>
+</table>
+
+<!-- ═════════════════════ C1 / C2 ═════════════════════ -->
+<h2>C1 · C2 — Location panel <span class="h2s">· with and without Dataview</span></h2>
+<div class="gallery">
+
+<figure>
+<figcaption><b>C1 · Old Harbour, Dataview on, Codex sections installed.</b> Tile, Facts, Within and the
+<i>Characters</i> collection section are unchanged. <i>Scenes here</i> comes from
+<code>00 Meta/Sections/scenes-here.md</code>, sorted by story day <span class="mk-tag sdd">F1</span>
+<span class="mk-tag prop">P1</span> <span class="mk-tag prop">P2</span>. <i>Events here</i> is a user section
+<span class="mk-tag sdd">F6</span>.</figcaption>
+<div class="view wb">
+  <div class="vhead">
+    <span class="brand" style="font-size:12px">🛠 Workbench</span>
+    <div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div>
+  </div>
+  <div class="crumb">following · <b>Old Harbour</b></div>
+  <div class="wb-hero">
+    <div class="por">🏛</div>
+    <div><div class="hn">Old Harbour</div>
+      <div class="hf">district · Moonharbor</div></div>
+  </div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">locationType</span><span style="margin-left:auto">district</span></div>
+    <div class="wb-row"><span class="mt" style="margin-left:0">region</span><span style="margin-left:auto">North coast</span></div>
+  </div>
+  <div class="wb-sec"><h4>Within</h4>
+    <div class="wb-row"><span class="nm">Moonharbor</span><span style="color:var(--faint)">›</span><span>Old Harbour</span></div>
+  </div>
+  <div class="wb-sec"><h4>Characters <span class="cnt">2</span></h4>
+    <div class="wb-row"><span class="nm">Mara Stoneway</span><span class="mt">inhabitants</span></div>
+    <div class="wb-row"><span class="nm">Tobias Ferro</span><span class="mt">inhabitants</span></div>
+  </div>
+  <div class="wb-sec"><h4 title="00 Meta/Sections/scenes-here.md">Scenes here <span class="cnt">4</span><span class="cs-view">view</span></h4>
+    <div class="cs-dv"><table>
+      <tr><th>Scene</th><th>Day</th><th>Status</th></tr>
+      <tr><td><a>The Salty Gull</a></td><td>1</td><td>draft</td></tr>
+      <tr><td><a>Night Watch</a></td><td>2</td><td>draft</td></tr>
+      <tr><td><a>The Extinguished Fire</a></td><td>5</td><td>outline</td></tr>
+      <tr><td><a>Low Tide</a></td><td>19</td><td>idea</td></tr>
+    </table></div>
+  </div>
+  <div class="wb-sec"><h4 title="Notes/Views/events-here.md">Events here <span class="cnt">1</span><span class="cs-view">view</span></h4>
+    <div class="cs-dv"><ul><li><a>The Harbour Fire</a></li></ul></div>
+  </div>
+</div>
+<p class="note"><b>Order</b> of the kind sections (<i>Scenes here</i>, <i>Events here</i>) is the Library order (C7).
+Frame and collection sections come first, as today. <b>Count</b> in the header is the number of rows
+<span class="mk-tag sdd">F4</span>. <b>Click</b> on <i>Night Watch</i> drills into it in the Workbench; Cmd/Ctrl-click
+opens it in the editor — the same as a native row <span class="mk-tag sdd">F5</span>.</p>
+</figure>
+
+<figure>
+<figcaption><b>C2 · The same note, Dataview disabled.</b> <i>Scenes here</i> is drawn natively — exactly today's
+list, sorted by name, no columns. <i>Events here</i> has no native form and is not drawn; one hint says so
+<span class="mk-tag sdd">F3</span> <span class="mk-tag sdd">F6</span> <span class="mk-tag prop">P6</span>.</figcaption>
+<div class="view wb">
+  <div class="vhead">
+    <span class="brand" style="font-size:12px">🛠 Workbench</span>
+    <div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div>
+  </div>
+  <div class="crumb">following · <b>Old Harbour</b></div>
+  <div class="wb-hero">
+    <div class="por">🏛</div>
+    <div><div class="hn">Old Harbour</div>
+      <div class="hf">district · Moonharbor</div></div>
+  </div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">locationType</span><span style="margin-left:auto">district</span></div>
+    <div class="wb-row"><span class="mt" style="margin-left:0">region</span><span style="margin-left:auto">North coast</span></div>
+  </div>
+  <div class="wb-sec"><h4>Within</h4>
+    <div class="wb-row"><span class="nm">Moonharbor</span><span style="color:var(--faint)">›</span><span>Old Harbour</span></div>
+  </div>
+  <div class="wb-sec"><h4>Characters <span class="cnt">2</span></h4>
+    <div class="wb-row"><span class="nm">Mara Stoneway</span><span class="mt">inhabitants</span></div>
+    <div class="wb-row"><span class="nm">Tobias Ferro</span><span class="mt">inhabitants</span></div>
+  </div>
+  <div class="wb-sec"><h4>Scenes here <span class="cnt">4</span></h4>
+    <div class="wb-row"><span class="nm">Low Tide</span></div>
+    <div class="wb-row"><span class="nm">Night Watch</span></div>
+    <div class="wb-row"><span class="nm">The Extinguished Fire</span></div>
+    <div class="wb-row"><span class="nm">The Salty Gull</span></div>
+  </div>
+  <div class="cs-hint" role="status">1 section needs Dataview. <span style="color:var(--link);cursor:pointer">Sections in the Library…</span></div>
+</div>
+<p class="note">The same panel appears when the Codex sections were never set up — then without the hint, because
+there is no user section. A shipped section is <b>never</b> hidden for lack of Dataview: it always has its native form.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════ C3 ═════════════════════ -->
+<h2>C3 — Scene panel <span class="h2s">· Plotlines as a view, Reading order stays native</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C3 · The Salty Gull, Dataview on.</b> <i>Plotlines</i> is the scene's only kind section that becomes a
+view; it lists the scene's <code>plotlines</code>. Point of view, characters and location stay in the collection
+sections; <i>Reading order</i> stays native <span class="mk-tag sdd">F3</span>.</figcaption>
+<div class="view wb">
+  <div class="vhead">
+    <span class="brand" style="font-size:12px">🛠 Workbench</span>
+    <div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div>
+  </div>
+  <div class="crumb">following · <b>The Salty Gull</b></div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">act</span><span style="margin-left:auto">1</span></div>
+    <div class="wb-row"><span class="mt" style="margin-left:0">status</span><span style="margin-left:auto">draft</span></div>
+    <div class="wb-row"><span class="mt" style="margin-left:0">book</span><span class="nm" style="margin-left:auto">Wardens of Moonharbor</span></div>
+  </div>
+  <div class="wb-sec"><h4>Characters <span class="cnt">2</span></h4>
+    <div class="wb-row"><span class="nm">Mara Stoneway</span><span class="mt">pov · characters</span></div>
+    <div class="wb-row"><span class="nm">Tobias Ferro</span><span class="mt">characters</span></div>
+  </div>
+  <div class="wb-sec"><h4>Locations <span class="cnt">1</span></h4>
+    <div class="wb-row"><span class="nm">Old Harbour</span><span class="mt">location</span></div>
+  </div>
+  <div class="wb-sec"><h4 title="00 Meta/Sections/scene-plotlines.md">Plotlines <span class="cnt">2</span><span class="cs-view">view</span></h4>
+    <div class="cs-dv"><ul><li><a>The Warden's Oath</a></li><li><a>Fire in the Harbour</a></li></ul></div>
+  </div>
+  <div class="wb-sec"><h4>Reading order</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0;width:34px">prev</span><span style="color:var(--faint)">—</span></div>
+    <div class="wb-row"><span class="mt" style="margin-left:0;width:34px">next</span><span class="nm">Night Watch</span></div>
+  </div>
+</div>
+<p class="note">The seven shipped sections: character <i>Appears in</i>, location <i>Scenes here</i>, object <i>Appears
+in</i>, lore <i>Referenced by</i>, plotline <i>Scenes</i>, book <i>Scenes</i>, scene <i>Plotlines</i>. Character
+<i>Appears in</i> adds a <i>pov</i> marker per scene, as the native list does.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════ C4 ═════════════════════ -->
+<h2>C4 — Empty view section <span class="h2s">· three behaviours chosen by the view note</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C4a · Hidden.</b> The view says empty sections are hidden: a new plotline with no scenes shows no
+<i>Scenes</i> section at all <span class="mk-tag sdd">F4</span>.</figcaption>
+<div class="view wb">
+  <div class="crumb">following · <b>The Drowned Bell</b></div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">status</span><span style="margin-left:auto">idea</span></div>
+  </div>
+</div>
+</figure>
+<figure>
+<figcaption><b>C4b · Own text.</b> The view gives an empty text: "Not woven in yet."</figcaption>
+<div class="view wb">
+  <div class="crumb">following · <b>The Drowned Bell</b></div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">status</span><span style="margin-left:auto">idea</span></div>
+  </div>
+  <div class="wb-sec"><h4>Scenes <span class="cnt">0</span><span class="cs-view">view</span></h4>
+    <div class="cs-empty">Not woven in yet.</div></div>
+</div>
+</figure>
+<figure>
+<figcaption><b>C4c · Neither (default).</b> The native empty text of that list, never Dataview's
+"No results to show".</figcaption>
+<div class="view wb">
+  <div class="crumb">following · <b>The Drowned Bell</b></div>
+  <div class="wb-sec"><h4>Facts</h4>
+    <div class="wb-row"><span class="mt" style="margin-left:0">status</span><span style="margin-left:auto">idea</span></div>
+  </div>
+  <div class="wb-sec"><h4>Scenes <span class="cnt">0</span><span class="cs-view">view</span></h4>
+    <div class="cs-empty">No scenes yet.</div></div>
+</div>
+</figure>
+</div>
+
+<!-- ═════════════════════ C5 ═════════════════════ -->
+<h2>C5 — Loading and errors <span class="h2s">· per section, never the whole panel</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C5a · Loading.</b> Right after a note switch, slots keep their configured order; a view still running
+shows its header and a skeleton line <span class="mk-tag prop">P3</span>.</figcaption>
+<div class="view wb">
+  <div class="crumb">following · <b>Mara Stoneway</b></div>
+  <div class="wb-hero"><div class="por">👤</div><div><div class="hn">Mara Stoneway</div><div class="hf">protagonist · alive</div></div></div>
+  <div class="wb-sec"><h4>Characters <span class="cnt">2</span></h4>
+    <div class="wb-row"><span class="nm">Tobias Ferro</span><span class="mt">allies</span></div>
+    <div class="wb-row"><span class="nm">Elke Stoneway</span><span class="mt">family</span></div></div>
+  <div class="wb-sec"><h4>Appears in<span class="cs-view">view</span></h4>
+    <div class="cs-skel" style="width:70%"></div><div class="cs-skel" style="width:45%"></div></div>
+</div>
+</figure>
+<figure>
+<figcaption><b>C5b · Broken query.</b> The writer edited the view and broke it. Dataview's own error stays inside
+that section; everything else is drawn <span class="mk-tag sdd">F3</span>.</figcaption>
+<div class="view wb">
+  <div class="crumb">following · <b>Mara Stoneway</b></div>
+  <div class="wb-hero"><div class="por">👤</div><div><div class="hn">Mara Stoneway</div><div class="hf">protagonist · alive</div></div></div>
+  <div class="wb-sec"><h4>Characters <span class="cnt">2</span></h4>
+    <div class="wb-row"><span class="nm">Tobias Ferro</span><span class="mt">allies</span></div>
+    <div class="wb-row"><span class="nm">Elke Stoneway</span><span class="mt">family</span></div></div>
+  <div class="wb-sec"><h4 title="00 Meta/Sections/appears-in.md">Appears in<span class="cs-view">view</span></h4>
+    <div class="cs-err">Dataview: Error parsing query: unexpected "SORTT" at line 4</div></div>
+</div>
+<p class="note">A <b>deleted</b> view note behaves like "not installed": the native section is drawn, and the next
+<i>Set up story files</i> offers to recreate it.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════ C6 ═════════════════════ -->
+<h2>C6 — Set up story files <span class="h2s">· a fourth set</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C6 · Fresh vault.</b> <i>Codex sections</i> joins FileClasses, Templates and Schema reference:
+7 files, included by default, own folder <span class="mk-tag sdd">F2</span> <span class="mk-tag prop">P4</span>.</figcaption>
+<div class="md" role="dialog" style="width:620px">
+  <div class="md-head"><p class="t">Set up story files</p><span class="x">✕</span></div>
+  <div class="md-sub">Story Forge writes these notes into your vault when you select the button below. It never
+    overwrites a file that is already there.</div>
+  <div class="sx-body">
+    <div class="sx-set"><div class="sx-sh">
+      <span class="sx-cb on">✓</span><span class="sx-sn">FileClasses<span class="n">11 files</span></span>
+      <span class="sx-tog">▸ Show files</span><div class="sx-fold">Folder <span class="lb-f">00 Meta/FileClasses</span></div>
+      <div class="sx-sum"><span class="sx-chip create">11 create</span></div></div></div>
+    <div class="sx-set"><div class="sx-sh">
+      <span class="sx-cb on">✓</span><span class="sx-sn">Templates<span class="n">7 files</span></span>
+      <span class="sx-tog">▸ Show files</span><div class="sx-fold">Folder <span class="lb-f">00 Meta/Templates</span></div>
+      <div class="sx-sum"><span class="sx-chip create">7 create</span></div></div></div>
+    <div class="sx-set"><div class="sx-sh">
+      <span class="sx-cb on">✓</span><span class="sx-sn">Schema reference<span class="n">9 files</span></span>
+      <span class="sx-tog">▸ Show files</span><div class="sx-fold">Folder <span class="lb-f">00 Meta/Schema</span></div>
+      <div class="sx-sum"><span class="sx-chip create">9 create</span></div></div></div>
+    <div class="sx-set"><div class="sx-sh">
+      <span class="sx-cb on">✓</span><span class="sx-sn">Codex sections<span class="n">7 files</span></span>
+      <span class="sx-tog" aria-expanded="true">▾ Hide files</span><div class="sx-fold">Folder <span class="lb-f">00 Meta/Sections</span></div>
+      <div class="sx-sum"><span class="sx-chip create">7 create</span></div></div>
+      <div class="sx-rows">
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">appears-in.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">scenes-here.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">object-appears-in.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">referenced-by.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">plotline-scenes.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">book-scenes.md</span><span class="sx-act create">Create</span></div>
+        <div class="sx-row"><span class="sx-cb on">✓</span><span class="f">scene-plotlines.md</span><span class="sx-act create">Create</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="md-foot"><span class="sx-foot-sum">Folders that do not exist yet are created.</span><button class="btn">Cancel</button><button class="btn cta">Set up 34 files</button></div>
+</div>
+<p class="note">Everything else is spec 010's dialog unchanged: edited files are kept, a tag change re-applies the new
+tag, the folder warning applies when the folder is not excluded from the story scope. The set has a one-line
+description under its name in the expanded state <span class="mk-tag prop">P</span>: "Dataview views for the lists in the
+Workbench's Codex tab. Without Dataview, the built-in lists are used."</p>
+</figure>
+</div>
+
+<!-- ═════════════════════ C7 ═════════════════════ -->
+<h2>C7 — Library › Sections <span class="h2s">· per kind: on/off, order, source</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C7 · The Sections list</b>, after Collections and Cards <span class="mk-tag prop">P5</span>. One group per
+kind, in schema order; each row: checkbox (on/off) · name · provenance · source (view / built-in list) · order ·
+remove for imported rows <span class="mk-tag sdd">F7</span>.</figcaption>
+<div class="view set lb-wide">
+  <div class="vhead"><span class="brand">Story Forge</span>
+    <div class="tabs"><span class="sel">Library</span><span>Scope</span><span>Behaviour</span></div></div>
+  <div class="set-sec">
+    <h4>Sections</h4>
+    <div class="d">The lists in the Workbench's Codex tab, per kind of note. A section drawn by a view uses its note in your
+      vault; without Dataview the built-in list is used.</div>
+
+    <div class="cs-kind">Characters</div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Appears in</span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src v" title="00 Meta/Sections/appears-in.md">view</span>
+      <span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+
+    <div class="cs-kind">Locations</div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Scenes here</span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src v">view</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Events here</span><span class="tagx">imported</span><span class="lb-eng">Dataview</span>
+      <span class="sp"></span><span class="cs-src v" title="Notes/Views/events-here.md">view</span><span class="cs-ord"><span>↑</span><span>↓</span></span>
+      <span class="act rm">remove</span></div>
+
+    <div class="cs-kind">Objects</div>
+    <div class="set-row lb-off"><span class="cb">&nbsp;</span><span class="nm">Appears in</span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src">built-in list</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+
+    <div class="cs-kind">Lore</div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Referenced by</span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src v">view</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+
+    <div class="cs-kind">Scenes · Plotlines · Books</div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Plotlines <span style="color:var(--faint)">(scene)</span></span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src v">view</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Scenes <span style="color:var(--faint)">(plotline)</span></span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src v">view</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+    <div class="set-row"><span class="cb on">✓</span><span class="nm">Scenes <span style="color:var(--faint)">(book)</span></span><span class="tagx b">built-in</span>
+      <span class="sp"></span><span class="cs-src">built-in list</span><span class="cs-ord"><span>↑</span><span>↓</span></span></div>
+
+    <span class="set-add">+ Import from vault…</span>
+  </div>
+</div>
+<p class="note"><b>Source</b> says what is drawn right now: <i>view</i> (installed, Dataview ready; hover shows the note
+path) or <i>built-in list</i> (not installed, view note missing, or Dataview off). Book <i>Scenes</i> here: its view
+note was deleted. <b>Objects › Appears in</b> is off: the panel shows it in neither form. <b>Order</b> moves a row
+within its kind; ↑ on the first row and ↓ on the last are disabled. Changes save at once and survive a restart.
+<b>Keyboard:</b> checkbox → ↑ → ↓ → remove per row; each control's name carries the row and kind ("Move Scenes here up
+in Locations"). In the real list every kind has its own group; three are merged here for space.</p>
+</figure>
+</div>
+
+<!-- ═════════════════════ C8 ═════════════════════ -->
+<h2>C8 — Import refused <span class="h2s">· sections are Dataview queries for known kinds</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>C8 · Import from vault</b>, the existing picker's feedback line <span class="mk-tag sdd">F6</span>.</figcaption>
+<div class="md" style="width:520px">
+  <div class="md-head"><p class="t">Import from vault</p><span class="x">✕</span></div>
+  <div class="sx-body">
+    <div class="cs-refuse"><b>Relationship web</b> cannot be a section: sections must be Dataview queries (DQL). This
+      note uses DataviewJS. You can still import it as a collection.</div>
+    <div class="cs-refuse"><b>Ships in port</b> names the kind <code>vessel</code>, which Story Forge does not know.
+      Known kinds: book, character, location, lore, object, plotline, scene.</div>
+  </div>
+  <div class="md-foot"><button class="btn">Close</button></div>
+</div>
+<p class="note">The kind list in the message comes from the story schema, not from a fixed list.</p>
+</figure>
+</div>
+
+</body>
+</html>

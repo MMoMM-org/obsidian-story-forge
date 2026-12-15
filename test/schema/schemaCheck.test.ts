@@ -32,10 +32,13 @@ let work = "";
 beforeEach(() => { work = mkdtempSync(path.join(tmpdir(), "schema-scripts-")); });
 afterEach(() => { rmSync(work, { recursive: true, force: true }); });
 
+/** The kinds module gen writes and check reads: per test, so a temp schema never meets the real one. */
+const kindsFile = (): string => path.join(work, "generatedKinds.ts");
+
 function gen(vault: string, schemaDir: string = path.join(ROOT, "schema")): void {
 	execFileSync(
 		"node",
-		["scripts/schema-gen.mjs", "--vault", vault, "--schema", schemaDir, "--no-ui-hints"],
+		["scripts/schema-gen.mjs", "--vault", vault, "--schema", schemaDir, "--no-ui-hints", "--kinds", kindsFile()],
 		{ cwd: ROOT, stdio: "pipe" },
 	);
 }
@@ -43,6 +46,7 @@ function gen(vault: string, schemaDir: string = path.join(ROOT, "schema")): void
 /**
  * `dist` defaults to a directory with no index, so a temp schema is not judged against the repo's dist/.
  * `catalog` defaults to the repo's catalog/ (the script's own default).
+ * `--kinds` reads the module `gen` wrote for this test's schema.
  */
 function check(
 	vault: string,
@@ -52,7 +56,10 @@ function check(
 ): { status: number | null; out: string } {
 	const r = spawnSync(
 		"node",
-		["scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist, ...(catalog ? ["--catalog", catalog] : [])],
+		[
+			"scripts/schema-check.mjs", "--vault", vault, "--schema", schemaDir, "--dist", dist, "--kinds", kindsFile(),
+			...(catalog ? ["--catalog", catalog] : []),
+		],
 		{ cwd: ROOT, encoding: "utf8" },
 	);
 	return { status: r.status, out: r.stdout };
@@ -117,6 +124,20 @@ describe("schema-check shipped artifacts", () => {
 		const r = check(vault, path.join(ROOT, "schema"));
 		expect(r.out).toContain("✗ artifacts: missing 00 Meta/FileClasses/fc-scene.md");
 		expect(r.status).toBe(1);
+	});
+
+	it("verifies the shipped section views in 00 Meta/Sections (spec 016, ADR-2)", () => {
+		const vault = genVault();
+		const rel = "00 Meta/Sections/appears-in.md";
+		expect(readFileSync(path.join(vault, rel), "utf8")).toContain("FROM #manuscript/scene");
+		appendFileSync(path.join(vault, rel), " ");
+		const changed = check(vault, path.join(ROOT, "schema"));
+		expect(changed.out).toContain(`✗ artifacts: ${rel}`);
+		expect(changed.status).toBe(1);
+		rmSync(path.join(vault, rel));
+		const missing = check(vault, path.join(ROOT, "schema"));
+		expect(missing.out).toContain(`✗ artifacts: missing ${rel}`);
+		expect(missing.status).toBe(1);
 	});
 
 	it("ignores files in those folders that are not shipped", () => {

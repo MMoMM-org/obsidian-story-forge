@@ -238,6 +238,17 @@ describe("SidebarView tabs: basic tab building from store", () => {
 		expect(tabs[2]?.getAttribute("data-view-id")).toBe("v1");
 	});
 
+	it("a section record gets no tab (spec 016 ADR-3)", async () => {
+		const store = makeFakeStore({
+			v1: makeViewRecord(),
+			sec: makeViewRecord({ kind: "section", sectionKinds: ["character"], sectionEmpty: "native" }),
+		});
+		view = new SidebarView(leaf, registry, consentGate, nativeEngine, store);
+		await view.onOpen();
+		const ids = getTabs(view).map((t) => t.getAttribute("data-view-id"));
+		expect(ids).toEqual(["__context__", "__navigator__", "v1"]);
+	});
+
 	it("Context tab is selected by default (aria-selected=true, sf-tab-sel class)", async () => {
 		const store = makeFakeStore({ v1: makeViewRecord() });
 		view = new SidebarView(leaf, registry, consentGate, nativeEngine, store);

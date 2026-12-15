@@ -238,6 +238,9 @@ describe("the owed redraw (ADR-42)", () => {
 
 });
 
+/** The subject's `changed` redraw is debounced (spec 016 ADR-8): wait it out on real timers. */
+const redrawDue = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, DEBOUNCE_MS + 1); });
+
 /** One macrotask: a redraw held for a composition runs one tick after it ends. */
 const tick = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
 
@@ -305,6 +308,7 @@ describe("the redraw during an IME composition", () => {
 		await settle();
 
 		outsideChange(w, MARA, { faction: "Wardens" });
+		await redrawDue();
 		expect(hasFaction(w.view)).toBe(true);
 	});
 
@@ -317,6 +321,7 @@ describe("the redraw during an IME composition", () => {
 		await settle();
 
 		outsideChange(w, MARA, { faction: "Wardens" });
+		await redrawDue();
 		expect(hasFaction(w.view)).toBe(true);
 	});
 
@@ -366,6 +371,7 @@ describe("a refresh of the subject (U10: focus is never moved by a refresh)", ()
 		focused.setSelectionRange(2, 4);
 
 		outsideChange(w, MARA, { faction: "Wardens" });
+		await redrawDue();
 
 		const now = input(w.view, "origin");
 		expect(input(w.view, "faction").value).toBe("Wardens");

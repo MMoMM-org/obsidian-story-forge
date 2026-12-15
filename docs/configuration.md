@@ -100,6 +100,7 @@ These two groups decide which notes Story Forge looks at and where its story fil
 | FileClasses folder | `00 Meta/FileClasses` | The vault folder with your FileClass definitions (`fc-*.md`). Story Forge reads the editor's fields from here. **Set up story files** writes Story Forge's FileClasses here. Clear it to go back to the default. Obsidian suggests folders as you type. |
 | Templates folder | `00 Meta/Templates` | Where **Set up story files** places the entity and scene templates. Point Obsidian's core Templates plugin at the same folder to use them. Clear it to go back to the default. Changing it writes no file. |
 | Schema reference folder | `00 Meta/Schema` | Where **Set up story files** places the notes that explain each story Property and its values. Clear it to go back to the default. Changing it writes no file. |
+| Sections folder | `00 Meta/Sections` | Where **Set up story files** places the Dataview views for the lists in the Workbench's Codex tab (the **Codex sections** set). Clear it to go back to the default. Changing it writes no file. |
 | Set up story files… (button) | | Opens the dialog. Next to it, a status line says whether the story files are set up. See [Getting started](getting-started.md#set-up-story-files). |
 | Included folders | Empty (the whole vault) | Comma-separated folders your story lives in. Story Forge's views and collections look only at notes inside them. Leave it empty to use the whole vault. See below. |
 | Excluded folders | `00 Meta` | Comma-separated folders whose notes Story Forge leaves out. Excluded wins over Included folders. See below. Clearing the field means "exclude nothing"; it does not restore the default. |
@@ -144,10 +145,11 @@ These two groups decide which notes Story Forge looks at and where its story fil
   from your vault, and any Dataview collection, is not filtered by these lists: its own file or
   query decides which notes it shows.
 
-The three story files folders (FileClasses, Templates and Schema reference) are also fields in
-the **Set up story files** dialog. A folder you change there is saved only when you confirm.
-On the settings page they sit in two groups: **Vault folders** (FileClasses folder, Included
-folders, Excluded folders) and **Story files** (Templates folder, Schema reference folder and the button).
+The four story files folders (FileClasses, Templates, Schema reference and Codex sections) are
+also fields in the **Set up story files** dialog. A folder you change there is saved only when
+you confirm. On the settings page they sit in two groups: **Vault folders** (FileClasses folder,
+Included folders, Excluded folders) and **Story files** (Templates folder, Schema reference
+folder, Sections folder and the button).
 
 If story files are not set up, the Library page shows a hint, "Story files are not set up.", with
 **Set up story files…** and **Don't show again**. When updates are available, it shows

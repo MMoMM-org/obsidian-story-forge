@@ -2,14 +2,15 @@
 /**
  * build-artifacts.mjs — the shipped vault-artifact index (spec 010, ADR-38).
  *
- * Renders every shippable artifact (FileClasses, Templates, Schema reference)
- * from schema/*.json via schema-artifacts.mjs and writes dist/artifact-index.json,
+ * Renders every shippable artifact (FileClasses, Templates, Schema reference, and the
+ * Codex section views from catalog/sections/) via schema-artifacts.mjs and writes dist/artifact-index.json,
  * which src/main.ts imports statically so the set ships offline inside main.js.
  *
  * Index shape (deterministic: no timestamp, stable order):
  *   { version: "1", entries: [{ id, set, relPath, source, checksum, placeholders }] }
  *   - id:           "<set-prefix>/<relPath without .md>", prefixes fileclass | template | schema
- *                   (e.g. "fileclass/fc-scene", "template/scene", "schema/scene")
+ *                   | section (e.g. "fileclass/fc-scene", "template/scene", "schema/scene",
+ *                   "section/appears-in")
  *   - source:       UNRESOLVED text, folders as `{{sf:<folder>}}` and entity tags as
  *                   `{{sf:tag.<kind>}}` placeholders (spec 011, ADR-58)
  *   - checksum:     "sha256:<hex>" over `source` via computeChecksum
@@ -34,7 +35,7 @@ const { computeChecksum } = run(join(ROOT, 'src/consent/checksum.ts'));
 const { placeholdersIn } = run(join(ROOT, 'src/artifacts/resolvePlaceholders.ts'));
 const { ARTIFACT_PLACEHOLDERS } = run(join(ROOT, 'src/artifacts/artifactTypes.ts'));
 
-const ID_PREFIX = { fileclasses: 'fileclass', templates: 'template', schema: 'schema' };
+const ID_PREFIX = { fileclasses: 'fileclass', templates: 'template', schema: 'schema', section: 'section' };
 
 /**
  * @param {{ outDir: string, schemaDir?: string }} opts

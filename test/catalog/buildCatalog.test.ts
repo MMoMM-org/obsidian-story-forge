@@ -387,8 +387,11 @@ describe("buildCatalog — tag placeholders (spec 011 T5.1)", () => {
 
 describe("the shipped catalog/ (spec 011 T5.1)", () => {
 	const CATALOG_DIR = join(REPO_ROOT, "catalog");
+	// Files only: `catalog/sections/` is the Codex section set, checked in catalogDataview.test.ts.
 	const sources = (): Array<[string, string]> =>
-		readdirSync(CATALOG_DIR).map((f) => [f, readFileSync(join(CATALOG_DIR, f), "utf8")]);
+		readdirSync(CATALOG_DIR, { withFileTypes: true })
+			.filter((d) => d.isFile())
+			.map((d) => [d.name, readFileSync(join(CATALOG_DIR, d.name), "utf8")]);
 
 	it("names no default entity tag, in any casing", () => {
 		for (const [file, text] of sources()) {

@@ -8,11 +8,13 @@
  *     without a modal. A DataviewJS entry still asks first and writes nothing when declined.
  * The shipped `catalog/` builds, holds a Dataview entry, and that entry's query names only fields
  * the story schema declares (read from `schema/*.json`, not listed here).
+ * The shipped `catalog/sections/` (spec 016 T2.1) holds the seven Codex section views; each is
+ * checked for its placement, its one kind, its DQL, its schema fields and its tag tokens.
  */
 
 import { describe, it, expect, vi } from "vitest";
 import { mkdirSync, rmSync, writeFileSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { parse as parseYaml } from "yaml";
 import { App, TFile, wireMemoryVault } from "../__mocks__/obsidian";
@@ -25,9 +27,12 @@ import { extractQueryBlocks } from "import/queryBlocks";
 import { validateBasesConfig } from "bases/basesConfig";
 import { ViewStore } from "store/ViewStore";
 import type { PluginDataPort, StoryForgeData, ViewRecord } from "store/types";
-import { resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
+import { placeholdersIn, resolveCatalogPlaceholders } from "artifacts/resolvePlaceholders";
 import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 import { DEFAULT_ENTITY_TAGS } from "tags/entityTags";
+import { TAG_PLACEHOLDERS } from "artifacts/artifactTypes";
+import { SCHEMA_KINDS } from "schema/generatedKinds";
+import { fieldReferences, parseDql, stringLiterals } from "../helpers/dqlEvaluator";
 
 type BuildCatalog = (opts: { catalogDir: string; outDir: string }) => Promise<CatalogIndex>;
 
@@ -46,12 +51,15 @@ function note(fm: string, ...blocks: Array<[string, string]>): string {
 
 const DQL_NOTE = note("sf-view: true\nsf-version: 2\nsf-name: Point of view\nsf-description: Scenes told from this note.\n", ["dataview", DQL_BODY]);
 
-/** Build `files` in a fresh folder; returns the index or the thrown error. */
+/** Build `files` (names may hold a subfolder) in a fresh folder; returns the index or the thrown error. */
 async function build(files: Record<string, string>): Promise<CatalogIndex> {
 	const root = join(tmpdir(), `sf-catalog-dv-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 	const catalogDir = join(root, "catalog");
 	mkdirSync(catalogDir, { recursive: true });
-	for (const [name, content] of Object.entries(files)) writeFileSync(join(catalogDir, name), content, "utf8");
+	for (const [name, content] of Object.entries(files)) {
+		mkdirSync(dirname(join(catalogDir, name)), { recursive: true });
+		writeFileSync(join(catalogDir, name), content, "utf8");
+	}
 	try {
 		return await (await loadBuild())({ catalogDir, outDir: join(root, "out") });
 	} finally {
@@ -98,8 +106,13 @@ describe("buildCatalog — a mixed-engine catalog", () => {
 	});
 });
 
+/** The top-level catalog files; `catalog/sections/` is its own set (spec 016) and checked below. */
+function catalogFiles(): string[] {
+	return readdirSync(join(REPO_ROOT, "catalog"), { withFileTypes: true }).filter((d) => d.isFile()).map((d) => d.name);
+}
+
 function shipped(): Record<string, string> {
-	return Object.fromEntries(readdirSync(join(REPO_ROOT, "catalog")).map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]));
+	return Object.fromEntries(catalogFiles().map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]));
 }
 
 /**
@@ -164,7 +177,7 @@ function propertiesNamed(config: unknown): string[] {
 describe("the shipped catalog/", () => {
 	it("builds, and holds a curated Dataview view", async () => {
 		const index = await build(Object.fromEntries(
-			readdirSync(join(REPO_ROOT, "catalog")).map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]),
+			catalogFiles().map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]),
 		));
 		expect(index.entries.some((e) => e.engine === "dataview-dql")).toBe(true);
 	});
@@ -197,7 +210,7 @@ describe("the shipped catalog/", () => {
 
 	it("queries only fields the schema of the tag it reads declares", async () => {
 		const index = await build(Object.fromEntries(
-			readdirSync(join(REPO_ROOT, "catalog")).map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]),
+			catalogFiles().map((f) => [f, readFileSync(join(REPO_ROOT, "catalog", f), "utf8")]),
 		));
 		const schemas = readdirSync(join(REPO_ROOT, "schema"))
 			.filter((f) => f.endsWith(".json"))
@@ -212,6 +225,142 @@ describe("the shipped catalog/", () => {
 			expect(used.length).toBeGreaterThan(0);
 			for (const field of used) expect(declared, `${entry.id} uses ${field}`).toContain(field);
 		}
+	});
+});
+
+// ---------------------------------------------------------------------------
+// the shipped catalog/sections/ (spec 016 T2.1)
+// ---------------------------------------------------------------------------
+
+/**
+ * The built-in section each shipped view replaces, by file: the kind it is drawn for (PRD F1).
+ * Which kinds exist is the schema's business (`SCHEMA_KINDS`); this table only says which built-in
+ * list each file stands in for.
+ */
+const SECTION_FILE_KINDS: Record<string, string> = {
+	"appears-in.md": "character",
+	"scenes-here.md": "location",
+	"object-appears-in.md": "object",
+	"referenced-by.md": "lore",
+	"plotline-scenes.md": "plotline",
+	"book-scenes.md": "book",
+	"scene-plotlines.md": "scene",
+};
+
+interface SchemaEntity {
+	entity: string;
+	extends?: string;
+	tag: string;
+	folder: string;
+	fields: Array<{ name: string }>;
+}
+
+function readSchemaEntities(): SchemaEntity[] {
+	return readdirSync(join(REPO_ROOT, "schema"))
+		.filter((f) => f.endsWith(".json"))
+		.map((f) => JSON.parse(readFileSync(join(REPO_ROOT, "schema", f), "utf8")) as SchemaEntity);
+}
+
+/** Fields a kind's notes may carry: its own schema and the schemas extending it. */
+function fieldsOfKind(schemas: SchemaEntity[], kind: string): Set<string> {
+	return new Set(schemas.filter((s) => s.entity === kind || s.extends === kind).flatMap((s) => s.fields.map((f) => f.name)));
+}
+
+function sectionSources(): Array<[string, string]> {
+	const dir = join(REPO_ROOT, "catalog", "sections");
+	return readdirSync(dir).filter((f) => f.endsWith(".md")).sort().map((f) => [f, readFileSync(join(dir, f), "utf8")]);
+}
+
+/**
+ * Every rule a shipped section view must meet; returns the violations (empty = sound). A function
+ * rather than inline expects so the mutation cases below run the exact same check.
+ */
+function sectionViolations(file: string, source: string, schemas: SchemaEntity[]): string[] {
+	const out: string[] = [];
+	const fmMatch = /^---\n([\s\S]*?)\n---/.exec(source);
+	if (fmMatch === null) return ["no frontmatter"];
+	const fmText = fmMatch[1]!;
+	const fm = parseYaml(fmText) as Record<string, unknown>;
+	const expectedKind = SECTION_FILE_KINDS[file];
+	if (expectedKind === undefined) out.push("not one of the seven built-in sections");
+	if (fm["sf-view"] !== true) out.push("sf-view is not true");
+	if (typeof fm["sf-version"] !== "number") out.push("no numeric sf-version");
+	if (typeof fm["sf-name"] !== "string" || fm["sf-name"] === "") out.push("no sf-name");
+	if (typeof fm["sf-description"] !== "string" || fm["sf-description"] === "") out.push("no sf-description");
+	if (fm["sf-engine"] !== "dataview-dql") out.push("sf-engine is not dataview-dql");
+	if (fm["sf-placement"] !== "section") out.push("sf-placement is not section");
+	const kinds = ([] as unknown[]).concat(fm["sf-kinds"] ?? []);
+	if (kinds.length !== 1 || kinds[0] !== expectedKind) out.push(`sf-kinds is ${JSON.stringify(kinds)}, not [${expectedKind}]`);
+	if (!(SCHEMA_KINDS as readonly unknown[]).includes(kinds[0])) out.push(`sf-kinds names no schema kind`);
+	const body = source.slice(fmMatch[0].length);
+	if (body.split(/```dataview/)[0]!.trim().length < 40) out.push("no explanatory paragraph before the query");
+
+	for (const name of placeholdersIn(source)) {
+		if (!(TAG_PLACEHOLDERS as readonly string[]).includes(name)) out.push(`placeholder {{sf:${name}}} is not a tag token`);
+	}
+	const blocks = extractQueryBlocks(source);
+	if (blocks.length !== 1 || blocks[0]!.lang !== "dataview") return [...out, "not exactly one dataview block"];
+	const rawQuery = blocks[0]!.body;
+	if (!/^\s*(TABLE|LIST)\b/.test(rawQuery)) out.push("not a TABLE or LIST query");
+	if (/#[A-Za-z]/.test(rawQuery.replace(/\{\{sf:[^}]*\}\}/g, ""))) out.push("hardcoded tag literal (use {{sf:tag.<kind>}})");
+	if (/file\.folder/.test(rawQuery)) out.push("selects by folder");
+
+	let query;
+	try {
+		query = parseDql(extractQueryBlocks(withDefaultTags(source))[0]!.body);
+	} catch (e) {
+		return [...out, `query outside the section DQL subset: ${(e as Error).message}`];
+	}
+	const folders = new Set(schemas.flatMap((s) => (s.folder ? [s.folder, ...s.folder.split("/")] : [])));
+	const tagValues = new Set(Object.values(DEFAULT_ENTITY_TAGS).map((t) => `#${t}`));
+	for (const literal of stringLiterals(query)) {
+		if (tagValues.has(literal)) continue; // a resolved {{sf:tag.*}} token
+		if (literal.includes("/") || folders.has(literal)) out.push(`hardcoded folder or path literal "${literal}"`);
+	}
+	const { page, self, tags } = fieldReferences(query);
+	const tagged = schemas.filter((s) => s.tag !== "" && tags.includes(s.tag));
+	if (tagged.length !== tags.length) out.push(`FROM reads a tag no schema declares: ${tags.join(", ")}`);
+	const readable = new Set(tagged.flatMap((s) => [...fieldsOfKind(schemas, s.entity)]));
+	for (const field of page) if (!readable.has(field)) out.push(`reads ${field}, which the queried tag's schema does not declare`);
+	const own = expectedKind ? fieldsOfKind(schemas, expectedKind) : new Set<string>();
+	for (const field of self) if (!own.has(field)) out.push(`reads this.${field}, which the ${expectedKind} schema does not declare`);
+	return out;
+}
+
+describe("the shipped catalog/sections/", () => {
+	it("holds the seven built-in sections, each bound to its kind", () => {
+		expect(sectionSources().map(([f]) => f)).toEqual(Object.keys(SECTION_FILE_KINDS).sort());
+		for (const kind of Object.values(SECTION_FILE_KINDS)) expect(SCHEMA_KINDS).toContain(kind);
+	});
+
+	it.each(sectionSources())("%s is a sound section view: placement, one kind, DQL, schema fields, tag tokens only", (file, source) => {
+		expect(sectionViolations(file, source, readSchemaEntities())).toEqual([]);
+	});
+
+	it("is not part of the browsable catalog: buildCatalog skips a sections/ subfolder", async () => {
+		const [, view] = sectionSources().find(([f]) => f === "scenes-here.md")!;
+		const index = await build({ "point-of-view.md": DQL_NOTE, "sections/scenes-here.md": view });
+		expect(index.entries.map((e) => e.id)).toEqual(["point-of-view"]);
+	});
+
+	// The check must catch what it claims to: each mutation of a sound view is refused.
+	it.each([
+		["a hardcoded folder in FROM", (s: string) => s.replace(/FROM #\{\{sf:tag\.scene\}\}/, 'FROM "10 Manuscript"'), /subset/],
+		["a folder test in WHERE", (s: string) => s.replace(/WHERE /, 'WHERE contains(file.folder, "10 Manuscript") AND '), /folder/],
+		["a hardcoded tag", (s: string) => s.replace("#{{sf:tag.scene}}", "#manuscript/scene"), /hardcoded tag/],
+		["an unknown field", (s: string) => s.replace("contains(location, this.file.link)", "contains(place, this.file.link)"), /reads place/],
+		["a field of another kind", (s: string) => s.replace("status AS Status", "role AS Status"), /reads role/],
+		["a wrong kind", (s: string) => s.replace("sf-kinds: [location]", "sf-kinds: [character]"), /sf-kinds/],
+		["two kinds", (s: string) => s.replace("sf-kinds: [location]", "sf-kinds: [location, scene]"), /sf-kinds/],
+		["no section placement", (s: string) => s.replace("sf-placement: section", "sf-placement: tab"), /sf-placement/],
+		["a folder token", (s: string) => s.replace("FROM #{{sf:tag.scene}}", "FROM #{{sf:tag.scene}} AND {{sf:folderScope}}"), /not a tag token/],
+		["no explanatory paragraph", (s: string) => s.replace(/\n---\n[\s\S]*?```dataview/, "\n---\n\n```dataview"), /explanatory paragraph/],
+	])("refuses scenes-here.md with %s", (_label, mutate, reason) => {
+		const [, source] = sectionSources().find(([f]) => f === "scenes-here.md")!;
+		const mutated = mutate(source);
+		expect(mutated).not.toBe(source);
+		const violations = sectionViolations("scenes-here.md", mutated, readSchemaEntities());
+		expect(violations.join("\n")).toMatch(reason);
 	});
 });
 

@@ -1,5 +1,6 @@
 import { BUILT_IN_COLLECTIONS } from "codex/builtinCollections";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
+import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 import { normalizeFolderList } from "scoping/folderScope";
 import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
@@ -114,7 +115,30 @@ export interface PluginSettings {
 	 * `LIBRARY_MIGRATED_HINT_ID` is not in `dismissedHints`. Default `0`.
 	 */
 	libraryMigratedCount: number;
+	/**
+	 * Vault folder the section artifacts are written to (spec 016). Default
+	 * `DEFAULT_SECTIONS_FOLDER`; normalised like the other artifact folders.
+	 * @ref docs/XDD/specs/016-catalog-sections/solution.md — Data Storage Changes
+	 */
+	sectionsFolder: string;
+	/**
+	 * Per-kind Codex section order and the sections switched off (spec 016, ADR-4: the only
+	 * on/off switch for sections). Operational state. Partial: an absent kind means the default
+	 * order with every section on. Ids are only shape-checked here; the section planner drops
+	 * unknown ids and appends missing ones.
+	 * @ref docs/XDD/specs/016-catalog-sections/solution.md — Data Storage Changes
+	 */
+	codexSections: CodexSections;
 }
+
+/** One kind's stored section layout: ids in display order, and ids not drawn in any form. */
+export interface CodexSectionsEntry {
+	order: string[];
+	off: string[];
+}
+
+/** `codexSections`, keyed by schema kind. */
+export type CodexSections = Partial<Record<SchemaKind, CodexSectionsEntry>>;
 
 /** What the user changed on one built-in collection; absent members mean the default. */
 export interface BuiltInCollectionOverride {
@@ -134,6 +158,8 @@ export const LIBRARY_MIGRATED_HINT_ID = "library-migrated";
  * exactly how they drift.
  */
 export const DEFAULT_FILE_CLASSES_FOLDER = "00 Meta/FileClasses";
+/** Shipped default for `sectionsFolder` (spec 016, mockup P4). */
+export const DEFAULT_SECTIONS_FOLDER = DEFAULT_ARTIFACT_FOLDERS.sectionsFolder;
 const DEFAULT_EDITOR_DOCK: PluginSettings["editorDock"] = "bottom";
 
 /**
@@ -163,6 +189,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	previousEntityTags: {},
 	disabledCards: [],
 	libraryMigratedCount: 0,
+	sectionsFolder: DEFAULT_SECTIONS_FOLDER,
+	codexSections: {},
 };
 
 /** Type guard: returns true if `v` is a valid `linkClickAction` value. */
@@ -266,6 +294,11 @@ export function normalizeSchemaFolder(v: unknown): string {
 	return normalizeFolderSetting(v, DEFAULT_ARTIFACT_FOLDERS.schemaFolder);
 }
 
+/** Normalizer for `sectionsFolder`; see `normalizeFolderSetting`. */
+export function normalizeSectionsFolder(v: unknown): string {
+	return normalizeFolderSetting(v, DEFAULT_SECTIONS_FOLDER);
+}
+
 /** Type guard: returns true if `v` is a valid `curatedBasesFolder` value (a non-empty string). */
 export function isCuratedBasesFolder(v: unknown): v is string {
 	return typeof v === "string" && v.length > 0;
@@ -353,6 +386,28 @@ export function normalizeLibraryMigratedCount(v: unknown): number {
 	return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0;
 }
 
+/** A fresh list of the string members of `v`, first occurrence kept; `[]` when `v` is not an array. */
+function normalizeSectionIds(v: unknown): string[] {
+	if (!Array.isArray(v)) return [];
+	return [...new Set(v.filter((x): x is string => typeof x === "string"))];
+}
+
+/**
+ * Normalizer for `codexSections`: keeps only `SCHEMA_KINDS` keys (an unknown kind, `__proto__`
+ * included, is dropped) and cleans each entry's shape. Always returns fresh arrays.
+ */
+export function normalizeCodexSections(v: unknown): CodexSections {
+	if (!isRecordObject(v)) return {};
+	const out: CodexSections = {};
+	for (const kind of SCHEMA_KINDS) {
+		if (!Object.prototype.hasOwnProperty.call(v, kind)) continue;
+		const entry = v[kind];
+		const raw = isRecordObject(entry) ? entry : {};
+		out[kind] = { order: normalizeSectionIds(raw.order), off: normalizeSectionIds(raw.off) };
+	}
+	return out;
+}
+
 /**
  * Build a `PluginSettings` from a persisted (untyped) `settings` blob, keeping only the
  * fields `PluginSettings` declares — every other own-enumerable key on `raw` (e.g. a
@@ -390,5 +445,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		previousEntityTags: normalizePreviousEntityTags(stored.previousEntityTags),
 		disabledCards: normalizeDisabledCards(stored.disabledCards),
 		libraryMigratedCount: normalizeLibraryMigratedCount(stored.libraryMigratedCount),
+		sectionsFolder: normalizeSectionsFolder(stored.sectionsFolder),
+		codexSections: normalizeCodexSections(stored.codexSections),
 	};
 }

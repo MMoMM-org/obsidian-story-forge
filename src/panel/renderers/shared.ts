@@ -18,7 +18,19 @@ import {
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
 import type { PanelDeps } from "panel/renderPanel";
-import type { EntityKind, ResolvedEntity } from "scoping/NoteContext";
+import type { EntityKind, NoteContext, ResolvedEntity } from "scoping/NoteContext";
+
+/** A native kind section's drawer (spec 016, SDD/ADR-5): what `BuiltInSection.drawNative` holds. */
+export type NativeSectionDrawer = (el: HTMLElement, ctx: NoteContext, deps: PanelDeps) => void;
+
+/**
+ * Draw the kind's sections at this position (spec 016, SDD/ADR-5): the `kindSections` hook when one
+ * is wired, else the renderer's native section inline, exactly as before the hook existed.
+ */
+export function drawKindSections(el: HTMLElement, ctx: NoteContext, deps: PanelDeps, native: NativeSectionDrawer): void {
+	if (deps.kindSections) deps.kindSections(el, ctx);
+	else native(el, ctx, deps);
+}
 
 /**
  * The field drawing this note's profile tile: the engine's FileClass-derived

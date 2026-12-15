@@ -19,7 +19,7 @@ import { createMockCachedMetadata, createMockTagCache, type TagCache, type TFile
 import { implOf } from "../mockImpl";
 import { artifactIndex } from "artifacts/artifactIndex";
 import { ArtifactStore } from "artifacts/ArtifactStore";
-import { ARTIFACT_SETS, type ArtifactFileRead, type ArtifactFolders } from "artifacts/artifactTypes";
+import { ARTIFACT_SETS, artifactFoldersOf, type ArtifactFileRead, type ArtifactFolders } from "artifacts/artifactTypes";
 import { executePlan } from "artifacts/executePlan";
 import { planSetup, targetPathOf } from "artifacts/planSetup";
 import { resolvePlaceholders } from "artifacts/resolvePlaceholders";
@@ -92,7 +92,7 @@ async function world(choice: TagChangeChoice) {
 	restore = handle.restore;
 	const settings: PluginSettings = { ...DEFAULT_SETTINGS, dismissedHints: [] };
 	const folders = (): ArtifactFolders =>
-		({ fileClassesFolder: settings.fileClassesFolder, templatesFolder: settings.templatesFolder, schemaFolder: settings.schemaFolder });
+		artifactFoldersOf(settings);
 	const storyFiles = wireStoryFiles({
 		app: r.app, settings: () => settings,
 		saveSettings: async (patch) => { Object.assign(settings, patch); },

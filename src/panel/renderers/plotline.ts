@@ -15,7 +15,7 @@
  */
 
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection, renderReverseSceneList } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection, renderReverseSceneList } from "panel/renderers/shared";
 import type { NoteContext } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 
@@ -33,12 +33,15 @@ import type { PanelDeps } from "panel/renderPanel";
 export function renderPlotline(
 	ctx: NoteContext,
 	el: HTMLElement,
-	_deps: PanelDeps,
+	deps: PanelDeps,
 ): void {
-	const { frontmatter, backlinks } = ctx;
+	renderFactsSection(el, kindFields("plotline").facts, ctx.frontmatter);
+	drawKindSections(el, ctx, deps, drawPlotlineScenes);
+}
 
-	renderFactsSection(el, kindFields("plotline").facts, frontmatter);
-	renderReverseSceneList(el, backlinks, "plotlines", {
+/** The native Scenes section (spec 016 built-in `plotline.scenes`). */
+export function drawPlotlineScenes(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderReverseSceneList(el, ctx.backlinks, "plotlines", {
 		emptyText: "No scenes in this plotline yet.",
 	});
 }

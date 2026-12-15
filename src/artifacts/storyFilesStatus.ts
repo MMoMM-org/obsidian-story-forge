@@ -51,6 +51,7 @@ const SET_NAMES: Record<ArtifactSet, string> = {
 	fileclasses: "FileClasses",
 	templates: "Templates",
 	schema: "Schema reference",
+	section: "Codex sections",
 };
 
 function plural(n: number, one: string, many: string): string {
@@ -81,7 +82,7 @@ export function summarizeStoryFiles(plan: readonly PlanItem[], records: Artifact
 		return {
 			kind: "none",
 			short: "Not set up",
-			line: "Not set up. Writes FileClasses, templates and a schema reference into the folders above, after you confirm.",
+			line: "Not set up. Writes FileClasses, templates, a schema reference and Codex section views into the folders above, after you confirm.",
 			tone: "off",
 			...counts,
 		};

@@ -348,6 +348,8 @@ describe("linkClickAction value round-trip", () => {
 			libraryMigratedCount: 0,
 			entityTags: {},
 			previousEntityTags: {},
+			sectionsFolder: "00 Meta/Sections",
+			codexSections: {},
 		});
 		// Load it back
 		const result = await loadSettings();
@@ -390,6 +392,8 @@ describe("linkClickAction value round-trip", () => {
 			libraryMigratedCount: 0,
 			entityTags: {},
 			previousEntityTags: {},
+			sectionsFolder: "00 Meta/Sections",
+			codexSections: {},
 		});
 		const result = await loadSettings();
 		expect(result.linkClickAction).toBe("drill");

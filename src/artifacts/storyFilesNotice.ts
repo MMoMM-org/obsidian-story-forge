@@ -16,7 +16,7 @@
  */
 
 import { parentFolderOf } from "../vault/managedFileWriter";
-import type { ArtifactSet } from "./artifactTypes";
+import { ARTIFACT_SETS, type ArtifactSet } from "./artifactTypes";
 import type { ExecutePlanResult, PlanOutcome } from "./executePlan";
 
 export const MAX_NOTICE_LINES = 5;
@@ -68,12 +68,16 @@ function writtenLine(created: number, updated: number): string {
 	return "No story files written.";
 }
 
+/** Each set's noun (singular, plural); a Record, so a set missing here fails typecheck. */
+const SET_NOUN_TEXT: Record<ArtifactSet, readonly [string, string]> = {
+	fileclasses: ["FileClass", "FileClasses"],
+	templates: ["template", "templates"],
+	schema: ["schema reference note", "schema reference notes"],
+	section: ["Codex section view", "Codex section views"],
+};
+
 /** Set order of the dialog, with each set's noun (singular, plural). */
-const SET_NOUNS: readonly [ArtifactSet, string, string][] = [
-	["fileclasses", "FileClass", "FileClasses"],
-	["templates", "template", "templates"],
-	["schema", "schema reference note", "schema reference notes"],
-];
+const SET_NOUNS: readonly [ArtifactSet, string, string][] = ARTIFACT_SETS.map((set) => [set, ...SET_NOUN_TEXT[set]]);
 
 /** One line per set and folder of the written paths (R2); a path not planned has no line. */
 function setLines(written: readonly string[], planned: ReadonlyMap<string, PlannedWrite>): string[] {

@@ -108,7 +108,7 @@ describe("folder suggester (L1, L3a)", () => {
 	it("is attached to the comma lists and the repo folder; the single-folder settings use Obsidian's folder control (spec 013)", async () => {
 		const { tab, root, collections } = await open();
 		await collections.configureBuiltIn("character", { excludedFolders: ["Archive"] });
-		for (const name of ["FileClasses folder", "Templates folder", "Schema reference folder"]) {
+		for (const name of ["FileClasses folder", "Templates folder", "Schema reference folder", "Sections folder"]) {
 			expect(settingInput(root, name).dataset["control"], name).toBe("folder");
 		}
 		expect(suggesterOn(settingInput(root, "Excluded folders"))).toBeDefined();

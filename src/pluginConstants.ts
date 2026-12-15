@@ -49,5 +49,5 @@ export const NAVIGATOR_TAB_ID = "__navigator__";
 /** Lucide icon name for the sidebar panel and ribbon button. */
 export const ICON = "book-open";
 
-/** Debounce delay in milliseconds for the active-leaf-change follow pipeline. */
+/** Debounce delay in milliseconds for the active-leaf-change follow pipeline and the subject `changed` re-render (spec 016 ADR-8). */
 export const DEBOUNCE_MS = 200;

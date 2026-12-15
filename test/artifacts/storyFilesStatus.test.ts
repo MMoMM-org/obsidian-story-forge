@@ -21,7 +21,7 @@ describe("summarizeStoryFiles", () => {
 	it("nothing set up", () => {
 		const s = summarizeStoryFiles([item("a", "fileclasses", "create"), item("b", "templates", "create")], {});
 		expect(s).toMatchObject({ kind: "none", short: "Not set up", tone: "off" });
-		expect(s.line).toBe("Not set up. Writes FileClasses, templates and a schema reference into the folders above, after you confirm.");
+		expect(s.line).toBe("Not set up. Writes FileClasses, templates, a schema reference and Codex section views into the folders above, after you confirm.");
 	});
 
 	it("everything up to date, with an edited aside", () => {

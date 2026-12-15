@@ -1,6 +1,6 @@
 /**
  * artifactTypes.ts — types and the closed placeholder list for shipped vault
- * artifacts (FileClasses, Templates, Schema reference).
+ * artifacts (FileClasses, Templates, Schema reference, Codex sections).
  *
  * Only relative imports: Node scripts load this file through jiti, where the
  * tsconfig `baseUrl` imports (e.g. "types") do not resolve.
@@ -17,6 +17,7 @@ export const FOLDER_PLACEHOLDERS = [
 	"fileClassesFolder",
 	"templatesFolder",
 	"schemaFolder",
+	"sectionsFolder",
 ] as const;
 
 export type FolderPlaceholder = (typeof FOLDER_PLACEHOLDERS)[number];
@@ -41,16 +42,28 @@ export type ArtifactFolders = Record<FolderPlaceholder, string>;
 
 /**
  * Dev-vault defaults. `fileClassesFolder` equals DEFAULT_FILE_CLASSES_FOLDER in
- * src/types/index.ts (duplicated here to stay import-free; a test pins them).
+ * src/types/index.ts (duplicated here to stay import-free; a test pins them). `sectionsFolder`
+ * is the default of the sectionsFolder setting (spec 016, ADR-2).
  */
 export const DEFAULT_ARTIFACT_FOLDERS: ArtifactFolders = {
 	fileClassesFolder: "00 Meta/FileClasses",
 	templatesFolder: "00 Meta/Templates",
 	schemaFolder: "00 Meta/Schema",
+	sectionsFolder: "00 Meta/Sections",
 };
 
-/** Every artifact set, in setup order. */
-export const ARTIFACT_SETS = ["fileclasses", "templates", "schema"] as const;
+/** The folder values of `settings`, one per folder placeholder: what the planner resolves with. */
+export function artifactFoldersOf(settings: Readonly<ArtifactFolders>): ArtifactFolders {
+	const out = {} as ArtifactFolders;
+	for (const name of FOLDER_PLACEHOLDERS) out[name] = settings[name];
+	return out;
+}
+
+/**
+ * Every artifact set, in setup order. `section` (spec 016, ADR-2): the shipped Codex section
+ * views, from catalog/sections/.
+ */
+export const ARTIFACT_SETS = ["fileclasses", "templates", "schema", "section"] as const;
 
 export type ArtifactSet = (typeof ARTIFACT_SETS)[number];
 

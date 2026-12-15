@@ -456,7 +456,7 @@ describe("SidebarView: engine dispatch (_renderResolved)", () => {
 		// This proves the engine-missing path (view-selected + registry miss) passes the
 		// view record through — distinguishing it from the !view branch (currentRecord=null
 		// → Inspector-only, nativeEngine.render NOT called).
-		expect(nativeEngine.render).toHaveBeenCalledWith(record, ctx, expect.anything());
+		expect(nativeEngine.render).toHaveBeenCalledWith(record, ctx, expect.anything(), { isCurrent: expect.any(Function) });
 	});
 
 	// -------------------------------------------------------------------------

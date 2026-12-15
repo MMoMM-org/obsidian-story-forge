@@ -3,7 +3,8 @@
  *
  * Extends Obsidian's ItemView to register as a persistent panel in the
  * right sidebar. Follows the active note via workspace.on('active-leaf-change')
- * and metadataCache.on('changed'), debounced to DEBOUNCE_MS.
+ * and metadataCache.on('changed'), both debounced to DEBOUNCE_MS (trailing). Spec 016 ADR-8:
+ * the Codex tab also redraws on `dataview:api-ready` / `dataview:index-ready`.
  *
  * M1 implementation: panel shell + state rendering (S2–S9).
  * M2: query-engine integration (engine dispatch in _renderResolved; ADR-7).
@@ -22,6 +23,7 @@ import {
 	type WorkspaceLeaf,
 	type App,
 	type IconName,
+	type Events,
 	debounce,
 } from "obsidian";
 import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID, ICON, DEBOUNCE_MS } from "pluginConstants";
@@ -51,6 +53,7 @@ import { consentBoxShell, consentButton } from "consent/consentBox";
 import type { NativeScopingEngine } from "engines/NativeScopingEngine";
 import type { ViewRecord } from "store/types";
 import type { ViewStore } from "store/ViewStore";
+import type { SectionViewsFeed } from "sections/sectionSources";
 import { workbenchTabs } from "library/collectionStore";
 import { ENGINE_LABEL, PROVENANCE_LABEL } from "settings/libraryShared";
 import { section } from "panel/components";
@@ -281,6 +284,14 @@ export class SidebarView extends ItemView {
 	private _unsubscribeLibrary: (() => void) | null = null;
 	/** The built-ins' section-relevant state as last drawn, so a change that moves no section redraws nothing. */
 	private _sectionsKey = "";
+	/** Spec 016 (T4.3): the section view records the Codex tab plans from, and their landing signal. */
+	private readonly sectionViews: SectionViewsFeed | null;
+	private _unsubscribeSectionViews: (() => void) | null = null;
+	/**
+	 * The section view records and `codexSections` as last drawn, so a store write or settings save
+	 * that moves no section redraws nothing (PRD F7 AC-2/3).
+	 */
+	private _sectionViewsKey = "";
 	/** The entity tags as last drawn (spec 011, T3.4): a change re-classifies whatever tab is shown. */
 	private _drawnTags: Readonly<EntityTags> = DEFAULT_ENTITY_TAGS;
 
@@ -296,6 +307,9 @@ export class SidebarView extends ItemView {
 	private readonly _debouncedFollow: ReturnType<
 		typeof debounce<[WorkspaceLeaf | null], void>
 	>;
+	// Spec 016 ADR-8: the subject's `changed` redraw, trailing — one redraw (and one round of section
+	// queries) per typing burst. The editor still takes each change into its fields at once.
+	private readonly _debouncedSubjectRedraw: ReturnType<typeof debounce<[TFile], void>>;
 
 	/**
 	 * @param leaf        - Obsidian workspace leaf
@@ -317,6 +331,8 @@ export class SidebarView extends ItemView {
 	 *   (the shared `CollectionStore` stays behind `library.collections`; a click never writes).
 	 * @param getEntityTags - spec 011 T3.2: reads the entity tags in use, per classification.
 	 *   Defaults to DEFAULT_ENTITY_TAGS when absent (keeps existing constructor calls valid).
+	 * @param sectionViews - spec 016 T4.3: the section view-record snapshot the Codex tab plans
+	 *   from. A view-store change redraws the Codex tab once this has refreshed, never before.
 	 */
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -332,6 +348,7 @@ export class SidebarView extends ItemView {
 		/** T7.4 S1: called once at the end of `onOpen` — the host's capability-screen trigger. */
 		private readonly onOpened?: () => void,
 		getEntityTags?: () => Readonly<EntityTags>,
+		sectionViews?: SectionViewsFeed,
 	) {
 		super(leaf);
 		this.getEntityTags = getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
@@ -345,6 +362,16 @@ export class SidebarView extends ItemView {
 		this.fileClasses = fileClasses ?? null;
 		this.undo = undo ?? null;
 		this.library = library ?? null;
+		this.sectionViews = sectionViews ?? null;
+		this._debouncedSubjectRedraw = debounce(
+			(file: TFile) => {
+				// The subject may have moved on while the window ran: only its own change redraws. Through
+				// `_onSubjectChanged` again, as a field may have become protected meanwhile (ADR-42).
+				if (file.path === this.subject.file?.path) this._onSubjectChanged(this.subject.file);
+			},
+			DEBOUNCE_MS,
+			true,
+		);
 		this._debouncedFollow = debounce(
 			(l: WorkspaceLeaf | null) => { this._doFollow(l); },
 			DEBOUNCE_MS,
@@ -396,6 +423,7 @@ export class SidebarView extends ItemView {
 			void this._reloadViews();
 		}
 		this._followLibrary();
+		this._followSectionViews();
 		this._sectionsKey = this._sectionsSignature();
 		this._drawnTags = this.getEntityTags();
 
@@ -416,9 +444,16 @@ export class SidebarView extends ItemView {
 			this.registerEvent(
 				this.app.metadataCache.on("changed", (file: TFile) => {
 					if (file.path !== this.subject.file?.path) return;
-					this._onSubjectChanged(this.subject.file);
+					this._onSubjectFileChanged(this.subject.file);
 				}),
 			);
+
+			// Spec 016 ADR-8: Dataview fires these on the metadata cache once its API or index is up; the
+			// Codex sections were drawn natively until then (PRD F3 AC-4). Not typed in obsidian.d.ts.
+			const dataviewEvents = this.app.metadataCache as unknown as Events;
+			for (const name of ["dataview:api-ready", "dataview:index-ready"]) {
+				this.registerEvent(dataviewEvents.on(name, () => { this._redrawCodex(); }));
+			}
 
 			// A FileClass changed: redraw, since the note's own `changed` never fires for it.
 			if (this.fileClasses) {
@@ -455,6 +490,19 @@ export class SidebarView extends ItemView {
 			return;
 		}
 		this._renderKeepingFocus(file);
+	}
+
+	/**
+	 * The subject's file changed (metadataCache `changed`). The editor takes the change at once; the
+	 * redraw waits for the burst to end (spec 016 ADR-8). A protected field owes the redraw instead.
+	 */
+	private _onSubjectFileChanged(file: TFile): void {
+		if (this._inspector?.notifyFileChanged(file)) {
+			this._debouncedSubjectRedraw.cancel();
+			this._refreshContext(file);
+			return;
+		}
+		this._debouncedSubjectRedraw(file);
 	}
 
 	/** Re-resolve `currentCtx` without drawing; a failure is left to the owed redraw to show. */
@@ -595,6 +643,8 @@ export class SidebarView extends ItemView {
 
 	async onClose(): Promise<void> {
 		this._debouncedFollow.cancel();
+		this._debouncedSubjectRedraw.cancel();
+		this._unfollowSectionViews();
 		// Stage 1: unsubscribe from store. Two paths call this:
 		// onClose handles leaf-detach; Component.unload() handles plugin-unload
 		// (via the fn queued in this.register). Both call unsubscribe; the second
@@ -1213,12 +1263,12 @@ export class SidebarView extends ItemView {
 	/**
 	 * The collection tabs, in order (P7): with a Library, the imported and from-repo collections whose
 	 * effective Workbench switch is on, in Library order, once their record has loaded. Without one,
-	 * every record except a Card.
+	 * every record except a Card or a section (spec 016, ADR-3).
 	 */
 	private _collectionTabs(): Array<{ id: string; label: string }> {
 		if (!this.library) {
 			return Object.entries(this._views)
-				.filter(([, rec]) => rec.kind !== "card")
+				.filter(([, rec]) => rec.kind !== "card" && rec.kind !== "section")
 				.map(([id, rec]) => ({ id, label: rec.commandName ?? this._sourceBasename(rec.source) }));
 		}
 		return workbenchTabs(this.library.snapshot())
@@ -1389,7 +1439,42 @@ export class SidebarView extends ItemView {
 		const key = this._sectionsSignature();
 		if (key === this._sectionsKey) return;
 		this._sectionsKey = key;
+		this._redrawCodex();
+	}
+
+	/** Redraw the subject when the Codex tab is shown, through the path that protects an edit in progress. */
+	private _redrawCodex(): void {
 		if (this.selectedViewId === null && this.subject.file) this._onSubjectChanged(this.subject.file);
+	}
+
+	/**
+	 * Spec 016 T4.3: the section snapshot landed a read, or the settings were saved; redraw the Codex
+	 * tab when a section record or the stored section layout moved.
+	 */
+	private _onSectionViewsRefreshed(): void {
+		const key = this._sectionViewsSignature();
+		if (key === this._sectionViewsKey) return;
+		this._sectionViewsKey = key;
+		this._redrawCodex();
+	}
+
+	private _sectionViewsSignature(): string {
+		const views = this.sectionViews?.views() ?? {};
+		const rows = Object.keys(views).sort().filter((id) => views[id]?.kind === "section");
+		const layout = this.sectionViews?.settings().codexSections ?? {};
+		return JSON.stringify([rows.map((id) => [id, views[id]]), layout]);
+	}
+
+	private _followSectionViews(): void {
+		if (!this.sectionViews || this._unsubscribeSectionViews) return;
+		this._sectionViewsKey = this._sectionViewsSignature();
+		this._unsubscribeSectionViews = this.sectionViews.onRefreshed(() => { this._onSectionViewsRefreshed(); });
+		this.register(() => { this._unfollowSectionViews(); });
+	}
+
+	private _unfollowSectionViews(): void {
+		this._unsubscribeSectionViews?.();
+		this._unsubscribeSectionViews = null;
 	}
 
 	private _sectionsSignature(): string {
@@ -1718,6 +1803,8 @@ export class SidebarView extends ItemView {
 		// Generation guard (FIX 3): stamp before any await so that stale dispatches
 		// bail after their own awaits rather than clobbering a newer render.
 		const gen = ++this._renderGen;
+		// Spec 016 (ADR-6): a Codex view section that returns after a newer render is dropped.
+		const isCurrent = (): boolean => gen === this._renderGen;
 
 		const view = this.currentRecord;
 
@@ -1736,7 +1823,7 @@ export class SidebarView extends ItemView {
 			if (model) {
 				this._renderInspector(body, ctx, model);
 			} else {
-				await this.nativeEngine.render(null, ctx, body);
+				await this.nativeEngine.render(null, ctx, body, { isCurrent });
 				if (gen !== this._renderGen) return;
 				this.currentEngine = this.nativeEngine;
 			}
@@ -1749,7 +1836,7 @@ export class SidebarView extends ItemView {
 			// S11 engine-missing — ADR-7: _prepareBody → repaint hint → native render
 			this._prepareBody(body);
 			this._renderEngineMissing(body, view.engine);   // S11 hint repainted after empty
-			await this.nativeEngine.render(view, ctx, body);
+			await this.nativeEngine.render(view, ctx, body, { isCurrent });
 			if (gen !== this._renderGen) return;
 			this.currentEngine = this.nativeEngine;
 			return;

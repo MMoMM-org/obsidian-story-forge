@@ -136,6 +136,8 @@ describe("StoryForgePlugin — settings persistence across reload", () => {
 				libraryMigratedCount: 0,
 				entityTags: {},
 				previousEntityTags: {},
+				sectionsFolder: "00 Meta/Sections",
+				codexSections: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(stored);
@@ -183,6 +185,8 @@ describe("StoryForgePlugin — clobber guards", () => {
 				libraryMigratedCount: 0,
 				entityTags: {},
 				previousEntityTags: {},
+				sectionsFolder: "00 Meta/Sections",
+				codexSections: {},
 			},
 			views: { "view-1": makeViewRecord() },
 		};
@@ -222,6 +226,8 @@ describe("StoryForgePlugin — clobber guards", () => {
 				libraryMigratedCount: 0,
 				entityTags: {},
 				previousEntityTags: {},
+				sectionsFolder: "00 Meta/Sections",
+				codexSections: {},
 			},
 		};
 		plugin.loadData.mockResolvedValue(existingData);

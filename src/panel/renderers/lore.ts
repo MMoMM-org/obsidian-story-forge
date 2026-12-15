@@ -22,10 +22,10 @@ import {
 	emptyLine,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
-import { claimLinks, type SectionCandidate } from "panel/collectionSections";
+import { claimLinks, isClaimedByCollection, type SectionCandidate } from "panel/collectionSections";
 
 /**
  * Render the lore context panel into `el`.
@@ -39,14 +39,24 @@ export function renderLore(
 	el: HTMLElement,
 	deps: PanelDeps,
 ): void {
-	const { frontmatter, entities, backlinks } = ctx;
+	const { frontmatter, entities } = ctx;
 
 	renderFacts(el, frontmatter);
 	// T7.1d3: notes a Workbench-on built-in claims are its sections, not Related or Referenced by.
 	const stays = claimLinks(el, linkCandidates(ctx), deps.collections);
-	const quiet = deps.collections !== undefined;
-	renderRelated(el, entities.filter(stays), quiet);
-	renderReferencedBy(el, backlinks.filter(stays), quiet);
+	renderRelated(el, entities.filter(stays), deps.collections !== undefined);
+	drawKindSections(el, ctx, deps, drawLoreReferencedBy);
+}
+
+/**
+ * The native Referenced by section (spec 016 built-in `lore.referenced-by`). With the Library wired
+ * it lists only the backlinks no built-in collection claims, and is omitted when there are none —
+ * the same rule `claimLinks` applies, without drawing the collection sections again.
+ */
+export function drawLoreReferencedBy(el: HTMLElement, ctx: NoteContext, deps: PanelDeps): void {
+	const collections = deps.collections;
+	const unclaimed = (e: ResolvedEntity): boolean => collections === undefined || !isClaimedByCollection(collections, e);
+	renderReferencedBy(el, ctx.backlinks.filter(unclaimed), collections !== undefined);
 }
 
 /** Related notes (outgoing) and every backlink, each under its own field; scenes and the like are claimed by nobody. */

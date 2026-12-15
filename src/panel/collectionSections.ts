@@ -119,7 +119,15 @@ export function claimLinks(
 ): (entity: ResolvedEntity) => boolean {
 	if (!collections) return () => true;
 	const real = candidates.filter((c) => !c.entity.unresolved);
-	const unclaimed = new Set(renderCollectionSections(el, real, collections).map((c) => c.entity));
-	const claimed = new Set(real.map((c) => c.entity).filter((e) => !unclaimed.has(e)));
+	renderCollectionSections(el, real, collections);
+	const claimed = new Set(candidates.map((c) => c.entity).filter((e) => isClaimedByCollection(collections, e)));
 	return (entity) => !claimed.has(entity);
+}
+
+/**
+ * The claim rule `claimLinks` applies, for a drawer that must leave out what the collection
+ * sections list without drawing them again: a resolved link whose target a built-in claims.
+ */
+export function isClaimedByCollection(collections: PanelCollections, entity: ResolvedEntity): boolean {
+	return !entity.unresolved && collections.collectionOf(entity.file) !== null;
 }

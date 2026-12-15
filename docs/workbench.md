@@ -34,6 +34,15 @@ Workbench switch is on in the [Library](library.md). Each entry shows its relati
 right. An entry linked through two fields is listed once with both relations, for example
 "partner · friends". Turn a collection's Workbench switch off, and its links are not shown here.
 
+**Sections from views.** The lists of notes that point at this one (a character's *Appears in*,
+a location's *Scenes here*, an object's *Appears in*, a lore note's *Referenced by*, a
+plotline's or a book's *Scenes*) and a scene's *Plotlines* are Codex sections. With Dataview and
+the **Codex sections** story files set up, each is drawn from a view note you can edit, and its
+header carries a quiet **view** label; hover it to see the note's path. Without Dataview, the
+built-in list is drawn. You can add your own sections, turn sections off and reorder them in
+**Library › Sections**. See [Codex sections](../README.md#codex-sections). A click on a note in a
+view section does the same as in a built-in list.
+
 **Following links.** A click on a linked entity follows the **Link click action** setting.
 With the default, **Inspect the linked note (show it in place)**, the Workbench shows that
 entity right here in the sidebar:

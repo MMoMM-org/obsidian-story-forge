@@ -25,7 +25,7 @@ import {
 	unresolvedEl,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
-import { renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
+import { drawKindSections, renderFactsSection, tileFieldOf, tileImage } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 import { claimLinks } from "panel/collectionSections";
@@ -42,7 +42,7 @@ export function renderObject(
 	el: HTMLElement,
 	deps: PanelDeps,
 ): void {
-	const { frontmatter, entities, backlinks } = ctx;
+	const { frontmatter, entities } = ctx;
 
 	const tileField = tileFieldOf("object", deps);
 	renderProfile(el, frontmatter, deps, tileField);
@@ -51,7 +51,12 @@ export function renderObject(
 	const owner = entities.filter((e) => e.field === "owner").map((entity) => ({ entity, key: "owner" }));
 	const stays = claimLinks(el, owner, deps.collections);
 	renderOwner(el, entities.filter(stays), deps.collections !== undefined);
-	renderAppearsIn(el, backlinks);
+	drawKindSections(el, ctx, deps, drawObjectAppearsIn);
+}
+
+/** The native Appears in section (spec 016 built-in `object.appears-in`). */
+export function drawObjectAppearsIn(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderAppearsIn(el, ctx.backlinks);
 }
 
 // ---------------------------------------------------------------------------

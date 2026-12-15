@@ -9,6 +9,7 @@ import { isFolderList, type PluginSettings } from "types/index";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
 import { normalizeEntityTags, type EntityTags } from "tags/entityTags";
 import { normalizeFolderList, type FolderScope } from "scoping/folderScope";
+import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 
 // ---------------------------------------------------------------------------
 // Core types
@@ -71,8 +72,19 @@ export interface ViewRecord {
    * single flat ViewRecord would collect optional members that are
    * meaningless for two of the three kinds. Legacy records (no `kind`) and
    * any unrecognised value default to "view" (fail-closed).
+   *
+   * "section" (spec 016, ADR-3): a user Codex section. It never gets a Workbench tab, an Anvil
+   * pill, a Library row or a command; whether it shows is `settings.codexSections` (ADR-4), not
+   * `enabled`.
    */
-  kind: "view" | "collection" | "card";
+  kind: "view" | "collection" | "card" | "section";
+  /** kind:"section" only: the entity kinds the section shows on, ⊆ SCHEMA_KINDS. Always set on a section. */
+  sectionKinds?: SchemaKind[];
+  /**
+   * kind:"section" only: what an empty result shows — the engine's own empty state ("native",
+   * the default), nothing ("hide"), or a message of the user's. Always set on a section.
+   */
+  sectionEmpty?: SectionEmpty;
   /** Per-entry surface binding (F7). Always materialises; defaults to both false. */
   surfaces: { anvil: boolean; workbench: boolean };
   /**
@@ -93,6 +105,9 @@ export interface ViewRecord {
     verify: boolean;
   };
 }
+
+/** What an empty section shows (spec 016). */
+export type SectionEmpty = "native" | "hide" | { text: string };
 
 /**
  * Top-level data.json — shared blob with settings (mason PluginData shape).
@@ -145,13 +160,51 @@ export function parseOkayed(
   return { version: obj["version"], checksum: obj["checksum"] };
 }
 
-const KINDS = new Set(["view", "collection", "card"] as const);
+const KINDS = new Set(["view", "collection", "card", "section"] as const);
 
 /**
- * Type guard — returns true only for the three known kind strings.
+ * Type guard — returns true only for the known kind strings.
  */
 export function isKind(value: unknown): value is ViewRecord["kind"] {
   return typeof value === "string" && KINDS.has(value as ViewRecord["kind"]);
+}
+
+const SCHEMA_KIND_SET: ReadonlySet<string> = new Set(SCHEMA_KINDS);
+
+/** Type guard: one of the schema's entity kinds (`SCHEMA_KINDS`), matched exactly. */
+export function isSchemaKind(value: unknown): value is SchemaKind {
+  return typeof value === "string" && SCHEMA_KIND_SET.has(value);
+}
+
+/**
+ * parseSectionKinds — a stored kind list (or a single kind) reduced to the schema's kinds, in
+ * order, without duplicates. Anything else is an empty list.
+ */
+export function parseSectionKinds(raw: unknown): SchemaKind[] {
+  const list: unknown[] = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw : [];
+  const kinds = list.filter(isSchemaKind);
+  return [...new Set(kinds)];
+}
+
+/**
+ * parseSectionEmpty — "hide", or `{ text }` with a non-blank text; anything else (a blank text
+ * included) is the default "native".
+ */
+export function parseSectionEmpty(raw: unknown): SectionEmpty {
+  if (raw === "hide") return "hide";
+  if (isPlainObject(raw) && typeof raw["text"] === "string" && raw["text"].trim() !== "") {
+    return { text: raw["text"] };
+  }
+  return "native";
+}
+
+/**
+ * readSfEmpty — a view note's `sf-empty` frontmatter value: "hide", "native", or any other
+ * non-blank text as the empty message; anything else is "native".
+ */
+export function readSfEmpty(raw: unknown): SectionEmpty {
+  if (raw === "hide" || raw === "native") return raw;
+  return parseSectionEmpty({ text: raw });
 }
 
 /**
@@ -251,6 +304,13 @@ export function applyDefaults(
     kind: isKind(raw?.kind) ? raw.kind : "view",
     surfaces: parseSurfaces(raw?.surfaces),
   };
+
+  // A section never gets a command (ADR-3): forcing it here covers every reader of the store.
+  if (base.kind === "section") {
+    base.command = false;
+    base.sectionKinds = parseSectionKinds(raw?.sectionKinds);
+    base.sectionEmpty = parseSectionEmpty(raw?.sectionEmpty);
+  }
 
   // Optional fields — only include when present so callers can do `'description' in result`
   if (raw?.description !== undefined) {

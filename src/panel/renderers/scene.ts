@@ -31,6 +31,7 @@ import {
 	factValueEl,
 } from "panel/components";
 import { kindFields } from "panel/kindFields";
+import { drawKindSections } from "panel/renderers/shared";
 import type { NoteContext, ResolvedEntity } from "scoping/NoteContext";
 import type { PanelDeps } from "panel/renderPanel";
 import { claimLinks, type SectionCandidate } from "panel/collectionSections";
@@ -61,8 +62,13 @@ export function renderScene(
 	renderPointOfView(el, entities.filter(stays), quiet);
 	renderCharacters(el, entities.filter(stays), quiet);
 	renderLocation(el, entities.filter(stays), quiet);
-	renderPlotlines(el, entities);
+	drawKindSections(el, ctx, deps, drawScenePlotlines);
 	renderReadingOrder(el, entities);
+}
+
+/** The native Plotlines section (spec 016 built-in `scene.plotlines`). */
+export function drawScenePlotlines(el: HTMLElement, ctx: NoteContext, _deps: PanelDeps): void {
+	renderPlotlines(el, ctx.entities);
 }
 
 // ---------------------------------------------------------------------------

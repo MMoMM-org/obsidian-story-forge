@@ -139,7 +139,7 @@ issue, or `—` for gaps with no issue yet.
 | ID | Gap | Issue |
 |---|---|---|
 | **G1** | Catalog and import flow cover **disjoint engines** | — |
-| **G2** | The `_forge` view set is **hardcoded, not catalog data** | — |
+| **G2** | ~~The `_forge` view set is **hardcoded, not catalog data**~~ — resolved by spec 016 (2026-12-14) | #11 |
 | **G3** | Workspace views are **unconfigurable hardcoded renderers** | partial: #4, #8 |
 | **G4** | ~~Folder settings exist (artifact folders, excluded folders); **no include scope** to a book or folder set~~ — resolved by spec 015 (2026-12-09) | #14 |
 | **G19** | Plugin ships **no custom Bases views** (hero cards) | — |
@@ -164,7 +164,22 @@ Codex. What is genuinely missing is narrower and still real:
 3. **User views cannot be bound to the Anvil**, only to the Workbench. Custom views
    are wanted in *both* interfaces (`DESIGN.md §3`).
 
-**G2 — The `_forge` view set is hardcoded, not catalog data.**
+**G2 — ~~The `_forge` view set is hardcoded, not catalog data~~ → resolved by spec 016
+(2026-12-14).**
+*Resolution:* the note-scoped reverse lists of the Workbench's Codex tab are **sections**, and
+seven ship as Dataview (DQL) catalog views in `catalog/sections/`: character *Appears in*,
+location *Scenes here*, object *Appears in*, lore *Referenced by*, plotline and book *Scenes*,
+scene *Plotlines*. *Set up story files* installs them as a fourth set, **Codex sections**
+(`00 Meta/Sections`); they bind to kinds through view frontmatter (`sf-placement: section`,
+`sf-kinds`, `sf-empty`), with kinds read from `schema/*.json`. The native renderers stay as the
+per-section fallback when a view note is missing or Dataview is off or not ready, as §1.4
+requires. Users import their own DQL `TABLE`/`LIST` sections and manage order and on/off per
+kind in **Library › Sections**. Two deviations are recorded: scene lists sort by `storyDay`, and
+lore *Referenced by* also lists text links from any note. The frame (tile, Facts, Within) and the
+collection sections (Characters, Locations, Objects, Lore) stay native by decision. Changing
+what a panel lists is now a note edit, not a release. Spec:
+`docs/XDD/specs/016-catalog-sections/`, issue #11.
+*Audit text, kept for history:*
 *Promise:* `DESIGN.md §3` — the curated catalog is *"seeded with the `_forge`
 view set (Characters-in-scene, Locations-in-scene, …)"*;
 `storyline-analysis.md §5` classifies all three as **②** (declarative query, no
@@ -675,7 +690,7 @@ from this document `gap-analysis`.
 | Gap | Issue |
 |---|---|
 | G1 catalog/import engine split | **#10** |
-| G2 `_forge` view set as catalog data | **#11** |
+| G2 `_forge` view set as catalog data (resolved by spec 016) | **#11** |
 | G19 hero-card Bases view types | **#12** |
 | G20 user-extensible entities | **#13** |
 | G4 scope/folder settings (resolved by spec 015) | **#14** |

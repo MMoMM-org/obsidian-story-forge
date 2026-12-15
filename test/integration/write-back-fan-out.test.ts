@@ -354,7 +354,8 @@ describe("T6.1.1 — panel fan-out: commit → processFrontMatter → metadataCa
 		});
 		triggerChanged(app, charFile);
 
-		// 6. Flush the async re-render
+		// 6. Let the debounced redraw run (spec 016 ADR-8), then flush the async re-render
+		vi.advanceTimersByTime(DEBOUNCE_MS + 1);
 		await Promise.resolve();
 		await Promise.resolve();
 
@@ -443,6 +444,7 @@ describe("T6.1.2 — dirty-guard: saved state → changed proceeds; exactly one 
 		// Fire changed exactly once
 		triggerChanged(app, charFile);
 
+		vi.advanceTimersByTime(DEBOUNCE_MS + 1);
 		await Promise.resolve();
 		await Promise.resolve();
 

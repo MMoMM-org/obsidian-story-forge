@@ -1,8 +1,8 @@
 # The Library
 
 The Library is where you decide what the Codex can show and how it draws it. Open it in
-**Settings › Story Forge › Library**. It has two lists: **Collections** (what is shown) and
-**Cards** (how each entry is drawn).
+**Settings › Story Forge › Library**. It has three lists: **Collections** (what is shown),
+**Cards** (how each entry is drawn) and **Sections** (the lists in the Workbench's Codex tab).
 
 The Library is a page of its own: select the **Library** entry on Story Forge's settings page.
 The entry shows how many collections and Cards you have.
@@ -133,7 +133,43 @@ disabled is drawn with Hero. Its checkbox is greyed out.
 
 Under the Cards list, **+ Browse repo…** is disabled ("Coming in a future release"). There is no
 catalog of Cards yet, and you cannot import a Card from your vault: **+ Import from vault…** sits
-under the Collections list only.
+under the Collections and Sections lists only.
+
+## Sections
+
+The **Sections** list, after Cards, manages the lists in the Workbench's Codex tab that show
+which notes point at the open note: a character's *Appears in*, a location's *Scenes here*, an
+object's *Appears in*, a lore note's *Referenced by*, a plotline's and a book's *Scenes* and a
+scene's *Plotlines*. Each can be drawn by a Dataview view, a note in your vault you can edit, or
+by its built-in list. The README explains the shipped sections and how to edit them:
+[Codex sections](../README.md#codex-sections).
+
+The list has one group per kind of note (Characters, Locations, Objects, Lore, Scenes,
+Plotlines, Books). Each row has:
+
+- a **checkbox**. A section that is off is not drawn at all, neither by its view nor as its
+  built-in list.
+- the section's **name** and its **provenance**: **built-in** for a shipped section, **imported**
+  with its engine for one you added.
+- its **source**, what the Codex tab draws right now: **view** (the view note is set up and
+  Dataview is ready; hover to see the note's path), **built-in list** (no view note, the note
+  was deleted, or Dataview is off), or, for an imported section while Dataview is off, **needs
+  Dataview** (it is not drawn).
+- **↑** and **↓** to move it within its kind. ↑ on the first row and ↓ on the last are disabled.
+- **Remove**, on imported sections only. It asks first, then takes the section out of the
+  Library, out of the panel and out of the kind's order. Its note stays in your vault.
+
+Changes save at once, redraw an open Codex tab and are kept across restarts.
+
+The shipped sections arrive with **Set up story files**, as the set **Codex sections**. Delete a
+section note to get its built-in list back; the setup dialog offers to set it up again.
+
+**+ Import from vault…** under the list imports your own section. See
+[Importing a section](#importing-a-section).
+
+When Dataview is off and you have imported sections, the Codex tab shows one hint, "1 section
+needs Dataview." (or "N sections need Dataview."), with the link **Sections in the Library…**.
+The link opens the Library page; scroll down to Sections.
 
 ## Importing from your vault
 
@@ -205,6 +241,35 @@ If the same file was imported meanwhile, for example from another window, the wi
 
 If nothing qualifies, the window says: "Nothing to import — add sf-view: true to a vault note, or
 create a .base file, to make it available here."
+
+### Importing a section
+
+A note with `sf-placement: section` imports as a Codex section, not as a collection. Besides the
+fields above it needs:
+
+- `sf-kinds`: the kinds of note it shows on, one (`sf-kinds: location`) or a list
+  (`sf-kinds: [location, lore]`). Kinds are the story types of the schema: book, character,
+  location, lore, object, plotline, scene. Fantasy characters count as `character`.
+- `sf-empty` (optional): `hide` leaves the section out when it finds nothing; any other text is
+  shown as the empty message; `native`, or no `sf-empty`, shows "Nothing yet.".
+- a `dataview` block with a `TABLE` or `LIST` query. `this` is the open note.
+
+In the picker a section shows "Shows on location and lore notes. Change this in Library ›
+Sections." instead of the collection's *Shows in* line. **Import** saves it at once and says
+"Imported <name>. It is in Library › Sections and shows on location and lore notes." It joins
+the end of each kind's list; move it with ↑ and ↓.
+
+The notes that **Set up story files** wrote for the shipped sections are not listed: they are
+already in the panel as built-in sections, and importing one would show the list twice.
+
+A section is refused, with a reason in the picker, when:
+
+| Reason shown | How to fix it |
+|--------------|---------------|
+| <name> cannot be a section: sections must be Dataview queries (DQL). This note uses DataviewJS. You can still import it as a collection. | Write the query in DQL, or remove `sf-placement: section`. A `.base` file with `sf-placement: section` gets the same refusal ("This file uses Bases."). |
+| <name> cannot be a section: sections must be TABLE or LIST queries. This note uses TASK. You can still import it as a collection. | Use a `TABLE` or `LIST` query. `TASK` and `CALENDAR` are refused, and so is a query with no keyword. |
+| <name> names the kind vessel, which Story Forge does not know. Known kinds: book, character, location, lore, object, plotline, scene. | Use only the kinds listed. |
+| <name> cannot be a section: it names no kind in sf-kinds. Known kinds: … | Add `sf-kinds`. |
 
 ## Browsing the repo
 

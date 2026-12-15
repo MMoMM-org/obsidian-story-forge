@@ -7,6 +7,8 @@
  */
 
 import type { Checksum } from "consent/checksum";
+import type { SchemaKind } from "schema/generatedKinds";
+import type { SectionEmpty } from "store/types";
 
 /**
  * Parsed view definition extracted from a vault note or a vault `.base` file.
@@ -40,6 +42,12 @@ export interface ViewDefinition {
 	 * shown in the import preview, not persisted until consent.
 	 */
 	checksum: Checksum;
+	/** `sf-placement: section` (spec 016 ADR-3): the note imports as a Codex section. Absent otherwise. */
+	placement?: "section";
+	/** Section only: `sf-kinds` (a string or a list), checked against SCHEMA_KINDS. */
+	kinds?: SchemaKind[];
+	/** Section only: `sf-empty` — "hide", "native", or any other text as the empty message. */
+	empty?: SectionEmpty;
 }
 
 /**
@@ -57,6 +65,8 @@ export type ImportErrorDetail = "base-not-found" | "base-unreadable" | "base-inv
  *
  * @ref SDD/EARS F3 — "NO_QUERY_BLOCK" / "MULTIPLE_QUERY_BLOCKS"
  * @ref PRD/F7 AC 7 — "INVALID_BASE": a `.base` whose YAML cannot be read or is not a Bases file
+ * @ref spec 016 PRD/F6, mockups C8 — "NOT_A_SECTION": `sf-placement: section` on a view that cannot
+ *   be a section (not DQL, not TABLE/LIST, no kind or an unknown kind)
  */
 export class ImportError extends Error {
 	constructor(
@@ -66,6 +76,7 @@ export class ImportError extends Error {
 			| "INVALID_FRONTMATTER"
 			| "ENGINE_MISMATCH"
 			| "INVALID_BASE"
+			| "NOT_A_SECTION"
 			| "DUPLICATE",
 		message: string,
 		public readonly detail?: ImportErrorDetail,
