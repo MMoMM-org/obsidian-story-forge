@@ -4643,6 +4643,80 @@ body {
 	font-size: 9.5px;
 }
 
+/* Touch (spec 017 F6, mockup K8): no hover, so × and "+ link" are always shown
+ * and at least 32px each way. The × fills the chip's right end instead of
+ * overhanging it, so a tap target never reaches into a neighbour or the next
+ * wrapped line. The same block twice: a body class and a media query cannot
+ * share one selector. `is-phone` also covers desktop's mobile emulation, which
+ * still reports hover; `(hover: none)` covers tablets. */
+body.is-phone .sf-ed-chips {
+	gap: 6px;
+}
+
+body.is-phone .sf-ed-chip {
+	min-height: 32px;
+	border-radius: 16px;
+	padding: 0 0 0 10px;
+	font-size: var(--font-ui-small);
+}
+
+body.is-phone .sf-ed-chip.sf-ed-chip--unresolved {
+	padding: 0 0 0 9px;
+}
+
+body.is-phone .sf-ed-chip-x {
+	display: inline-grid;
+	place-items: center;
+	min-width: 32px;
+	min-height: 32px;
+}
+
+body.is-phone .sf-ed-chip-add,
+body.is-phone .sf-ed-chip-input {
+	display: inline-flex;
+	align-items: center;
+	min-width: 32px;
+	min-height: 32px;
+	border-radius: 16px;
+	padding: 0 12px;
+	font-size: var(--font-ui-small);
+}
+
+@media (hover: none) {
+	.sf-ed-chips {
+		gap: 6px;
+	}
+
+	.sf-ed-chip {
+		min-height: 32px;
+		border-radius: 16px;
+		padding: 0 0 0 10px;
+		font-size: var(--font-ui-small);
+	}
+
+	.sf-ed-chip.sf-ed-chip--unresolved {
+		padding: 0 0 0 9px;
+	}
+
+	.sf-ed-chip-x {
+		display: inline-grid;
+		place-items: center;
+		min-width: 32px;
+		min-height: 32px;
+	}
+
+	.sf-ed-chip-add,
+	.sf-ed-chip-input {
+		display: inline-flex;
+		align-items: center;
+		min-width: 32px;
+		min-height: 32px;
+		border-radius: 16px;
+		padding: 0 12px;
+		font-size: var(--font-ui-small);
+	}
+}
+
 /* Media control (T5.5, mockup S102 ".ed-por"): preview, path, two buttons.
  * The panel is the box, so its cell draws none, or the two borders nest. */
 .sf-ed-f.sf-ed-f--media {
