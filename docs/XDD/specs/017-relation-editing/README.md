@@ -42,6 +42,9 @@
 | 2026-12-15 | Model tier: hard (override) | Classifier recommended frontier (novel_pattern=true; high_risks=2; adr_count=8). User chose hard (no reason given). |
 | 2026-12-15 | Deviation (T2.2): `LinkSuggest` is `AbstractInputSuggest<TFile \| NoMatchHint>`, not `<TFile>` (ADR-4) | Signed-off P2 needs a visible "No matching … — Enter adds …" line; an input suggest with an empty list shows nothing, so the hint is a row of its own. Taking the hint row by any means adds the typed text. Behaviour unchanged otherwise. |
 | 2026-12-15 | P2 wording for multi-kind / any-note fields: "No matching notes — Enter adds …" | P2 defined only the single-kind form; the generic noun fills the gap (phase-2 drift finding 8). |
+| 2026-12-15 | Deviation (T3.1): suggest seam ctx is `SuggestContext { targets?, held, onPick, onTyped, onCancel }`; `attachLinkSuggest` gains optional `onCancel` | SDD ctx had only `{targets, held, onPick}`. With a suggest attached the chip entry box adds no key handler, so the suggest owns Enter and Escape (one owner, no double add); free text arrives via `onTyped`, and Escape with the popover closed drops the box via `onCancel`. Field names match `LinkSuggestOptions`, so hosts pass the ctx straight through. |
+| 2026-12-15 | Note suggestions only on link rows (T3.2 gate in `chipControl`) | Free `Multi` lists (e.g. `aliases`) get no note popover and keep plain Enter; matches SDD `ChipSpec.link = type ≠ Multi`. The Workbench adapter (T4.2/T4.3) follows the same rule. Host seams come from one factory, `createLinkEditingSeams(app, source, scoping, sourcePath)` in `src/links/linkEditingSeams.ts`. |
+| 2026-12-15 | Unresolved chips also carry screen-reader text "Unresolved" | Accessibility addition beyond P4 (look + tooltip); phase-3 drift finding 3. |
 
 ## Context
 
