@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Touch, docs and end-to-end validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
@@ -33,7 +33,7 @@ phase: 5
 
 Makes chips usable by touch, documents the feature, and proves the journeys end to end.
 
-- [ ] **T5.1 Chip styles: touch, unresolved, Workbench row** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.1 Chip styles: touch, unresolved, Workbench row** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: mockups K3 (Save under chips), K5 (unresolved), K8 (phone), K9 (kind label) `[ref: SDD/User Interface & UX]`
   2. Test: stylelint passes; a jsdom test asserts the classes the CSS targets are emitted (unresolved, kind label, chip row in the Inspector); visual check in the live run (T5.4).
@@ -41,7 +41,7 @@ Makes chips usable by touch, documents the feature, and proves the journeys end 
   4. Validate: `npm run lint` (stylelint); build.
   5. Success: × and add visible and tappable without hover `[ref: PRD/F6 AC-1, AC-2]`; `[ref: mockups K5, K8]`
 
-- [ ] **T5.2 User docs and stale-doc fixes** `[activity: documentation]` `[parallel: true]`
+- [x] **T5.2 User docs and stale-doc fixes** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: PRD F7; `research.md` §8 stale list
   2. Test: doc review against the PRD: each guide names add, remove, suggestions (kind + folders), unresolved links, Save (Workbench) vs immediate (Anvil), undo; `rg` finds no remaining "metadata-menu/meta-bind" as the editing path and no "G14 … still open".
@@ -49,7 +49,7 @@ Makes chips usable by touch, documents the feature, and proves the journeys end 
   4. Validate: links resolve; English only; lint (markdown where configured).
   5. Success: docs match behaviour `[ref: PRD/F7 AC-1, AC-2]`
 
-- [ ] **T5.3 Integration coverage** `[activity: testing]`
+- [x] **T5.3 Integration coverage** `[activity: testing]`
 
   1. Prime: `test/integration/degradationMatrix.test.ts`, `fileclass-tiers.test.ts`, `test/undo/endToEnd.test.ts`
   2. Test: chip editing on mobile cells of the degradation matrix (Platform mutable in the mock) — editor opens, chips edit, suggestions attach; tier 2/3 notes: list fields editable with all-notes suggestions; undo end-to-end: Workbench chip Save undone/redone in one step, Anvil add undone in one step; stale `fc-scene` (`plotlines: Multi`) still yields link chips with plotline suggestions.
@@ -57,7 +57,7 @@ Makes chips usable by touch, documents the feature, and proves the journeys end 
   4. Validate: full `npm test`; mutation-check each new integration test.
   5. Success: no regression; F1/F2/F5 hold across tiers and platforms `[ref: SDD/Quality Requirements]`
 
-- [ ] **T5.4 Live journey (desktop + emulated mobile)** `[activity: testing]`
+- [x] **T5.4 Live journey (desktop + emulated mobile)** `[activity: testing]`
 
   1. Prime: `docs/live-testing.md`; existing journeys `test/live/codexSections.test.ts`, `tagChange.test.ts`; `flows.ts`
   2. Test: `test/live/relationEditing.test.ts` on a copy of `test/StoryForge` — Workbench: Scene 5 edit mode, add Tobias Ferro to `characters` via suggestion (↓ Enter), Save, file holds the link, undo reverts in one step; free text "Captain Vell" → unresolved chip; Anvil: object `owner` via suggestion writes immediately; check that Escape closes an open suggestion list first and a second Escape drops the entry box (T3.1 tracks "listing" without a public open state); check that a ↓+Enter pick adds exactly one chip (no second free-text add — T2.2 guards the double add by keyboard-event identity, unverified live); repeat the Workbench part with `emulateMobile(true)` (one launch per device), screenshots for K3, K5, K8.
