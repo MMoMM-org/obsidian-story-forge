@@ -1,3 +1,10 @@
+## [0.7.4](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.3...0.7.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* **links:** leave the note being edited out of link suggestions ([#104](https://github.com/MMoMM-org/obsidian-story-forge/issues/104)) ([#111](https://github.com/MMoMM-org/obsidian-story-forge/issues/111)) ([0778e80](https://github.com/MMoMM-org/obsidian-story-forge/commit/0778e800d32bd05442304f5df57914b2ac6f5d20))
+
 ## [0.7.3](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.2...0.7.3) (2026-12-15)
 
 
