@@ -14,7 +14,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PENDING_CHIP_CLASS, renderChipEditor, type ChipEditorHandle, type ChipEditorOptions, type SuggestContext } from "editor/chipEditor";
 import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR, CHIP_REMOVE_ATTR } from "editor/fieldControls";
-import type { LinkSuggestOptions } from "links/linkSuggest";
+import { attachLinkSuggest, type LinkSuggestOptions } from "links/linkSuggest";
+import { App } from "../__mocks__/obsidian";
 
 const mounted: HTMLElement[] = [];
 afterEach(() => {
@@ -57,7 +58,8 @@ function click(el: Element | null | undefined): void {
 
 function press(el: Element | null | undefined, key: string): void {
 	if (!el) throw new Error("no element to press");
-	el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+	// Cancelable, as a real key press is: a handler's preventDefault must be observable.
+	el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 }
 
 function openAndType(host: HTMLElement, text: string): HTMLInputElement {
@@ -178,6 +180,14 @@ describe("chipEditor — add without seams (today's chips)", () => {
 		const c = mount([]);
 		press(openAndType(c.host, "Elke"), "Escape");
 		expect(document.activeElement).toBe(addButton(c.host));
+	});
+
+	it("the Escape that drops the box is default-prevented, so Obsidian's workspace leaves focus alone", () => {
+		const c = mount([]);
+		const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+		openAndType(c.host, "Elke").dispatchEvent(escape);
+		expect(entry(c.host)).toBeNull();
+		expect(escape.defaultPrevented).toBe(true);
 	});
 
 	it("draws every link chip as resolved when no resolves seam is given", () => {
@@ -311,6 +321,31 @@ describe("chipEditor — attachSuggest seam", () => {
 		s.calls[0]?.ctx.onCancel();
 		expect(entry(c.host)).toBeNull();
 		expect(c.changes).toEqual([]);
+	});
+
+	// Live run 2026-12-15 (T5.4): after the second Escape the box was gone but focus was not on the
+	// add affordance — Obsidian's Workspace keeps a bubbling `keydown` listener on the window that,
+	// for an Escape nobody `preventDefault`ed, focuses the most recent note leaf (Obsidian 1.15.0).
+	// Modelled here as that listener, with the real link popover on the box.
+	it("two Escapes through the real popover leave focus on the add affordance, not in the note", () => {
+		const note = document.body.createEl("textarea");
+		mounted.push(note);
+		const workspaceEscape = (e: KeyboardEvent): void => { if (!e.defaultPrevented && e.key === "Escape") note.focus(); };
+		window.addEventListener("keydown", workspaceEscape);
+		try {
+			const source = { candidates: () => [], linkTo: () => "", resolves: () => true };
+			const c = mount([], { attachSuggest: (input, ctx) => attachLinkSuggest(new App() as never, input, { ...ctx, source, sourcePath: "Scene.md" }) });
+			const box = openAndType(c.host, "To");
+			expect(document.querySelector(".suggestion-container")).not.toBeNull();
+			press(box, "Escape");
+			expect(entry(c.host)).toBe(box);
+			expect(document.activeElement).toBe(box);
+			press(box, "Escape");
+			expect(entry(c.host)).toBeNull();
+			expect(document.activeElement).toBe(addButton(c.host));
+		} finally {
+			window.removeEventListener("keydown", workspaceEscape);
+		}
 	});
 
 	it("onCancel hands focus back to the add affordance, not to <body>", () => {

@@ -10,16 +10,19 @@
  * - P2: with nothing to suggest for typed text, the list holds one hint row saying Enter adds the
  *   text as a new link (K5). Obsidian closes an input popover whose list is empty, so the hint is a
  *   row of its own, and taking it, by any means, adds the typed text.
- * - An Enter the popover does not take (it is closed, e.g. after Escape) reaches the box's own
- *   `keydown`; the box adds the typed text once that keypress is over, unless the popover took the
- *   same event — Obsidian's keymap may see an Enter before or after the box does.
- * - Escape closes the popover first; an Escape with the popover already closed reports `onCancel`
+ * - Key routing (Obsidian 1.15.0, live run 2026-12-15): while the popover is open, Obsidian's keymap
+ *   takes ↑/↓/Enter/Escape for it in a window capture listener and stops them there — the box's own
+ *   `keydown` never sees them. An Enter with the popover closed (e.g. after Escape) reaches the box,
+ *   which adds the typed text once that keypress is over, unless the popover took the same event.
+ * - Escape closes the popover first (the popover's own Escape, which calls the overridden
+ *   `close()`); an Escape with the popover already closed reaches the box and reports `onCancel`
  *   (the chip row drops the box). The popover is the single owner of Enter and Escape on the box
- *   (spec 017 T3.1). "Open" is tracked from what the popover last listed and from `close()`, which
- *   is overridden: `PopoverSuggest` exposes no open state, but its public `close()` is the hook a
- *   close goes through, so a blur or click outside does not leave the box needing a second Escape.
- *   That Obsidian's own blur/outside-click path calls the overridable `close()` is not visible in
- *   obsidian.d.ts; it is unverified live.
+ *   (spec 017 T3.1). Every Escape the box sees is `preventDefault`ed: Obsidian's Workspace has a
+ *   bubbling window `keydown` listener that, for an Escape not default-prevented, focuses the most
+ *   recent note — it took focus from the add affordance, and on a phone closed the drawer holding
+ *   the Workbench. "Open" is tracked from what the popover last listed and from `close()`, which
+ *   Obsidian's Escape, blur and hidden-input paths all call, so a popover closed another way does
+ *   not leave the box needing a second Escape.
  *
  * @ref docs/XDD/specs/017-relation-editing/solution.md — ADR-4, ADR-5
  * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K5, K9; P1, P2
@@ -112,6 +115,8 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 	private onKeyDown(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		if (e.key === "Escape") {
+			// Spent here: left to bubble, Obsidian's workspace would focus the last note (see header).
+			e.preventDefault();
 			const wasListed = this.listed;
 			this.close();
 			if (!wasListed) this.opts.onCancel?.();

@@ -235,22 +235,39 @@ describe("keys through Obsidian's keymap, popover open (live T5.4)", () => {
 });
 
 describe("Escape: popover first, then the box (spec 017 T3.1)", () => {
-	it("with suggestions listed, Escape only closes the popover; the next Escape cancels the box", async () => {
-		const { input, suggest, onCancel } = setup();
+	// The first Escape is the open popover's (Obsidian's keymap closes it and stops the key); only
+	// the second one reaches the box. Focus and type, so the mock's popover opens and routes it.
+	it("with suggestions listed, Escape only closes the popover; the next Escape cancels the box", () => {
+		const { input, onCancel } = setup();
+		input.focus();
 		type(input, "to");
-		await suggest._suggest();
+		expect(document.querySelector(".suggestion-container")).not.toBeNull();
 		key(input, "Escape");
-		expect(suggest.close).toHaveBeenCalledTimes(1);
+		expect(document.querySelector(".suggestion-container")).toBeNull();
 		expect(onCancel).not.toHaveBeenCalled();
 		key(input, "Escape");
 		expect(onCancel).toHaveBeenCalledTimes(1);
 	});
 
-	it("with nothing listed, Escape cancels the box at once", async () => {
+	// Live run 2026-12-15 (T5.4): an Escape left to bubble reaches Obsidian's Workspace listener on
+	// the window, which — unless `defaultPrevented` — focuses the last note (and on a phone closes
+	// the drawer holding the Workbench). The Escape that cancels the box is the box's, so it is spent.
+	it("the Escape that cancels the box is default-prevented", () => {
+		const { input, onCancel } = setup();
+		input.focus();
+		type(input, "to");
+		key(input, "Escape");
+		const second = key(input, "Escape");
+		expect(onCancel).toHaveBeenCalledTimes(1);
+		expect(second.defaultPrevented).toBe(true);
+	});
+
+	it("with nothing listed, Escape cancels the box at once, default-prevented", async () => {
 		const { input, suggest, onCancel } = setup({ files: [] });
 		await suggest._suggest();
-		key(input, "Escape");
+		const evt = key(input, "Escape");
 		expect(onCancel).toHaveBeenCalledTimes(1);
+		expect(evt.defaultPrevented).toBe(true);
 	});
 
 	it("a popover closed another way (blur, click outside) needs no extra Escape", async () => {

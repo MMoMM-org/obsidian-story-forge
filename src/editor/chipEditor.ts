@@ -252,7 +252,11 @@ function addEl(opts: ChipEditorOptions, held: () => readonly string[], onAdd: (e
 		}
 		listen(entry, "keydown", (event) => {
 			const key = (event as KeyboardEvent).key;
-			if (key === "Escape") cancel();
+			if (key === "Escape") {
+				// Spent here: left to bubble, Obsidian's workspace focuses the last note instead.
+				event.preventDefault();
+				cancel();
+			}
 			if (key !== "Enter") return;
 			const text = entry.value;
 			entry.remove();
