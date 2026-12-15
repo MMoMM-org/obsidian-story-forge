@@ -1,3 +1,10 @@
+## [0.7.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.0...0.7.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **workbench:** keep an edit made during a save unsaved ([#101](https://github.com/MMoMM-org/obsidian-story-forge/issues/101)) ([#108](https://github.com/MMoMM-org/obsidian-story-forge/issues/108)) ([28d0086](https://github.com/MMoMM-org/obsidian-story-forge/commit/28d00868a108f9f062294f993a66a76c7f24086a))
+
 # [0.7.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.6.0...0.7.0) (2026-12-15)
 
 
