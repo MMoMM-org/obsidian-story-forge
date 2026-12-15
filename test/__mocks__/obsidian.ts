@@ -1186,7 +1186,7 @@ export class SettingGroup {
 /**
  * AbstractInputSuggest (obsidian.d.ts): a popover of suggestions under an `<input>`.
  * The mock opens nothing visually; tests drive it through `_byInput` and `_suggest()`.
- * `selectSuggestion` is the real overridable hook; the base implementation is a no-op here.
+ * `selectSuggestion`, `open` and `close` are the real overridable hooks; the base implementations are no-ops here.
  */
 export abstract class AbstractInputSuggest<T> {
 	/** Test registry: the suggester attached to an input element. */
@@ -1200,10 +1200,15 @@ export abstract class AbstractInputSuggest<T> {
 		this.app = app;
 		this._inputEl = textInputEl;
 		AbstractInputSuggest._byInput.set(textInputEl, this as AbstractInputSuggest<unknown>);
+		// Methods, as in obsidian.d.ts, so a subclass can override them; spied per
+		// instance so tests can still assert calls (the spy wraps the override).
+		const self: AbstractInputSuggest<T> = this;
+		vi.spyOn(self, "open");
+		vi.spyOn(self, "close");
 	}
 
-	open = vi.fn();
-	close = vi.fn();
+	open(): void {}
+	close(): void {}
 	setValue(value: string): void {
 		if (this._inputEl instanceof HTMLInputElement) this._inputEl.value = value;
 	}

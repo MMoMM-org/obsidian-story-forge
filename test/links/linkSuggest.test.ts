@@ -192,6 +192,15 @@ describe("Escape: popover first, then the box (spec 017 T3.1)", () => {
 		expect(onCancel).toHaveBeenCalledTimes(1);
 	});
 
+	it("a popover closed another way (blur, click outside) needs no extra Escape", async () => {
+		const { input, suggest, onCancel } = setup();
+		type(input, "to");
+		await suggest._suggest();
+		suggest.close();
+		key(input, "Escape");
+		expect(onCancel).toHaveBeenCalledTimes(1);
+	});
+
 	it("after a suggestion was taken the popover is closed, so Escape cancels the box", async () => {
 		const { input, suggest, onCancel } = setup();
 		type(input, "to");

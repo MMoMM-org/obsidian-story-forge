@@ -204,6 +204,13 @@ function addEl(opts: ChipEditorOptions, held: () => readonly string[], onAdd: (e
 		const entry = entryEl(link);
 		// Focus AFTER appending — `focus()` does nothing to a detached node.
 		wrap.appendChild(entry).focus();
+		// Closing the box without adding: the affordance that opened it is still
+		// there, so focus goes back to it — removing the focused box would
+		// otherwise drop a keyboard user on <body> (same rule as the × path).
+		const cancel = (): void => {
+			entry.remove();
+			button.focus();
+		};
 		const typed = (text: string): void => {
 			const trimmed = text.trim();
 			if (trimmed !== "") onAdd(link ? toWikilink(trimmed) : trimmed);
@@ -217,13 +224,13 @@ function addEl(opts: ChipEditorOptions, held: () => readonly string[], onAdd: (e
 				held,
 				onPick: live((picked: string) => onAdd(picked)),
 				onTyped: live(typed),
-				onCancel: live(() => entry.remove()),
+				onCancel: live(cancel),
 			});
 			return;
 		}
 		listen(entry, "keydown", (event) => {
 			const key = (event as KeyboardEvent).key;
-			if (key === "Escape") entry.remove();
+			if (key === "Escape") cancel();
 			if (key !== "Enter") return;
 			const text = entry.value;
 			entry.remove();

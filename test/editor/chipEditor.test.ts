@@ -173,6 +173,12 @@ describe("chipEditor — add without seams (today's chips)", () => {
 		expect(c.changes).toEqual([]);
 	});
 
+	it("Escape hands focus back to the add affordance, not to <body>", () => {
+		const c = mount([]);
+		press(openAndType(c.host, "Elke"), "Escape");
+		expect(document.activeElement).toBe(addButton(c.host));
+	});
+
 	it("draws every link chip as resolved when no resolves seam is given", () => {
 		const c = mount(["[[Nobody Yet]]"]);
 		expect(chips(c.host)[0]?.classList.contains("sf-ed-chip--unresolved")).toBe(false);
@@ -267,6 +273,14 @@ describe("chipEditor — attachSuggest seam", () => {
 		s.calls[0]?.ctx.onCancel();
 		expect(entry(c.host)).toBeNull();
 		expect(c.changes).toEqual([]);
+	});
+
+	it("onCancel hands focus back to the add affordance, not to <body>", () => {
+		const s = fakeSuggest();
+		const c = mount([], { attachSuggest: s.attachSuggest });
+		openAndType(c.host, "Elke");
+		s.calls[0]?.ctx.onCancel();
+		expect(document.activeElement).toBe(addButton(c.host));
 	});
 
 	it("hands a context that fits attachLinkSuggest's options unchanged", () => {

@@ -4549,6 +4549,25 @@ body {
 	font-size: 9.5px;
 }
 
+/* A link to a note that does not exist yet (spec 017 P4, mockup K5): dashed,
+ * muted, no fill, never link-coloured. The 1px border is taken out of the
+ * padding so the chip keeps the size of a resolved one. */
+.sf-ed-chip.sf-ed-chip--unresolved {
+	border: 1px dashed var(--text-faint);
+	background: transparent;
+	padding: 0 4px;
+	color: var(--text-muted);
+}
+
+/* The label carries no `data-sf-link`, so the link rules above never match;
+ * this pins that down should a marker ever be added by mistake. */
+.sf-ed-chip--unresolved .sf-ed-chip-label,
+.sf-ed-chip--unresolved .sf-ed-chip-label:hover {
+	color: inherit;
+	text-decoration: none;
+	cursor: default;
+}
+
 .sf-ed-chip-x {
 	color: var(--text-faint);
 	cursor: pointer;

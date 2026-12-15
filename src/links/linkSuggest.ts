@@ -15,9 +15,11 @@
  *   same event — Obsidian's keymap may see an Enter before or after the box does.
  * - Escape closes the popover first; an Escape with the popover already closed reports `onCancel`
  *   (the chip row drops the box). The popover is the single owner of Enter and Escape on the box
- *   (spec 017 T3.1). "Open" is tracked from what the popover last listed and from its own closes:
- *   `PopoverSuggest` exposes no open state, and the test mock's `open`/`close` are instance fields,
- *   so overriding them would not be seen there.
+ *   (spec 017 T3.1). "Open" is tracked from what the popover last listed and from `close()`, which
+ *   is overridden: `PopoverSuggest` exposes no open state, but its public `close()` is the hook a
+ *   close goes through, so a blur or click outside does not leave the box needing a second Escape.
+ *   That Obsidian's own blur/outside-click path calls the overridable `close()` is not visible in
+ *   obsidian.d.ts; it is unverified live.
  *
  * @ref docs/XDD/specs/017-relation-editing/solution.md — ADR-4, ADR-5
  * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K5, K9; P1, P2
@@ -94,7 +96,6 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 	selectSuggestion(value: LinkSuggestion, evt?: MouseEvent | KeyboardEvent): void {
 		if (evt !== undefined && "key" in evt) this.lastTaken = evt;
 		const takes = this.arrows.takes(evt);
-		this.listed = false;
 		this.close();
 		if (isHint(value) || !takes) {
 			this.commitTyped();
@@ -103,11 +104,15 @@ class LinkSuggest extends AbstractInputSuggest<LinkSuggestion> {
 		this.opts.onPick(this.opts.source.linkTo(value, this.opts.sourcePath));
 	}
 
+	override close(): void {
+		this.listed = false;
+		super.close();
+	}
+
 	private onKeyDown(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		if (e.key === "Escape") {
 			const wasListed = this.listed;
-			this.listed = false;
 			this.close();
 			if (!wasListed) this.opts.onCancel?.();
 		} else if (e.key === "Enter") {
