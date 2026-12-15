@@ -11,23 +11,51 @@
  *    `Media` control, which the Workbench does not; its plain text box already
  *    edits the `[[wikilink]]` as the string it is.
  *
+ * On top of the writer's `FieldSpec`, a writable `File`, `MultiFile` or `Multi`
+ * carries `chips`: how the Workbench edits it. The writer ignores the extra key;
+ * its `relation`/`list` type stays what decides the write shape.
+ *
  * @ref docs/XDD/adr/0002-fileclass-driven-editor.md
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-6.md — T6.3
+ * @ref docs/XDD/specs/017-relation-editing/solution.md — Application Data Models
  */
 
 import { specFor } from "editor/fieldCommit";
 import type { FieldDef, FieldModel, FieldSection } from "editor/fieldModel";
 import type { FieldSpec } from "./frontmatterWriter";
 
+/** How the Workbench edits a list or link field: as chips. */
+export interface ChipSpec {
+	/** Chips are `[[links]]` (`File`, `MultiFile`), not free text (`Multi`). */
+	readonly link: boolean;
+	/** `1` for a single-link field: no add while it holds a value. */
+	readonly max?: 1;
+	/** The entity kinds a link chip suggests; absent means any note. */
+	readonly targets?: readonly string[];
+}
+
+/** A Workbench field: the writer's spec, plus chips when it is edited as chips. */
+export type InspectorField = FieldSpec & { readonly chips?: ChipSpec };
+
 /** Every field of `model`, in render order, as `InspectorController` takes them. */
-export function inspectorFieldsFromModel(model: FieldModel): FieldSpec[] {
+export function inspectorFieldsFromModel(model: FieldModel): InspectorField[] {
 	return model.sections.flatMap((section) => section.fields).map(inspectorSpec);
 }
 
-function inspectorSpec(field: FieldDef): FieldSpec {
+function inspectorSpec(field: FieldDef): InspectorField {
 	if (field.readOnly) return { name: field.name, type: "fixed" };
 	if (field.type === "Media") return { name: field.name, type: "text" };
-	return specFor(field);
+	const chips = chipSpec(field);
+	return chips === undefined ? specFor(field) : { ...specFor(field), chips };
+}
+
+function chipSpec(field: FieldDef): ChipSpec | undefined {
+	if (field.type !== "File" && field.type !== "MultiFile" && field.type !== "Multi") return undefined;
+	return {
+		link: field.type !== "Multi",
+		...(field.type === "File" ? { max: 1 as const } : {}),
+		...(field.targets === undefined ? {} : { targets: field.targets }),
+	};
 }
 
 /**

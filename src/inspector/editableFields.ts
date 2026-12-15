@@ -12,6 +12,7 @@
  */
 
 import type { FieldSpec } from "./frontmatterWriter";
+import type { InspectorField } from "./inspectorFieldsFromModel";
 
 /**
  * Return the select vocabulary for a select field, or null for non-select fields.
@@ -35,6 +36,14 @@ export function selectVocab(field: FieldSpec): string[] | null {
  */
 export function isScalarEditable(field: FieldSpec): boolean {
 	return field.type === "text" || field.type === "number" || field.type === "boolean" || field.type === "select";
+}
+
+/**
+ * Return true if `field` is edited as chips in the Inspector (spec 017 F1):
+ * exactly when `inspectorFieldsFromModel` gave it a `ChipSpec`.
+ */
+export function isChipEditable(field: InspectorField): boolean {
+	return field.chips !== undefined;
 }
 
 /**
