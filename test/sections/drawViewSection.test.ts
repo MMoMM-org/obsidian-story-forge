@@ -113,8 +113,14 @@ describe("drawViewSection — TABLE (C1, P2)", () => {
 		const el = draw(TABLE);
 		const rows = [...el.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
 		expect(rows[0]!.slice(1)).toEqual(["1", "draft"]);
-		// null renders as Dataview's renderNullAs ("\-"), proving toString is the path taken.
-		expect(rows[2]![2]).toBe(dv.value.toString(null));
+	});
+
+	it("draws an empty value as Dataview shows it: renderNullAs with its markdown escape read", () => {
+		// renderNullAs is markdown ("\-" by default); Dataview's own tables show "-", never the backslash.
+		expect(dv.value.toString(null)).toBe("\\-");
+		const el = draw(TABLE);
+		const cell = el.querySelectorAll("tbody tr")[2]!.querySelectorAll("td")[2]!;
+		expect(cell.textContent).toBe("-");
 	});
 
 	it("joins array cells with ', ' and keeps the links inside them links", () => {

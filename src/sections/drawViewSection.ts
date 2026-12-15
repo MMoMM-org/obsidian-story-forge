@@ -67,7 +67,15 @@ function appendValue(parent: HTMLElement, value: unknown, dv: DvValue): void {
 		});
 		return;
 	}
-	parent.appendText(dv.toString(value));
+	parent.appendText(value === null || value === undefined ? emptyValueText(dv) : dv.toString(value));
+}
+
+/**
+ * Dataview's `renderNullAs` setting, as its own tables show it. The setting is markdown ("\-" by
+ * default) and is drawn here as text, so its backslash escapes are read: "\-" shows "-".
+ */
+function emptyValueText(dv: DvValue): string {
+	return dv.toString(null).replace(/\\(.)/g, "$1");
 }
 
 function drawTable(body: HTMLElement, headers: string[], rows: unknown[][], dv: DvValue): void {
