@@ -1,3 +1,10 @@
+# [0.7.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.6.0...0.7.0) (2026-12-15)
+
+
+### Features
+
+* edit relations as chips with kind-aware completion ([#18](https://github.com/MMoMM-org/obsidian-story-forge/issues/18)) ([#100](https://github.com/MMoMM-org/obsidian-story-forge/issues/100)) ([150db4b](https://github.com/MMoMM-org/obsidian-story-forge/commit/150db4b6dd2f66e077d35f81a8194e0b559acaff))
+
 # [0.6.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.5.1...0.6.0) (2026-12-15)
 
 
