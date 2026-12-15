@@ -163,7 +163,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 2: Candidates and the suggestion popover](phase-2.md)
 - [x] [Phase 3: Shared chip editor and the Anvil](phase-3.md)
 - [x] [Phase 4: Workbench chip editing](phase-4.md)
-- [ ] [Phase 5: Touch, docs and end-to-end validation](phase-5.md)
+- [x] [Phase 5: Touch, docs and end-to-end validation](phase-5.md)
 
 Dependencies: Phase 1 → 2 → 3 → 4 → 5. Within phases, tasks tagged `[parallel: true]` touch disjoint files.
 
@@ -210,3 +210,52 @@ Before this plan is ready for implementation, verify:
 | C9 inspector + Sidebar | T4.1, T4.2, T4.3 |
 | C10 styles | T5.1 |
 | C11 docs | T5.2 |
+
+---
+
+## Acceptance criteria traceability
+
+Every PRD acceptance criterion (F1–F7, 36 in all) against the tests that cover it. Paths are under
+`test/`; names are shortened. Kinds: **unit**, **integration** (jsdom, the Obsidian mock, the real
+plugin wiring), **live** (`live/relationEditing.test.ts` in real Obsidian, green on the user's host
+2026-12-15, `results-2026-12-15T15-44-47.log`, 13/13 steps), **review** (documentation, checked by
+reading and `rg`, no automated test).
+
+| AC | Test file(s) and test name (short) | Kind |
+|---|---|---|
+| F1 AC-1 chip per value, ×, add | `editor/chipEditor` "renders one chip per value, each with a ×"; `inspector/InspectorController.chips` "renders a chip editor for a chip field"; live "Scene 5 in edit mode shows characters as chips" | unit, live |
+| F1 AC-2 free list = non-link chips | `inspector/inspectorFieldsFromModel` "gives a Multi free, unbounded chips"; `editor/chipEditor` "Enter adds the typed text in a free row"; `InspectorController.chips` "attaches suggestions to a link row's entry box, not to a free row's" | unit |
+| F1 AC-3 single link: no add while filled | `editor/chipEditor` "max 1 hides add while filled"; `inspectorFieldsFromModel` "gives a File one linked chip at most"; `integration/workbenchChips` "pov (max 1) offers no + link while it holds a link" | unit, integration |
+| F1 AC-4 draft: no write, marked, Save | `InspectorController.chips` "an add or a remove marks the field and shows Save under the chips, and writes nothing"; live "picking Tobias Ferro … nothing written (K3)" | unit, live |
+| F1 AC-5 Save writes once, one undo step | `InspectorController.chips` "writes the whole list in one write and one undo step"; `undo/endToEnd` "Workbench chips write: one step, undo …"; live "Save writes the link; one undo reverts the whole change" | unit, integration, live |
+| F1 AC-6 empty single link keeps the key | `InspectorController.chips` "a single link with no chip writes null and keeps the key" | unit |
+| F1 AC-7 leave / edit off discards | `InspectorController.chips` "leaving the note discards the draft without writing"; `integration/workbenchChips` "turning edit mode off discards the chip draft" | unit, integration |
+| F1 AC-8 undo refused while a draft is open | `InspectorController.chips` "the undo probe reports a draft while the field is dirty" + `undo/undoJournal.pending` "a probe reporting draft … refuses and changes nothing" (asserts "Save your edit first") | unit |
+| F1 AC-9 failed save keeps chips, retry | `InspectorController.chips` "keeps the draft chips, says the edits are kept, and Retry writes them" | unit |
+| F1 AC-10 non-text list / `type` read-only | `inspectorFieldsFromModel` "fixes type even when it holds a list", "makes a Multi or MultiFile holding numbers fixed", "gives a read-only relation or list no chips"; `InspectorController.chips` "a value chips cannot show without rewriting it stays read-only"; `editor/fieldModel.targets` "keeps a targets field holding a non-string list read-only" | unit |
+| F1 AC-11 view mode: click only follows | `integration/workbenchChips` "a bare click inspects the linked note in place and writes nothing", "a Cmd/Ctrl-click opens the linked note and writes nothing" | integration |
+| F2 AC-1 one target kind | `links/linkCandidates` "drops a note of another kind"; `editor/fieldModel.targets` "gives fc-scene's pov the kinds the schema declares"; `integration/workbenchChips` "pov on a reference scene suggests characters only" | unit, integration |
+| F2 AC-2 several kinds, no others | `schema/generatedRelationTargets` "derives fc-lore.related from its query tokens"; `integration/workbenchChips` "related on lore offers its four kinds, each row labelled" | unit, integration |
+| F2 AC-3 no target → all notes | `links/linkCandidates` "offers every in-scope note when targets is undefined"; `integration/fileclass-tiers` "the Anvil / the Workbench edits it as link chips suggesting every note"; `integration/degradationMatrix` "edits a relation field as chips …" (cells without metadata-menu's files) | unit, integration |
+| F2 AC-4 folder scope | `links/linkCandidates` "drops a note out of folder scope even when kind and match fit"; `integration/workbenchChips` "a folder scope change applies to the next query" | unit, integration |
+| F2 AC-5 held note not offered | `links/linkCandidates` "drops a held note", "counts alias and heading forms as held"; `integration/workbenchChips` "characters leaves out the characters the scene already links" | unit, integration |
+| F2 AC-6 shortest `[[wikilink]]` | `links/linkCandidates` "wraps the shortest link text in brackets", "stores the path form Obsidian returns for an ambiguous name"; `links/linkSuggest` "↓ then Enter takes the suggestion as [[link]] from the source"; live "Anvil — owner via ↓ Enter writes [[Mara Stoneway]]" | unit, live |
+| F2 AC-7 ↑/↓, Enter, Escape | `links/linkSuggest` "the Enter rule (ADR-4)", "keys through Obsidian's keymap, popover open", "Escape: popover first, then the box"; `ui/arrowPick` "sees ↑/↓ that the keymap stops before they reach the field"; live "Escape closes the open suggestion list first …", "picking Tobias Ferro (↓ Enter) adds exactly one … chip" | unit, live |
+| F2 AC-8 Anvil: same suggestions, immediate, one step each | `integration/degradationMatrix` "edits a relation field as chips with note suggestions, in the Anvil and the Workbench"; `links/linkEditingSeams` "builds seams per note from one candidate source"; `undo/endToEnd` "Anvil chips write: one step …"; live "Anvil — × on the single owner writes at once", "Anvil — undo is one step per write" | unit, integration, live |
+| F2 AC-9 settings apply without reload | `links/linkCandidates` "reads the folder scope on every call", **"reads the entity tags on every call: a renamed kind tag applies to the next query"** (new, T5.5); `integration/workbenchChips` "a folder scope change applies to the next query" | unit, integration |
+| F3 AC-1 Enter adds typed text as link | `links/linkSuggest` "Enter on a merely highlighted suggestion adds the typed text", "Enter without ↑/↓ adds the typed text, once"; `editor/chipEditor` "Enter adds toWikilink(text) in a link row"; live "a typed name without a note … Enter adds one unresolved chip (K5)" | unit, live |
+| F3 AC-2 unresolved: muted, not clickable | `editor/chipEditor` "a link that does not resolve gets the unresolved class, no link marker and the tooltip"; `InspectorController.chips` "draws a link the resolver rejects with the shared unresolved look"; `styles/chipStyleHooks` "an unresolved link chip carries the class styles.css dashes and mutes"; live K5 step | unit, live |
+| F3 AC-3 resolves once the note exists | **`editor/chipEditor` "asks resolves again on the next draw: a note created since shows as a normal link"**; **`links/linkCandidates` "asks the vault on every call: a link to nothing resolves once its note exists"** (both new, T5.5) | unit |
+| F3 AC-4 blank adds nothing | `editor/chipEditor` "ignores a blank entry"; `links/linkSuggest` "blank typed text adds nothing"; `editor/fieldControls` "ignores an empty entry rather than adding a blank chip" | unit |
+| F4 AC-1 `[[T\|D]]` reads D, follows T | `links/wikilinkText` "shows the alias of an aliased link", "takes the target of an aliased link"; `editor/chipLinks` "an aliased link reads its alias and follows its target (F4 AC-1)"; `editor/chipEditor` "labels with wikilinkLabel and marks the link with wikilinkTarget (K6)"; `InspectorController.chips` "a list without chips shows an alias and resolves its target" | unit |
+| F4 AC-2 `[[T#H]]` resolves to T | `links/wikilinkText` "drops a heading suffix", "drops heading and alias"; `links/linkCandidates` "counts alias and heading forms as held, matched by resolved path" | unit |
+| F4 AC-3 untouched values written verbatim | `editor/chipEditor` "passes untouched items verbatim — an aliased link survives a remove of another item (F4)"; `integration/workbenchChips` "removing Elke from allies writes the remaining aliased link byte-identical" | unit, integration |
+| F5 AC-1 plotlines: link chips, plotline suggestions | `schema/generatedRelationTargets` "targets fc-scene.plotlines at plotlines"; **`integration/workbenchChips` "plotlines through the shipped fc-scene … shows the stored plotlines as link chips, suggests plotlines, and Save writes a picked one as [[link]]"** (new, T5.5); stale-FileClass variant: "the Workbench / the Anvil still draws plotlines as link chips suggesting plotlines" | unit, integration |
+| F5 AC-2 existing values display as links, no note changes | the new `workbenchChips` shipped-fc-scene test (stored values as link chips, unchanged seed vault); `editor/fieldModel.targets` "promotes a stale Multi with targets to MultiFile" | integration, unit |
+| F5 AC-3 added plotline stored as `[[wikilink]]` | the new `workbenchChips` shipped-fc-scene test (Workbench Save); Anvil path: `degradationMatrix` / `endToEnd` "Anvil chips" store picks through the same `linkTo` | integration |
+| F5 AC-4 FileClass and reference docs | `schema/artifactContent` "declare scene plotlines as plotline links (spec 017 T1.3, ADR-8)"; `schema/generatedRelationTargets` drift tests; `npm run schema:check` | unit |
+| F6 AC-1 × and add visible without hover | `styles/chipTouchStyles` "no rule anywhere hides the ×", "… is at least 32px wide and tall" (per context), "no chip rule keys on body.is-phone"; live phone step (tap targets measured) | unit, live |
+| F6 AC-2 taps do not overlap | `styles/chipTouchStyles` "… is not pulled over its neighbours by a negative margin"; `editor/chipEditor` "× reports the list minus that item"; live phone `tapTargetProblems(targets)` = [] | unit, live |
+| F6 AC-3 tap to choose, not under the keyboard | `links/linkSuggest` "a click or tap always takes the suggestion", "taking the hint, by Enter or by tap, adds the typed text"; live phone "picking Tobias Ferro (tap)". **GAP (partial):** the popover above the on-screen keyboard is Obsidian's `AbstractInputSuggest` placement and is manual only (no emulated keyboard; see the live test header) | unit, live, GAP |
+| F7 AC-1 guides describe relation editing | `docs/workbench.md`, `docs/anvil.md` (add, remove, suggestions by kind and folder, unresolved, Save vs immediate, undo) | review |
+| F7 AC-2 G13 delivered, G14 closed, no add-on needed | `docs/gap-analysis.md` G13/G14; `docs/views-and-integration.md` table and Write-back note; `rg` finds no page naming metadata-menu or meta-bind as needed for relation editing (2026-12-15) | review |
