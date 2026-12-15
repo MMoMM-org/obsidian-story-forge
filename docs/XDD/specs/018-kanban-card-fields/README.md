@@ -1,0 +1,46 @@
+# Specification: 018-kanban-card-fields
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-15 |
+| **Current Phase** | SDD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-15 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | completed | Approved 2026-12-15 |
+| solution.md | pending | |
+| research.md | completed | Four research passes plus Storyline's source on GitHub |
+| plan/ | pending | |
+| mockups.html | in_progress | Sign-off required before any UI code (CLAUDE.md) |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-15 | Spec scaffolded for #33 | User picked #33 after the spec 017 follow-ups. Part of epic #24 (Storyline fidelity). UI change, so mockups need sign-off before code. |
+| 2026-12-15 | Research: Storyline's real card checked on GitHub | The issue named "POV, location, synopsis". Storyline's `SceneCard.ts` shows subtitle under the title and a pill row (`POV: X` first, up to 3 characters, `+N`); it shows no location, and a synopsis only by an opt-in setting (default off). Details in research.md. |
+| 2026-12-15 | Card content: Storyline's card plus the location | User decision. Subtitle under the title, the character pill row as Storyline draws it, and the location. **Deviation from Storyline:** the location is added because it identifies a scene when scanning the board. |
+| 2026-12-15 | POV, characters and location are links, as on our Timeline cards | User decision. A click opens the note and never writes; drag never starts from a link. **Deviation from Storyline**, whose pills are plain text: consistency inside Story Forge (Timeline). |
+| 2026-12-15 | No compact setting now | User decision. Empty fields take no space; a compact card setting can follow if boards feel too long. |
+| 2026-12-15 | Fixed field set; configurable card fields deferred | Research: the Board is an opinionated management view, so a fixed set fits the extensibility contract. Configurable card fields would serve the Kanban and Codex Hero cards together, as a follow-up issue. |
+| 2026-12-15 | PRD approved; mockups before the SDD | User approved requirements.md (7 features, F7 Should) and chose mockups next. |
+
+## Context
+
+Issue #33: Kanban cards show the title, the status badge, and `storyDay` and `wordcount` when set (`renderCard`, `src/workspace/renderKanban.ts`). Storyline's board cards also show POV, location and a short synopsis, so the board is readable without opening every scene. The issue proposes a compact second line with POV, location and `subtitle` from frontmatter, and notes that which fields appear could later come from the FileClass (extensibility contract).
+
+---
+*This file is managed by the xdd-meta skill.*
