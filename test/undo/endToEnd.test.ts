@@ -28,6 +28,7 @@ import type { AnvilView } from "anvil/AnvilView";
 import { DEBOUNCE_MS, SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { SidebarView } from "views/SidebarView";
 import { CAPABILITIES_HINT_ID } from "library/capabilitiesTrigger";
+import { chipLabels } from "../helpers/chipRow";
 
 vi.mock("bases/BasesAdapter", () => ({
 	registerCodexView: vi.fn(() => false),
@@ -296,7 +297,7 @@ function anvilField(s: Session, key: string): string {
 function anvilChips(s: Session, key: string): string[] {
 	const cell = s.anvil.contentEl.querySelector(`[data-sf-ed-field="${key}"]`);
 	if (!cell) throw new Error(`the Anvil pane shows no ${key}`);
-	return [...cell.querySelectorAll(".sf-ed-chip-label")].map((c) => c.textContent ?? "");
+	return chipLabels(cell);
 }
 
 function workbenchField(s: Session, key: string): string {

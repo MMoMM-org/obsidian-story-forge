@@ -39,6 +39,7 @@ import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
 import { DEFAULT_FILE_CLASSES_FOLDER } from "types/index";
 import { SidebarView } from "views/SidebarView";
+import { chipLabels, openChipEntry, suggestedPaths } from "../helpers/chipRow";
 import { indexNotes, loadReferenceVault, type ReferenceVault } from "../helpers/referenceVault";
 
 const SCENE = "10 Manuscript/Wardens of Moonharbor/Scene 5 - A Message in Salt.md";
@@ -120,18 +121,7 @@ function row(view: SidebarView, name: string): HTMLElement {
 
 /** Select + link on the row and type `text`: the entry box's popover. */
 function openEntry(view: SidebarView, name: string, text: string): Suggest {
-	row(view, name).querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-	const input = row(view, name).querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
-	if (!input) throw new Error(`no entry box for ${name}`);
-	input.value = text;
-	input.dispatchEvent(new Event("input", { bubbles: true }));
-	const suggest = AbstractInputSuggest._byInput.get(input) as unknown as Suggest | undefined;
-	if (!suggest) throw new Error(`no suggestion popover on ${name}'s entry box`);
-	return suggest;
-}
-
-async function suggested(suggest: Suggest): Promise<string[]> {
-	return ((await suggest._suggest()) as TFile[]).map((f) => f.path).sort();
+	return openChipEntry<LinkSuggestion>(row(view, name), text) as Suggest;
 }
 
 /** The kind label each suggestion row shows (P1), by note name. */
@@ -173,14 +163,14 @@ describe("the Workbench's chip rows suggest by kind (T4.3, F2)", () => {
 	it("pov on a reference scene suggests characters only — through the shipped fc-scene chain", async () => {
 		const view = await workbenchOn(SCENE);
 		clearPov(view);
-		const listed = await suggested(openEntry(view, "pov", ""));
+		const listed = await suggestedPaths(openEntry(view, "pov", ""));
 		// Every character, never a location, a scene or the scene itself.
 		expect(listed).toEqual(characterPaths());
 	});
 
 	it("characters leaves out the characters the scene already links", async () => {
 		const view = await workbenchOn(SCENE);
-		const listed = await suggested(openEntry(view, "characters", ""));
+		const listed = await suggestedPaths(openEntry(view, "characters", ""));
 		expect(listed).toEqual(characterPaths().filter((p) => p !== MARA && p !== JONAS));
 	});
 
@@ -203,10 +193,10 @@ describe("the Workbench's chip rows suggest by kind (T4.3, F2)", () => {
 		const view = await workbenchOn(SCENE);
 		clearPov(view);
 		const suggest = openEntry(view, "pov", "");
-		expect(await suggested(suggest)).toContain(TOBIAS);
+		expect(await suggestedPaths(suggest)).toContain(TOBIAS);
 
 		folderScope = { ...DEFAULT_FOLDER_SCOPE, excluded: [...DEFAULT_FOLDER_SCOPE.excluded, CHARACTERS] };
-		expect(await suggested(suggest)).toEqual([]);
+		expect(await suggestedPaths(suggest)).toEqual([]);
 	});
 });
 
@@ -241,15 +231,15 @@ function addControl(view: SidebarView, name: string): HTMLElement | null {
 	return row(view, name).querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`);
 }
 
-function chipLabels(view: SidebarView, name: string): string[] {
-	return Array.from(row(view, name).querySelectorAll(".sf-ed-chip-label"), (el) => el.textContent ?? "");
+function chipsOf(view: SidebarView, name: string): string[] {
+	return chipLabels(row(view, name));
 }
 
 describe("the Workbench's chip draft and the edit-mode toggle (T4.2, F1 AC-7)", () => {
 	it("turning edit mode off discards the chip draft: nothing is written, and edit mode reopens on the file's value", async () => {
 		const view = await workbenchOn(SCENE);
 		openEntry(view, "characters", "tob").selectSuggestion(fileAt(TOBIAS) as never, new MouseEvent("click"));
-		expect(chipLabels(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
+		expect(chipsOf(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
 
 		view.toggleEditMode();
 		await vi.runAllTimersAsync();
@@ -258,7 +248,7 @@ describe("the Workbench's chip draft and the edit-mode toggle (T4.2, F1 AC-7)", 
 
 		view.toggleEditMode();
 		await vi.runAllTimersAsync();
-		expect(chipLabels(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell"]);
+		expect(chipsOf(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell"]);
 		expect(view.contentEl.querySelector("[data-sf-inspector-commit='characters']")).toBeNull();
 		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
 	});
@@ -267,11 +257,11 @@ describe("the Workbench's chip draft and the edit-mode toggle (T4.2, F1 AC-7)", 
 describe("a single-link field in the Workbench (T4.2, F1 AC-3)", () => {
 	it("pov (max 1) offers no + link while it holds a link, and offers it again once the chip goes", async () => {
 		const view = await workbenchOn(SCENE);
-		expect(chipLabels(view, "pov")).toEqual(["Mara Stoneway"]);
+		expect(chipsOf(view, "pov")).toEqual(["Mara Stoneway"]);
 		expect(addControl(view, "pov")).toBeNull();
 
 		clearPov(view);
-		expect(chipLabels(view, "pov")).toEqual([]);
+		expect(chipsOf(view, "pov")).toEqual([]);
 		expect(addControl(view, "pov")).not.toBeNull();
 		// The list field next to it is not capped.
 		expect(addControl(view, "characters")).not.toBeNull();
@@ -285,7 +275,7 @@ describe("the Workbench's Save keeps stored links verbatim (T4.2, F4 AC-3)", () 
 			allies: ["[[Tobias Ferro|Toby]]", "[[Elke Stoneway]]"],
 		});
 		const view = await workbenchOn(MARA);
-		expect(chipLabels(view, "allies")).toEqual(["Toby", "Elke Stoneway"]);
+		expect(chipsOf(view, "allies")).toEqual(["Toby", "Elke Stoneway"]);
 
 		row(view, "allies").querySelector<HTMLElement>(`[${CHIP_REMOVE_ATTR}="1"]`)
 			?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -352,7 +342,7 @@ describe("plotlines through the shipped fc-scene (F5 AC-1..AC-3)", () => {
 		expect(row(view, "plotlines").querySelector('.sf-ed-chip-label[data-sf-link="The Warden\'s Oath"]')).not.toBeNull();
 
 		const suggest = openEntry(view, "plotlines", "");
-		const listed = await suggested(suggest);
+		const listed = await suggestedPaths(suggest);
 		expect(listed).toEqual(unheldPlotlines());
 		const picked = fileAt(listed[0]!);
 		suggest.selectSuggestion(picked as never, new MouseEvent("click"));
@@ -377,9 +367,9 @@ describe("a stale fc-scene that still declares plotlines as Multi (T5.3, ADR-8)"
 	it("the Workbench still draws plotlines as link chips suggesting plotlines", async () => {
 		makeFcSceneStale();
 		const view = await workbenchOn(SCENE);
-		expect(chipLabels(view, "plotlines")).toEqual(["The Warden's Oath", "The Broken Lens"]);
+		expect(chipsOf(view, "plotlines")).toEqual(["The Warden's Oath", "The Broken Lens"]);
 
-		const listed = await suggested(openEntry(view, "plotlines", ""));
+		const listed = await suggestedPaths(openEntry(view, "plotlines", ""));
 		expect(listed).toEqual(unheldPlotlines());
 		expect(listed.length).toBeGreaterThan(0);
 	});
@@ -404,6 +394,6 @@ describe("a stale fc-scene that still declares plotlines as Multi (T5.3, ADR-8)"
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 		const suggest = AbstractInputSuggest._byInput.get(input) as unknown as Suggest | undefined;
 		if (!suggest) throw new Error("no suggestion popover on plotlines");
-		expect(await suggested(suggest)).toEqual(unheldPlotlines());
+		expect(await suggestedPaths(suggest)).toEqual(unheldPlotlines());
 	});
 });

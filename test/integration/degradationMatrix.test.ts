@@ -63,11 +63,11 @@ import {
 } from "obsidian";
 import type { AnvilView } from "anvil/AnvilView";
 import { BASES_DISABLED_HINT_ID } from "codex/basesHint";
-import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR } from "editor/chipEditor";
 import type { SettingsTab } from "settings/SettingsTab";
 import type { ViewRecord } from "store/types";
 import type { SidebarView } from "views/SidebarView";
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
+import { chipLabels, openChipEntry, suggestedPaths } from "../helpers/chipRow";
 import { openLibraryPage } from "../helpers/settingsPages";
 
 type Plugin = InstanceType<typeof import("main").default>;
@@ -306,25 +306,6 @@ function communityNags(root: HTMLElement): string[] {
 		if (COMMUNITY_NAME.test(own)) found.push(`control: "${own.trim()}"`);
 	}
 	return found;
-}
-
-const chipLabels = (row: HTMLElement): string[] =>
-	[...row.querySelectorAll(".sf-ed-chip-label")].map((l) => l.textContent ?? "");
-
-/** + link on a chip row, then the entry box's suggestion popover (fails when none attached). */
-function openChipEntry(row: HTMLElement): AbstractInputSuggest<TFile> {
-	click(row.querySelector(`[${CHIP_ADD_ATTR}]`));
-	const input = row.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
-	if (!input) throw new Error("no chip entry box");
-	input.value = "";
-	input.dispatchEvent(new Event("input", { bubbles: true }));
-	const suggest = AbstractInputSuggest._byInput.get(input);
-	if (!suggest) throw new Error("no suggestion popover on the chip entry box");
-	return suggest as AbstractInputSuggest<TFile>;
-}
-
-async function suggestedPaths(suggest: AbstractInputSuggest<TFile>): Promise<string[]> {
-	return (await suggest._suggest()).map((f) => f.path).sort();
 }
 
 function hintsIn(...roots: HTMLElement[]): HTMLElement[] {
