@@ -32,6 +32,7 @@ import { isDeepStrictEqual } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { capture, setDevice, setTheme } from "./capture";
 import { readVaultText } from "./disk";
+import { PAUSE } from "./driver";
 import {
 	addChipViaSuggestion, chipNames, chipRow, chipRowProbe, enterEditMode, frontmatterProbe, inspectCard, isMarkedUnsaved, openCodex,
 	openEntryBox, pressKey, revealWorkbench, saveField, SEL, tapTargetProblems, tapTargets, typeText, untilFrontmatter,
@@ -127,11 +128,14 @@ function workbenchJourney(session: () => Session, device: Device): void {
 		const listed = await addChipViaSuggestion(s, CHARACTERS, "Tobias", "Tobias Ferro", pick);
 		expect(listed.items.map((i) => i.name)).not.toContain("Mara Stoneway");
 		// The box's own Enter runs a tick later (T2.2): wait past it before counting.
-		await new Promise((r) => setTimeout(r, 600));
+		await PAUSE(600);
 		const row = await chipRow(s.driver, CHARACTERS);
 		expect(row.chips.map((c) => c.label)).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
 		expect(row.chips.map((c) => c.pending)).toEqual([false, false, true]);
-		expect(row.chips[2]?.link).toBe("30 Canon/31 Characters/Tobias Ferro.md");
+		// data-sf-link carries the link text; that it resolves to the canon note is Obsidian's job, checked apart.
+		expect(row.chips[2]?.link).toBe("Tobias Ferro");
+		expect(await s.driver.eval<string | null>(`app.metadataCache.getFirstLinkpathDest("Tobias Ferro", ${lit(SCENE5)})?.path ?? null`))
+			.toBe("30 Canon/31 Characters/Tobias Ferro.md");
 		expect(row.input).toBe(false);
 		expect(await isMarkedUnsaved(s.driver, "characters")).toBe(true);
 		await s.driver.untilVisible(`${SEL.inspectorRow("characters")} .sf-inspector-actions [data-sf-inspector-commit="characters"]`, "Save");
@@ -174,7 +178,7 @@ function workbenchJourney(session: () => Session, device: Device): void {
 		expect(listed.items[0]?.hint).toBe(`No matching characters — Enter adds “${NO_NOTE}” as a new link`);
 		await pressKey(s, "Enter");
 		await untilSuggestions(s.driver, (v) => !v.open, "the popover to close");
-		await new Promise((r) => setTimeout(r, 600));
+		await PAUSE(600);
 		const row = await chipRow(s.driver, CHARACTERS);
 		expect(row.chips.map((c) => c.label)).toEqual(["Mara Stoneway", "Jonas Kell", NO_NOTE]);
 		const vell = row.chips[2];
@@ -218,7 +222,7 @@ describe.skipIf(skip !== null)("spec 017 T5.4: relation editing in the test vaul
 		await addChipViaSuggestion(s, OWNER, "ma", "Mara Stoneway", "keys");
 		const fm = await untilFrontmatter(s.driver, LANTERN, (v) => v?.["owner"] === MARA, "owner to be written at once");
 		expect(typeof fm?.["owner"]).toBe("string");
-		await new Promise((r) => setTimeout(r, 600));
+		await PAUSE(600);
 		const row = await chipRow(s.driver, OWNER);
 		expect(row.chips.map((c) => c.label)).toEqual(["Mara Stoneway"]);
 		expect(row.chips[0]?.pending).toBe(false);
