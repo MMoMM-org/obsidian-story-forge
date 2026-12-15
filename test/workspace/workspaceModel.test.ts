@@ -17,6 +17,7 @@ import {
 	actBeatLink,
 	plotlineColor,
 	statusTally,
+	stripLink,
 	type SceneRow,
 } from "workspace/workspaceModel";
 
@@ -194,6 +195,31 @@ describe("plotlineModel", () => {
 // ---------------------------------------------------------------------------
 // actLabel (ADR-11)
 // ---------------------------------------------------------------------------
+
+describe("stripLink: plotline links read through wikilinkText (#103)", () => {
+	it.each([
+		["[[Salt Road]]", "Salt Road"],
+		["[[Salt Road|the road]]", "Salt Road"],
+		["[[Salt Road#Act 2]]", "Salt Road"],
+		[" [[Salt Road]] ", "Salt Road"],
+		["Salt Road", "Salt Road"],
+		["[[]]", "[[]]"],
+	])("%j → %j", (raw, text) => {
+		expect(stripLink(raw)).toBe(text);
+	});
+
+	it("an aliased or heading link joins the plotline it points at, not an unresolved group", () => {
+		const rows = [
+			row({ title: "a", plotlines: ["[[Salt Road]]"] }),
+			row({ title: "b", plotlines: ["[[Salt Road|the road]]"] }),
+			row({ title: "c", plotlines: ["[[Salt Road#Act 2]]"] }),
+		];
+		const groups = plotlineModel(rows, resolverFor(["Salt Road"]));
+		expect(groups.map((g) => [g.label, g.kind, titles(g.scenes)])).toEqual([
+			["Salt Road", "plotline", ["a", "b", "c"]],
+		]);
+	});
+});
 
 describe("actLabel", () => {
 	it("appends the beat name when all scenes share one non-empty beat", () => {

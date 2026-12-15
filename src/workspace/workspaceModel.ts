@@ -14,6 +14,7 @@
  */
 
 import type { TFile } from "obsidian";
+import { wikilinkTarget } from "links/wikilinkText";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -66,7 +67,6 @@ export interface Group {
 export type LinkResolver = (linktext: string) => { basename: string } | null;
 
 const INF = Number.POSITIVE_INFINITY;
-const WIKILINK = /^\[\[(.+?)\]\]$/;
 
 // ---------------------------------------------------------------------------
 // Timeline
@@ -138,10 +138,13 @@ export function actBeatLink(scenes: SceneRow[]): Link | null {
 // Plotlines
 // ---------------------------------------------------------------------------
 
-/** Strip `[[ ]]` from a link target, tolerating surrounding whitespace. */
+/**
+ * The link target of a plotline value: `[[A]]`, `[[A|alias]]` and `[[A#heading]]`
+ * all read `A` (wikilinkText, ADR-6). A bare name stays as typed; an empty link
+ * keeps its brackets, so it still shows as its own unresolved group.
+ */
 export function stripLink(raw: string): string {
-	const t = raw.trim();
-	return WIKILINK.exec(t)?.[1] ?? t;
+	return wikilinkTarget(raw) || raw.trim();
 }
 
 /**
