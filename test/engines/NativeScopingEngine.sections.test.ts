@@ -83,6 +83,29 @@ describe("NativeScopingEngine — Codex sections", () => {
 		expect(rows(kept)).toBe(0);
 	});
 
+	it("reads the installed note's sf-empty for a built-in: hide drops the empty section, text replaces the native one (C4a/C4b)", async () => {
+		const draw = async (sfEmpty: string): Promise<HTMLElement> => {
+			const app = new App();
+			vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p) => (p === VIEW_PATH ? viewNote : null));
+			vi.mocked(app.vault.read).mockResolvedValue("```dataview\nLIST FROM #manuscript/scene\n```\n");
+			vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => (f === viewNote ? { frontmatter: { "sf-empty": sfEmpty } } : null));
+			const dv = createMockDataviewApi();
+			vi.mocked(dv.query).mockResolvedValue({ successful: true, value: { type: "list", values: [] } });
+			wireDataviewApi(app, dv);
+			const el = augmentEl(document.createElement("div"));
+			await new NativeScopingEngine(app, undefined, undefined, SOURCES).render(null, ctx, el, { isCurrent: () => true });
+			await settle();
+			await settle();
+			return el;
+		};
+		const label = (el: HTMLElement): string[] => [...el.querySelectorAll(".sf-sec-label")].map((n) => n.textContent ?? "");
+		expect(label(await draw("hide"))).not.toContain("Scenes here");
+		const own = await draw("Not woven in yet.");
+		expect(label(own)).toContain("Scenes here");
+		expect(own.textContent).toContain("Not woven in yet.");
+		expect(own.textContent).not.toContain("No scenes here yet.");
+	});
+
 	it("without section sources draws the native section inline (no hook)", async () => {
 		const app = new App();
 		const engine = new NativeScopingEngine(app);

@@ -199,6 +199,15 @@ export function parseSectionEmpty(raw: unknown): SectionEmpty {
 }
 
 /**
+ * readSfEmpty — a view note's `sf-empty` frontmatter value: "hide", "native", or any other
+ * non-blank text as the empty message; anything else is "native".
+ */
+export function readSfEmpty(raw: unknown): SectionEmpty {
+  if (raw === "hide" || raw === "native") return raw;
+  return parseSectionEmpty({ text: raw });
+}
+
+/**
  * isPlainObject — true for non-null, non-array objects. Shared shape guard
  * for the parse* helpers below (each still validates its own fields).
  */

@@ -24,7 +24,7 @@ import { buildPanelCollections } from "panel/collectionSections";
 import type { LibraryCollection } from "library/collectionStore";
 import type { PanelDeps } from "panel/renderPanel";
 import { getDataviewApi } from "engines/EngineRegistry";
-import { isSchemaKind } from "store/types";
+import { isSchemaKind, readSfEmpty } from "store/types";
 import { planSections } from "sections/sectionPlan";
 import { runSectionQuery } from "sections/SectionQuery";
 import { fillKindSections } from "sections/SectionSlots";
@@ -152,6 +152,10 @@ export class NativeScopingEngine implements QueryEngine {
 			views: sources.views(),
 			artifacts: sources.artifacts(),
 			fileExists: (path) => this.app.vault.getAbstractFileByPath(path) instanceof TFile,
+			viewEmpty: (path) => {
+				const file = this.app.vault.getAbstractFileByPath(path);
+				return readSfEmpty(file instanceof TFile ? this.app.metadataCache.getFileCache(file)?.frontmatter?.["sf-empty"] : undefined);
+			},
 			dataviewReady: dvApi?.index?.initialized === true,
 		});
 		fillKindSections(el, ctx, deps, plan, isCurrent, {

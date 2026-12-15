@@ -49,6 +49,8 @@ interface Inputs {
 	artifacts?: ArtifactRecords;
 	files?: string[];
 	dataviewReady?: boolean;
+	/** `sf-empty` of view notes, by path; a path not listed reads as "native". */
+	viewEmpty?: Record<string, SectionEmpty>;
 }
 
 function plan(kind: SchemaKind, i: Inputs = {}): PlannedSection[] {
@@ -58,6 +60,7 @@ function plan(kind: SchemaKind, i: Inputs = {}): PlannedSection[] {
 		views: i.views ?? {},
 		artifacts: i.artifacts ?? {},
 		fileExists: (p) => files.has(p),
+		viewEmpty: (p) => i.viewEmpty?.[p] ?? "native",
 		dataviewReady: i.dataviewReady ?? true,
 	});
 }
@@ -240,6 +243,24 @@ describe("planSections — labels and empty state", () => {
 			expect(s?.builtIn).toBeUndefined();
 			expect(s?.nativeEmpty).toBeUndefined();
 		}
+	});
+
+	it("a built-in drawn from its installed view takes that note's sf-empty (C4a/C4b)", () => {
+		const path = "00 Meta/Sections/scenes-here.md";
+		const cases: SectionEmpty[] = ["hide", { text: "Not woven in yet." }, "native"];
+		for (const empty of cases) {
+			const s = find(plan("location", { ...TRACE, viewEmpty: { [path]: empty } }), "location.scenes-here");
+			expect(s.source).toEqual({ type: "view", path });
+			expect(s.empty).toEqual(empty);
+			expect(s.nativeEmpty).toBe("No scenes here yet.");
+		}
+	});
+
+	it("a built-in drawn natively ignores its note's sf-empty: the native list keeps its own empty text", () => {
+		const path = "00 Meta/Sections/scenes-here.md";
+		const s = find(plan("location", { ...TRACE, dataviewReady: false, viewEmpty: { [path]: "hide" } }), "location.scenes-here");
+		expect(s.source).toEqual({ type: "native" });
+		expect(s.empty).toBe("native");
 	});
 
 	it("a user section without sectionEmpty reads as 'native'", () => {

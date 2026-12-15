@@ -120,6 +120,8 @@ export class SectionsList {
 				views,
 				artifacts: this.d.artifacts(),
 				fileExists,
+				// The Library lists sources, not empty states.
+				viewEmpty: () => "native",
 				dataviewReady,
 			});
 			if (plan.length === 0) continue;

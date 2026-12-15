@@ -22,7 +22,7 @@ import type { ViewDefinition } from "import/ViewDefinition";
 import type { ViewStore } from "store/ViewStore";
 import type { ArtifactRecords } from "artifacts/artifactTypes";
 import type { SchemaKind } from "schema/generatedKinds";
-import { defaultSurfaces, isSchemaKind, parseSectionEmpty, type SectionEmpty, type ViewRecord } from "store/types";
+import { defaultSurfaces, isSchemaKind, readSfEmpty, type SectionEmpty, type ViewRecord } from "store/types";
 
 export { ImportError } from "import/ViewDefinition";
 
@@ -305,7 +305,7 @@ export class ViewImporter {
 		if (!SECTION_QUERIES.has(keyword)) {
 			throw new ImportError("NOT_A_SECTION", sectionQueryRefused(name, keyword));
 		}
-		return { placement: SECTION_PLACEMENT, kinds: this._readKinds(fm["sf-kinds"], name), empty: this._readEmpty(fm["sf-empty"]) };
+		return { placement: SECTION_PLACEMENT, kinds: this._readKinds(fm["sf-kinds"], name), empty: readSfEmpty(fm["sf-empty"]) };
 	}
 
 	/**
@@ -319,12 +319,6 @@ export class ViewImporter {
 		const unknown = named.filter((k) => !isSchemaKind(k)).map((k) => (typeof k === "string" ? k : JSON.stringify(k) ?? String(k)));
 		if (unknown.length > 0) throw new ImportError("NOT_A_SECTION", sectionKindsUnknown(name, unknown));
 		return [...new Set(named.filter(isSchemaKind))];
-	}
-
-	/** `sf-empty`: "hide", "native", or any other (non-blank) text as the empty message. */
-	private _readEmpty(raw: unknown): SectionEmpty {
-		if (raw === "hide" || raw === "native") return raw;
-		return parseSectionEmpty({ text: raw });
 	}
 
 	/** A section record (ADR-3): no command and no Workbench or Anvil surface. */

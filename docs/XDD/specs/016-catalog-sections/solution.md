@@ -383,7 +383,9 @@ views:
   <id>: ViewRecord                  # existing; kind may now be "section"
     sectionKinds: SchemaKind[]      # NEW (kind "section" only), ⊆ SCHEMA_KINDS
     sectionEmpty: "native" | "hide" | { text: string }   # NEW (kind "section" only), default "native";
-                                                         # a blank text reads as "native"
+                                                         # a blank text reads as "native"; built-ins
+                                                         # read sf-empty from their installed note at
+                                                         # plan time (C4a/C4b), never from data.json
 ```
 
 Section ids: built-ins `"<kind>.<slug>"` (`character.appears-in`, `location.scenes-here`,
@@ -416,7 +418,9 @@ export interface PlannedSection {
 }
 export function planSections(kind: SchemaKind, inputs: {
   settings: Pick<PluginSettings, "codexSections">; views: Record<string, ViewRecord>;
-  artifacts: ArtifactRecords; fileExists: (path: string) => boolean; dataviewReady: boolean;
+  artifacts: ArtifactRecords; fileExists: (path: string) => boolean;
+  viewEmpty: (path: string) => SectionEmpty;   // a view note's sf-empty (built-ins, C4a/C4b)
+  dataviewReady: boolean;
 }): PlannedSection[];
 
 // src/sections/SectionQuery.ts
@@ -668,7 +672,7 @@ Target states are `mockups.html` C1–C8. Mapping to code:
 | C1 view section, count, view label with path (P1), table (P2) | `drawViewSection` |
 | C2 native fallback + hint (P6) | `planSections` + `fillKindSections` |
 | C3 scene Plotlines as list | `scene-plotlines.md` (LIST) |
-| C4 empty: hide / text / native | `sectionEmpty` + `drawViewSection` |
+| C4 empty: hide / text / native | `sectionEmpty` (user), the installed note's `sf-empty` (built-in, `SectionPlanInputs.viewEmpty`) + `drawViewSection` |
 | C5a skeleton (P3), C5b error | `drawLoadingSection`, error branch |
 | C6 fourth set, folder `00 Meta/Sections` (P4), description | artifact set `section`, `StoryFilesModal` |
 | C7 Library › Sections (P5) | `SectionsList` |

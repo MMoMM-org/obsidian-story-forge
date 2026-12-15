@@ -15,6 +15,8 @@
  *   user → its view note when Dataview is ready (a missing note stays a `view` source, so the
  *   slot reports "Dataview: The view note <path> is missing."), else hidden and counted for the
  *   Dataview hint.
+ * - empty rule: a user section's `sectionEmpty`; a built-in drawn from its installed note reads
+ *   that note's `sf-empty`, a natively drawn one keeps its native empty text.
  *
  * @ref docs/XDD/specs/016-catalog-sections/solution.md — Traced example, Error Handling, Complex Logic
  */
@@ -50,6 +52,8 @@ export interface SectionPlanInputs {
 	views: Record<string, ViewRecord>;
 	artifacts: ArtifactRecords;
 	fileExists: (path: string) => boolean;
+	/** A view note's `sf-empty`; for built-ins drawn from their installed note (C4a/C4b). */
+	viewEmpty: (path: string) => SectionEmpty;
 	dataviewReady: boolean;
 }
 
@@ -66,14 +70,17 @@ function userSource(rec: ViewRecord, inputs: SectionPlanInputs): SectionSource {
 /** The candidates of a kind, in the default order. */
 function candidates(kind: SchemaKind, inputs: SectionPlanInputs): PlannedSection[] {
 	const builtIns = BUILT_IN_SECTIONS.filter((b) => b.kind === kind).map(
-		(b): PlannedSection => ({
-			id: b.id,
-			label: b.label,
-			source: builtInSource(b, inputs),
-			empty: "native",
-			nativeEmpty: b.nativeEmpty,
-			builtIn: b,
-		}),
+		(b): PlannedSection => {
+			const source = builtInSource(b, inputs);
+			return {
+				id: b.id,
+				label: b.label,
+				source,
+				empty: source.type === "view" ? inputs.viewEmpty(source.path) : "native",
+				nativeEmpty: b.nativeEmpty,
+				builtIn: b,
+			};
+		},
 	);
 	const users = Object.entries(inputs.views)
 		.filter(([, rec]) => rec.kind === "section" && (rec.sectionKinds ?? []).includes(kind))

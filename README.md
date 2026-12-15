@@ -79,6 +79,10 @@ header; hover it to see which note to edit. A broken query shows Dataview's erro
 section only. **Delete a section note to get the built-in list back** (the setup dialog offers
 to set it up again).
 
+To change what a section shows when it finds nothing, add `sf-empty` to the note's frontmatter:
+`sf-empty: hide` leaves the section out, and any other text, such as `sf-empty: Not woven in
+yet.`, is shown instead of the built-in empty text.
+
 ### Add your own section
 
 Write a note with one `dataview` block and this frontmatter:

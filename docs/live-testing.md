@@ -621,7 +621,7 @@ Status:
 | Step | Expected | Coverage |
 |------|----------|----------|
 | C4a. A section with `sf-empty: hide` and no rows (a location with no scenes, *Timeline here*) | The section is not drawn | AUTO — `test/sections/drawViewSection.test.ts` |
-| C4b. Set `sf-empty: Not woven in yet.` on a section note, open a plotline with no scenes | The section shows "Not woven in yet." | AUTO — same file |
+| C4b. Set `sf-empty: Not woven in yet.` on the installed `plotline-scenes.md`, open a plotline with no scenes | The section shows "Not woven in yet." | AUTO — `test/engines/NativeScopingEngine.sections.test.ts` (the installed note's `sf-empty`), `test/sections/sectionPlan.test.ts` |
 | C4c. No `sf-empty` | The native empty text of that list ("No scenes in this plotline yet."), never Dataview's "No results to show" | AUTO — same file |
 
 Status:
