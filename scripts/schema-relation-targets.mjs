@@ -14,6 +14,8 @@
 
 export const RELATION_TARGETS_FILE = 'src/editor/generatedRelationTargets.ts';
 
+// Global regex: use it only through String#matchAll, which clones it. Calling
+// .test/.exec on it directly would carry lastIndex across calls.
 const TAG_TOKEN = /\{\{sf:tag\.([a-z0-9-]+)\}\}/g;
 
 /** One field's target kinds; empty when it has neither relation nor sf:tag tokens. */

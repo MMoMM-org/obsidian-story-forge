@@ -32,6 +32,7 @@ export const GENERATED_RELATION_TARGETS: RelationTargetsByFileClass = {
 		"characters": ["character"],
 		"location": ["location"],
 		"next": ["scene"],
+		"plotlines": ["plotline"],
 		"pov": ["character"],
 		"prev": ["scene"],
 	},

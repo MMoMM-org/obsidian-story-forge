@@ -65,7 +65,8 @@ scripts read), the vault-wide, local-only `.obsidian/types.json` widget registry
 vault infra (`infra/` → `00 Meta/{Scripts,Bases,dataview-views}`, schema-coupled). See
 `schema/README.md` for the full artifact list. Two generated files sit in the repo rather than the
 vault: `src/editor/generatedUiHints.ts`, the `ui` hints keyed by FileClass, and
-`src/schema/generatedKinds.ts`, the entity kinds (every type with a non-empty `tag`). The three
+`src/schema/generatedKinds.ts`, the entity kinds (every type with a non-empty `tag`), and
+`src/editor/generatedRelationTargets.ts`, the kinds each relation field may point at. The three
 property-surface artifacts are:
 
 1. **FileClass** (metadata-menu, enforced schema): `00 Meta/FileClasses/fc-<type>.md`
@@ -102,6 +103,10 @@ FileClass in the same folder is not ours: `schema:gen` leaves it alone
   file order. Adding or removing a tagged type without `schema:gen` fails here; `KIND_ORDER` in
   `src/tags/entityTags.ts` is hand-written and `test/schema/generatedKinds.test.ts` pins it to the
   same set.
+- **Relation targets** — `src/editor/generatedRelationTargets.ts` equals a fresh render of each
+  field's target kinds (`scripts/schema-relation-targets.mjs`): its `relation` key, or the kinds
+  named by its `query`'s `{{sf:tag.<kind>}}` tokens, keyed by `fc-<type>`. Adding, removing or
+  retargeting a relation without `schema:gen` fails here.
 - **`types.json`** — when `.obsidian/types.json` is present, it carries every schema-derived widget
   type. It is skipped when absent (a fresh clone, CI).
 
@@ -162,6 +167,7 @@ FileClass / Schema doc**; the next `schema:gen` overwrites them.
 | `--schema <dir>` | gen, check | read another schema directory (default `schema`) |
 | `--no-ui-hints` | gen | skip writing the tracked `src/editor/generatedUiHints.ts` and `src/schema/generatedKinds.ts` (for tests in temp vaults) |
 | `--kinds <file>` | gen, check | write / verify the kinds module at another path (default `src/schema/generatedKinds.ts`); gen writes it even with `--no-ui-hints` |
+| `--relation-targets <file>` | gen, check | write / verify the relation targets module at another path (default `src/editor/generatedRelationTargets.ts`); gen writes it even with `--no-ui-hints` |
 | `--force` | gen | overwrite conflicting `types.json` keys |
 
 Through npm, pass them after `--`: `npm run schema:gen -- --vault /tmp/vault --no-ui-hints`.

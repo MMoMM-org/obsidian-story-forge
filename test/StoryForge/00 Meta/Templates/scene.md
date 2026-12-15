@@ -12,7 +12,7 @@ status: idea        # idea | outline | draft | revised | done | final
 pov: ""           # "[[Character]]"
 characters: []           # ["[[Character]]"]
 location: ""           # "[[Location]]"
-plotlines: []
+plotlines: []           # ["[[Plotline]]"]
 arc: ""
 beat: ""
 wordcount: null

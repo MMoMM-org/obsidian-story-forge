@@ -84,6 +84,10 @@ describe("the shipped schema", () => {
 		expect(GENERATED_RELATION_TARGETS["fc-lore"]?.related).toEqual(["character", "location", "object", "lore"]);
 	});
 
+	it("targets fc-scene.plotlines at plotlines (spec 017 T1.3, ADR-8)", () => {
+		expect(GENERATED_RELATION_TARGETS["fc-scene"]?.plotlines).toEqual(["plotline"]);
+	});
+
 	it("carries no field without relation or query, and no type without such a field", () => {
 		for (const s of loadSchemas()) {
 			const targeted = s.fields.filter((f) => f.relation !== undefined || f.query !== undefined).map((f) => f.name);
