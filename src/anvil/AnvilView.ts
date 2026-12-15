@@ -324,8 +324,9 @@ export class AnvilView extends ItemView {
 	private readonly fileClasses: FileClassCache | undefined;
 	/**
 	 * The relation fields' link editing (spec 017 T3.2): one candidate source per view,
-	 * built on first use (`this.app` is the leaf's). It reads the entity tags and the folder scope through
-	 * the view's getters on every query, so a settings change applies on the next keystroke.
+	 * built on first use (`this.app` is the leaf's). It reads the entity tags and the folder
+	 * scope through the view's getters on every query, so a settings change applies on the
+	 * next keystroke.
 	 */
 	private _linkSeamsFor: ((sourcePath: string) => LinkEditingSeams) | null = null;
 	/**

@@ -1,7 +1,8 @@
 /**
- * editableFields — scalar/enum edit controls and vocab helpers.
+ * editableFields — which Inspector fields are edited how, and select vocab helpers.
  *
- * Provides helpers for deriving select vocabulary from FieldSpec,
+ * Predicates for a field's edit path (scalar input, chip draft for lists and
+ * relations — spec 017 F1 — or read-only), and select vocabulary from FieldSpec,
  * which in turn comes from the FileClass-driven field model
  * (`inspectorFieldsFromModel`): a Select's `values` are its FileClass's
  * `valuesList` options.
@@ -47,8 +48,8 @@ export function isChipEditable(field: InspectorField): boolean {
 }
 
 /**
- * Return true if `field` is read-only in the Inspector.
- * Inverse of isScalarEditable (F8 — list/relation display-only).
+ * Return true if `field` has no scalar input in the Inspector: the inverse of
+ * isScalarEditable. A list or relation that `isChipEditable` is still edited, as chips.
  */
 export function isReadOnly(field: FieldSpec): boolean {
 	return !isScalarEditable(field);

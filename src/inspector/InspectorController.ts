@@ -467,6 +467,8 @@ export class InspectorController {
 
 	/** One field's row: label, then its control or read-only value. */
 	private _buildRow(spec: InspectorField, state: FieldState): HTMLElement {
+		// Only a row drawn as chips holds a chip editor: a rebuild as scalar or read-only must not keep the old one.
+		state.chipEditor = null;
 		const fieldRow = activeDocument.createElement("div");
 		fieldRow.className = "sf-inspector-field";
 
@@ -723,17 +725,18 @@ export class InspectorController {
 
 	/** Update (or create) the commit/error/retry/advisory elements for a field. */
 	private _updateFieldAffordances(
-		row: HTMLElement,
+		rowEl: HTMLElement,
 		spec: FieldSpec,
 		state: FieldState,
 	): void {
-		// A chip row puts its affordances on their own line under the chips (P3)
+		// A row drawn as chips (it holds a chip editor; a chip field whose value does not fit
+		// is drawn read-only) puts its affordances on their own line under the chips (P3)
 		// and marks its label while it holds unsaved chips.
-		const actions = row.querySelector<HTMLElement>(".sf-inspector-actions");
-		const fieldRow = actions ?? row;
-		if (actions) {
+		const drawnAsChips = state.chipEditor !== null;
+		const host = (drawnAsChips ? rowEl.querySelector<HTMLElement>(".sf-inspector-actions") : null) ?? rowEl;
+		if (drawnAsChips) {
 			const unsaved = state.status.kind === "dirty" || state.status.kind === "error";
-			row.querySelector(".sf-inspector-label")?.classList.toggle("sf-inspector-label--unsaved", unsaved);
+			rowEl.querySelector(".sf-inspector-label")?.classList.toggle("sf-inspector-label--unsaved", unsaved);
 		}
 
 		// Remove stale affordances
@@ -750,7 +753,7 @@ export class InspectorController {
 			btn.className = "sf-inspector-commit-btn";
 			btn.setAttribute("data-sf-inspector-commit", spec.name);
 			btn.textContent = "Save";
-			fieldRow.appendChild(btn);
+			host.appendChild(btn);
 			state.commitEl = btn;
 		} else if (state.status.kind === "error") {
 			const err = state.status;
@@ -760,7 +763,7 @@ export class InspectorController {
 			btn.className = "sf-inspector-commit-btn";
 			btn.setAttribute("data-sf-inspector-commit", spec.name);
 			btn.textContent = "Save";
-			fieldRow.appendChild(btn);
+			host.appendChild(btn);
 			state.commitEl = btn;
 
 			// Error feedback
@@ -768,7 +771,7 @@ export class InspectorController {
 			errEl.className = "sf-inspector-error";
 			errEl.setAttribute("data-sf-inspector-error", spec.name);
 			errEl.textContent = err.message;
-			fieldRow.appendChild(errEl);
+			host.appendChild(errEl);
 			state.feedbackEl = errEl;
 
 			// Retry button for write errors
@@ -777,7 +780,7 @@ export class InspectorController {
 				retryBtn.className = "sf-inspector-retry-btn";
 				retryBtn.setAttribute("data-sf-inspector-retry", spec.name);
 				retryBtn.textContent = "Retry";
-				fieldRow.appendChild(retryBtn);
+				host.appendChild(retryBtn);
 				state.retryEl = retryBtn;
 			}
 		} else if (state.status.kind === "saved") {
@@ -787,7 +790,7 @@ export class InspectorController {
 				advisoryEl.className = "sf-inspector-advisory";
 				advisoryEl.setAttribute("data-sf-inspector-advisory", spec.name);
 				advisoryEl.textContent = `"${toComparableString(state.draftValue)}" is not in the declared vocabulary (written anyway).`;
-				fieldRow.appendChild(advisoryEl);
+				host.appendChild(advisoryEl);
 				state.feedbackEl = advisoryEl;
 			}
 		}
