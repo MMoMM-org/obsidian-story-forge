@@ -1,6 +1,6 @@
 ---
 title: "Relation editing with kind-aware completion"
-status: draft
+status: approved
 version: "1.0"
 ---
 
