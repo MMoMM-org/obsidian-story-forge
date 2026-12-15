@@ -121,9 +121,9 @@ Dataview, metadata-menu, meta-bind and Calendarium are **detected and used where
 they help, never required.** Everything falls back to native rendering when they
 are absent. Consequence for this register: a declarative view is an **additional**
 implementation of something that already works natively — never a replacement. G2
-is corrected against this. Two obligations follow, both currently unmet: ship the
-vault artifacts (G25), and document what each add-on adds and what is missing
-without it (G14).
+is corrected against this. Two obligations follow, both met since: ship the vault
+artifacts (G25, spec 010), and document what each add-on adds and what is missing
+without it (G14, #19).
 
 Longform is integrated rather than absorbed (§2.E / #3, ADR-0004): it is
 maintained again and mirrors its order into frontmatter, and we write its
@@ -337,7 +337,7 @@ homes inside the interfaces we already have:
    lower half. This is the primary one, and it does not exist.
 2. **Workbench → Codex tab:** the compact form. Partly exists —
    `InspectorController` + `editableFields` commit scalars and enums today; lists
-   and relations do not (G13).
+   and relations do not (G13; delivered since by spec 017, which adds them as chips).
 
 *Impact:* one of the three headline gaps shrinks from "a whole surface, deferred
 five times" to "the editor pane is missing in Anvil and incomplete in the
@@ -402,12 +402,20 @@ notes); it still leaves the promise open.
 
 | ID | Gap | Issue |
 |---|---|---|
-| **G13** | Inspector edits **scalars/enums only** — no relation editing | — |
-| **G14** | metadata-menu / meta-bind: **provision** (resolved by spec 010) + **documentation** (open), not integration | — |
+| **G13** | ~~Inspector edits **scalars/enums only** — no relation editing~~ — delivered by spec 017 (2026-12-15) | #18 |
+| **G14** | ~~metadata-menu / meta-bind: **provision** + **documentation**, not integration~~ — closed: provision by spec 010, documentation by #19 (`optional-plugins.md`) | #19 |
 | **G25** | ~~The plugin **ships no vault artifacts**~~ — resolved by spec 010 (2026-11-20) | #27 |
 | **G26** | Codex Cards have **no seam for computed stats** — S91's scene-count line is unbuilt | **#29** |
 
-**G13 — Relations cannot be edited.**
+**G13 — ~~Relations cannot be edited~~ → delivered by spec 017 (2026-12-15).**
+*Resolution:* relation and list fields are chips on both surfaces. The Workbench's edit
+mode adds and removes them as a draft that **Save** writes once (one undo step); the
+Anvil's editor pane writes each add or remove at once. The add box suggests notes of the
+kind the field points to (generated from `schema/*.json`; any note for a field without a
+target), inside the folder scope. Typed text with no match is added as a link and shown
+unresolved. `plotlines` is now a relation to plotlines. No add-on is involved. Spec:
+`docs/XDD/specs/017-relation-editing/`, issue #18. User docs: `workbench.md`, `anvil.md`.
+*Audit text, kept for history:*
 *Promise:* `storyline-analysis.md §1` — *"writing **is** in scope where it makes
 sense (drag a board card → write `status`/`order`; **add a graph edge → write a
 `[[wikilink]]` relation**)"*.
@@ -423,7 +431,12 @@ the thing the model is made of.
 the Workbench's fields come from the `FieldModel`. The Anvil's editor pane now has
 wikilink chips. Relations stay read-only in the Workbench until #18.
 
-**G14 — The "reuse over rebuild" pillar is unrealised for editing.**
+**G14 — ~~The "reuse over rebuild" pillar is unrealised for editing~~ → closed.**
+*Resolution:* provision by spec 010 (2026-11-20, see G25); documentation by #19
+(closed 2026-11-20): `optional-plugins.md` says what metadata-menu and meta-bind add and
+what is missing without them. No feature depends on either; relation editing is the
+plugin's own (G13, spec 017).
+*Audit text, kept for history:*
 *Promise:* `views-and-integration.md` division-of-labour table — field editing and
 value lists → **metadata-menu**; inline fields/portrait in notes → **meta-bind**.
 *Reality:* the generated FileClasses exist under `test/StoryForge/00 Meta/`
@@ -444,9 +457,10 @@ own the editing path"* — posed a false choice. **Neither plugin is ever requir
   scene templates and the Schema reference are bundled with the plugin and written
   on request (see **G25**). The `VIEW[]` clause is not part of that resolution.
 - **document** what installing metadata-menu or meta-bind adds, and precisely what
-  a user is missing without it; **still open** (spec 010 T5.2 is the planned fix);
+  a user is missing without it; ~~still open~~ **done** by #19 (`optional-plugins.md`);
 - **never** let a feature depend on either being present; if one ever does, say so
-  loudly in the docs. **Still open.**
+  loudly in the docs. A standing rule rather than a task; no feature depends on either
+  (checked 2026-12-15 with spec 017).
 
 **G25 — ~~The plugin ships no vault artifacts at all~~ → resolved by spec 010
 (2026-11-20).**
@@ -704,8 +718,8 @@ from this document `gap-analysis`.
 | Gap | Issue |
 |---|---|
 | G22 undo journal | **#17** — precondition for #7 and #8 |
-| G13 relation editing | **#18** |
-| G14 metadata-menu / meta-bind (documentation) | **#19** |
+| G13 relation editing (delivered by spec 017) | **#18** |
+| G14 metadata-menu / meta-bind (documentation, closed) | **#19** |
 | G8 Timeline drag → `storyDay` | #7 (existing) |
 | G9 Plotgrid write affordance | #8 (existing) |
 
@@ -761,8 +775,8 @@ size. Nothing here is scheduled — this is the argument for an order, not a pla
 5. **G21 — the Storyline fidelity pass.** Do it *while* step 2 is being specced,
    so the Codex is measured against the reference before it is built rather than
    after.
-6. **G13 + G14 — relation editing.** Ship the chips (G13); for the add-ons, ship
-   the documentation rather than an integration (G14, §1.4).
+6. **G13 + G14 — relation editing — ✅ done.** Ship the chips (G13, spec 017); for the
+   add-ons, ship the documentation rather than an integration (G14, §1.4, #19).
 7. **G3 — make the management tabs configurable** (grouping key, visible
    columns/lanes, status vocabulary, scope). A settings job, not a substrate job
    (§1.3). Absorbs #4.

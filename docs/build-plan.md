@@ -15,8 +15,11 @@ categories), `claude-skills.md` (the _forge Claude track).
   writes back only plain Properties (`processFrontMatter`), never a plugin store.
 - **Two surfaces:** the contextual sidebar panel (follows the active note) and the
   workspace views (Codex, Kanban, Plotgrid, Timeline, Plotlines).
-- **Reuse over rebuild:** Longform (manuscript), Calendarium (dates), metadata-menu
-  + meta-bind (editing), Bases/Dataview (render), _forge Claude skills (analysis).
+- **Reuse over rebuild:** Longform (manuscript), Calendarium (dates), Bases/Dataview
+  (render), _forge Claude skills (analysis). *Corrected 2026-12-15 (#18):* this line
+  once named metadata-menu + meta-bind for editing; the plugin edits fields and
+  relations itself (specs 008, 017), and both stay optional add-ons
+  (`optional-plugins.md`).
 - **Consent-gated runtime** for anything running arbitrary JS (DataviewJS).
 - Each milestone ships with **unit tests (vitest)** + **live-vault checks** against
   `test/StoryForge/`, green `build`/`lint`/`typecheck`/`schema:check`.

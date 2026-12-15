@@ -52,8 +52,8 @@ into one Anvil view) is issue #26.
 |---|---|
 | Manuscript authoring / compile | **Longform** — integrated, not absorbed (ADR-0004, below) |
 | In-world calendar / fixed dates | **ours**, with user-defined calendars; Calendarium optional |
-| Field editing + value lists | **metadata-menu** *(add-on)* — we ship the FileClasses |
-| Inline fields / portrait *in* notes | **meta-bind** *(add-on)* — `VIEW[]` / `INPUT[]` write frontmatter |
+| Field editing + value lists, incl. relations | **our plugin** — Anvil editor pane and Workbench edit mode, from the FileClasses we ship; metadata-menu *(add-on)* can edit the same Properties, never needed |
+| Display lines / portrait *in* notes | **meta-bind** *(add-on)* — the character template's `VIEW[]` lines show frontmatter; not an editing path |
 | Declarative rendering (tables/cards/groups) | **Bases** + **Dataview** *(Dataview is an add-on)* |
 | Workbench + Anvil, interactive edits (drag → frontmatter) | **our plugin** |
 | Continuity, plot-holes, warnings | **_forge Claude Code skills** — see `claude-skills.md`, not plugin code |
@@ -61,8 +61,14 @@ into one Anvil view) is issue #26.
 **None of the add-ons are required.** Everything degrades to native rendering when
 they are absent. Two things we owe the user in return: **ship the vault artifacts**
 (FileClasses, templates for Templater and the core template plugin, the Schema
-reference) — today they exist only in `test/StoryForge/` — and **document what each
-add-on adds and what is missing without it** (`gap-analysis.md` G14 / G25).
+reference) — shipped by spec 010 through **Set up story files** — and **document what
+each add-on adds and what is missing without it** — done in `optional-plugins.md`
+(#19). Both obligations are met (`gap-analysis.md` G14 / G25).
+
+*Corrected 2026-12-15 (#18):* this table once named metadata-menu and meta-bind as the
+owners of field editing and said the vault artifacts existed only in `test/StoryForge/`.
+The plugin edits the story fields itself, relations included (spec 017), and ships the
+artifacts (spec 010); the add-ons stay optional.
 
 ## The views
 
@@ -82,7 +88,9 @@ drill-down form of the Codex; the Anvil holds the full card grid. Content by not
 **Render:** our ItemView shell + Dataview/DataviewJS for the reverse-link queries
 ("appears in" = backlinks / `contains(characters, this)`). This is the highest-
 value building block — e.g. "in the Codex on a character, see where they appear".
-**Write-back:** optional inline via meta-bind / metadata-menu.
+**Write-back:** our own edit mode (✎): scalars, choices, lists and relation chips with
+kind-aware suggestions, written on **Save** (spec 017, #18). No add-on is needed;
+*corrected 2026-12-15, this line once delegated write-back to meta-bind / metadata-menu.*
 
 #### Sections as views *(spec 016, issue #11)*
 

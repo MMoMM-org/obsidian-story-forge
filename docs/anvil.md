@@ -127,9 +127,24 @@ See [FileClasses and the editor](fileclasses.md).
 
 - **Editing:** each change is written to the note's frontmatter as soon as you finish it. For
   a text box, that is when you press Enter or leave the box. If Story Forge can't save a
-  value, it puts back the value the note holds and tells you why. Relations appear as chips. To add one, select **+ link**, type the note's name and press
-Enter; × on a chip removes it.
-  Image fields show a preview with **Choose image…** and **Clear**.
+  value, it puts back the value the note holds and tells you why. Each change is one
+  [undo](undo.md) step. Image fields show a preview with **Choose image…** and **Clear**.
+- **Relations and lists** appear as chips. To add one, select **+ link** (in a relation) or
+  **+ add** (in a plain list such as `aliases`), type and press Enter; × on a chip removes it.
+  Each add and each remove is written at once, as its own undo step. A field that holds one
+  link, such as `pov`, offers **+ link** only while it is empty.
+- **Suggestions:** as you type in a relation, a list suggests notes of the kind the field
+  points to, for example characters for `pov` and plotlines for `plotlines`. A field that
+  points to several kinds names the kind next to each note, and a field of your own suggests
+  any note. Only notes inside your **Included folders** and outside your **Excluded folders**
+  are suggested, and notes the field already links to are left out. ↑ and ↓ then Enter, or a
+  click or tap, takes a suggestion and stores it as a `[[wikilink]]`. Enter without ↑ or ↓ adds
+  what you typed. Escape closes the list; a second Escape closes the box. The suggestions are
+  the same as in the Workbench; see
+  [Editing relations and lists](workbench.md#codex-tab) for the details.
+- **Notes that don't exist yet:** Enter on a name with no note adds it as a link anyway. Its
+  chip is drawn muted with a dashed outline ("No note with this name yet") and can't be
+  clicked until the note exists.
 - **Title:** click the note's name in the pane header to open the note in a new tab.
 - **Dock:** the pane starts below the tab's content. **Dock right** moves it beside the
   content, and **Dock bottom** moves it back. Story Forge remembers your choice. It never
