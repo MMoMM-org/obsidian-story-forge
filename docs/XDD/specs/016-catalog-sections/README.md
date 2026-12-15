@@ -8,7 +8,7 @@
 | **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-14 |
+| **Last Updated** | 2026-12-15 |
 
 ## Documents
 
@@ -75,6 +75,7 @@
 | 2026-12-14 | Phase 4 complete; drift check: no FAIL, spec aligned, importer allowlist | Commits 95380f2, f1edfba, 030a86b, 6714145, 7f88439, 69bf23f, 814d07b, a7a56df, 1dbea60, e5abd51. Suite 6152/6152 with build (phase-3 baseline 6047, none failing); lint, typecheck, `schema:check` clean. C7/C8 compared: recorded deviations only. |
 | 2026-12-14 | T5.2: example section `timeline-here.md`, drafts removed | The plan named `events-here.md`, but the schema has no event field; the example is a location TABLE of scenes (When, POV, sorted by story day) and hard-codes `#manuscript/scene` because user sections get no tag tokens. The spec-004 drafts and their test (`test/import/curatedViews.test.ts`) are removed; `characters-in-scene.md` and `scene-debug-dvjs.md` stay as fixtures for other tests (query direction fixed). |
 | 2026-12-15 | T5.3 live run 1 (Obsidian 1.15.0, Dataview): 14 of 16 green; empty cells drew a literal `\-` | C1a/C1b failed: the Day of *A Message in Salt* (`storyDay: null`) drew Dataview's `renderNullAs` setting as text, a literal `\-`, where Dataview's own tables show `-`. Fixed: an empty value draws the setting with its markdown escapes read. The mockup shows no empty cell, so this matches Dataview rather than diverging from a signed-off state. C2a failed only because it reuses C1's scene list. All other checks passed, including the debounce (one redraw 535 ms after the first of six edits), mobile, import and the Library redraw. |
+| 2026-12-15 | T5.3 live run 2: 15 of 15 green; phase 5 complete | `results-2026-12-15T07-58-41.log`, Obsidian 1.15.0 with Dataview. The empty-cell fix (0980b7d) holds; debounce: one redraw 529 ms after the first of six edits. The nine harness assumptions (follow, index readiness, plugin disable, GROUP BY links, native order, hidden Back, Library highlight, debounce timing, mobile reload) all held. Manual items left in `docs/live-testing.md`: skeleton and missing states, a cold start, a slow view read, a real mobile device, looking at screenshots. Suite 6129/6129, lint and both typechecks clean. |
 
 ## Context
 

@@ -144,7 +144,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 2: Shipped section views and the story-files set](phase-2.md)
 - [x] [Phase 3: Section rendering in the Codex tab](phase-3.md)
 - [x] [Phase 4: User sections, Library list and redraw triggers](phase-4.md)
-- [ ] [Phase 5: Integration, documentation and live run](phase-5.md)
+- [x] [Phase 5: Integration, documentation and live run](phase-5.md)
 
 ### Traceability
 

@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Integration, documentation and live run"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -54,6 +54,6 @@ Proves the feature end to end, documents it, and prepares #11 for closing.
   4. Validate: settings tests; lint (sentence case); typecheck; mutation-check (field bound to another key).
   5. Success: the sections folder is configured where the other story-files folders are (decided at the phase-2 drift check)
 
-- [ ] **T5.3 Live run in Obsidian** `[activity: validate]`
+- [x] **T5.3 Live run in Obsidian** `[activity: validate]`
 
   - With the user: run `docs/live-testing.md` C1–C8 in the dev vault with Dataview on, off, and on mobile emulation; record findings in the spec README. Check that real `dvApi.query` cells holding lists keep their links (DataArray vs plain array, T3.4 review). Also check: a Library toggle redraws the open Codex live; the Dataview-ready redraw at cold start; typing in frontmatter debounces without flicker; the hint link opens the Library; the "needs Dataview" label with Dataview off; the first view-record read is bounded (1 s). Any divergence from the signed-off mockups is raised, not silently fixed.
