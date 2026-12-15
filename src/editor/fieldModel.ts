@@ -46,6 +46,12 @@ export interface FieldDef {
 	 * every tier (see `CLASSIFYING_FIELD`).
 	 */
 	readOnly?: true;
+	/**
+	 * The entity kinds a relation field may point at (spec 017), from the
+	 * generated relation targets of the FileClass that declares it. Absent means
+	 * any note. Set on chain sections (tier 1) only, never on tiers 2 and 3.
+	 */
+	targets?: readonly string[];
 }
 
 /**
@@ -144,13 +150,14 @@ export function buildFieldModel(
 	chain: ParsedFileClass[],
 	frontmatter: Record<string, unknown> | undefined,
 	uiHints: UiHintsByFileClass = {},
+	relationTargets: RelationTargetsByFileClass = {},
 ): FieldModel {
 	if (chain.length === 0) {
 		return { sections: [buildTier2Section(frontmatter)] };
 	}
 
 	const seen = new Set<string>();
-	const sections = chain.map((fileClass) => buildChainSection(fileClass, uiHints, seen, frontmatter));
+	const sections = chain.map((fileClass) => buildChainSection(fileClass, uiHints, relationTargets, seen, frontmatter));
 
 	const otherSection = buildOtherPropertiesSection(frontmatter, seen);
 	if (otherSection !== undefined) sections.push(otherSection);
@@ -173,16 +180,19 @@ export function buildFieldModel(
 function buildChainSection(
 	fileClass: ParsedFileClass,
 	uiHints: UiHintsByFileClass,
+	relationTargets: RelationTargetsByFileClass,
 	seen: Set<string>,
 	frontmatter: Record<string, unknown> | undefined,
 ): FieldSection {
 	const fields: FieldDef[] = [];
 	const hints = uiHints[fileClass.name] ?? {};
+	// Keyed by FileClass, so a user FileClass redeclaring `pov` gets no targets.
+	const targets = relationTargets[fileClass.name] ?? {};
 	for (const field of fileClass.fields) {
 		if (NEVER_SHOWN.has(field.name)) continue; // user rulings: never edited here
 		if (seen.has(field.name)) continue; // first declaration wins (F6 edge case)
 		seen.add(field.name);
-		fields.push(toFieldDef(field, hints, frontmatter?.[field.name]));
+		fields.push(toFieldDef(field, hints, targets[field.name], frontmatter?.[field.name]));
 	}
 	const section: FieldSection = {
 		label: sectionLabel(fileClass),
@@ -210,15 +220,33 @@ function sectionLabel(fileClass: ParsedFileClass): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function toFieldDef(field: FileClassField, uiHints: UiHints, value: unknown): FieldDef {
+function toFieldDef(
+	field: FileClassField,
+	uiHints: UiHints,
+	targets: readonly string[] | undefined,
+	value: unknown,
+): FieldDef {
 	const ui = uiHints[field.name];
 	const listDef = Array.isArray(value) ? listValuedDef(field, value as unknown[]) : undefined;
-	const type = listDef?.type ?? field.type;
+	const type = listDef?.type ?? linkFieldType(field.type, targets, listDef?.readOnly);
 	const def: FieldDef = { name: field.name, type, width: widthOf({ type, ui }) };
 	if (field.values !== undefined && listDef?.type === undefined) def.values = field.values;
 	if (ui !== undefined) def.ui = ui;
+	if (targets !== undefined) def.targets = targets;
 	if (listDef?.readOnly || isClassifyingKey(field.name) || isMap(value)) def.readOnly = true;
 	return def;
+}
+
+/**
+ * ADR-8: a field with relation targets is a link field whatever its declared
+ * type says. An `fc-scene.md` that predates ADR-8 still declares `plotlines` as
+ * `Multi`; without this it would get free chips and store entries unbracketed.
+ * Only `Multi` is promoted — a `File` keeps its single-value control — and a
+ * read-only value keeps its declared type, since no control edits it anyway.
+ */
+function linkFieldType(declared: FieldType, targets: readonly string[] | undefined, readOnly?: true): FieldType {
+	if (targets === undefined || readOnly) return declared;
+	return declared === "Multi" ? "MultiFile" : declared;
 }
 
 /**
