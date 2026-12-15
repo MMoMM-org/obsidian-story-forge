@@ -1,3 +1,10 @@
+## [0.7.3](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.2...0.7.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **workspace:** read plotline links through wikilinkText ([#103](https://github.com/MMoMM-org/obsidian-story-forge/issues/103)) ([#110](https://github.com/MMoMM-org/obsidian-story-forge/issues/110)) ([e57f6e7](https://github.com/MMoMM-org/obsidian-story-forge/commit/e57f6e73dc9005094aad0bdfb679e4fab0b03988)), closes [Road#Act](https://github.com/Road/issues/Act) [Road#Act](https://github.com/Road/issues/Act)
+
 ## [0.7.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.1...0.7.2) (2026-12-15)
 
 
