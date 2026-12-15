@@ -8,9 +8,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AbstractInputSuggest, App, createMockTFile } from "../__mocks__/obsidian";
 import type { TFile } from "obsidian";
-import { createLinkEditingSeams } from "links/linkEditingSeams";
+import { createLinkEditingSeams, viewLinkEditing } from "links/linkEditingSeams";
 import type { LinkSuggestion } from "links/linkSuggest";
 import type { EntityKind } from "scoping/NoteContext";
+import type { FolderScope } from "scoping/folderScope";
 
 const SOURCE_PATH = "10 Manuscript/Scene 5.md";
 const MARA = createMockTFile({ path: "20 Canon/Mara Stoneway.md", basename: "Mara Stoneway" }) as unknown as TFile;
@@ -69,5 +70,24 @@ describe("createLinkEditingSeams", () => {
 		const letter = document.body.createDiv();
 		suggest.renderSuggestion(LETTER, letter);
 		expect(letter.querySelector(".sf-link-suggest-kind")).toBeNull();
+	});
+});
+
+describe("viewLinkEditing — one view's link editing (T4.3)", () => {
+	it("builds seams per note from one candidate source that reads the folder scope live", async () => {
+		const app = new App();
+		const inScope = createMockTFile({ path: "20 Canon/Mara Stoneway.md", basename: "Mara Stoneway" }) as unknown as TFile;
+		const archived = createMockTFile({ path: "99 Archive/Old Mara.md", basename: "Old Mara" }) as unknown as TFile;
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([inScope, archived] as never);
+		let scope: FolderScope = { included: [], excluded: [] };
+		const seamsFor = viewLinkEditing(app as never, { classify: () => "character" }, () => scope);
+
+		const input = document.body.createEl("input");
+		seamsFor(SOURCE_PATH).attachSuggest?.(input, { targets: ["character"], held: () => [], onPick: vi.fn(), onTyped: vi.fn(), onCancel: vi.fn() });
+		const suggest = AbstractInputSuggest._byInput.get(input) as unknown as Suggest;
+		expect(((await suggest._suggest()) as TFile[]).map((f) => f.basename).sort()).toEqual(["Mara Stoneway", "Old Mara"]);
+
+		scope = { included: [], excluded: ["99 Archive"] };
+		expect(((await suggest._suggest()) as TFile[]).map((f) => f.basename)).toEqual(["Mara Stoneway"]);
 	});
 });

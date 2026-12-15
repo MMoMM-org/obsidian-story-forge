@@ -1,0 +1,227 @@
+/**
+ * workbenchChips.integration.test.ts — spec 017 T4.3: the Workbench's chip rows suggest
+ * the same notes the Anvil does, over the reference vault and its real FileClasses.
+ *
+ * A real `SidebarView` in edit mode on reference-vault notes (`test/StoryForge/`), with a
+ * real `FileClassCache` over `00 Meta/FileClasses`: the relation targets reach the rows
+ * through the shipped chain (`fc-scene` → `pov: character`), not a hand-made field list.
+ * The folder scope is a live getter, as the plugin threads it.
+ *
+ * Save goes through the real writer to `processFrontMatter`; the mock fires
+ * `metadataCache.changed` after the write, as Obsidian does, and an Anvil open on the
+ * same note redraws from it. The Codex grid is Bases-driven and re-queries on its own
+ * (not simulated headlessly — see write-back-fan-out.test.ts), so the Anvil stands in.
+ *
+ * @ref docs/XDD/specs/017-relation-editing/plan/phase-4.md — T4.3
+ * @ref docs/XDD/specs/017-relation-editing/requirements.md — F2 AC-1..AC-5, AC-9
+ * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K9
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AbstractInputSuggest, WorkspaceLeaf, type App, type TFile } from "../__mocks__/obsidian";
+import { AnvilView } from "anvil/AnvilView";
+import type { ConsentGate } from "consent/ConsentGate";
+import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR, CHIP_REMOVE_ATTR } from "editor/chipEditor";
+import { NativeScopingEngine } from "engines/NativeScopingEngine";
+import type { EngineRegistry } from "engines/QueryEngine";
+import { createFileClassCache } from "fileclass/fileClassVault";
+import type { LinkSuggestion } from "links/linkSuggest";
+import { SIDEBAR_VIEW_TYPE } from "pluginConstants";
+import type { FolderScope } from "scoping/folderScope";
+import { DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import { DEFAULT_FILE_CLASSES_FOLDER } from "types/index";
+import { SidebarView } from "views/SidebarView";
+import { indexNotes, loadReferenceVault, type ReferenceVault } from "../helpers/referenceVault";
+
+const SCENE = "10 Manuscript/Wardens of Moonharbor/Scene 5 - A Message in Salt.md";
+const LORE = "30 Canon/34 Lore/The Moonfire.md";
+const CHARACTERS = "30 Canon/31 Characters";
+const MARA = `${CHARACTERS}/Mara Stoneway.md`;
+const JONAS = `${CHARACTERS}/Jonas Kell.md`;
+const TOBIAS = `${CHARACTERS}/Tobias Ferro.md`;
+
+type Suggest = AbstractInputSuggest<LinkSuggestion> & { renderSuggestion(v: LinkSuggestion, el: HTMLElement): void };
+
+let vault: ReferenceVault;
+let app: App;
+let folderScope: FolderScope;
+const sidebars: SidebarView[] = [];
+const anvils: AnvilView[] = [];
+
+function fileAt(path: string): TFile {
+	const file = vault.notes.find((n) => n.file.path === path)?.file;
+	if (!file) throw new Error(`no reference-vault note at ${path}`);
+	return file;
+}
+
+/** The reference vault as an App whose cache follows the writer's frontmatter store. */
+function seed(): void {
+	vault = loadReferenceVault();
+	app = vault.app;
+	for (const note of vault.notes) app.fileManager._setFrontmatter(note.file.path, note.frontmatter);
+	vi.mocked(app.vault.getMarkdownFiles).mockReturnValue(vault.notes.map((n) => n.file));
+	// What the cache reports is what the store holds, so a write is read back as Obsidian would.
+	const current = (): ReturnType<typeof indexNotes> =>
+		indexNotes(vault.notes.map((n) => ({ ...n, frontmatter: app.fileManager._getFrontmatter(n.file.path) })));
+	vi.mocked(app.metadataCache.getFileCache).mockImplementation((file: TFile) => current().cacheOf(file.path));
+	app.workspace.getActiveFile = vi.fn(() => null);
+	app.workspace.openLinkText = vi.fn(async () => {});
+	folderScope = DEFAULT_FOLDER_SCOPE;
+}
+
+async function openSidebar(): Promise<SidebarView> {
+	const leaf = new WorkspaceLeaf();
+	leaf.app = app;
+	leaf.view.getViewType = vi.fn(() => SIDEBAR_VIEW_TYPE);
+	const registry = { get: vi.fn(() => undefined) } as unknown as EngineRegistry;
+	const gate = { evaluate: vi.fn() } as unknown as ConsentGate;
+	const fileClasses = createFileClassCache(app as never, () => DEFAULT_FILE_CLASSES_FOLDER, () => {});
+	const view = new SidebarView(
+		leaf, registry, gate, new NativeScopingEngine(app as never),
+		undefined, undefined, () => folderScope, fileClasses,
+	);
+	sidebars.push(view);
+	// In Obsidian the panel is on screen; the chip row drops callbacks from a detached box.
+	document.body.appendChild(view.contentEl);
+	await view.onOpen();
+	(view as unknown as { _editMode: boolean })._editMode = true;
+	return view;
+}
+
+/** Make `path` the active note and let the Workbench follow it. */
+async function follow(path: string): Promise<void> {
+	const leaf = new WorkspaceLeaf();
+	leaf.view.getViewType = vi.fn(() => "markdown");
+	leaf.view.file = fileAt(path);
+	app.workspace._trigger("active-leaf-change", leaf);
+	await vi.advanceTimersByTimeAsync(500);
+}
+
+async function workbenchOn(path: string): Promise<SidebarView> {
+	const view = await openSidebar();
+	await follow(path);
+	return view;
+}
+
+function row(view: SidebarView, name: string): HTMLElement {
+	const label = view.contentEl.querySelector(`[data-sf-inspector-field-label="${name}"]`);
+	const fieldRow = label?.closest<HTMLElement>(".sf-inspector-field");
+	if (!fieldRow) throw new Error(`no Workbench row for ${name}`);
+	return fieldRow;
+}
+
+/** Select + link on the row and type `text`: the entry box's popover. */
+function openEntry(view: SidebarView, name: string, text: string): Suggest {
+	row(view, name).querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+	const input = row(view, name).querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
+	if (!input) throw new Error(`no entry box for ${name}`);
+	input.value = text;
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	const suggest = AbstractInputSuggest._byInput.get(input) as unknown as Suggest | undefined;
+	if (!suggest) throw new Error(`no suggestion popover on ${name}'s entry box`);
+	return suggest;
+}
+
+async function suggested(suggest: Suggest): Promise<string[]> {
+	return ((await suggest._suggest()) as TFile[]).map((f) => f.path).sort();
+}
+
+/** The kind label each suggestion row shows (P1), by note name. */
+async function kindLabels(suggest: Suggest): Promise<Record<string, string>> {
+	const out: Record<string, string> = {};
+	for (const value of await suggest._suggest()) {
+		const el = document.createElement("div");
+		suggest.renderSuggestion(value, el);
+		const file = value as TFile;
+		out[file.basename] = el.querySelector(".sf-link-suggest-kind")?.textContent ?? "";
+	}
+	return out;
+}
+
+/** The scene's pov holds Mara, and a single link offers no + link until its chip goes (draft only). */
+function clearPov(view: SidebarView): void {
+	row(view, "pov").querySelector<HTMLElement>(`[${CHIP_REMOVE_ATTR}="0"]`)
+		?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+}
+
+function characterPaths(): string[] {
+	return vault.notes.filter((n) => n.file.path.startsWith(`${CHARACTERS}/`)).map((n) => n.file.path).sort();
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	seed();
+});
+
+afterEach(async () => {
+	while (sidebars.length > 0) await sidebars.pop()?.onClose();
+	while (anvils.length > 0) await anvils.pop()?.onClose();
+	document.body.innerHTML = "";
+	AbstractInputSuggest._byInput.clear();
+	vi.useRealTimers();
+});
+
+describe("the Workbench's chip rows suggest by kind (T4.3, F2)", () => {
+	it("pov on a reference scene suggests characters only — through the shipped fc-scene chain", async () => {
+		const view = await workbenchOn(SCENE);
+		clearPov(view);
+		const listed = await suggested(openEntry(view, "pov", ""));
+		// Every character, never a location, a scene or the scene itself.
+		expect(listed).toEqual(characterPaths());
+	});
+
+	it("characters leaves out the characters the scene already links", async () => {
+		const view = await workbenchOn(SCENE);
+		const listed = await suggested(openEntry(view, "characters", ""));
+		expect(listed).toEqual(characterPaths().filter((p) => p !== MARA && p !== JONAS));
+	});
+
+	it("related on lore offers its four kinds, each row labelled with its kind", async () => {
+		const view = await workbenchOn(LORE);
+		// Both objects are held already: drop Shadow Lantern from the draft so an object can show.
+		row(view, "related").querySelector<HTMLElement>(`[${CHIP_REMOVE_ATTR}="2"]`)
+			?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		const labels = await kindLabels(openEntry(view, "related", ""));
+
+		expect(new Set(Object.values(labels))).toEqual(new Set(["character", "location", "object", "lore"]));
+		expect(labels["Shadow Lantern"]).toBe("object");
+		expect(labels["Tobias Ferro"]).toBe("character");
+		expect(labels["Moonharbor Lighthouse"]).toBeUndefined();
+	});
+
+	it("a folder scope change applies to the next query, without a redraw", async () => {
+		const view = await workbenchOn(SCENE);
+		clearPov(view);
+		const suggest = openEntry(view, "pov", "");
+		expect(await suggested(suggest)).toContain(TOBIAS);
+
+		folderScope = { ...DEFAULT_FOLDER_SCOPE, excluded: [...DEFAULT_FOLDER_SCOPE.excluded, CHARACTERS] };
+		expect(await suggested(suggest)).toEqual([]);
+	});
+});
+
+describe("the Workbench's Save fans out (T4.3)", () => {
+	it("Save writes the picked link once, and an Anvil open on the scene shows it", async () => {
+		const anvil = new AnvilView(Object.assign(new WorkspaceLeaf(), { app }), {
+			drill: () => {},
+			editor: { getDock: () => "bottom", fileClasses: createFileClassCache(app as never, () => DEFAULT_FILE_CLASSES_FOLDER, () => {}) },
+		});
+		anvils.push(anvil);
+		document.body.appendChild(anvil.contentEl);
+		await anvil.onOpen();
+		anvil.inspect(fileAt(SCENE) as never);
+
+		const view = await workbenchOn(SCENE);
+		openEntry(view, "characters", "tob").selectSuggestion(fileAt(TOBIAS) as never, new MouseEvent("click"));
+		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
+
+		row(view, "characters").querySelector<HTMLElement>("[data-sf-inspector-commit='characters']")?.click();
+		await vi.runAllTimersAsync();
+
+		expect(vi.mocked(app.fileManager.processFrontMatter)).toHaveBeenCalledTimes(1);
+		expect(app.fileManager._getFrontmatter(SCENE)["characters"]).toEqual(["[[Mara Stoneway]]", "[[Jonas Kell]]", "[[Tobias Ferro]]"]);
+		const anvilChips = Array.from(anvil.contentEl.querySelectorAll('[data-sf-ed-field="characters"] .sf-ed-chip-label'))
+			.map((el) => el.textContent);
+		expect(anvilChips).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
+	});
+});

@@ -43,8 +43,11 @@ import {
 } from "workspace/workspaceModel";
 import { renderNavigator, type NavigatorData } from "workspace/renderNavigator";
 import type { PluginSettings } from "types/index";
+import type { LinkEditingSeams } from "editor/chipEditor";
 import { buildFieldModel, type FieldModel } from "editor/fieldModel";
+import { GENERATED_RELATION_TARGETS } from "editor/generatedRelationTargets";
 import { GENERATED_UI_HINTS } from "editor/generatedUiHints";
+import { viewLinkEditing } from "links/linkEditingSeams";
 import { resolveFileClassChain } from "fileclass/fileClassReader";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import type { QueryEngine, EngineRegistry } from "engines/QueryEngine";
@@ -243,6 +246,11 @@ export class SidebarView extends ItemView {
 	// reassigns this.settings on load. Defaults to DEFAULT_FOLDER_SCOPE when absent.
 	private readonly getFolderScope: () => FolderScope;
 
+	// Spec 017 T4.3: the chip rows' link editing — the same factory as the Anvil's, so the
+	// Workbench suggests what the Anvil does. One candidate source, read through the live
+	// folder-scope getter on every query; seams per note drawn.
+	private readonly linkSeamsFor: (sourcePath: string) => LinkEditingSeams;
+
 	// Spec 011 T3.2: reads the entity tags in use (the plugin's tag registry), threaded
 	// into the view's ScopingService and resolveWorkspaceScope. Defaults to the shipped tags.
 	private readonly getEntityTags: () => Readonly<EntityTags>;
@@ -359,6 +367,7 @@ export class SidebarView extends ItemView {
 		this.store = store ?? null;
 		this.getLinkClickAction = getLinkClickAction ?? ((): "drill" => "drill");
 		this.getFolderScope = getFolderScope ?? ((): FolderScope => DEFAULT_FOLDER_SCOPE);
+		this.linkSeamsFor = viewLinkEditing(this.app, this.scoping, this.getFolderScope);
 		this.fileClasses = fileClasses ?? null;
 		this.undo = undo ?? null;
 		this.library = library ?? null;
@@ -1946,7 +1955,8 @@ export class SidebarView extends ItemView {
 		// T5.3: pass ALL fields (scalar editable + read-only relation/list/tags/fixed).
 		// The controller routes each field to the appropriate render path.
 		const host = body.createDiv({ cls: "sf-inspector-host" });
-		this._inspector.render(host, ctx, inspectorFieldsFromModel(model), inspectorHeadings(model));
+		const seams = this.linkSeamsFor(ctx.activeFile.path);
+		this._inspector.render(host, ctx, inspectorFieldsFromModel(model), inspectorHeadings(model), seams);
 	}
 
 	/**
@@ -1958,7 +1968,7 @@ export class SidebarView extends ItemView {
 		const source = this.fileClasses;
 		const startName = source?.nameFor(ctx.activeFile);
 		const chain = source && startName !== undefined ? resolveFileClassChain(startName, source.lookup) : [];
-		const model = buildFieldModel(chain, ctx.frontmatter, GENERATED_UI_HINTS);
+		const model = buildFieldModel(chain, ctx.frontmatter, GENERATED_UI_HINTS, GENERATED_RELATION_TARGETS);
 		return model.sections.some((section) => section.fields.length > 0) ? model : null;
 	}
 
