@@ -102,6 +102,8 @@ const SEED = path.resolve(__dirname, "../StoryForge");
 const FILECLASS_PATH = "00 Meta/FileClasses/fc-character.md";
 const ELKE_PATH = "30 Canon/31 Characters/Elke Stoneway.md";
 const MARA_PATH = "30 Canon/31 Characters/Mara Stoneway.md";
+/** A third character: a note's own name is never suggested (#104), so a pick needs someone else. */
+const JONAS_PATH = "30 Canon/31 Characters/Jonas Kell.md";
 const BASE_PATH = "90 Collections/Organizations.base";
 const BASE_YAML = 'filters: file.hasTag("canon/organization")\nviews:\n  - type: cards\n    name: Organizations\n';
 const DQL_PATH = "90 Collections/Allies.md";
@@ -124,7 +126,7 @@ function vaultFile(vaultPath: string, content: string): VaultFile {
 const fromSeed = (p: string): VaultFile => vaultFile(p, readFileSync(path.join(SEED, p), "utf8"));
 
 function buildVault(cell: Cell): Map<string, VaultFile> {
-	const files = [fromSeed(ELKE_PATH), fromSeed(MARA_PATH), vaultFile(BASE_PATH, BASE_YAML), vaultFile(DQL_PATH, DQL_NOTE)];
+	const files = [fromSeed(ELKE_PATH), fromSeed(MARA_PATH), fromSeed(JONAS_PATH), vaultFile(BASE_PATH, BASE_YAML), vaultFile(DQL_PATH, DQL_NOTE)];
 	if (cell.metadataMenu) files.push(fromSeed(FILECLASS_PATH));
 	return new Map(files.map((f) => [f.file.path, f]));
 }
@@ -342,7 +344,7 @@ describe.each(CELLS.map((c) => [label(c), c] as const))("%s", (_label, cell) => 
 		// 1 · the built-in collection's entries, drawn by the native renderer (no Bases embed).
 		await vi.waitFor(() => {
 			const cards = [...w.anvil.contentEl.querySelectorAll<HTMLElement>(".sf-cx-card[data-sf-card-body]")];
-			expect(cards.map((c) => c.getAttribute("data-sf-card-body")).sort()).toEqual([elke.path, mara.path]);
+			expect(cards.map((c) => c.getAttribute("data-sf-card-body")).sort()).toEqual([elke.path, JONAS_PATH, mara.path]);
 		});
 		expect(w.anvil.contentEl.querySelector(".sf-cx-embed")).toBeNull();
 		expect(basesFencesIn(w.anvil.contentEl)).toEqual([]);
@@ -410,6 +412,7 @@ describe.each(CELLS.map((c) => [label(c), c] as const))("%s", (_label, cell) => 
 		const w = await world(cell);
 		const elke = w.vault.get(ELKE_PATH)!.file;
 		const mara = w.vault.get(MARA_PATH)!.file;
+		const jonas = w.vault.get(JONAS_PATH)!.file;
 		const writes = vi.mocked(w.app.fileManager.processFrontMatter);
 
 		// The Anvil: Elke's family holds Mara; + link suggests, a pick writes at once.
@@ -419,10 +422,11 @@ describe.each(CELLS.map((c) => [label(c), c] as const))("%s", (_label, cell) => 
 		const anvilRow = w.anvil.contentEl.querySelector<HTMLElement>('[data-sf-ed-field="family"]')!;
 		expect(chipLabels(anvilRow)).toEqual(["Mara Stoneway"]);
 		const anvilSuggest = openChipEntry(anvilRow);
-		expect(await suggestedPaths(anvilSuggest)).toEqual(cell.metadataMenu ? [ELKE_PATH] : [ELKE_PATH, DQL_PATH].sort());
-		anvilSuggest.selectSuggestion(elke, new MouseEvent("click"));
+		// Neither Elke herself (#104) nor Mara, whom the field holds.
+		expect(await suggestedPaths(anvilSuggest)).toEqual(cell.metadataMenu ? [JONAS_PATH] : [JONAS_PATH, DQL_PATH].sort());
+		anvilSuggest.selectSuggestion(jonas, new MouseEvent("click"));
 		await vi.waitFor(() => { expect(writes).toHaveBeenCalledTimes(1); });
-		expect(w.app.fileManager._getFrontmatter(elke.path)["family"]).toEqual(["[[Mara Stoneway]]", "[[Elke Stoneway]]"]);
+		expect(w.app.fileManager._getFrontmatter(elke.path)["family"]).toEqual(["[[Mara Stoneway]]", "[[Jonas Kell]]"]);
 
 		// The Workbench on Mara, in edit mode: a pick is a draft until Save, then one write.
 		writes.mockClear();
@@ -431,14 +435,14 @@ describe.each(CELLS.map((c) => [label(c), c] as const))("%s", (_label, cell) => 
 		const wbRow = (): HTMLElement => w.workbench.contentEl.querySelector('[data-sf-inspector-field-label="family"]')!.closest<HTMLElement>(".sf-inspector-field")!;
 		expect(chipLabels(wbRow())).toEqual(["Elke Stoneway"]);
 		const wbSuggest = openChipEntry(wbRow());
-		expect(await suggestedPaths(wbSuggest)).toEqual(cell.metadataMenu ? [MARA_PATH] : [DQL_PATH, MARA_PATH].sort());
-		wbSuggest.selectSuggestion(mara, new MouseEvent("click"));
-		expect(chipLabels(wbRow())).toEqual(["Elke Stoneway", "Mara Stoneway"]);
+		expect(await suggestedPaths(wbSuggest)).toEqual(cell.metadataMenu ? [JONAS_PATH] : [DQL_PATH, JONAS_PATH].sort());
+		wbSuggest.selectSuggestion(jonas, new MouseEvent("click"));
+		expect(chipLabels(wbRow())).toEqual(["Elke Stoneway", "Jonas Kell"]);
 		expect(writes).not.toHaveBeenCalled();
 		wbRow().querySelector<HTMLElement>("[data-sf-inspector-commit='family']")?.click();
 		await vi.waitFor(() => { expect(writes).toHaveBeenCalledTimes(1); });
 		expect(writes).toHaveBeenCalledWith(mara, expect.any(Function));
-		expect(w.app.fileManager._getFrontmatter(mara.path)["family"]).toEqual(["[[Elke Stoneway]]", "[[Mara Stoneway]]"]);
+		expect(w.app.fileManager._getFrontmatter(mara.path)["family"]).toEqual(["[[Elke Stoneway]]", "[[Jonas Kell]]"]);
 	});
 
 	it(cell.bases === "off" ? "shows exactly one dismissible Bases hint" : "shows no Bases hint", async () => {

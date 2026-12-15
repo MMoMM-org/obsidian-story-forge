@@ -77,7 +77,7 @@ click only follows the link.
   [entity tag](configuration.md#entity-tags) or its `type` Property. Only notes inside your
   folders are suggested (**Included folders** and **Excluded folders**, see
   [Configuration](configuration.md#vault-folders-and-story-files)), and notes the field already
-  links to are left out. A settings change applies the next time you type.
+  links to, and the note itself, are left out. A settings change applies the next time you type.
 - **Keys:** ↑ and ↓ move through the suggestions, and Enter then takes the highlighted one. A
   click or tap always takes a suggestion. Enter without ↑ or ↓ adds what you typed. Escape
   closes the list; a second Escape closes the box.

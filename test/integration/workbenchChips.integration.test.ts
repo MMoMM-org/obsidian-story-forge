@@ -184,14 +184,16 @@ describe("the Workbench's chip rows suggest by kind (T4.3, F2)", () => {
 		expect(listed).toEqual(characterPaths().filter((p) => p !== MARA && p !== JONAS));
 	});
 
-	it("related on lore offers its four kinds, each row labelled with its kind", async () => {
+	it("related on lore offers its kinds, each row labelled with its kind, but not the lore note itself", async () => {
 		const view = await workbenchOn(LORE);
 		// Both objects are held already: drop Shadow Lantern from the draft so an object can show.
 		row(view, "related").querySelector<HTMLElement>(`[${CHIP_REMOVE_ATTR}="2"]`)
 			?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 		const labels = await kindLabels(openEntry(view, "related", ""));
 
-		expect(new Set(Object.values(labels))).toEqual(new Set(["character", "location", "object", "lore"]));
+		// The vault's only lore note is the one being edited (#104), so lore draws no row here.
+		expect(new Set(Object.values(labels))).toEqual(new Set(["character", "location", "object"]));
+		expect(labels["The Moonfire"]).toBeUndefined();
 		expect(labels["Shadow Lantern"]).toBe("object");
 		expect(labels["Tobias Ferro"]).toBe("character");
 		expect(labels["Moonharbor Lighthouse"]).toBeUndefined();
