@@ -40,6 +40,8 @@
 | 2026-12-15 | Mockups K1–K9 signed off, P1–P4 as recommended | P1 kind label only for multi-kind fields; P2 "no match — Enter adds as new link" hint; P3 Save under the chip row; P4 one unresolved look (dashed, muted, tooltip) on both surfaces. |
 | 2026-12-15 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 5 Must features; 4 new components + generator). Accepted. |
 | 2026-12-15 | Model tier: hard (override) | Classifier recommended frontier (novel_pattern=true; high_risks=2; adr_count=8). User chose hard (no reason given). |
+| 2026-12-15 | Deviation (T2.2): `LinkSuggest` is `AbstractInputSuggest<TFile \| NoMatchHint>`, not `<TFile>` (ADR-4) | Signed-off P2 needs a visible "No matching … — Enter adds …" line; an input suggest with an empty list shows nothing, so the hint is a row of its own. Taking the hint row by any means adds the typed text. Behaviour unchanged otherwise. |
+| 2026-12-15 | P2 wording for multi-kind / any-note fields: "No matching notes — Enter adds …" | P2 defined only the single-kind form; the generic noun fills the gap (phase-2 drift finding 8). |
 
 ## Context
 
