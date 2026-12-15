@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-14 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-15 |
@@ -78,6 +78,7 @@
 | 2026-12-15 | T5.3 live run 2: 15 of 15 green; phase 5 complete | `results-2026-12-15T07-58-41.log`, Obsidian 1.15.0 with Dataview. The empty-cell fix (0980b7d) holds; debounce: one redraw 529 ms after the first of six edits. The nine harness assumptions (follow, index readiness, plugin disable, GROUP BY links, native order, hidden Back, Library highlight, debounce timing, mobile reload) all held. Manual items left in `docs/live-testing.md`: skeleton and missing states, a cold start, a slow view read, a real mobile device, looking at screenshots. Suite 6129/6129, lint and both typechecks clean. |
 | 2026-12-15 | Final validation: built-in sections read `sf-empty` from their installed note | The comparison check found that signed-off mockups C4a/C4b (plotline *Scenes* hidden, or "Not woven in yet.") could not happen: built-ins were always planned with `empty: "native"`, and the SDD limited `sectionEmpty` to user sections. User decision: implement, not record a deviation. `planSections` gains `viewEmpty(path)`; a built-in drawn from its installed note takes that note's `sf-empty`, and a natively drawn one keeps its native text. The parse rule is shared as `readSfEmpty` (importer and engine). SDD, README and live-testing C4b updated. |
 | 2026-12-15 | Manual live checks deferred to PR review | User decision. Not walked before the PR: C5a skeleton, C5c missing state, a true cold start (X1), the slow first read (X6), mobile with Dataview off (X7), Cmd/Ctrl-click (C1d, mock-tested only), looking at screenshots. They stay unticked in `docs/live-testing.md` and are walked during PR review. |
+| 2026-12-15 | Implementation complete | Branch `feat/016-catalog-sections` (#11), PR to follow: 5 phases, 23 tasks; shipped section views (`catalog/sections/`, fourth story-files set), query-then-draw Codex sections with native fallback, user sections, Library › Sections, redraw triggers; suite 6132/6132, live run 15/15. |
 
 ## Context
 
