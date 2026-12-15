@@ -1438,12 +1438,20 @@ export class PluginSettingTab {
 	_page: SettingPage | null = null;
 	_cleanups: Array<() => void> = [];
 
+	/** Test state: every tab built since the last `_closeAll()` (see test/setup/closeSettingTabs.ts). */
+	static _instances: PluginSettingTab[] = [];
+
 	constructor(app: App, plugin: Plugin) {
 		this.app = app;
 		this.plugin = plugin;
+		PluginSettingTab._instances.push(this);
 	}
 	display() {}
 	hide() {}
+	/** Close every tab a test built, as closing Settings does: work still in flight then draws nothing. */
+	static _closeAll(): void {
+		for (const tab of PluginSettingTab._instances.splice(0)) tab.hide();
+	}
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		return [];
 	}

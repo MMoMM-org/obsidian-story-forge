@@ -300,21 +300,28 @@ function runCommand(plugin: Plugin, id: string): void {
 	cmd.callback();
 }
 
+/**
+ * How long a wait on the setup may poll. The setup plans and writes every story file through the
+ * mock vault; on a loaded CI runner that took over vitest's 1 s default (main CI 2026-12-15).
+ * The waits end as soon as their condition holds, so a larger budget only bounds a real failure.
+ */
+const SETUP_WAIT = { timeout: 10_000 } as const;
+
 /** Open "Set up story files", wait for its plan, press the primary button; return the notice text. */
 async function setUpStoryFiles(w: World, expectButton?: RegExp): Promise<string> {
 	runCommand(w.plugin, STORY_FILES_COMMAND_ID);
-	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(4));
+	await vi.waitFor(() => expect(document.querySelectorAll(".sf-story-set")).toHaveLength(4), SETUP_WAIT);
 	// Scoped to this dialog: the capability screen (a modal of its own) may be open too.
 	const primary = (): HTMLButtonElement => {
 		const dialog = $(".sf-story-set").closest<HTMLElement>(".modal");
 		if (!dialog) throw new Error("the story files dialog is not open");
 		return $<HTMLButtonElement>(".sf-picker-foot button.mod-cta", dialog);
 	};
-	await vi.waitFor(() => expect(primary().disabled).toBe(false));
+	await vi.waitFor(() => expect(primary().disabled).toBe(false), SETUP_WAIT);
 	if (expectButton) expect(primary().textContent).toMatch(expectButton);
 	const before = Notice._instances.length;
 	primary().click();
-	await vi.waitFor(() => expect(Notice._instances.length).toBeGreaterThan(before));
+	await vi.waitFor(() => expect(Notice._instances.length).toBeGreaterThan(before), SETUP_WAIT);
 	return Notice._instances[before]?.messageEl.textContent ?? "";
 }
 
@@ -411,6 +418,9 @@ const storyDay = (path: string): number | null => {
 // ---------------------------------------------------------------------------
 // Scenarios
 // ---------------------------------------------------------------------------
+
+// Each test runs one or more setups (see SETUP_WAIT): give the file room above vitest's 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("Codex sections end to end — a fresh vault", () => {
 	it("loading writes nothing; setup installs the seven section notes; the Codex draws the views for location, character, scene and plotline", async () => {

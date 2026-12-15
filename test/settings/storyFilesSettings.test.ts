@@ -279,6 +279,19 @@ describe("S7a · the Library page hint", () => {
 		expect(root.querySelector(".sf-story-nudge-slot")?.childElementCount).toBe(0);
 	});
 
+	it("draws nothing from a status read that answers after the tab was closed", async () => {
+		let answer!: (s: StoryFilesStatus) => void;
+		const late = new Promise<StoryFilesStatus>((r) => { answer = r; });
+		const { root, tab } = await render({ page: "library", statuses: [late] });
+		// Held before hide(): the page may be emptied, but a late draw would still fill this node.
+		const slot = root.querySelector<HTMLElement>(".sf-story-nudge-slot")!;
+		expect(slot).not.toBeNull();
+		tab.hide();
+		answer(NONE);
+		await flush();
+		expect(slot.childElementCount).toBe(0);
+	});
+
 	it("draws nothing when the status cannot be read", async () => {
 		const { root } = await render({ page: "library", statuses: [FAIL] });
 		await flush();
