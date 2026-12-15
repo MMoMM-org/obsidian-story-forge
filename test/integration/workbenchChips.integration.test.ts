@@ -13,7 +13,12 @@
  * (not simulated headlessly — see write-back-fan-out.test.ts), so the Anvil stands in.
  *
  * @ref docs/XDD/specs/017-relation-editing/plan/phase-4.md — T4.3
+ * Also the Workbench-level draft rules of T4.2: edit mode off discards the draft, a
+ * single link caps at one chip, Save keeps stored links verbatim, and a view-mode link
+ * click never writes.
+ *
  * @ref docs/XDD/specs/017-relation-editing/requirements.md — F2 AC-1..AC-5, AC-9
+ * @ref docs/XDD/specs/017-relation-editing/requirements.md — F1 AC-3, AC-7, AC-11; F4 AC-3
  * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K9
  */
 
@@ -223,5 +228,104 @@ describe("the Workbench's Save fans out (T4.3)", () => {
 		const anvilChips = Array.from(anvil.contentEl.querySelectorAll('[data-sf-ed-field="characters"] .sf-ed-chip-label'))
 			.map((el) => el.textContent);
 		expect(anvilChips).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
+	});
+});
+
+/** The `+ link` control on a field's chip row, or null when the row offers none. */
+function addControl(view: SidebarView, name: string): HTMLElement | null {
+	return row(view, name).querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`);
+}
+
+function chipLabels(view: SidebarView, name: string): string[] {
+	return Array.from(row(view, name).querySelectorAll(".sf-ed-chip-label"), (el) => el.textContent ?? "");
+}
+
+describe("the Workbench's chip draft and the edit-mode toggle (T4.2, F1 AC-7)", () => {
+	it("turning edit mode off discards the chip draft: nothing is written, and edit mode reopens on the file's value", async () => {
+		const view = await workbenchOn(SCENE);
+		openEntry(view, "characters", "tob").selectSuggestion(fileAt(TOBIAS) as never, new MouseEvent("click"));
+		expect(chipLabels(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell", "Tobias Ferro"]);
+
+		view.toggleEditMode();
+		await vi.runAllTimersAsync();
+		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
+		expect(view.contentEl.querySelector('[data-sf-inspector-field-label="characters"]')).toBeNull();
+
+		view.toggleEditMode();
+		await vi.runAllTimersAsync();
+		expect(chipLabels(view, "characters")).toEqual(["Mara Stoneway", "Jonas Kell"]);
+		expect(view.contentEl.querySelector("[data-sf-inspector-commit='characters']")).toBeNull();
+		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
+	});
+});
+
+describe("a single-link field in the Workbench (T4.2, F1 AC-3)", () => {
+	it("pov (max 1) offers no + link while it holds a link, and offers it again once the chip goes", async () => {
+		const view = await workbenchOn(SCENE);
+		expect(chipLabels(view, "pov")).toEqual(["Mara Stoneway"]);
+		expect(addControl(view, "pov")).toBeNull();
+
+		clearPov(view);
+		expect(chipLabels(view, "pov")).toEqual([]);
+		expect(addControl(view, "pov")).not.toBeNull();
+		// The list field next to it is not capped.
+		expect(addControl(view, "characters")).not.toBeNull();
+	});
+});
+
+describe("the Workbench's Save keeps stored links verbatim (T4.2, F4 AC-3)", () => {
+	it("removing Elke from allies writes the remaining aliased link byte-identical", async () => {
+		app.fileManager._setFrontmatter(MARA, {
+			...app.fileManager._getFrontmatter(MARA),
+			allies: ["[[Tobias Ferro|Toby]]", "[[Elke Stoneway]]"],
+		});
+		const view = await workbenchOn(MARA);
+		expect(chipLabels(view, "allies")).toEqual(["Toby", "Elke Stoneway"]);
+
+		row(view, "allies").querySelector<HTMLElement>(`[${CHIP_REMOVE_ATTR}="1"]`)
+			?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		row(view, "allies").querySelector<HTMLElement>("[data-sf-inspector-commit='allies']")?.click();
+		await vi.runAllTimersAsync();
+
+		expect(vi.mocked(app.fileManager.processFrontMatter)).toHaveBeenCalledTimes(1);
+		expect(app.fileManager._getFrontmatter(MARA)["allies"]).toEqual(["[[Tobias Ferro|Toby]]"]);
+	});
+});
+
+describe("a relation link in Workbench view mode (F1 AC-11)", () => {
+	/** The view-mode link that names `name` (a fact value or a relation row). */
+	function viewLink(view: SidebarView, name: string): HTMLElement {
+		const found = Array.from(view.contentEl.querySelectorAll<HTMLElement>("[data-sf-link]"))
+			.find((el) => el.textContent === name);
+		if (!found) throw new Error(`no view-mode link reading ${name}`);
+		return found;
+	}
+
+	async function viewModeOn(path: string): Promise<SidebarView> {
+		const view = await openSidebar();
+		(view as unknown as { _editMode: boolean })._editMode = false;
+		await follow(path);
+		return view;
+	}
+
+	it("a bare click inspects the linked note in place and writes nothing", async () => {
+		const view = await viewModeOn(SCENE);
+		expect(view.contentEl.querySelector("[data-sf-inspector-field-label]")).toBeNull();
+
+		viewLink(view, "Mara Stoneway").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		await vi.runAllTimersAsync();
+
+		expect((view as unknown as { subject: { file: TFile | null } }).subject.file?.path).toBe(MARA);
+		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
+	});
+
+	it("a Cmd/Ctrl-click opens the linked note and writes nothing", async () => {
+		const view = await viewModeOn(SCENE);
+
+		viewLink(view, "Mara Stoneway").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true, metaKey: true }));
+		await vi.runAllTimersAsync();
+
+		expect(app.workspace.openLinkText).toHaveBeenCalledWith(MARA, SCENE, false);
+		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
 	});
 });
