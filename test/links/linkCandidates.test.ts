@@ -12,8 +12,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, type TFile } from "obsidian";
-import { createMockTFile } from "../__mocks__/obsidian";
+import { createMockCachedMetadata, createMockTagCache, createMockTFile } from "../__mocks__/obsidian";
 import { createLinkCandidateSource, type LinkCandidateSource } from "links/linkCandidates";
+import { ScopingService } from "scoping/ScopingService";
+import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
 import type { FolderScope } from "scoping/folderScope";
 import type { EntityKind } from "scoping/NoteContext";
 
@@ -151,6 +153,16 @@ describe("candidates — rules", () => {
 		scope = { included: [], excluded: [] };
 		expect(paths(candidates.candidates("", ["character"], [], SOURCE))).toContain(TEMPLATE.path);
 	});
+
+	it("reads the entity tags on every call: a renamed kind tag applies to the next query (F2 AC-9)", () => {
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) =>
+			f === MARA ? createMockCachedMetadata({ tags: [createMockTagCache("#story/hero")] }) : null);
+		let tags: EntityTags = DEFAULT_ENTITY_TAGS;
+		const candidates = createLinkCandidateSource(app, new ScopingService(app, () => tags), () => scope);
+		expect(paths(candidates.candidates("", ["character"], [], SOURCE))).toEqual([]);
+		tags = { ...DEFAULT_ENTITY_TAGS, character: "story/hero" };
+		expect(paths(candidates.candidates("", ["character"], [], SOURCE))).toEqual([MARA.path]);
+	});
 });
 
 describe("linkTo", () => {
@@ -180,6 +192,14 @@ describe("resolves", () => {
 
 	it("is false for a link to nothing", () => {
 		expect(source().resolves("[[Nobody]]", SOURCE)).toBe(false);
+	});
+
+	it("asks the vault on every call: a link to nothing resolves once its note exists (F3 AC-3)", () => {
+		const candidates = source();
+		expect(candidates.resolves("[[Captain Vell]]", SOURCE)).toBe(false);
+		const vell = note("20 Canon/Characters/Captain Vell.md");
+		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l: string) => (l === "Captain Vell" ? vell : null));
+		expect(candidates.resolves("[[Captain Vell]]", SOURCE)).toBe(true);
 	});
 
 	it("resolves bare text as a link path", () => {

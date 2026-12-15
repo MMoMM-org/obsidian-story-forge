@@ -333,6 +333,34 @@ describe("a relation link in Workbench view mode (F1 AC-11)", () => {
 	});
 });
 
+/** The plotline notes, by their tag (independent of the scoping service), minus Scene 5's. */
+function unheldPlotlines(): string[] {
+	return vault.notes
+		.filter((n) => !n.file.path.startsWith("00 Meta/"))
+		.filter((n) => (n.frontmatter["tags"] as unknown[] | undefined)?.includes("planning/plotline"))
+		.map((n) => n.file.path)
+		.filter((p) => !p.endsWith("/The Warden's Oath.md"))
+		.sort();
+}
+
+describe("plotlines through the shipped fc-scene (F5 AC-1..AC-3)", () => {
+	it("shows the stored plotlines as link chips, suggests plotlines, and Save writes a picked one as [[link]]", async () => {
+		const view = await workbenchOn(SCENE);
+		const stored = app.fileManager._getFrontmatter(SCENE)["plotlines"];
+		expect(row(view, "plotlines").querySelector('.sf-ed-chip-label[data-sf-link="The Warden\'s Oath"]')).not.toBeNull();
+
+		const suggest = openEntry(view, "plotlines", "");
+		const listed = await suggested(suggest);
+		expect(listed).toEqual(unheldPlotlines());
+		const picked = fileAt(listed[0]!);
+		suggest.selectSuggestion(picked as never, new MouseEvent("click"));
+		row(view, "plotlines").querySelector<HTMLElement>("[data-sf-inspector-commit='plotlines']")?.click();
+		await vi.runAllTimersAsync();
+
+		expect(app.fileManager._getFrontmatter(SCENE)["plotlines"]).toEqual([...(stored as string[]), `[[${picked.basename}]]`]);
+	});
+});
+
 describe("a stale fc-scene that still declares plotlines as Multi (T5.3, ADR-8)", () => {
 	const FC_SCENE = "00 Meta/FileClasses/fc-scene.md";
 
@@ -342,16 +370,6 @@ describe("a stale fc-scene that still declares plotlines as Multi (T5.3, ADR-8)"
 		const fields = (fm["fields"] as Array<Record<string, unknown>>).map((f) =>
 			f["name"] === "plotlines" ? { ...f, type: "Multi", options: {} } : f);
 		app.fileManager._setFrontmatter(FC_SCENE, { ...fm, fields });
-	}
-
-	/** The plotline notes, by their tag (independent of the scoping service), minus Scene 5's. */
-	function unheldPlotlines(): string[] {
-		return vault.notes
-			.filter((n) => !n.file.path.startsWith("00 Meta/"))
-			.filter((n) => (n.frontmatter["tags"] as unknown[] | undefined)?.includes("planning/plotline"))
-			.map((n) => n.file.path)
-			.filter((p) => !p.endsWith("/The Warden's Oath.md"))
-			.sort();
 	}
 
 	it("the Workbench still draws plotlines as link chips suggesting plotlines", async () => {

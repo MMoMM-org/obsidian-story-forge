@@ -213,6 +213,17 @@ describe("chipEditor — unresolved look (P4, K5)", () => {
 		expect(resolves).toHaveBeenCalledWith("[[Captain Vell]]");
 	});
 
+	it("asks resolves again on the next draw: a note created since shows as a normal link (F3 AC-3)", () => {
+		let created = false;
+		const c = mount(["[[Captain Vell]]"], { resolves: (raw) => created || raw !== "[[Captain Vell]]" });
+		expect(chips(c.host)[0]?.classList.contains("sf-ed-chip--unresolved")).toBe(true);
+		created = true;
+		openAndType(c.host, "Mara Stoneway");
+		press(entry(c.host), "Enter");
+		expect(chips(c.host).map((chip) => chip.classList.contains("sf-ed-chip--unresolved"))).toEqual([false, false]);
+		expect(chips(c.host)[0]?.querySelector(".sf-ed-chip-label")?.hasAttribute("data-sf-link")).toBe(true);
+	});
+
 	it("does not ask resolves about a free row", () => {
 		const resolves = vi.fn(() => false);
 		const c = mount(["shortblade"], { link: false, resolves });
