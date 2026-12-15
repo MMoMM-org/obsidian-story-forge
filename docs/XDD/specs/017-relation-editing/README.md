@@ -45,6 +45,8 @@
 | 2026-12-15 | Deviation (T3.1): suggest seam ctx is `SuggestContext { targets?, held, onPick, onTyped, onCancel }`; `attachLinkSuggest` gains optional `onCancel` | SDD ctx had only `{targets, held, onPick}`. With a suggest attached the chip entry box adds no key handler, so the suggest owns Enter and Escape (one owner, no double add); free text arrives via `onTyped`, and Escape with the popover closed drops the box via `onCancel`. Field names match `LinkSuggestOptions`, so hosts pass the ctx straight through. |
 | 2026-12-15 | Note suggestions only on link rows (T3.2 gate in `chipControl`) | Free `Multi` lists (e.g. `aliases`) get no note popover and keep plain Enter; matches SDD `ChipSpec.link = type ≠ Multi`. The Workbench adapter (T4.2/T4.3) follows the same rule. Host seams come from one factory, `createLinkEditingSeams(app, source, scoping, sourcePath)` in `src/links/linkEditingSeams.ts`. |
 | 2026-12-15 | Unresolved chips also carry screen-reader text "Unresolved" | Accessibility addition beyond P4 (look + tooltip); phase-3 drift finding 3. |
+| 2026-12-15 | K3 "added, not yet saved" outline implemented (Workbench only) | Initially skipped by the implementer; spec review held the signed-off mockup as a gate. `chipEditor` option `pending(raw, occurrence)`; the n-th copy of a value is pending when the file holds ≤ n copies. |
+| 2026-12-15 | Follow-ups outside this spec (to file as issues) | (1) An edit made while a Workbench save is in flight is then treated as committed (pre-existing scalar pattern, more reachable with chips). (2) An outside change that redraws a clean chip row loses an open entry box. (3) `src/workspace/workspaceModel.ts` keeps a local link regex. |
 
 ## Context
 

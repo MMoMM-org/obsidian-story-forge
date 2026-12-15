@@ -162,7 +162,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Link text, relation targets and the plotlines schema](phase-1.md)
 - [x] [Phase 2: Candidates and the suggestion popover](phase-2.md)
 - [x] [Phase 3: Shared chip editor and the Anvil](phase-3.md)
-- [ ] [Phase 4: Workbench chip editing](phase-4.md)
+- [x] [Phase 4: Workbench chip editing](phase-4.md)
 - [ ] [Phase 5: Touch, docs and end-to-end validation](phase-5.md)
 
 Dependencies: Phase 1 → 2 → 3 → 4 → 5. Within phases, tasks tagged `[parallel: true]` touch disjoint files.
