@@ -12,10 +12,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AbstractInputSuggest, App, WorkspaceLeaf, createMockCachedMetadata, createMockTFile, type TFile } from "obsidian";
-import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR } from "editor/chipEditor";
 import type { AnvilView } from "anvil/AnvilView";
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { SidebarView } from "views/SidebarView";
+import { chipLabels, openChipEntry, suggestedPaths } from "../helpers/chipRow";
 
 type Plugin = InstanceType<typeof import("main").default>;
 type Fm = Record<string, unknown>;
@@ -386,23 +386,6 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 	// the note being edited (#104).
 	const OFFERED = [HARBOUR];
 
-	const chipLabels = (row: Element): string[] =>
-		Array.from(row.querySelectorAll(".sf-ed-chip-label"), (l) => l.textContent ?? "");
-
-	/** + link on the row, then the entry box's popover (fails when none is attached). */
-	function openEntry(row: Element): AbstractInputSuggest<TFile> {
-		row.querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-		const input = row.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
-		if (!input) throw new Error("no chip entry box");
-		input.dispatchEvent(new Event("input", { bubbles: true }));
-		const suggest = AbstractInputSuggest._byInput.get(input);
-		if (!suggest) throw new Error("no suggestion popover on the chip entry box");
-		return suggest as AbstractInputSuggest<TFile>;
-	}
-
-	const suggested = async (suggest: AbstractInputSuggest<TFile>): Promise<string[]> =>
-		(await suggest._suggest()).map((f) => f.path).sort();
-
 	describe.each([
 		["tier 2 (no FileClass)", {}],
 		["tier 3 (Other properties)", { "fc-character": fileClass([["name", "Input"]], ["canon/character"]) }],
@@ -414,8 +397,8 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 			if (!row) throw new Error("no allies cell");
 			expect(chipLabels(row)).toEqual(["Jonas"]);
 
-			const suggest = openEntry(row);
-			expect(await suggested(suggest)).toEqual(OFFERED);
+			const suggest = openChipEntry(row);
+			expect(await suggestedPaths(suggest)).toEqual(OFFERED);
 			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
 
 			await vi.waitFor(() => { expect(w.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1); }, { interval: 1 });
@@ -432,8 +415,8 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 			};
 			expect(chipLabels(row())).toEqual(["Jonas"]);
 
-			const suggest = openEntry(row());
-			expect(await suggested(suggest)).toEqual(OFFERED);
+			const suggest = openChipEntry(row());
+			expect(await suggestedPaths(suggest)).toEqual(OFFERED);
 			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
 			expect(chipLabels(row())).toEqual(["Jonas", "Harbour"]);
 			expect(w.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
