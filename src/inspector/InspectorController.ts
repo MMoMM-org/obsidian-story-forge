@@ -869,12 +869,14 @@ export class InspectorController {
 		const capturedGen = this.gen;
 
 		state.status = { kind: "saving" };
+		// The draft may move on while the write is in flight (#101).
+		const written = state.draftValue;
 
 		const result = await commit(
 			this.app,
 			ctx.activeFile,
 			fieldName,
-			state.draftValue,
+			written,
 			state.spec,
 		);
 
@@ -882,13 +884,17 @@ export class InspectorController {
 		if (this.gen !== capturedGen) return;
 
 		if (result.ok) {
-			// Check out-of-vocab advisory (ADR-7)
-			const outOfVocab = isOutOfVocab(state.spec, state.draftValue);
-			state._outOfVocabAdvisory = outOfVocab;
-
-			state.status = { kind: "saved" };
-			// Update committed value — the write succeeded
-			state.committedValue = state.draftValue;
+			// The write succeeded: the file holds what was written.
+			state.committedValue = written;
+			if (fieldDraftMatches(state.spec, written, state.draftValue)) {
+				// Check out-of-vocab advisory (ADR-7)
+				state._outOfVocabAdvisory = isOutOfVocab(state.spec, written);
+				state.status = { kind: "saved" };
+			} else {
+				// Edited while the write was in flight: that edit is not written yet.
+				state._outOfVocabAdvisory = false;
+				state.status = { kind: "dirty" };
+			}
 		} else {
 			// Error: validation or write — preserve draft (keepDirty). The draft is
 			// compared against what the file holds now: it may have changed while
