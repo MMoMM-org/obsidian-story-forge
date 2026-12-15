@@ -255,6 +255,75 @@ describe("Workbench chip fields: a failed write", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Pending chips: outlined until saved (K3, K4)
+// ---------------------------------------------------------------------------
+
+describe("Workbench chip fields: chips not yet saved (K3)", () => {
+	function pendingTexts(wb: Workbench, name: string): string[] {
+		return Array.from(rowOf(wb, name).querySelectorAll(".sf-ed-chip"))
+			.filter((c) => c.classList.contains("sf-ed-chip--pending"))
+			.map((c) => c.querySelector(".sf-ed-chip-label")?.textContent ?? "");
+	}
+
+	it("an added chip is outlined, the chips the file holds are not", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]", "[[Elke Stoneway]]"] }, [CHARACTERS]);
+		removeChip(wb, "characters", 1);
+		addChip(wb, "characters", "Tobias Ferro");
+
+		expect(pendingTexts(wb, "characters")).toEqual(["Tobias Ferro"]);
+	});
+
+	it("a value removed and added back is not outlined", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]", "[[Elke Stoneway]]"] }, [CHARACTERS]);
+		removeChip(wb, "characters", 0);
+		addChip(wb, "characters", "Mara Stoneway");
+
+		expect(chipTexts(wb, "characters")).toEqual(["Elke Stoneway", "Mara Stoneway"]);
+		expect(pendingTexts(wb, "characters")).toEqual([]);
+	});
+
+	it("a value added a second time outlines only the extra copy", () => {
+		const wb = openWorkbench({ aliases: ["Salt"] }, [ALIASES]);
+		addChip(wb, "aliases", "Salt");
+
+		const flags = Array.from(rowOf(wb, "aliases").querySelectorAll(".sf-ed-chip"), (c) => c.classList.contains("sf-ed-chip--pending"));
+		expect(flags).toEqual([false, true]);
+	});
+
+	it("after Save no chip is outlined", async () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		addChip(wb, "characters", "Tobias Ferro");
+
+		saveButton(wb, "characters")!.click();
+		await settled();
+
+		expect(chipTexts(wb, "characters")).toEqual(["Mara Stoneway", "Tobias Ferro"]);
+		expect(pendingTexts(wb, "characters")).toEqual([]);
+	});
+
+	it("after a failed write the added chip stays outlined (K4)", async () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		vi.mocked(wb.app.fileManager.processFrontMatter).mockRejectedValueOnce(new Error("locked"));
+		addChip(wb, "characters", "Tobias Ferro");
+
+		saveButton(wb, "characters")!.click();
+		await settled();
+
+		expect(pendingTexts(wb, "characters")).toEqual(["Tobias Ferro"]);
+	});
+
+	it("an outside change that writes one of the added chips removes its outline", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		addChip(wb, "characters", "Tobias Ferro");
+		addChip(wb, "characters", "Jonas Kell");
+
+		changeFile(wb, { characters: ["[[Mara Stoneway]]", "[[Tobias Ferro]]"] });
+
+		expect(pendingTexts(wb, "characters")).toEqual(["Jonas Kell"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
 // Undo probe, outside changes, leaving (AC-9, AC-11; ADR-42)
 // ---------------------------------------------------------------------------
 

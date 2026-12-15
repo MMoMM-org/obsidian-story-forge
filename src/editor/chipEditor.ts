@@ -42,6 +42,9 @@ export const CHIP_INPUT_ATTR = "data-sf-ed-chip-input";
 export const UNRESOLVED_CHIP_CLASS = "sf-ed-chip--unresolved";
 export const UNRESOLVED_TOOLTIP = "No note with this name yet";
 
+/** The class of a chip the host has not saved yet (mockup K3: outlined). */
+export const PENDING_CHIP_CLASS = "sf-ed-chip--pending";
+
 /**
  * What the entry box's completion is handed. With it attached, the completion
  * owns Enter and Escape on the box: Enter reports `onTyped(text)` (trimmed,
@@ -77,10 +80,19 @@ export interface ChipEditorOptions extends LinkEditingSeams {
 	readonly targets?: readonly string[];
 	/** The full list after every add/remove. */
 	readonly onChange: (values: readonly string[]) => void;
+	/**
+	 * Whether a chip is not saved yet (K3), asked on every draw. `occurrence`
+	 * counts the earlier chips holding the same raw value, so a host can tell a
+	 * repeated value's extra copy from the one it holds. Omitted → no chip is
+	 * pending (the Anvil writes at once).
+	 */
+	readonly pending?: (raw: string, occurrence: number) => boolean;
 }
 
 export interface ChipEditorHandle {
 	values(): readonly string[];
+	/** Ask `pending` again for every chip, without redrawing the row (an open entry box survives). */
+	refreshPending(): void;
 }
 
 /**
@@ -120,14 +132,24 @@ export function renderChipEditor(
 			host.focus();
 			report();
 		})));
+		markPending();
 		// A field that holds one link offers no second one: the control must
 		// never show state it cannot write. Removing the chip brings it back.
 		if (values.length < (opts.max ?? Number.POSITIVE_INFINITY)) {
 			row.appendChild(addEl(opts, () => [...values], add));
 		}
 	};
+	const markPending = (): void => {
+		const seen = new Map<string, number>();
+		row.querySelectorAll<HTMLElement>(".sf-ed-chip").forEach((chip, i) => {
+			const raw = values[i]!;
+			const occurrence = seen.get(raw) ?? 0;
+			seen.set(raw, occurrence + 1);
+			chip.classList.toggle(PENDING_CHIP_CLASS, opts.pending?.(raw, occurrence) ?? false);
+		});
+	};
 	redraw();
-	return { values: () => [...values] };
+	return { values: () => [...values], refreshPending: markPending };
 }
 
 /**

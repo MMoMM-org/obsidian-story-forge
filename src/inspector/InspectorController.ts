@@ -49,7 +49,7 @@ import type { NoteContext } from "scoping/NoteContext";
 import type { PendingReason } from "undo/journalTypes";
 import { isEditableText } from "undo/undoKeys";
 import { deepEqual } from "undo/yamlValue";
-import { renderChipEditor, type LinkEditingSeams } from "editor/chipEditor";
+import { renderChipEditor, type ChipEditorHandle, type LinkEditingSeams } from "editor/chipEditor";
 import { wikilinkLabel, wikilinkTarget } from "links/wikilinkText";
 import { commit } from "./frontmatterWriter";
 import { isChipEditable, isScalarEditable, selectVocab } from "./editableFields";
@@ -86,6 +86,8 @@ interface FieldState {
 	inputEl: HTMLElement | null;
 	/** DOM: the field's whole row, redrawn in place on an outside change. */
 	rowEl: HTMLElement | null;
+	/** The chip row of a chip field, to re-mark its unsaved chips after a write. */
+	chipEditor: ChipEditorHandle | null;
 	/**
 	 * True when the last successful commit was an out-of-vocab select value.
 	 * Drives the inline advisory cue (ADR-7 carry-over). Never persisted (CON-1).
@@ -182,6 +184,18 @@ function normaliseChipValue(chips: ChipSpec, value: unknown): unknown {
 	if (list === null) return value;
 	if (chips.max === 1) return list.length === 1 ? list[0] : list.length === 0 ? null : list;
 	return list;
+}
+
+/**
+ * Whether a draft chip is not in the file yet (mockup K3, outlined): the
+ * `occurrence`-th copy of `raw` is pending when the file holds fewer copies.
+ * A value removed and added back is not pending; a value added twice where
+ * the file holds it once outlines only the extra copy. Exact raw strings, as
+ * the draft compare uses.
+ */
+function chipPending(committed: unknown, raw: string, occurrence: number): boolean {
+	const held = (chipList(committed) ?? []).filter((item) => item === raw).length;
+	return occurrence >= held;
 }
 
 /** True when a chip draft says what the stored value says (`owner: ""` and no chip match). */
@@ -284,6 +298,7 @@ export class InspectorController {
 					retryEl: null,
 					inputEl: null,
 					rowEl: null,
+					chipEditor: null,
 					_outOfVocabAdvisory: false,
 				});
 			} else {
@@ -386,7 +401,11 @@ export class InspectorController {
 		if (kind === "saving") return false;
 		if (kind === "dirty" || kind === "error") {
 			state.committedValue = value;
-			if (!fieldDraftMatches(state.spec, value, state.draftValue)) return false;
+			if (!fieldDraftMatches(state.spec, value, state.draftValue)) {
+				// The draft stays, but what counts as unsaved moved with the file (K3).
+				state.chipEditor?.refreshPending();
+				return false;
+			}
 			state.status = { kind: "clean" }; // the file now holds the draft
 			return true;
 		}
@@ -495,7 +514,7 @@ export class InspectorController {
 		state.inputEl = null;
 
 		const seams = this._seams;
-		renderChipEditor(host, chipList(state.draftValue) ?? [], {
+		state.chipEditor = renderChipEditor(host, chipList(state.draftValue) ?? [], {
 			label: spec.name,
 			link: chips.link,
 			...(chips.max === undefined ? {} : { max: chips.max }),
@@ -503,6 +522,7 @@ export class InspectorController {
 			// Suggestions only on link rows (recorded decision); a free row is a plain box.
 			...(chips.link && seams?.attachSuggest ? { attachSuggest: seams.attachSuggest } : {}),
 			...(seams?.resolves ? { resolves: seams.resolves } : {}),
+			pending: (raw, occurrence) => chipPending(state.committedValue, raw, occurrence),
 			onChange: (values) => {
 				state.draftValue = chips.max === 1 ? (values[0] ?? null) : [...values];
 				state.status = { kind: chipDraftMatches(chips, state.committedValue, state.draftValue) ? "clean" : "dirty" };
@@ -882,6 +902,9 @@ export class InspectorController {
 		// Update affordances in the field's current row (a chip row has no input
 		// to find it by; `_buildRow` keeps `rowEl` current across redraws).
 		if (state.rowEl) this._updateFieldAffordances(state.rowEl, state.spec, state);
+		// The committed value moved: saved chips lose the outline, a failed
+		// write's added chips keep it (K4).
+		state.chipEditor?.refreshPending();
 		this._settleOwed();
 	}
 }

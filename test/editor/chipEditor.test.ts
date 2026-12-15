@@ -12,7 +12,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderChipEditor, type ChipEditorOptions, type SuggestContext } from "editor/chipEditor";
+import { PENDING_CHIP_CLASS, renderChipEditor, type ChipEditorHandle, type ChipEditorOptions, type SuggestContext } from "editor/chipEditor";
 import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR, CHIP_REMOVE_ATTR } from "editor/fieldControls";
 import type { LinkSuggestOptions } from "links/linkSuggest";
 
@@ -24,6 +24,7 @@ afterEach(() => {
 interface Mounted {
 	readonly host: HTMLElement;
 	readonly changes: (readonly string[])[];
+	readonly handle: ChipEditorHandle;
 	values(): readonly string[];
 }
 
@@ -39,7 +40,7 @@ function mount(initial: readonly string[], opts: Partial<ChipEditorOptions> = {}
 		...opts,
 		onChange: (values) => { changes.push(values); opts.onChange?.(values); },
 	});
-	return { host, changes, values: () => handle.values() };
+	return { host, changes, handle, values: () => handle.values() };
 }
 
 const labels = (host: HTMLElement): string[] =>
@@ -207,6 +208,43 @@ describe("chipEditor — unresolved look (P4, K5)", () => {
 		const c = mount(["shortblade"], { link: false, resolves });
 		expect(resolves).not.toHaveBeenCalled();
 		expect(chips(c.host)[0]?.classList.contains("sf-ed-chip--unresolved")).toBe(false);
+	});
+});
+
+describe("chipEditor — pending look (K3)", () => {
+	const pendingOf = (host: HTMLElement): boolean[] => chips(host).map((c) => c.classList.contains(PENDING_CHIP_CLASS));
+
+	it("draws a chip the pending seam names with the pending class, the others without", () => {
+		const c = mount(["[[Mara Stoneway]]", "[[Tobias Ferro]]"], { pending: (raw) => raw === "[[Tobias Ferro]]" });
+		expect(pendingOf(c.host)).toEqual([false, true]);
+	});
+
+	it("asks the seam again on every redraw, with the occurrence of a repeated value", () => {
+		const asked: [string, number][] = [];
+		const c = mount(["[[Mara Stoneway]]"], { pending: (raw, occurrence) => { asked.push([raw, occurrence]); return occurrence > 0; } });
+		click(addButton(c.host));
+		entry(c.host)!.value = "Mara Stoneway";
+		press(entry(c.host), "Enter");
+		expect(pendingOf(c.host)).toEqual([false, true]);
+		expect(asked.slice(-2)).toEqual([["[[Mara Stoneway]]", 0], ["[[Mara Stoneway]]", 1]]);
+	});
+
+	it("refreshPending re-asks the seam without redrawing the row", () => {
+		let saved = false;
+		const c = mount(["[[Tobias Ferro]]"], { pending: () => saved === false });
+		click(addButton(c.host));
+		const box = entry(c.host);
+		expect(pendingOf(c.host)).toEqual([true]);
+		saved = true;
+		c.handle.refreshPending();
+		expect(pendingOf(c.host)).toEqual([false]);
+		expect(entry(c.host)).toBe(box);
+	});
+
+	it("without the seam no chip is pending", () => {
+		const c = mount(["[[Mara Stoneway]]"]);
+		c.handle.refreshPending();
+		expect(pendingOf(c.host)).toEqual([false]);
 	});
 });
 

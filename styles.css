@@ -4598,6 +4598,13 @@ body {
 	color: var(--text-muted);
 }
 
+/* A chip added in the Workbench but not saved yet (spec 017 mockup K3, K4):
+ * outlined. An outline takes no layout space, so the chip keeps its size. */
+.sf-ed-chip.sf-ed-chip--pending {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: -1px;
+}
+
 /* The label carries no `data-sf-link`, so the link rules above never match;
  * this pins that down should a marker ever be added by mistake. */
 .sf-ed-chip--unresolved .sf-ed-chip-label,
