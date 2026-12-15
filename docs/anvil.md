@@ -137,7 +137,7 @@ See [FileClasses and the editor](fileclasses.md).
   points to, for example characters for `pov` and plotlines for `plotlines`. A field that
   points to several kinds names the kind next to each note, and a field of your own suggests
   any note. Only notes inside your **Included folders** and outside your **Excluded folders**
-  are suggested, and notes the field already links to are left out. ↑ and ↓ then Enter, or a
+  are suggested, and notes the field already links to, and the note itself, are left out. ↑ and ↓ then Enter, or a
   click or tap, takes a suggestion and stores it as a `[[wikilink]]`. Enter without ↑ or ↓ adds
   what you typed. Escape closes the list; a second Escape closes the box. The suggestions are
   the same as in the Workbench; see

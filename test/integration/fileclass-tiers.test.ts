@@ -382,8 +382,9 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 	};
 	const note = { tags: ["canon/character"], name: "Mara", allies: ["[[Jonas]]"] };
 	// No relation targets reach a key no FileClass declares: every note in folder scope is
-	// offered (the FileClass itself sits in the excluded 00 Meta), minus the link held.
-	const ALL_NOTES_BUT_JONAS = [HARBOUR, mara.path].sort();
+	// offered (the FileClass itself sits in the excluded 00 Meta), minus the link held and
+	// the note being edited (#104).
+	const OFFERED = [HARBOUR];
 
 	const chipLabels = (row: Element): string[] =>
 		Array.from(row.querySelectorAll(".sf-ed-chip-label"), (l) => l.textContent ?? "");
@@ -414,7 +415,7 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 			expect(chipLabels(row)).toEqual(["Jonas"]);
 
 			const suggest = openEntry(row);
-			expect(await suggested(suggest)).toEqual(ALL_NOTES_BUT_JONAS);
+			expect(await suggested(suggest)).toEqual(OFFERED);
 			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
 
 			await vi.waitFor(() => { expect(w.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1); }, { interval: 1 });
@@ -432,7 +433,7 @@ describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
 			expect(chipLabels(row())).toEqual(["Jonas"]);
 
 			const suggest = openEntry(row());
-			expect(await suggested(suggest)).toEqual(ALL_NOTES_BUT_JONAS);
+			expect(await suggested(suggest)).toEqual(OFFERED);
 			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
 			expect(chipLabels(row())).toEqual(["Jonas", "Harbour"]);
 			expect(w.app.fileManager.processFrontMatter).not.toHaveBeenCalled();

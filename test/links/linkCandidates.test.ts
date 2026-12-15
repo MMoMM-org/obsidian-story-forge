@@ -90,6 +90,10 @@ describe("candidates — the traced walkthrough", () => {
 });
 
 describe("candidates — rules", () => {
+	it("leaves out the note being edited: no self-links (#104)", () => {
+		expect(paths(source().candidates("", ["character"], [], MARA.path))).toEqual([JONAS.path, TOMAS.path]);
+	});
+
 	it("offers every in-scope note when targets is undefined", () => {
 		expect(paths(source().candidates("", undefined, [], SOURCE))).toEqual([
 			JONAS.path,
