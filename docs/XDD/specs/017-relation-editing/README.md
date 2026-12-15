@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | SDD (mockups) |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-15 |
 
 ## Documents
@@ -16,8 +16,8 @@
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-15 |
 | solution.md | completed | Approved 2026-12-15 (ADR-1..8) |
-| mockups.html | in_progress | K1–K9; gate: sign-off before any UI code |
-| plan/ | pending | |
+| mockups.html | completed | K1–K9 signed off 2026-12-15 (P1–P4 accepted as recommended) |
+| plan/ | in_progress | Incremental tier |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -37,6 +37,9 @@
 | 2026-12-15 | Free text stays allowed; unmatched links render as unresolved | Completion suggests; Enter on typed text still adds `[[text]]` (forward references are normal in Obsidian; keeps 008's "a value a human could have typed"). Decided with the user. |
 | 2026-12-15 | PRD approved; F6 (touch) stays Should | 5 Must features (F1–F5), 2 Should, Could/Won't recorded. 16 relation fields in scope. |
 | 2026-12-15 | SDD approved, ADR-1..8 confirmed | Shared `chipEditor` (hosts own saving), generated relation targets (incl. `sf:tag` tokens of a `query`), `LinkCandidateSource` + `AbstractInputSuggest` with the E1c arrow-pick Enter rule, `fileToLinktext`, one `wikilinkText` module, Workbench draft per field, `plotlines` relation + "a field with targets is a link field". |
+| 2026-12-15 | Mockups K1–K9 signed off, P1–P4 as recommended | P1 kind label only for multi-kind fields; P2 "no match — Enter adds as new link" hint; P3 Save under the chip row; P4 one unresolved look (dashed, muted, tooltip) on both surfaces. |
+| 2026-12-15 | Decomposition tier: Incremental | Classifier recommended Incremental (change_type=feature; 5 Must features; 4 new components + generator). Accepted. |
+| 2026-12-15 | Model tier: hard (override) | Classifier recommended frontier (novel_pattern=true; high_risks=2; adr_count=8). User chose hard (no reason given). |
 
 ## Context
 
