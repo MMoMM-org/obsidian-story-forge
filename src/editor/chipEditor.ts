@@ -87,12 +87,21 @@ export interface ChipEditorOptions extends LinkEditingSeams {
 	 * pending (the Anvil writes at once).
 	 */
 	readonly pending?: (raw: string, occurrence: number) => boolean;
+	/** The entry box closed without adding (Escape or an empty Enter). */
+	readonly onEntryClosed?: () => void;
 }
 
 export interface ChipEditorHandle {
 	values(): readonly string[];
 	/** Ask `pending` again for every chip, without redrawing the row (an open entry box survives). */
 	refreshPending(): void;
+	/** The text in the open entry box; "" when the box is closed or empty. */
+	entryText(): string;
+	/**
+	 * Show `next` as the chips without touching an open entry box (its text,
+	 * caret and focus survive), unless the row is now full (single link).
+	 */
+	setValues(next: readonly string[]): void;
 }
 
 /**
@@ -119,9 +128,11 @@ export function renderChipEditor(
 		report();
 	};
 
-	const redraw = (): void => {
-		empty(row);
-		values.forEach((raw, i) => row.appendChild(chipEl(raw, i, opts, () => {
+	const redraw = (keepEntry = false): void => {
+		const kept = keepEntry ? row.querySelector<HTMLElement>(".sf-ed-chip-addwrap") : null;
+		// The kept box stays in the DOM: a focused node that is removed loses its focus.
+		Array.from(row.children).forEach((child) => { if (child !== kept) child.remove(); });
+		values.forEach((raw, i) => row.insertBefore(chipEl(raw, i, opts, () => {
 			values.splice(i, 1);
 			redraw();
 			// Focus has to be placed deliberately: the × the user just operated is
@@ -131,13 +142,16 @@ export function renderChipEditor(
 			// no markers at all (`domTargetWalk.ts`).
 			host.focus();
 			report();
-		})));
+		}), kept));
 		markPending();
 		// A field that holds one link offers no second one: the control must
 		// never show state it cannot write. Removing the chip brings it back.
-		if (values.length < (opts.max ?? Number.POSITIVE_INFINITY)) {
-			row.appendChild(addEl(opts, () => [...values], add));
-		}
+		if (values.length >= (opts.max ?? Number.POSITIVE_INFINITY)) {
+			const hadFocus = kept?.contains(activeDocument.activeElement) ?? false;
+			kept?.remove();
+			// Same rule as the ×: never drop a keyboard user on <body>.
+			if (hadFocus) host.focus();
+		} else if (!kept) row.appendChild(addEl(opts, () => [...values], add));
 	};
 	const markPending = (): void => {
 		const seen = new Map<string, number>();
@@ -149,7 +163,15 @@ export function renderChipEditor(
 		});
 	};
 	redraw();
-	return { values: () => [...values], refreshPending: markPending };
+	return {
+		values: () => [...values],
+		refreshPending: markPending,
+		entryText: () => row.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`)?.value ?? "",
+		setValues: (next) => {
+			values.splice(0, values.length, ...next);
+			redraw(true);
+		},
+	};
 }
 
 /**
@@ -232,10 +254,12 @@ function addEl(opts: ChipEditorOptions, held: () => readonly string[], onAdd: (e
 		const cancel = (): void => {
 			entry.remove();
 			button.focus();
+			opts.onEntryClosed?.();
 		};
 		const typed = (text: string): void => {
 			const trimmed = text.trim();
 			if (trimmed !== "") onAdd(link ? toWikilink(trimmed) : trimmed);
+			else opts.onEntryClosed?.();
 		};
 		if (opts.attachSuggest) {
 			// A callback from a box that is already gone (re-render, cancel) is dropped.
@@ -283,10 +307,6 @@ function el(tag: "div" | "span", cls: string): HTMLElement {
 	const node = activeDocument.createElement(tag);
 	node.className = cls;
 	return node;
-}
-
-function empty(node: HTMLElement): void {
-	while (node.firstChild) node.removeChild(node.firstChild);
 }
 
 function listen(target: HTMLElement, type: "click" | "keydown", handler: (event: Event) => void): void {

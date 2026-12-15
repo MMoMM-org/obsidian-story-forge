@@ -97,7 +97,8 @@ the whole list once, and that is one [undo](undo.md) step. Removing the only lin
 like `pov` and saving keeps the Property, empty. If you leave the note or turn off edit mode
 before saving, the changes are discarded and nothing is written. While a field has unsaved
 changes, undo asks you to save first. If saving fails, your chips stay and **Retry** tries
-again.
+again. If the note changes somewhere else while you are typing into the **+ link** box, the
+chips update and the box keeps your text.
 
 A list that holds something other than text, and the `type` field, stay read-only.
 

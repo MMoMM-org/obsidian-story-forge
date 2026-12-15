@@ -83,6 +83,15 @@ function addChip(wb: Workbench, name: string, text: string): void {
 	entry.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 }
 
+/** Open the "+ link" box and type into it, without adding. */
+function typeInEntry(wb: Workbench, name: string, text: string): HTMLInputElement {
+	(rowOf(wb, name).querySelector("[data-sf-ed-chip-add]") as HTMLElement).click();
+	const entry = rowOf(wb, name).querySelector("[data-sf-ed-chip-input]") as HTMLInputElement;
+	entry.value = text;
+	entry.dispatchEvent(new Event("input", { bubbles: true }));
+	return entry;
+}
+
 function removeChip(wb: Workbench, name: string, index: number): void {
 	(rowOf(wb, name).querySelector(`[data-sf-ed-chip-remove="${index}"]`) as HTMLElement).click();
 }
@@ -386,6 +395,39 @@ describe("Workbench chip fields: the draft against the rest of the Workbench", (
 
 		expect(guarded).toBe(false);
 		expect(chipTexts(wb, "characters")).toEqual(["Jonas Kell"]);
+	});
+
+	it("an outside change keeps a half-typed entry box open, with its text and focus, and shows the new chips (#102)", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		const entry = typeInEntry(wb, "characters", "Tob");
+
+		const guarded = changeFile(wb, { characters: ["[[Mara Stoneway]]", "[[Jonas Kell]]"] });
+
+		expect(guarded).toBe(true);
+		expect(chipTexts(wb, "characters")).toEqual(["Mara Stoneway", "Jonas Kell"]);
+		expect(entry.isConnected).toBe(true);
+		expect(entry.value).toBe("Tob");
+		expect(document.activeElement).toBe(entry);
+		expect(saveButton(wb, "characters")).toBeNull();
+	});
+
+	it("closing the half-typed box runs the redraw it held back (#102)", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		const cleared = vi.fn();
+		wb.controller.onGuardCleared = cleared;
+		const entry = typeInEntry(wb, "characters", "Tob");
+		changeFile(wb, { characters: ["[[Jonas Kell]]"] });
+
+		entry.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+		expect(cleared).toHaveBeenCalledTimes(1);
+	});
+
+	it("an empty open entry box does not hold back the redraw (#102)", () => {
+		const wb = openWorkbench({ characters: ["[[Mara Stoneway]]"] }, [CHARACTERS]);
+		typeInEntry(wb, "characters", "");
+
+		expect(changeFile(wb, { characters: ["[[Jonas Kell]]"] })).toBe(false);
 	});
 
 	it("an in-place refresh redraws a clean chip row while another field is dirty", () => {

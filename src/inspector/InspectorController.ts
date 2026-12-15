@@ -203,6 +203,11 @@ function chipDraftMatches(chips: ChipSpec, committed: unknown, draft: unknown): 
 	return deepEqual(normaliseChipValue(chips, committed), normaliseChipValue(chips, draft));
 }
 
+/** Whether a chip field's entry box is open with text typed in it. */
+function holdsEntryText(state: FieldState): boolean {
+	return (state.chipEditor?.entryText().trim() ?? "") !== "";
+}
+
 /** The draft comparison for any field: chips compare as lists, the rest as text. */
 function fieldDraftMatches(spec: InspectorField, committed: unknown, draft: unknown): boolean {
 	return spec.chips ? chipDraftMatches(spec.chips, committed, draft) : draftMatches(committed, draft);
@@ -423,6 +428,12 @@ export class InspectorController {
 	private _redrawRow(state: FieldState): void {
 		const old = state.rowEl;
 		if (!old?.parentNode) return;
+		if (state.chipEditor && holdsEntryText(state) && this._fitsChips(state.spec, state)) {
+			// Half-typed text in the entry box survives: only the chips change (#102).
+			state.chipEditor.setValues(chipList(state.draftValue) ?? []);
+			this._updateFieldAffordances(old, state.spec, state);
+			return;
+		}
 		const hadFocus = state.inputEl !== null && state.inputEl === activeDocument.activeElement;
 		old.replaceWith(this._buildRow(state.spec, state));
 		// Setting a text input's value already puts its caret at the end (HTML value setter).
@@ -431,7 +442,8 @@ export class InspectorController {
 
 	private _hasProtected(): boolean {
 		for (const state of this.fieldStates.values()) {
-			if (PROTECTED.has(state.status.kind)) return true;
+			// Half-typed text in a chip entry box is kept like a draft (#102).
+			if (PROTECTED.has(state.status.kind) || holdsEntryText(state)) return true;
 		}
 		return false;
 	}
@@ -525,6 +537,7 @@ export class InspectorController {
 			...(chips.link && seams?.attachSuggest ? { attachSuggest: seams.attachSuggest } : {}),
 			...(seams?.resolves ? { resolves: seams.resolves } : {}),
 			pending: (raw, occurrence) => chipPending(state.committedValue, raw, occurrence),
+			onEntryClosed: () => this._settleOwed(),
 			onChange: (values) => {
 				state.draftValue = chips.max === 1 ? (values[0] ?? null) : [...values];
 				state.status = { kind: chipDraftMatches(chips, state.committedValue, state.draftValue) ? "clean" : "dirty" };
