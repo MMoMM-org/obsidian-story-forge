@@ -1,0 +1,45 @@
+# Specification: 017-relation-editing
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-15 |
+| **Current Phase** | SDD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-15 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | completed | Approved 2026-12-15 |
+| solution.md | in_progress | |
+| mockups.html | pending | Gate: sign-off before any UI code |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-15 | Spec scaffolded for #18 (gap G13), part of epic #16 | Next step in `docs/gap-analysis.md` §5 (step 6); G14 half already closed by #19. |
+| 2026-12-15 | Scope corrected after research: Workbench chips + completion by kind on both surfaces | The Anvil pane already adds/removes wikilink chips (spec 008 F5, `fieldControls.ts` `chipControl`) but as plain text with no completion. Missing: editable chips in the Workbench Inspector (read-only per 005 F8) and kind-aware completion on both surfaces. See `research.md` §1. |
+| 2026-12-15 | Target kind: generated hint from `schema/*.json` + fallback | `schema:gen` emits relation targets into `src/` (like `generatedUiHints.ts`); `_forge` fields complete over their kind(s) via `classifyEntityKind` + folder scope; fields without a hint (user/tier-2/3) complete over all notes in scope. The FileClass `dvQueryString` is not parsed — keeps `optional-plugins.md`'s promise that the editor does not use those queries. Decided with the user. |
+| 2026-12-15 | `scene.plotlines` becomes `relation: plotline` (MultiFile) | Its values already are `[[plotline]]` links; as `Multi` it gets free chips, unbracketed adds and no completion. Schema change via `docs/schema-change-runbook.md`; no data migration. Decided with the user. |
+| 2026-12-15 | Workbench chips follow the Workbench draft + Save model | Chip add/remove changes a draft; the field turns dirty; Save writes once (one undo step). Consistent with the other Workbench fields, "clicks must not mutate", and 009 U8 (a draft blocks undo). The Anvil keeps its immediate commit. Decided with the user. |
+| 2026-12-15 | Free text stays allowed; unmatched links render as unresolved | Completion suggests; Enter on typed text still adds `[[text]]` (forward references are normal in Obsidian; keeps 008's "a value a human could have typed"). Decided with the user. |
+| 2026-12-15 | PRD approved; F6 (touch) stays Should | 5 Must features (F1–F5), 2 Should, Could/Won't recorded. 16 relation fields in scope. |
+
+## Context
+
+Relation and list fields (`pov`, `characters`, `location`, `plotlines`, `world`, `owner`, `related`, …) are editable as free-text chips in the Anvil editor pane (spec 008) but read-only in the Workbench Inspector, and neither surface offers completion over the right entity kind. Done when (issue #18): relation and list fields are editable from the panel — add/remove wikilink chips with completion over the right entity kind — through the existing `frontmatterWriter` seam and journalled by the undo journal (#17).
+
+---
+*This file is managed by the xdd-meta skill.*
