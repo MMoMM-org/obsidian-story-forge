@@ -57,7 +57,7 @@
 
 import type { FieldDef } from "editor/fieldModel";
 import { portraitTile } from "panel/components";
-import { stripLinkSuffix, wikilinkTarget } from "panel/assetResolver";
+import { stripLinkSuffix, toWikilink, wikilinkLabel, wikilinkTarget } from "links/wikilinkText";
 
 // Obsidian's popout-window-aware document — the mock polyfills this to
 // globalThis.document in jsdom test environments (the same local declaration
@@ -519,7 +519,7 @@ interface ChipOptions {
 function chipEl(raw: string, index: number, link: boolean, onRemove: () => void): HTMLElement {
 	const chip = el("span", "sf-ed-chip");
 	const label = el("span", "sf-ed-chip-label");
-	label.textContent = linkLabel(raw);
+	label.textContent = wikilinkLabel(raw);
 	const target = link ? wikilinkTarget(raw) : null;
 	if (target) markChipLink(label, target);
 	chip.appendChild(label);
@@ -528,7 +528,7 @@ function chipEl(raw: string, index: number, link: boolean, onRemove: () => void)
 	remove.setAttribute(CHIP_REMOVE_ATTR, String(index));
 	remove.setAttribute("role", "button");
 	remove.setAttribute("tabindex", "0");
-	remove.setAttribute("aria-label", `Remove ${linkLabel(raw)}`);
+	remove.setAttribute("aria-label", `Remove ${wikilinkLabel(raw)}`);
 	remove.textContent = "×";
 	activate(remove, onRemove);
 	chip.appendChild(remove);
@@ -596,18 +596,6 @@ function entryEl(link: boolean, onAdd: (entry: string) => void): HTMLInputElemen
 // ---------------------------------------------------------------------------
 // Value coercion — everything here crosses the frontmatter boundary (CON-8)
 // ---------------------------------------------------------------------------
-
-/** `[[Elke Stoneway]]` → `Elke Stoneway`; anything else unchanged. */
-function linkLabel(raw: string): string {
-	const match = /^\[\[(.+)\]\]$/.exec(raw.trim());
-	return match ? (match[1] ?? raw) : raw;
-}
-
-/** Wrap in brackets unless the user already typed them — never double-bracket. */
-function toWikilink(entry: string): string {
-	const trimmed = entry.trim();
-	return /^\[\[.+\]\]$/.test(trimmed) ? trimmed : `[[${trimmed}]]`;
-}
 
 function asText(value: unknown): string {
 	if (value === null || value === undefined) return "";

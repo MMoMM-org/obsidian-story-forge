@@ -33,7 +33,7 @@
  */
 
 import type { CardEntry } from "codex/cardRegistry";
-import { wikilinkTarget } from "panel/assetResolver";
+import { wikilinkTarget } from "links/wikilinkText";
 import { humanizeFieldLabel } from "panel/components";
 import { classifyEntityKind, type EntityKind } from "scoping/NoteContext";
 import type { EntityTags } from "tags/entityTags";
