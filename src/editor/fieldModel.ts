@@ -101,6 +101,12 @@ export type UiHints = Readonly<Record<string, "wide">>;
 export type UiHintsByFileClass = Readonly<Record<string, UiHints>>;
 
 /**
+ * Relation field -> the entity kinds it may point at, keyed by the FileClass
+ * that declares the field (`fc-scene`). Generated from `schema/*.json` (spec 017, ADR-1).
+ */
+export type RelationTargetsByFileClass = Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
+
+/**
  * Keys that classify a note rather than describe it, and so never render as
  * editable fields (T5.3).
  *
