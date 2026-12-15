@@ -195,10 +195,10 @@ describe("undeclared keys in the Workbench editor (T6.3)", () => {
 		await vi.waitFor(() => { expect(w.app.fileManager._getFrontmatter(note.path)["awakened"]).toBe(true); }, { interval: 1 });
 	});
 
-	it("shows a list as read-only chips and a nested map as read-only text", async () => {
+	it("shows a list as chips and a nested map as read-only text", async () => {
 		const body = await open(world({ ...declaredNote, skills: ["sword", "shield"], stats: { hp: 1 } }, { "fc-character": FC_CHARACTER }));
 
-		expect(body.querySelectorAll(".sf-inspector-chip")).toHaveLength(2);
+		expect(body.querySelectorAll(".sf-ed-chip")).toHaveLength(2);
 		expect(control(body, "skills")).toBeNull();
 		expect(control(body, "stats")).toBeNull();
 		expect(labels(body)).toContain("stats");

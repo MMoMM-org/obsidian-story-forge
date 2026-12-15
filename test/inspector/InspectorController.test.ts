@@ -170,11 +170,12 @@ describe("InspectorController: a list stored in a field declared as a scalar", (
 		return container;
 	}
 
-	it("shows read-only text chips, with no control to edit them through", () => {
+	it("shows one free chip per item, never a text box holding the joined list (spec 017)", () => {
 		const container = renderDeclared(makeApp(), "Input", ["one", "two"]);
 
-		const chips = Array.from(container.querySelectorAll(".sf-inspector-chip")).map((chip) => chip.textContent);
+		const chips = Array.from(container.querySelectorAll(".sf-ed-chip-label")).map((chip) => chip.textContent);
 		expect(chips).toEqual(["one", "two"]);
+		expect(container.querySelector("[data-sf-link]")).toBeNull();
 		expect(container.querySelector("[data-sf-inspector-input]")).toBeNull();
 	});
 
@@ -187,9 +188,8 @@ describe("InspectorController: a list stored in a field declared as a scalar", (
 		});
 		const container = renderDeclared(app, "File", ["[[A]]", "[[B]]"]);
 
-		const links = Array.from(container.querySelectorAll(".sf-inspector-chip-link")).map((chip) => chip.textContent);
+		const links = Array.from(container.querySelectorAll(".sf-ed-chip-label[data-sf-link]")).map((chip) => chip.textContent);
 		expect(links).toEqual(["A", "B"]);
-		expect(container.querySelector(".sf-inspector-ro-chip")).toBeNull();
 	});
 });
 

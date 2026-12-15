@@ -13,7 +13,7 @@
 
 import { describe, it, expect } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
-import { wikilinkTarget } from "panel/assetResolver";
+import { wikilinkTarget } from "links/wikilinkText";
 import { renderPanel, type PanelDeps } from "panel/renderPanel";
 import type { EntityKind, NoteContext, ResolvedEntity } from "scoping/NoteContext";
 

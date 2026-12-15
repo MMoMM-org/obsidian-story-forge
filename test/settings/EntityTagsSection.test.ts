@@ -275,15 +275,19 @@ describe("EntityTagsSection — Enter commits the typed text, not the tag sugges
 		expect(request.mock.calls).toEqual([["object", "canon", "entity-tags"]]);
 	});
 
-	it("a suggestion picked with the arrow keys is committed by Enter, once", async () => {
+	// Live run 2026-12-15 (spec 017 T5.4, the shared ArrowPick): with the popover open, Obsidian's
+	// keymap takes ↓ and Enter in a window capture listener and stops them, so the field's own keydown
+	// never sees the arrow. Focus and type, so the mock's popover opens and routes the keys that way.
+	it("↓ then Enter through Obsidian's keymap commits the highlighted suggestion, once", async () => {
 		const w = await world({}, { vaultTags: ["cast"] });
 		const request = vi.spyOn(w.service, "request");
 		const input = field(w, "Character");
+		input.focus();
 		input.value = "ca";
 		input.dispatchEvent(new Event("input", { bubbles: true }));
+		expect(document.querySelector(".suggestion-item.is-selected")?.textContent).toBe("cast");
 		key(input, "ArrowDown");
 		key(input, "Enter");
-		suggesterOf(input).selectSuggestion("cast", enter());
 		await flush();
 		expect(request.mock.calls).toEqual([["character", "cast", "entity-tags"]]);
 	});
@@ -292,13 +296,13 @@ describe("EntityTagsSection — Enter commits the typed text, not the tag sugges
 		const w = await world({}, { vaultTags: ["cast"] });
 		const request = vi.spyOn(w.service, "request");
 		const input = field(w, "Character");
+		input.focus();
 		input.value = "ca";
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 		key(input, "ArrowDown");
 		input.value = "cas";
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 		key(input, "Enter");
-		suggesterOf(input).selectSuggestion("cast", enter());
 		await flush();
 		expect(request.mock.calls).toEqual([["character", "cas", "entity-tags"]]);
 	});

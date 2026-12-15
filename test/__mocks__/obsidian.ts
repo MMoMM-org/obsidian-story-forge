@@ -1184,26 +1184,125 @@ export class SettingGroup {
 }
 
 /**
- * AbstractInputSuggest (obsidian.d.ts): a popover of suggestions under an `<input>`.
- * The mock opens nothing visually; tests drive it through `_byInput` and `_suggest()`.
- * `selectSuggestion` is the real overridable hook; the base implementation is a no-op here.
+ * PopoverSuggest (obsidian.d.ts): the type-ahead popover with its own keymap `scope`.
+ *
+ * Modelled on Obsidian 1.15.0's app.js, because the plugin's key rules depend on it:
+ * - The constructor registers ArrowUp, ArrowDown and Enter (the list's chooser), then Escape, on
+ *   `scope`. ↑/↓ move the highlight (wrapping) and return false; Enter, unless composing, hands the
+ *   highlighted value to `selectSuggestion(value, evt)` and returns false; Escape calls `close()`
+ *   (the overridable method) and returns false.
+ * - `open()` pushes `scope` on the keymap, `close()` pops it and empties the list. While it is
+ *   pushed, the keymap's window capture listener (see `Keymap`) runs these handlers first, and a
+ *   handled key is `preventDefault` + `stopPropagation`: the input's own `keydown` never sees it.
+ * - Rows are drawn into `.suggestion-container > .suggestion` on `document.body`, the first one
+ *   highlighted (`is-selected`); a click on a row selects it with the MouseEvent.
+ * The real class takes `app.keymap`; the mock uses the one `Keymap._global`, so a test's stand-in
+ * `app` needs no keymap.
  */
-export abstract class AbstractInputSuggest<T> {
+export abstract class PopoverSuggest<T> {
+	app: App;
+	scope: Scope;
+	private _values: T[] = [];
+	private _selected = 0;
+	private _isOpen = false;
+	private readonly _containerEl: HTMLElement;
+
+	constructor(app: App, scope?: Scope) {
+		this.app = app;
+		this.scope = new Scope(scope);
+		this._containerEl = document.createElement("div");
+		this._containerEl.className = "suggestion-container";
+		this._containerEl.appendChild(document.createElement("div")).className = "suggestion";
+		this.scope.register([], "ArrowUp", (e) => this._move(-1, e));
+		this.scope.register([], "ArrowDown", (e) => this._move(1, e));
+		this.scope.register([], "Enter", (e) => {
+			if (e.isComposing) return undefined;
+			const value = this._values[this._selected];
+			if (value !== undefined) this.selectSuggestion(value, e);
+			return false;
+		});
+		this.scope.register([], "Escape", () => { this.close(); return false; });
+	}
+
+	open(): void {
+		if (this._isOpen) return;
+		this._isOpen = true;
+		Keymap._global.pushScope(this.scope);
+		document.body.appendChild(this._containerEl);
+	}
+
+	close(): void {
+		Keymap._global.popScope(this.scope);
+		if (!this._isOpen) return;
+		this._isOpen = false;
+		this._setValues([]);
+		this._containerEl.remove();
+	}
+
+	abstract renderSuggestion(value: T, el: HTMLElement): void;
+	abstract selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void;
+
+	/** The list's chooser: draw the rows, highlight the first. */
+	protected _setValues(values: T[]): void {
+		this._values = values;
+		const list = this._containerEl.firstElementChild as HTMLElement;
+		list.replaceChildren();
+		values.forEach((value, i) => {
+			const row = list.appendChild(document.createElement("div"));
+			row.className = "suggestion-item";
+			this.renderSuggestion(value, row);
+			row.addEventListener("click", (e) => { this.selectSuggestion(this._values[i] as T, e); });
+		});
+		this._highlight(0);
+	}
+
+	private _move(by: number, e: KeyboardEvent): false | undefined {
+		if (e.isComposing) return undefined;
+		this._highlight(this._selected + by);
+		return false;
+	}
+
+	private _highlight(index: number): void {
+		const n = this._values.length;
+		if (n === 0) return;
+		this._selected = index < 0 ? n - 1 : index >= n ? 0 : index;
+		const rows = this._containerEl.querySelectorAll(".suggestion-item");
+		rows.forEach((row, i) => row.classList.toggle("is-selected", i === this._selected));
+	}
+}
+
+/**
+ * AbstractInputSuggest (obsidian.d.ts): a popover of suggestions under an `<input>`.
+ *
+ * As in Obsidian 1.15.0: an `input` event, or focus, asks `getSuggestions` — only while the input
+ * is the active element — and opens the popover with the result (an empty one closes it); blur
+ * closes it. Real Obsidian also skips opening when the input is not shown (`offsetParent`), which
+ * jsdom cannot compute: here "shown" is connected with no `display: none` up the tree.
+ * Tests can still read a list directly with `_suggest()` (opens nothing) and find the suggester of
+ * an input through `_byInput`. `open`, `close` and `selectSuggestion` are the real overridable
+ * hooks; `open` and `close` are spied per instance.
+ */
+export abstract class AbstractInputSuggest<T> extends PopoverSuggest<T> {
 	/** Test registry: the suggester attached to an input element. */
 	static _byInput = new Map<HTMLElement, AbstractInputSuggest<unknown>>();
-	app: App;
 	limit = 100;
 	private readonly _inputEl: HTMLInputElement | HTMLDivElement;
 	private _onSelect: ((value: T, evt: MouseEvent | KeyboardEvent) => unknown) | null = null;
 
 	constructor(app: App, textInputEl: HTMLInputElement | HTMLDivElement) {
-		this.app = app;
+		super(app);
 		this._inputEl = textInputEl;
 		AbstractInputSuggest._byInput.set(textInputEl, this as AbstractInputSuggest<unknown>);
+		textInputEl.addEventListener("input", () => { this._onInputChange(); });
+		textInputEl.addEventListener("focus", () => { this._onInputChange(); });
+		textInputEl.addEventListener("blur", () => { this.close(); });
+		// Methods, as in obsidian.d.ts, so a subclass can override them; spied per
+		// instance so tests can still assert calls (the spy wraps the override).
+		const self: AbstractInputSuggest<T> = this;
+		vi.spyOn(self, "open");
+		vi.spyOn(self, "close");
 	}
 
-	open = vi.fn();
-	close = vi.fn();
 	setValue(value: string): void {
 		if (this._inputEl instanceof HTMLInputElement) this._inputEl.value = value;
 	}
@@ -1211,7 +1310,6 @@ export abstract class AbstractInputSuggest<T> {
 		return this._inputEl instanceof HTMLInputElement ? this._inputEl.value : (this._inputEl.textContent ?? "");
 	}
 	protected abstract getSuggestions(query: string): T[] | Promise<T[]>;
-	abstract renderSuggestion(value: T, el: HTMLElement): void;
 	selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void {
 		this._onSelect?.(value, evt);
 	}
@@ -1220,9 +1318,31 @@ export abstract class AbstractInputSuggest<T> {
 		return this;
 	}
 
-	/** Test helper: what the popover would list for the input's current text. */
+	/** Test helper: what the popover would list for the input's current text (opens nothing). */
 	async _suggest(): Promise<T[]> {
 		return this.getSuggestions(this.getValue());
+	}
+
+	/** Synchronous for a list, as in Obsidian; a promised list shows when it settles. */
+	private _onInputChange(): void {
+		if (this._inputEl.ownerDocument.activeElement !== this._inputEl) return;
+		const found = this.getSuggestions(this.getValue());
+		if (Array.isArray(found)) this._show(found);
+		else void found.then((values) => { this._show(values); });
+	}
+
+	private _show(values: T[]): void {
+		if (values.length === 0) { this.close(); return; }
+		if (!this._isShown()) return;
+		this._setValues(this.limit > 0 ? values.slice(0, this.limit) : values);
+		this.open();
+	}
+
+	private _isShown(): boolean {
+		for (let el: HTMLElement | null = this._inputEl; el; el = el.parentElement) {
+			if (el.style.display === "none") return false;
+		}
+		return this._inputEl.isConnected;
 	}
 }
 
@@ -2071,6 +2191,39 @@ export class MarkdownRenderer {
 	);
 }
 
+/** obsidian.d.ts `SearchMatchPart` / `SearchResult`: matched `[start, end)` ranges and a score (higher is better). */
+export type SearchMatchPart = [number, number];
+export interface SearchResult {
+	score: number;
+	matches: SearchMatchPart[];
+}
+
+/**
+ * obsidian.d.ts `prepareFuzzySearch(query): (text) => SearchResult | null`.
+ * A stand-in, not Obsidian's algorithm: a case-insensitive greedy subsequence
+ * match, `null` on a miss; the score falls with the start offset and the gaps
+ * between matched characters, so an earlier, tighter match ranks higher.
+ */
+export function prepareFuzzySearch(query: string): (text: string) => SearchResult | null {
+	const needle = query.toLowerCase();
+	return (text: string): SearchResult | null => {
+		const hay = text.toLowerCase();
+		const matches: SearchMatchPart[] = [];
+		let at = 0;
+		for (const ch of needle) {
+			const found = hay.indexOf(ch, at);
+			if (found < 0) return null;
+			const last = matches[matches.length - 1];
+			if (last && last[1] === found) last[1] = found + 1;
+			else matches.push([found, found + 1]);
+			at = found + 1;
+		}
+		const start = matches[0]?.[0] ?? 0;
+		const span = at - start;
+		return { score: -(start + (span - needle.length)), matches };
+	};
+}
+
 // ---------------------------------------------------------------------------
 // Dataview API mock (T3.2 — engine registry tests)
 //
@@ -2255,11 +2408,108 @@ export const Platform = {
 /** Mirrors the real `Modifier` union in obsidian.d.ts. */
 export type Modifier = "Mod" | "Ctrl" | "Meta" | "Shift" | "Alt";
 
+/** obsidian.d.ts `KeymapContext` / `KeymapInfo`, as Obsidian hands them to a handler. */
+export interface KeymapContext {
+	modifiers: string | null;
+	key: string | null;
+	vkey: string;
+}
+
+/** obsidian.d.ts `KeymapEventListener`: return `false` to have the keymap prevent the default. */
+export type KeymapEventListener = (evt: KeyboardEvent, ctx: KeymapContext) => false | unknown;
+
+/** obsidian.d.ts `KeymapEventHandler`: what `Scope.register` returns. */
+export interface KeymapEventHandler {
+	scope: Scope;
+	modifiers: string | null;
+	key: string | null;
+}
+
+interface MockKeyHandler extends KeymapEventHandler {
+	func: KeymapEventListener;
+}
+
+/** "Mod" → Meta on macOS, Ctrl elsewhere; sorted and joined, as Obsidian compiles modifiers. */
+function compileModifiers(mods: readonly string[]): string {
+	return mods.map((m) => (m === "Mod" ? (Platform.isMacOS ? "Meta" : "Ctrl") : m)).sort().join(",");
+}
+
 /**
- * Keymap — only the static `isModifier` this plugin uses. `Mod` resolves per
- * `Platform.isMacOS` (meta on macOS, ctrl elsewhere), as documented in the d.ts.
+ * Scope (obsidian.d.ts), with Obsidian 1.15.0's dispatch: handlers are tried in registration
+ * order, and the FIRST one matching a specific key (or modifiers) decides — its result is returned
+ * even when undefined, so a handler registered later for the same key never runs. A scope with no
+ * match asks its parent.
+ */
+export class Scope {
+	private readonly _keys: MockKeyHandler[] = [];
+
+	constructor(private readonly _parent?: Scope) {}
+
+	register(modifiers: Modifier[] | null, key: string | null, func: KeymapEventListener): KeymapEventHandler {
+		const handler: MockKeyHandler = { scope: this, modifiers: modifiers ? compileModifiers(modifiers) : null, key, func };
+		this._keys.push(handler);
+		return handler;
+	}
+
+	unregister(handler: KeymapEventHandler): void {
+		const at = this._keys.indexOf(handler as MockKeyHandler);
+		if (at >= 0) this._keys.splice(at, 1);
+	}
+
+	_handleKey(evt: KeyboardEvent, ctx: KeymapContext): unknown {
+		for (const h of this._keys) {
+			const keyMatches = h.key === null || h.key.toLowerCase() === (ctx.key ?? "").toLowerCase();
+			if (!keyMatches || (h.modifiers !== null && h.modifiers !== ctx.modifiers)) continue;
+			const result = h.func(evt, ctx);
+			if (result !== undefined || h.key !== null || h.modifiers !== null) return result;
+		}
+		return this._parent?._handleKey(evt, ctx);
+	}
+}
+
+/**
+ * Keymap — the static `isModifier`, plus the scope stack as Obsidian 1.15.0 runs it: ONE
+ * `keydown` listener on the window in the capture phase, installed when the app starts (here: when
+ * this module loads, before any plugin code registers a listener). It hands the key to the top
+ * scope; when that returns `false` the event is `preventDefault` + `stopPropagation` — so it never
+ * reaches the focused element's own listeners, while later capture listeners on the window itself
+ * still run. `Mod` resolves per `Platform.isMacOS` (meta on macOS, ctrl elsewhere).
  */
 export class Keymap {
+	/** The app's keymap (`app.keymap` in Obsidian); the mock's popovers use it directly. */
+	static _global: Keymap;
+	private readonly _root = new Scope();
+	private _stack: Scope[] = [];
+
+	pushScope(scope: Scope): void {
+		if (this._top() === scope) return;
+		this._stack.push(scope);
+	}
+
+	popScope(scope: Scope): void {
+		const at = this._stack.lastIndexOf(scope);
+		if (at >= 0) this._stack.splice(at, 1);
+	}
+
+	_onKeyEvent(evt: KeyboardEvent): void {
+		if (["Control", "Alt", "Shift", "Meta", "OS"].includes(evt.key)) return;
+		const mods = [evt.ctrlKey && "Ctrl", evt.metaKey && "Meta", evt.altKey && "Alt", evt.shiftKey && "Shift"].filter((m): m is string => m !== false);
+		const ctx: KeymapContext = { modifiers: compileModifiers(mods), key: evt.key, vkey: evt.code };
+		if (this._top()._handleKey(evt, ctx) === false) {
+			evt.preventDefault();
+			evt.stopPropagation();
+		}
+	}
+
+	/** Test reset: drop every pushed scope (a popover a test left open must not take the next test's keys). */
+	_reset(): void {
+		this._stack = [];
+	}
+
+	private _top(): Scope {
+		return this._stack[this._stack.length - 1] ?? this._root;
+	}
+
 	static isModifier(evt: MouseEvent | TouchEvent | KeyboardEvent, modifier: Modifier): boolean {
 		const e = evt as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 		switch (modifier) {
@@ -2276,6 +2526,9 @@ export class Keymap {
 		}
 	}
 }
+
+Keymap._global = new Keymap();
+window.addEventListener("keydown", (e) => { Keymap._global._onKeyEvent(e); }, true);
 
 // --- Tasks (payload of the workspace `quit` event) ---
 

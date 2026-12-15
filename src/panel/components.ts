@@ -22,6 +22,8 @@
 // `activeDocument` is the Obsidian-preferred document reference for popout
 // window compatibility (real global set by Obsidian; mock sets it in tests).
 
+import { wikilinkLabel, wikilinkTarget } from "links/wikilinkText";
+
 declare const activeDocument: Document;
 
 type ObsidianEl = HTMLElement & {
@@ -483,9 +485,6 @@ export function humanizeFieldLabel(field: string): string {
 // factValueEl()
 // ---------------------------------------------------------------------------
 
-/** Match `[[Target]]` or `[[Target|Alias]]`, capturing target and optional alias. */
-const WIKILINK_RE = /^\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]$/;
-
 /**
  * Build a fact VALUE element. When the value is a wikilink string (or a
  * single-entry array whose only entry is a wikilink), returns a stamped drill
@@ -502,12 +501,9 @@ export function factValueEl(value: unknown): HTMLElement {
 		Array.isArray(value) && value.length === 1 ? (value as unknown[])[0] : value;
 
 	if (typeof raw === "string") {
-		const match = WIKILINK_RE.exec(raw.trim());
-		if (match) {
-			const target = match[1]!.trim();
-			const display = (match[2] ?? match[1])!.trim();
-			return stampLinkEl(display, target);
-		}
+		// An embed (`![[img.png]]`) is media, not a drill link — only `[[...]]` links.
+		const target = raw.trim().startsWith("[[") ? wikilinkTarget(raw) : null;
+		if (target) return stampLinkEl(wikilinkLabel(raw), target);
 	}
 
 	const span = activeDocument.createElement("span");

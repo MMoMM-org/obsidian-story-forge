@@ -33,6 +33,11 @@ story data.
   status Board, with an editor pane for the selected entry. See [docs/anvil.md](docs/anvil.md).
 - **Workbench** (right sidebar, **Open Workbench**): the active note's story context, a scene
   Navigator and your collection tabs. See [docs/workbench.md](docs/workbench.md).
+- **Relation editing** (both): add and remove `[[wikilink]]` chips in relation fields such as
+  `pov`, `characters` or `plotlines`, with suggestions from notes of the kind the field points
+  to, inside your story folders. The Workbench saves on **Save**; the Anvil's editor pane writes
+  at once. No other plugin is needed. See
+  [docs/workbench.md](docs/workbench.md#codex-tab).
 - **Library** (Settings → Story Forge): collections, Cards and Codex sections. See [docs/library.md](docs/library.md).
 
 ## Codex sections

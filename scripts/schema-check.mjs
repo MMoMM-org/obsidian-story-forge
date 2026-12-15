@@ -18,7 +18,9 @@
 // "Drift and build").
 //
 // Usage: node scripts/schema-check.mjs [--vault <path>] [--schema <dir>] [--dist <dir>] [--catalog <dir>] [--kinds <file>]
-//   (defaults test/StoryForge, schema, dist, catalog, src/schema/generatedKinds.ts)
+//   [--relation-targets <file>]
+//   (defaults test/StoryForge, schema, dist, catalog, src/schema/generatedKinds.ts,
+//   src/editor/generatedRelationTargets.ts)
 
 import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -29,6 +31,7 @@ import { buildArtifacts } from './build-artifacts.mjs';
 import { deriveNativeTypes, diffTypes } from './schema-types-json.mjs';
 import { collectUiHints, renderUiHintsModule, UI_HINT_FILE } from './schema-ui-hints.mjs';
 import { collectKinds, renderKindsModule, KIND_FILE } from './schema-kinds.mjs';
+import { collectRelationTargets, renderRelationTargetsModule, RELATION_TARGETS_FILE } from './schema-relation-targets.mjs';
 import { readInfra, injectEnums, baseRefErrors, schemaLookups } from './schema-infra.mjs';
 
 const args = process.argv.slice(2);
@@ -49,6 +52,8 @@ const catalogIdx = args.indexOf('--catalog');
 const CATALOG_DIR = catalogIdx !== -1 ? args[catalogIdx + 1] : 'catalog';
 const kindsIdx = args.indexOf('--kinds');
 const KINDS_PATH = kindsIdx !== -1 ? args[kindsIdx + 1] : KIND_FILE;
+const relationTargetsIdx = args.indexOf('--relation-targets');
+const RELATION_TARGETS_PATH = relationTargetsIdx !== -1 ? args[relationTargetsIdx + 1] : RELATION_TARGETS_FILE;
 const schemas = readdirSync(SCHEMA_DIR)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(SCHEMA_DIR, f), 'utf8')))
@@ -233,6 +238,23 @@ try {
   }
 } catch (e) {
   log.push(`✗ ui hints: ${e.message}`);
+  errors++;
+}
+
+// ── relation targets — src/editor/generatedRelationTargets.ts must equal a fresh render ──
+try {
+  const want = renderRelationTargetsModule(collectRelationTargets(schemas));
+  const have = existsSync(RELATION_TARGETS_PATH) ? readFileSync(RELATION_TARGETS_PATH, 'utf8') : null;
+  if (have === want) {
+    log.push(`✓ relation targets: ${RELATION_TARGETS_PATH} in sync`);
+  } else {
+    log.push(
+      `✗ relation targets: ${RELATION_TARGETS_PATH} ${have === null ? 'missing' : 'differs from schema'} (run schema:gen)`,
+    );
+    errors++;
+  }
+} catch (e) {
+  log.push(`✗ relation targets: ${e.message}`);
   errors++;
 }
 

@@ -14,6 +14,7 @@
 // template default, and the doc note. `id:` is generated deterministically (internal).
 //
 // Usage: node scripts/schema-gen.mjs [--vault <path>] [--no-ui-hints] [--schema <dir>] [--kinds <file>]
+//   [--relation-targets <file>]
 //   (default test/StoryForge)
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -22,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { deriveNativeTypes, diffTypes } from './schema-types-json.mjs';
 import { collectUiHints, renderUiHintsModule, UI_HINT_FILE } from './schema-ui-hints.mjs';
 import { collectKinds, renderKindsModule, KIND_FILE } from './schema-kinds.mjs';
+import { collectRelationTargets, renderRelationTargetsModule, RELATION_TARGETS_FILE } from './schema-relation-targets.mjs';
 import { readInfra, injectEnums, schemaLookups } from './schema-infra.mjs';
 import { loadSchemas, renderArtifacts } from './schema-artifacts.mjs';
 
@@ -33,6 +35,10 @@ const NO_UI_HINTS = args.includes('--no-ui-hints'); // skip the tracked src/ mod
 // --kinds <file>: write the kinds module there instead (tests); written even with --no-ui-hints.
 const kIdx = args.indexOf('--kinds');
 const KINDS_OUT = kIdx !== -1 ? resolve(args[kIdx + 1]) : NO_UI_HINTS ? null : join(ROOT, KIND_FILE);
+// --relation-targets <file>: write the relation targets module there instead (tests); written even with --no-ui-hints.
+const rtIdx = args.indexOf('--relation-targets');
+const RELATION_TARGETS_OUT =
+  rtIdx !== -1 ? resolve(args[rtIdx + 1]) : NO_UI_HINTS ? null : join(ROOT, RELATION_TARGETS_FILE);
 const FORCE = args.includes('--force'); // also overwrite conflicting types.json keys
 
 const sIdx = args.indexOf('--schema');
@@ -102,6 +108,14 @@ if (KINDS_OUT) {
   ensure(dirname(KINDS_OUT));
   writeFileSync(KINDS_OUT, renderKindsModule(collectKinds(allSchemas)));
   written.push(`(src) ${KINDS_OUT === join(ROOT, KIND_FILE) ? KIND_FILE : KINDS_OUT}`);
+}
+
+// ── relation targets — the kinds each relation field may point at (spec 017, ADR-1) ──
+if (RELATION_TARGETS_OUT) {
+  ensure(dirname(RELATION_TARGETS_OUT));
+  writeFileSync(RELATION_TARGETS_OUT, renderRelationTargetsModule(collectRelationTargets(allSchemas)));
+  const shown = RELATION_TARGETS_OUT === join(ROOT, RELATION_TARGETS_FILE) ? RELATION_TARGETS_FILE : RELATION_TARGETS_OUT;
+  written.push(`(src) ${shown}`);
 }
 
 // ── Action 3 — deploy the schema-coupled vault infra (Scripts/Bases/dataview-views)

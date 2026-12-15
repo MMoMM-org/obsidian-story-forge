@@ -22,6 +22,13 @@
  *   field is protected the full redraw is blocked and owed; it runs through
  *   `onGuardCleared` once the last protected field is `clean` or `saved` again.
  *
+ * Chip fields (spec 017 ADR-7):
+ *   A field with `chips` is drawn through `chipEditor` as a draft: an add or a
+ *   remove sets `draftValue` (a single link: its one string or `null`) and the
+ *   status, never writes; Save/Retry go under the chips and the label is marked.
+ *   Save, Retry, the undo probe and the refresh rules are the scalar ones. A
+ *   value chips cannot show without rewriting it stays read-only.
+ *
  * Out-of-vocab advisory (ADR-7 carry-over):
  *   When a select field is committed successfully ({ok:true}) but the value is
  *   not in the declared vocabulary, the controller shows a non-blocking inline
@@ -42,9 +49,12 @@ import type { NoteContext } from "scoping/NoteContext";
 import type { PendingReason } from "undo/journalTypes";
 import { isEditableText } from "undo/undoKeys";
 import { deepEqual } from "undo/yamlValue";
+import { renderChipEditor, type ChipEditorHandle, type LinkEditingSeams } from "editor/chipEditor";
+import { wikilinkLabel, wikilinkTarget } from "links/wikilinkText";
 import { commit } from "./frontmatterWriter";
-import { isScalarEditable, selectVocab } from "./editableFields";
+import { isChipEditable, isScalarEditable, selectVocab } from "./editableFields";
 import type { FieldSpec } from "./frontmatterWriter";
+import type { ChipSpec, InspectorField } from "./inspectorFieldsFromModel";
 import { unresolvedEl, stampLinkEl } from "../panel/components";
 
 declare const activeDocument: Document;
@@ -62,7 +72,7 @@ type FieldStatus =
 	| { kind: "error"; reason: "validation" | "write"; message: string };
 
 interface FieldState {
-	spec: FieldSpec;
+	spec: InspectorField;
 	committedValue: unknown;
 	draftValue: unknown;
 	status: FieldStatus;
@@ -76,6 +86,8 @@ interface FieldState {
 	inputEl: HTMLElement | null;
 	/** DOM: the field's whole row, redrawn in place on an outside change. */
 	rowEl: HTMLElement | null;
+	/** The chip row of a chip field, to re-mark its unsaved chips after a write. */
+	chipEditor: ChipEditorHandle | null;
 	/**
 	 * True when the last successful commit was an out-of-vocab select value.
 	 * Drives the inline advisory cue (ADR-7 carry-over). Never persisted (CON-1).
@@ -151,6 +163,52 @@ function toComparableString(v: unknown): string {
 }
 
 /**
+ * A chip field's stored value as the list its chips show: a string is a list
+ * of one, empty/absent is none. `null` when the value is not a list of strings
+ * (a number, an object, a list holding one): the row cannot show it as chips
+ * without rewriting it, so it stays read-only.
+ */
+function chipList(value: unknown): string[] | null {
+	if (value === null || value === undefined || value === "") return [];
+	if (typeof value === "string") return [value];
+	if (Array.isArray(value) && value.every((item): item is string => typeof item === "string")) return [...value];
+	return null;
+}
+
+/**
+ * A chip field's value in the shape its draft takes (SDD Complex Logic): a
+ * single link is its one string or `null`, a list is a list.
+ */
+function normaliseChipValue(chips: ChipSpec, value: unknown): unknown {
+	const list = chipList(value);
+	if (list === null) return value;
+	if (chips.max === 1) return list.length === 1 ? list[0] : list.length === 0 ? null : list;
+	return list;
+}
+
+/**
+ * Whether a draft chip is not in the file yet (mockup K3, outlined): the
+ * `occurrence`-th copy of `raw` is pending when the file holds fewer copies.
+ * A value removed and added back is not pending; a value added twice where
+ * the file holds it once outlines only the extra copy. Exact raw strings, as
+ * the draft compare uses.
+ */
+function chipPending(committed: unknown, raw: string, occurrence: number): boolean {
+	const held = (chipList(committed) ?? []).filter((item) => item === raw).length;
+	return occurrence >= held;
+}
+
+/** True when a chip draft says what the stored value says (`owner: ""` and no chip match). */
+function chipDraftMatches(chips: ChipSpec, committed: unknown, draft: unknown): boolean {
+	return deepEqual(normaliseChipValue(chips, committed), normaliseChipValue(chips, draft));
+}
+
+/** The draft comparison for any field: chips compare as lists, the rest as text. */
+function fieldDraftMatches(spec: InspectorField, committed: unknown, draft: unknown): boolean {
+	return spec.chips ? chipDraftMatches(spec.chips, committed, draft) : draftMatches(committed, draft);
+}
+
+/**
  * True when a field's draft says what its stored value says, so it holds no
  * unsaved text. Empty, null and absent compare as one value ("" through
  * toComparableString); a checkbox reads an absent value as unchecked, so
@@ -190,6 +248,8 @@ export class InspectorController {
 	private _redrawOwed = false;
 	/** Set by SidebarView: runs the owed redraw once no field is protected. */
 	onGuardCleared?: () => void;
+	/** Suggestions and the unresolved look for chip rows; absent → plain entry boxes. */
+	private _seams: LinkEditingSeams | undefined;
 
 	constructor(app: App, owner: Component) {
 		this.app = app;
@@ -211,14 +271,17 @@ export class InspectorController {
 	 * Re-rendering (new subject) should be preceded by teardown() to clear state.
 	 *
 	 * @param headings  field name -> a heading to draw above that field's row
+	 * @param seams     link suggestions and resolution for chip rows (spec 017)
 	 */
 	render(
 		container: HTMLElement,
 		ctx: NoteContext,
-		fields: FieldSpec[],
+		fields: InspectorField[],
 		headings: ReadonlyMap<string, string> = new Map(),
+		seams?: LinkEditingSeams,
 	): void {
 		this.ctx = ctx;
+		this._seams = seams;
 
 		// Build fresh per-field state for fields not already tracked.
 		// Existing dirty/error state for the same field key is PRESERVED across
@@ -235,6 +298,7 @@ export class InspectorController {
 					retryEl: null,
 					inputEl: null,
 					rowEl: null,
+					chipEditor: null,
 					_outOfVocabAdvisory: false,
 				});
 			} else {
@@ -337,7 +401,11 @@ export class InspectorController {
 		if (kind === "saving") return false;
 		if (kind === "dirty" || kind === "error") {
 			state.committedValue = value;
-			if (!draftMatches(value, state.draftValue)) return false;
+			if (!fieldDraftMatches(state.spec, value, state.draftValue)) {
+				// The draft stays, but what counts as unsaved moved with the file (K3).
+				state.chipEditor?.refreshPending();
+				return false;
+			}
 			state.status = { kind: "clean" }; // the file now holds the draft
 			return true;
 		}
@@ -381,7 +449,7 @@ export class InspectorController {
 
 	private _renderFields(
 		container: HTMLElement,
-		fields: FieldSpec[],
+		fields: InspectorField[],
 		headings: ReadonlyMap<string, string>,
 	): void {
 		for (const spec of fields) {
@@ -398,7 +466,9 @@ export class InspectorController {
 	}
 
 	/** One field's row: label, then its control or read-only value. */
-	private _buildRow(spec: FieldSpec, state: FieldState): HTMLElement {
+	private _buildRow(spec: InspectorField, state: FieldState): HTMLElement {
+		// Only a row drawn as chips holds a chip editor: a rebuild as scalar or read-only must not keep the old one.
+		state.chipEditor = null;
 		const fieldRow = activeDocument.createElement("div");
 		fieldRow.className = "sf-inspector-field";
 
@@ -408,13 +478,61 @@ export class InspectorController {
 		labelEl.setAttribute("data-sf-inspector-field-label", spec.name);
 		fieldRow.appendChild(labelEl);
 
-		if (isScalarEditable(spec) && !isMisTypedBoolean(spec, state.committedValue)) {
+		if (isChipEditable(spec) && this._fitsChips(spec, state)) {
+			this._renderChipField(fieldRow, spec, state);
+		} else if (isScalarEditable(spec) && !isMisTypedBoolean(spec, state.committedValue)) {
 			this._renderEditableField(fieldRow, spec, state);
 		} else {
 			this._renderReadOnlyField(fieldRow, spec, state);
 		}
 		state.rowEl = fieldRow;
 		return fieldRow;
+	}
+
+	/**
+	 * Whether a chip field's value can be drawn as chips without rewriting it: a
+	 * list of strings (a single link: at most one), else it stays read-only.
+	 */
+	private _fitsChips(spec: InspectorField, state: FieldState): boolean {
+		const list = chipList(state.draftValue);
+		return list !== null && (spec.chips?.max !== 1 || list.length <= 1);
+	}
+
+	/**
+	 * A list or link field as a chip draft (spec 017 ADR-7): every add/remove sets
+	 * the draft and its status — no write. Save and Retry go under the chips (P3).
+	 */
+	private _renderChipField(fieldRow: HTMLElement, spec: InspectorField, state: FieldState): void {
+		const chips = spec.chips!;
+		fieldRow.classList.add("sf-inspector-field--chips");
+		const host = activeDocument.createElement("div");
+		host.className = "sf-inspector-chip-host";
+		// chipEditor moves the focus here after a ×, so it must be focusable.
+		host.tabIndex = -1;
+		fieldRow.appendChild(host);
+		const actions = activeDocument.createElement("div");
+		actions.className = "sf-inspector-actions";
+		fieldRow.appendChild(actions);
+		state.inputEl = null;
+
+		const seams = this._seams;
+		state.chipEditor = renderChipEditor(host, chipList(state.draftValue) ?? [], {
+			label: spec.name,
+			link: chips.link,
+			...(chips.max === undefined ? {} : { max: chips.max }),
+			...(chips.targets === undefined ? {} : { targets: chips.targets }),
+			// Suggestions only on link rows (recorded decision); a free row is a plain box.
+			...(chips.link && seams?.attachSuggest ? { attachSuggest: seams.attachSuggest } : {}),
+			...(seams?.resolves ? { resolves: seams.resolves } : {}),
+			pending: (raw, occurrence) => chipPending(state.committedValue, raw, occurrence),
+			onChange: (values) => {
+				state.draftValue = chips.max === 1 ? (values[0] ?? null) : [...values];
+				state.status = { kind: chipDraftMatches(chips, state.committedValue, state.draftValue) ? "clean" : "dirty" };
+				this._updateFieldAffordances(fieldRow, spec, state);
+				this._settleOwed();
+			},
+		});
+		this._updateFieldAffordances(fieldRow, spec, state);
 	}
 
 	private _renderEditableField(
@@ -529,8 +647,9 @@ export class InspectorController {
 			fieldRow.appendChild(emptyEl);
 			return;
 		}
-		// Strip [[wikilink]] brackets if present (Obsidian may store them raw)
-		const linkText = rawStr.replace(/^\[\[(.+?)\]\]$/, "$1");
+		// `[[A|b]]` reads `b` and resolves `A`; a bare name resolves as itself.
+		const linkText = wikilinkTarget(rawStr) ?? rawStr;
+		const label = wikilinkLabel(rawStr);
 		const sourcePath = this.ctx?.activeFile.path ?? "";
 		const resolvedFile = this.app.metadataCache.getFirstLinkpathDest(linkText, sourcePath);
 		if (resolvedFile) {
@@ -540,12 +659,12 @@ export class InspectorController {
 			const chipEl = activeDocument.createElement("div");
 			chipEl.className = "sf-inspector-ro-chip";
 			chipEl.setAttribute("aria-label", spec.name);
-			chipEl.appendChild(stampLinkEl(resolvedFile.basename, resolvedFile.path));
+			chipEl.appendChild(stampLinkEl(label, resolvedFile.path));
 			fieldRow.appendChild(chipEl);
 		} else {
 			// Unresolved: muted, non-clickable M3 treatment (AC-F8.2). unresolvedEl uses
 			// activeDocument.createElement — safe in tests and runtime.
-			fieldRow.appendChild(unresolvedEl(linkText));
+			fieldRow.appendChild(unresolvedEl(label));
 		}
 	}
 
@@ -578,18 +697,19 @@ export class InspectorController {
 		const chipsEl = activeDocument.createElement("div");
 		chipsEl.className = "sf-inspector-chips";
 		for (const item of items) {
-			const linkMatch = /^\[\[(.+?)\]\]$/.exec(item);
-			const linkText = linkMatch?.[1];
+			const linkText = wikilinkTarget(item);
 			if (linkText) {
-				// Wikilink item → clickable chip (or muted unresolved treatment).
+				// Wikilink item → clickable chip (or muted unresolved treatment);
+				// `[[A|b]]` reads `b` and resolves `A`.
+				const label = wikilinkLabel(item);
 				const resolved = this.app.metadataCache.getFirstLinkpathDest(linkText, sourcePath);
 				if (resolved) {
 					const chip = activeDocument.createElement("span");
 					chip.className = "sf-inspector-chip sf-inspector-chip-link";
-					chip.appendChild(stampLinkEl(resolved.basename, resolved.path));
+					chip.appendChild(stampLinkEl(label, resolved.path));
 					chipsEl.appendChild(chip);
 				} else {
-					chipsEl.appendChild(unresolvedEl(linkText));
+					chipsEl.appendChild(unresolvedEl(label));
 				}
 			} else {
 				// Plain-string list item → non-clickable text chip.
@@ -605,10 +725,20 @@ export class InspectorController {
 
 	/** Update (or create) the commit/error/retry/advisory elements for a field. */
 	private _updateFieldAffordances(
-		fieldRow: HTMLElement,
+		rowEl: HTMLElement,
 		spec: FieldSpec,
 		state: FieldState,
 	): void {
+		// A row drawn as chips (it holds a chip editor; a chip field whose value does not fit
+		// is drawn read-only) puts its affordances on their own line under the chips (P3)
+		// and marks its label while it holds unsaved chips.
+		const drawnAsChips = state.chipEditor !== null;
+		const host = (drawnAsChips ? rowEl.querySelector<HTMLElement>(".sf-inspector-actions") : null) ?? rowEl;
+		if (drawnAsChips) {
+			const unsaved = state.status.kind === "dirty" || state.status.kind === "error";
+			rowEl.querySelector(".sf-inspector-label")?.classList.toggle("sf-inspector-label--unsaved", unsaved);
+		}
+
 		// Remove stale affordances
 		state.commitEl?.remove();
 		state.feedbackEl?.remove();
@@ -623,7 +753,7 @@ export class InspectorController {
 			btn.className = "sf-inspector-commit-btn";
 			btn.setAttribute("data-sf-inspector-commit", spec.name);
 			btn.textContent = "Save";
-			fieldRow.appendChild(btn);
+			host.appendChild(btn);
 			state.commitEl = btn;
 		} else if (state.status.kind === "error") {
 			const err = state.status;
@@ -633,7 +763,7 @@ export class InspectorController {
 			btn.className = "sf-inspector-commit-btn";
 			btn.setAttribute("data-sf-inspector-commit", spec.name);
 			btn.textContent = "Save";
-			fieldRow.appendChild(btn);
+			host.appendChild(btn);
 			state.commitEl = btn;
 
 			// Error feedback
@@ -641,7 +771,7 @@ export class InspectorController {
 			errEl.className = "sf-inspector-error";
 			errEl.setAttribute("data-sf-inspector-error", spec.name);
 			errEl.textContent = err.message;
-			fieldRow.appendChild(errEl);
+			host.appendChild(errEl);
 			state.feedbackEl = errEl;
 
 			// Retry button for write errors
@@ -650,7 +780,7 @@ export class InspectorController {
 				retryBtn.className = "sf-inspector-retry-btn";
 				retryBtn.setAttribute("data-sf-inspector-retry", spec.name);
 				retryBtn.textContent = "Retry";
-				fieldRow.appendChild(retryBtn);
+				host.appendChild(retryBtn);
 				state.retryEl = retryBtn;
 			}
 		} else if (state.status.kind === "saved") {
@@ -660,7 +790,7 @@ export class InspectorController {
 				advisoryEl.className = "sf-inspector-advisory";
 				advisoryEl.setAttribute("data-sf-inspector-advisory", spec.name);
 				advisoryEl.textContent = `"${toComparableString(state.draftValue)}" is not in the declared vocabulary (written anyway).`;
-				fieldRow.appendChild(advisoryEl);
+				host.appendChild(advisoryEl);
 				state.feedbackEl = advisoryEl;
 			}
 		}
@@ -713,7 +843,7 @@ export class InspectorController {
 			const commitTarget = target.closest("[data-sf-inspector-commit]");
 			if (commitTarget) {
 				const fieldName = commitTarget.getAttribute("data-sf-inspector-commit");
-				if (fieldName) void this._commitField(fieldName, container);
+				if (fieldName) void this._commitField(fieldName);
 				return;
 			}
 
@@ -721,7 +851,7 @@ export class InspectorController {
 			const retryTarget = target.closest("[data-sf-inspector-retry]");
 			if (retryTarget) {
 				const fieldName = retryTarget.getAttribute("data-sf-inspector-retry");
-				if (fieldName) void this._commitField(fieldName, container);
+				if (fieldName) void this._commitField(fieldName);
 			}
 		}, { signal });
 	}
@@ -730,7 +860,7 @@ export class InspectorController {
 	// Commit logic
 	// -------------------------------------------------------------------------
 
-	private async _commitField(fieldName: string, container: HTMLElement): Promise<void> {
+	private async _commitField(fieldName: string): Promise<void> {
 		const state = this.fieldStates.get(fieldName);
 		const ctx = this.ctx;
 		if (!state || !ctx) return;
@@ -772,19 +902,12 @@ export class InspectorController {
 			};
 		}
 
-		// Update affordances in the field row.
-		// Use the input element's parent (.sf-inspector-field) as the anchor.
-		// Avoid :has() pseudo-class (not universally supported in jsdom).
-		const inputEl = container.querySelector(`[data-sf-inspector-input="${fieldName}"]`);
-		const targetRow = (
-			inputEl?.closest(".sf-inspector-field") ??
-			state.commitEl?.closest(".sf-inspector-field") ??
-			state.retryEl?.closest(".sf-inspector-field")
-		) as HTMLElement | null;
-
-		if (targetRow) {
-			this._updateFieldAffordances(targetRow, state.spec, state);
-		}
+		// Update affordances in the field's current row (a chip row has no input
+		// to find it by; `_buildRow` keeps `rowEl` current across redraws).
+		if (state.rowEl) this._updateFieldAffordances(state.rowEl, state.spec, state);
+		// The committed value moved: saved chips lose the outline, a failed
+		// write's added chips keep it (K4).
+		state.chipEditor?.refreshPending();
 		this._settleOwed();
 	}
 }

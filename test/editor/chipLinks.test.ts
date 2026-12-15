@@ -48,6 +48,12 @@ describe("link chips — markup", () => {
 		expect(c.el.hasAttribute("data-sf-link")).toBe(false);
 	});
 
+	it("an aliased link reads its alias and follows its target (F4 AC-1)", () => {
+		const c = mount(field("allies", "MultiFile"), ["[[Elke Stoneway|Elke]]", "[[Tobias Ferro#Youth]]"]);
+		expect(labels(c.el).map((l) => l.textContent)).toEqual(["Elke", "Tobias Ferro"]);
+		expect(labels(c.el).map((l) => l.getAttribute("data-sf-link"))).toEqual(["Elke Stoneway", "Tobias Ferro"]);
+	});
+
 	it("File (single link control): the name carries the target", () => {
 		const c = mount(field("book", "File"), "[[Wardens of Moonharbor]]");
 		expect(labels(c.el)[0]?.getAttribute("data-sf-link")).toBe("Wardens of Moonharbor");

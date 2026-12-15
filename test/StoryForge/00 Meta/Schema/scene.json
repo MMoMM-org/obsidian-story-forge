@@ -32,7 +32,7 @@
       "description": "List of `[[Character]]` links present in the scene. The reference panel resolves these to the Characters-in-scene view." },
     { "name": "location", "type": "relation", "relation": "location",
       "description": "A single `[[Location]]` link — where the scene takes place." },
-    { "name": "plotlines", "type": "list",
+    { "name": "plotlines", "type": "list", "relation": "plotline",
       "description": "List of `[[plotline]]` links. Which story arcs this scene advances; drives the Plotlines view." },
     { "name": "arc", "type": "text",
       "description": "Text. The character/story arc this scene advances (free text note, not a link)." },

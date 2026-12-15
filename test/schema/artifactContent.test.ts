@@ -192,6 +192,16 @@ describe("Story files carry tag placeholders (spec 011 T4.1, ADR-58)", () => {
 		expect(source("fileclasses", "fc-scene.md")).toContain('dvQueryString: dv.pages("#{{sf:tag.character}}")');
 	});
 
+	it("declare scene plotlines as plotline links (spec 017 T1.3, ADR-8)", () => {
+		const plotlines = (text: string): string => text.match(/  - name: plotlines\n[\s\S]*?\n    id: s-plotlines\n/)?.[0] ?? "";
+		const shipped = plotlines(source("fileclasses", "fc-scene.md"));
+		expect(shipped).toContain("type: MultiFile\n");
+		expect(shipped).toContain('dvQueryString: dv.pages("#{{sf:tag.plotline}}")');
+		const resolved = plotlines(meta("FileClasses/fc-scene.md"));
+		expect(resolved).toContain("type: MultiFile\n");
+		expect(resolved).toContain(`dvQueryString: dv.pages("#${DEFAULT_ENTITY_TAGS.plotline}")`);
+	});
+
 	it("name the tag in the property reference only through its placeholder", () => {
 		expect(source("schema", "character.md")).toContain("`{{sf:tag.character}}`");
 		expect(meta("Schema/character.md")).toContain(`\`${DEFAULT_ENTITY_TAGS.character}\``);

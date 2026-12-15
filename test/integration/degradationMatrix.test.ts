@@ -29,6 +29,8 @@
  *   4. exactly one dismissible Bases hint when Bases is off, none when it is on or absent;
  *   5. the `.base` collection is handed to Bases only where Bases can draw it: desktop with Bases on.
  *      On mobile it is never embedded (CON-9); with Bases off or absent it says it needs Bases.
+ *   6. (spec 017 T5.3) a relation field edits as chips with note suggestions: the Anvil writes a
+ *      pick at once, the Workbench keeps it as a draft and writes once on Save.
  *
  * THE JSDOM BOUNDARY is the same as T8.1's: Bases and Dataview do not run here. Handing a `.base` to
  * Bases is observed as the `base` fence passed to `MarkdownRenderer.render`; Dataview is the mock
@@ -37,11 +39,13 @@
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-8.md — T8.2
  * @ref docs/XDD/specs/008-codex-surface/solution.md — CON-3, CON-9
  * @ref docs/XDD/specs/008-codex-surface/requirements.md — Feature F8
+ * @ref docs/XDD/specs/017-relation-editing/plan/phase-5.md — T5.3
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	AbstractInputSuggest,
 	App,
 	MarkdownRenderer,
 	Notice,
@@ -59,6 +63,7 @@ import {
 } from "obsidian";
 import type { AnvilView } from "anvil/AnvilView";
 import { BASES_DISABLED_HINT_ID } from "codex/basesHint";
+import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR } from "editor/chipEditor";
 import type { SettingsTab } from "settings/SettingsTab";
 import type { ViewRecord } from "store/types";
 import type { SidebarView } from "views/SidebarView";
@@ -194,6 +199,7 @@ afterEach(async () => {
 	setPlatform(false);
 	Notice._reset();
 	vi.mocked(MarkdownRenderer.render).mockClear();
+	AbstractInputSuggest._byInput.clear();
 });
 
 async function openView<V extends { onOpen(): Promise<void>; onClose(): Promise<void>; contentEl: HTMLElement }>(
@@ -300,6 +306,25 @@ function communityNags(root: HTMLElement): string[] {
 	return found;
 }
 
+const chipLabels = (row: HTMLElement): string[] =>
+	[...row.querySelectorAll(".sf-ed-chip-label")].map((l) => l.textContent ?? "");
+
+/** + link on a chip row, then the entry box's suggestion popover (fails when none attached). */
+function openChipEntry(row: HTMLElement): AbstractInputSuggest<TFile> {
+	click(row.querySelector(`[${CHIP_ADD_ATTR}]`));
+	const input = row.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
+	if (!input) throw new Error("no chip entry box");
+	input.value = "";
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+	const suggest = AbstractInputSuggest._byInput.get(input);
+	if (!suggest) throw new Error("no suggestion popover on the chip entry box");
+	return suggest as AbstractInputSuggest<TFile>;
+}
+
+async function suggestedPaths(suggest: AbstractInputSuggest<TFile>): Promise<string[]> {
+	return (await suggest._suggest()).map((f) => f.path).sort();
+}
+
 function hintsIn(...roots: HTMLElement[]): HTMLElement[] {
 	return roots.flatMap((r) => [...r.querySelectorAll<HTMLElement>(".sf-cx-hint")]);
 }
@@ -376,6 +401,44 @@ describe.each(CELLS.map((c) => [label(c), c] as const))("%s", (_label, cell) => 
 			expect(baseRow?.querySelector(".sf-lb-stat")?.textContent).toBe("○ Needs Bases");
 			expect(baseRow?.querySelector(".sf-lb-hint")?.textContent).toBe("Needs the core Bases plugin, which is off. What Story Forge can use…");
 		}
+	});
+
+	// Spec 017 (T5.3): relation editing holds in every cell, mobile included. With metadata-menu's
+	// files `family` is an fc-character relation (characters only); without them it is a tier-2 link
+	// list, and a field with no targets suggests every note in folder scope.
+	it("edits a relation field as chips with note suggestions, in the Anvil and the Workbench", async () => {
+		const w = await world(cell);
+		const elke = w.vault.get(ELKE_PATH)!.file;
+		const mara = w.vault.get(MARA_PATH)!.file;
+		const writes = vi.mocked(w.app.fileManager.processFrontMatter);
+
+		// The Anvil: Elke's family holds Mara; + link suggests, a pick writes at once.
+		await vi.waitFor(() => { expect(w.anvil.contentEl.querySelector(`[data-sf-card-body="${elke.path}"]`)).not.toBeNull(); });
+		click(w.anvil.contentEl.querySelector(`[data-sf-card-body="${elke.path}"]`));
+		await vi.waitFor(() => { expect(w.anvil.contentEl.querySelector('[data-sf-ed-field="family"]')).not.toBeNull(); });
+		const anvilRow = w.anvil.contentEl.querySelector<HTMLElement>('[data-sf-ed-field="family"]')!;
+		expect(chipLabels(anvilRow)).toEqual(["Mara Stoneway"]);
+		const anvilSuggest = openChipEntry(anvilRow);
+		expect(await suggestedPaths(anvilSuggest)).toEqual(cell.metadataMenu ? [ELKE_PATH] : [ELKE_PATH, DQL_PATH].sort());
+		anvilSuggest.selectSuggestion(elke, new MouseEvent("click"));
+		await vi.waitFor(() => { expect(writes).toHaveBeenCalledTimes(1); });
+		expect(w.app.fileManager._getFrontmatter(elke.path)["family"]).toEqual(["[[Mara Stoneway]]", "[[Elke Stoneway]]"]);
+
+		// The Workbench on Mara, in edit mode: a pick is a draft until Save, then one write.
+		writes.mockClear();
+		w.workbench.contentEl.querySelector<HTMLElement>(".sf-edit-btn")?.click();
+		await vi.waitFor(() => { expect(w.workbench.contentEl.querySelector('[data-sf-inspector-field-label="family"]')).not.toBeNull(); });
+		const wbRow = (): HTMLElement => w.workbench.contentEl.querySelector('[data-sf-inspector-field-label="family"]')!.closest<HTMLElement>(".sf-inspector-field")!;
+		expect(chipLabels(wbRow())).toEqual(["Elke Stoneway"]);
+		const wbSuggest = openChipEntry(wbRow());
+		expect(await suggestedPaths(wbSuggest)).toEqual(cell.metadataMenu ? [MARA_PATH] : [DQL_PATH, MARA_PATH].sort());
+		wbSuggest.selectSuggestion(mara, new MouseEvent("click"));
+		expect(chipLabels(wbRow())).toEqual(["Elke Stoneway", "Mara Stoneway"]);
+		expect(writes).not.toHaveBeenCalled();
+		wbRow().querySelector<HTMLElement>("[data-sf-inspector-commit='family']")?.click();
+		await vi.waitFor(() => { expect(writes).toHaveBeenCalledTimes(1); });
+		expect(writes).toHaveBeenCalledWith(mara, expect.any(Function));
+		expect(w.app.fileManager._getFrontmatter(mara.path)["family"]).toEqual(["[[Elke Stoneway]]", "[[Mara Stoneway]]"]);
 	});
 
 	it(cell.bases === "off" ? "shows exactly one dismissible Bases hint" : "shows no Bases hint", async () => {

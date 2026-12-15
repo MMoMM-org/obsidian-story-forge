@@ -339,7 +339,8 @@ function workbenchChips(s: Session, key: string): string[] {
 	const label = s.workbench.contentEl.querySelector(`[data-sf-inspector-field-label="${key}"]`);
 	const row = label?.closest(".sf-inspector-field");
 	if (!row) throw new Error(`the Workbench shows no ${key}`);
-	return [...row.querySelectorAll(".sf-inspector-chip, .sf-unres-text")].map((c) => c.textContent ?? "");
+	// Edit mode draws a chip field as chips (spec 017); read-only rows keep the old chips.
+	return [...row.querySelectorAll(".sf-ed-chip-label, .sf-inspector-chip, .sf-unres-text")].map((c) => c.textContent ?? "");
 }
 
 /** The ↶ ↷ controls of both views: they must agree, so one reading stands for both. */
@@ -466,6 +467,33 @@ const PATHS: readonly WritePath[] = [
 		show: statusShown,
 		before: S7_DRAFT,
 		after: S7_REVISED,
+		focus: "body",
+	},
+	{
+		// Spec 017 T5.3: two chips added to the Workbench draft, one Save, one step.
+		name: "Workbench chips",
+		surfaces: "Anvil editor and Workbench (the Kanban card shows no characters)",
+		label: "characters in Scene 7",
+		write: async (s) => {
+			const row = (): HTMLElement => s.workbench.contentEl
+				.querySelector('[data-sf-inspector-field-label="characters"]')!.closest<HTMLElement>(".sf-inspector-field")!;
+			for (const name of ["Elke", "Jonas"]) {
+				row().querySelector<HTMLElement>("[data-sf-ed-chip-add]")!.click();
+				const entry = row().querySelector<HTMLInputElement>("[data-sf-ed-chip-input]")!;
+				entry.value = name;
+				entry.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+				await settle();
+			}
+			// Optional on purpose: a Workbench that wrote each chip at once has no draft left to save,
+			// and the one-step assertions below are what must catch it.
+			row().querySelector<HTMLElement>('[data-sf-inspector-commit="characters"]')?.click();
+		},
+		show: (s) => ({
+			anvil: { characters: anvilChips(s, "characters") },
+			workbench: { characters: workbenchChips(s, "characters") },
+		}),
+		before: { anvil: { characters: ["Mara"] }, workbench: { characters: ["Mara"] } },
+		after: { anvil: { characters: ["Mara", "Elke", "Jonas"] }, workbench: { characters: ["Mara", "Elke", "Jonas"] } },
 		focus: "body",
 	},
 	{

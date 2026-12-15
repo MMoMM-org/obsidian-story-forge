@@ -27,28 +27,10 @@
 
 import { TFile, type App } from "obsidian";
 
+import { wikilinkTarget } from "links/wikilinkText";
+
 /** Anything already carrying a scheme is a URL, not a vault path. */
 const PROTOCOL_RE = /^(https?:|data:|app:|blob:)/;
-
-/** `[[target]]` or the embed form `![[target]]`, with optional `|alias` / `#heading`. */
-const WIKILINK_RE = /^!?\[\[(.*)\]\]$/;
-
-/** `a/b.png|alias#x` → `a/b.png`. */
-export function stripLinkSuffix(inner: string): string {
-	return (inner.split("|")[0] ?? "").split("#")[0]?.trim() ?? "";
-}
-
-/**
- * The link target of a wikilink value (`[[a/b.png|alias]]`, `![[a/b.png]]`), or
- * `null` when `raw` is not a wikilink — a bare path or URL.
- *
- * The one place a `Media` field's stored form is parsed: the panel, the Codex
- * Cards (both backends) and the editor's Media control all share it.
- */
-export function wikilinkTarget(raw: string): string | null {
-	const inner = WIKILINK_RE.exec(raw.trim())?.[1];
-	return inner === undefined ? null : stripLinkSuffix(inner);
-}
 
 /**
  * Build the asset resolver for one source note.

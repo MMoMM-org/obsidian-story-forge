@@ -2483,6 +2483,45 @@ body {
 	font-style: italic;
 }
 
+/* Chip fields (spec 017 K3/K4): the chip row, then Save/Retry and the error on
+ * their own line under it (P3) — a wrapped chip row has no stable "next to". */
+.sf-inspector-field--chips {
+	flex-wrap: wrap;
+}
+
+.sf-inspector-chip-host {
+	flex: 1;
+	min-width: 0;
+}
+
+.sf-inspector-chip-host:focus {
+	outline: none;
+}
+
+.sf-inspector-actions {
+	display: flex;
+	flex-basis: 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	/* Aligned with the chips: label width + row gap. */
+	padding-left: calc(96px + 9px);
+}
+
+.sf-inspector-actions:empty {
+	display: none;
+}
+
+.sf-inspector-actions .sf-inspector-error {
+	flex-basis: 100%;
+}
+
+/* The unsaved marker on a chip field's label (K3). */
+.sf-inspector-label--unsaved::after {
+	content: " •";
+	color: var(--text-accent);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
  * Codex grid — F2. Read-only category table with a leading clickable Name
  * column. The grid template is driven by --sf-codex-cols (set per category by
@@ -4549,6 +4588,32 @@ body {
 	font-size: 9.5px;
 }
 
+/* A link to a note that does not exist yet (spec 017 P4, mockup K5): dashed,
+ * muted, no fill, never link-coloured. The 1px border is taken out of the
+ * padding so the chip keeps the size of a resolved one. */
+.sf-ed-chip.sf-ed-chip--unresolved {
+	border: 1px dashed var(--text-faint);
+	background: transparent;
+	padding: 0 4px;
+	color: var(--text-muted);
+}
+
+/* A chip added in the Workbench but not saved yet (spec 017 mockup K3, K4):
+ * outlined. An outline takes no layout space, so the chip keeps its size. */
+.sf-ed-chip.sf-ed-chip--pending {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: -1px;
+}
+
+/* The label carries no `data-sf-link`, so the link rules above never match;
+ * this pins that down should a marker ever be added by mistake. */
+.sf-ed-chip--unresolved .sf-ed-chip-label,
+.sf-ed-chip--unresolved .sf-ed-chip-label:hover {
+	color: inherit;
+	text-decoration: none;
+	cursor: default;
+}
+
 .sf-ed-chip-x {
 	color: var(--text-faint);
 	cursor: pointer;
@@ -4576,6 +4641,83 @@ body {
 	border-radius: 10px;
 	padding: 1px 5px;
 	font-size: 9.5px;
+}
+
+/* Touch (spec 017 F6, mockup K8): no hover, so × and "+ link" are always shown
+ * and at least 32px each way. The × fills the chip's right end instead of
+ * overhanging it, so a tap target never reaches into a neighbour or the next
+ * wrapped line. The same block twice: a body class and a media query cannot
+ * share one selector. `is-mobile` is set whenever Obsidian runs as the mobile
+ * app: phones, tablets (also with a trackpad, which reports hover) and
+ * desktop's mobile emulation (which sets `is-tablet` at a wide window, never
+ * `is-phone`, and keeps hover). `(hover: none)` covers touch screens outside
+ * the mobile app. */
+body.is-mobile .sf-ed-chips {
+	gap: 6px;
+}
+
+body.is-mobile .sf-ed-chip {
+	min-height: 32px;
+	border-radius: 16px;
+	padding: 0 0 0 10px;
+	font-size: var(--font-ui-small);
+}
+
+body.is-mobile .sf-ed-chip.sf-ed-chip--unresolved {
+	padding: 0 0 0 9px;
+}
+
+body.is-mobile .sf-ed-chip-x {
+	display: inline-grid;
+	place-items: center;
+	min-width: 32px;
+	min-height: 32px;
+}
+
+body.is-mobile .sf-ed-chip-add,
+body.is-mobile .sf-ed-chip-input {
+	display: inline-flex;
+	align-items: center;
+	min-width: 32px;
+	min-height: 32px;
+	border-radius: 16px;
+	padding: 0 12px;
+	font-size: var(--font-ui-small);
+}
+
+@media (hover: none) {
+	.sf-ed-chips {
+		gap: 6px;
+	}
+
+	.sf-ed-chip {
+		min-height: 32px;
+		border-radius: 16px;
+		padding: 0 0 0 10px;
+		font-size: var(--font-ui-small);
+	}
+
+	.sf-ed-chip.sf-ed-chip--unresolved {
+		padding: 0 0 0 9px;
+	}
+
+	.sf-ed-chip-x {
+		display: inline-grid;
+		place-items: center;
+		min-width: 32px;
+		min-height: 32px;
+	}
+
+	.sf-ed-chip-add,
+	.sf-ed-chip-input {
+		display: inline-flex;
+		align-items: center;
+		min-width: 32px;
+		min-height: 32px;
+		border-radius: 16px;
+		padding: 0 12px;
+		font-size: var(--font-ui-small);
+	}
 }
 
 /* Media control (T5.5, mockup S102 ".ed-por"): preview, path, two buttons.
@@ -5602,4 +5744,15 @@ body {
 		width: auto;
 		min-width: 0;
 	}
+}
+
+/* Link suggestion popover (spec 017 P1, P2; mockups K5, K9) */
+.sf-link-suggest-kind {
+	padding-inline-start: var(--size-4-2);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.sf-link-suggest-hint {
+	color: var(--text-muted);
 }

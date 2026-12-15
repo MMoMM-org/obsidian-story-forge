@@ -30,6 +30,9 @@ globally, it also takes over Obsidian's editor undo and redo, so only do that if
   [entity tag changes](#undoing-a-tag-change) and [folder changes](#undoing-a-folder-change). A Board move that also renumbers
   other cards is one step. Hand edits in the note, scripts, other plugins and sync changes are
   not undone; use the editor's own undo for those.
+- **Relations and lists.** In the Workbench, the chips you add and remove are written when you
+  select **Save**, and the whole save is one step, however many chips changed. In the Anvil's
+  editor pane, each add and each remove is written at once and is its own step.
 - **Values are restored, not formatting.** Undo puts the earlier value back. It does not
   restore how the frontmatter was laid out.
 - **Changes made elsewhere since.** If a field was changed elsewhere since, undo still restores

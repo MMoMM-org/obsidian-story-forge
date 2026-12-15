@@ -652,8 +652,8 @@ describe("SidebarView: engine dispatch (_renderResolved)", () => {
 		const regionInputs = body.querySelectorAll("[data-sf-inspector-input='region']");
 		expect(regionInputs.length).toBe(1);
 
-		// Exactly ONE read-only relation chip for the "world" relation field
-		const worldChips = body.querySelectorAll(".sf-inspector-ro-chip");
+		// Exactly ONE relation chip row for the "world" relation field (spec 017: chips)
+		const worldChips = body.querySelectorAll("[role='group'][aria-label='world']");
 		expect(worldChips.length).toBe(1);
 	});
 

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Relation editing with suggestions (spec 017, #18)</title>
+<!-- Tokens and Workbench vocabulary copied from 014-edit-toggle-availability/mockups.html;
+     editor chip vocabulary (.ed-f, .chipx, .addx) from 008-codex-surface/mockups.html S98. -->
+<style>
+  :root{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill:#2d2948; --pill-text:#c9c2ff;
+    --warn-bg:#3a2a1a; --warn-tx:#f0b46c; --err-tx:#f07c7c; --ok-tx:#7cd99a;
+    --mk-proposal:#e0a84a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{text-transform:none;letter-spacing:0;color:var(--faint);font-weight:400}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:100ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:100ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  .rule{font-size:11.5px;color:var(--muted);max-width:100ch;margin:4px 0}
+  .mk-open{border:1px solid var(--mk-proposal);border-radius:6px;padding:10px 14px;max-width:100ch;font-size:12.5px;
+    background:#241e14;margin:0 0 20px}
+  .mk-open ol{margin:6px 0 0 18px;padding:0}
+  .mk-open li{margin:4px 0}
+  .rec{display:block;color:var(--mk-proposal);font-size:11.5px}
+  table.inv{border-collapse:collapse;font-size:12px;max-width:100ch}
+  table.inv td,table.inv th{border:1px solid var(--border);padding:4px 8px;text-align:left}
+  table.inv th{color:var(--muted);font-weight:500}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 26px;align-items:flex-start}
+  figure{margin:0}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;min-height:58px;max-width:44ch}
+  figcaption b{color:var(--text);font-weight:600}
+  p.note{font-size:11.5px;color:var(--muted);max-width:44ch;margin:8px 0 0}
+  p.note b{color:var(--text)}
+  .mk-tag{font-size:9.5px;border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:1px}
+  .mk-tag.new{background:var(--accent);color:#fff}
+  .mk-tag.prop{background:var(--mk-proposal);color:#000}
+
+  /* Workbench (014) */
+  .view{width:380px;background:var(--panel);border:1px solid var(--border);border-radius:8px;overflow:visible;
+    display:flex;flex-direction:column;box-shadow:0 4px 14px rgba(0,0,0,.35);position:relative}
+  .vhead{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--header);border-bottom:1px solid var(--border);border-radius:8px 8px 0 0}
+  .tabs{display:flex;gap:2px}
+  .tabs span{font-size:11px;padding:3px 8px;border-radius:6px;color:var(--muted)}
+  .tabs span.sel{background:var(--accent);color:#fff}
+  .vhead .sp{flex:1}
+  .icons{display:flex;gap:6px}
+  .icons span{width:22px;height:22px;display:grid;place-items:center;border-radius:4px;color:var(--faint);font-size:12px}
+  .icons span.on{color:#fff;background:var(--accent)}
+  .icons span.dis{opacity:.3}
+  .chead{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+  .chead .t{font-weight:600}
+  .badge{font-size:10px;padding:1px 7px;border-radius:8px;background:var(--panel-2);color:var(--muted)}
+  .body{padding:8px 12px 12px;font-size:12.5px}
+  .fld{display:grid;grid-template-columns:84px 1fr;gap:6px;padding:4px 0;align-items:start}
+  .fld .k{color:var(--faint);font-size:11.5px;padding-top:2px}
+  .fld .k.dirty::after{content:" •";color:var(--mk-proposal)}
+  .inp{background:var(--panel-2);border:1px solid var(--border);border-radius:5px;padding:2px 7px}
+  .fixed{color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .chip{font-size:11px;padding:1px 4px 1px 8px;border-radius:10px;background:var(--pill);color:var(--pill-text);
+    display:inline-flex;gap:5px;align-items:center}
+  .chip.free{background:var(--panel-2);color:var(--text)}
+  .chip.unres{background:transparent;border:1px dashed var(--faint);color:var(--muted)}
+  .chip.added{outline:1px solid var(--mk-proposal)}
+  .chip x{color:var(--faint);padding:0 3px;cursor:pointer}
+  .add{font-size:11px;color:var(--faint);border:1px dashed var(--border-2);border-radius:10px;padding:1px 7px}
+  .entry{font-size:11px;background:var(--bg);border:1px solid var(--accent);border-radius:5px;padding:1px 6px;min-width:110px}
+  .entry .caret{border-left:1px solid var(--text);margin-left:1px}
+  .actions{grid-column:2;display:flex;gap:6px;align-items:center;margin-top:3px;font-size:11px}
+  .btn{background:var(--accent);color:#fff;border-radius:4px;padding:1px 9px;font-size:11px}
+  .btn.sec{background:var(--panel-2);color:var(--text);border:1px solid var(--border-2)}
+  .err{color:var(--err-tx)}
+  /* Suggestion popover (Obsidian native look) */
+  .pop{position:absolute;z-index:3;width:250px;background:#262626;border:1px solid var(--border-2);border-radius:6px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5);padding:4px;font-size:12px}
+  .pop div{padding:3px 8px;border-radius:4px;display:flex;justify-content:space-between;gap:8px}
+  .pop div.hl{background:var(--hover)}
+  .pop div.pk{background:var(--accent);color:#fff}
+  .pop .kind{font-size:10px;color:var(--faint)}
+  .pop div.pk .kind{color:#e8e4ff}
+  .pop .hint{color:var(--faint);font-size:11px;display:block;border-top:1px solid var(--border);margin-top:3px;padding-top:4px}
+  .pop b{font-weight:700}
+
+  /* Anvil editor pane (008) */
+  .anvil{width:560px}
+  .ed-head{display:flex;align-items:center;gap:8px;padding:6px 11px;border-bottom:1px solid var(--border);font-size:12px}
+  .ed-grid{display:grid;grid-template-columns:90px 1fr 90px 1fr;gap:6px 10px;padding:10px 11px;position:relative}
+  .ed-grid label{font-size:10.5px;color:var(--faint);align-self:center}
+  .ed-f{background:var(--panel-2);border:1px solid var(--border-2);border-radius:4px;padding:2px 7px;font-size:11px;
+    min-height:22px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .ed-f.ro{background:transparent;border-style:dashed;color:var(--muted)}
+  .span3{grid-column:span 3}
+
+  /* Phone */
+  .phone{width:300px;border-radius:22px;border:1px solid var(--border-2);background:var(--panel);overflow:hidden;position:relative}
+  .phone .body{font-size:14px}
+  .phone .chip{font-size:13px;padding:5px 4px 5px 10px;border-radius:16px}
+  .phone .chip x{min-width:32px;min-height:32px;display:inline-grid;place-items:center;margin:-6px -4px -6px 0}
+  .phone .add{font-size:13px;padding:6px 12px;border-radius:16px;min-height:32px}
+  .kbd{height:96px;background:#111;border-top:1px solid var(--border);display:grid;place-items:center;color:var(--faint);font-size:11px}
+</style>
+</head>
+<body>
+
+<h1>Relation editing with suggestions (#18)</h1>
+<p class="sub">Links between notes — a scene's <code>pov</code>, <code>characters</code>, <code>location</code>,
+<code>plotlines</code>; a character's <code>allies</code>; an object's <code>owner</code> — become editable in the
+<b>Workbench</b> edit mode, and both surfaces suggest notes of the right kind. Spec:
+<code>requirements.md</code> F1–F6, <code>solution.md</code> ADR-1..8. Legend:
+<span class="mk-tag new">new</span> new in this spec · <span class="mk-tag prop">P</span> open point below.</p>
+
+<div class="banner"><b>Rules shown in these states</b>
+<p class="rule">• <b>Workbench:</b> a chip change is a draft. The field gets the unsaved marker (•) and its <b>Save</b>
+button; nothing is written until Save. One Save = one write = one undo step. Leaving the note or turning edit mode
+off discards the draft (as today).</p>
+<p class="rule">• <b>Anvil:</b> unchanged — each add or × is written at once and is one undo step.</p>
+<p class="rule">• <b>Suggestions</b> list notes of the field's kind (characters for <code>pov</code>), only inside the
+story folders, without notes already in the field. Fields of your own FileClasses suggest all notes.</p>
+<p class="rule">• <b>Enter</b> takes a suggestion only after ↑/↓; otherwise Enter adds what you typed as a link. A tap or
+click on a suggestion always takes it. <b>Escape</b> closes the list, a second Escape closes the box.</p>
+<p class="rule">• A link to a note that does not exist is allowed and drawn <b>unresolved</b> (dashed, muted, not
+clickable).</p>
+<p class="rule">• Outside edit mode nothing changes: chips are links, a click follows the link, nothing is written.</p>
+</div>
+
+<div class="mk-open"><b>Open points for sign-off</b>
+<ol>
+<li><b>P1 · Kind label in suggestions.</b> Show the kind next to each suggestion only when the field accepts more than
+one kind (lore <code>related</code>, K9), or always?
+<span class="rec">Recommendation: only for multi-kind fields — single-kind lists stay clean.</span></li>
+<li><b>P2 · Hint line when nothing matches.</b> The popover shows <i>No matching characters — Enter adds “Captain
+Vell” as a new link</i> (K5).
+<span class="rec">Recommendation: yes — it is the only place that explains why Enter adds typed text.</span></li>
+<li><b>P3 · Unsaved marker.</b> The field label gets a • and Save appears under the chips (K3), rather than next to
+them as for one-line fields.
+<span class="rec">Recommendation: under the chips — a wrapped chip row has no stable “next to”.</span></li>
+<li><b>P4 · Unresolved look.</b> Dashed outline, muted text, tooltip <i>No note with this name yet</i> (K5) — the same
+look on both surfaces, replacing the Workbench's current plain muted text.
+<span class="rec">Recommendation: yes.</span></li>
+</ol></div>
+
+<h2>State inventory</h2>
+<table class="inv">
+<tr><th>ID</th><th>State</th><th>PRD</th></tr>
+<tr><td>K1</td><td>Workbench edit mode — scene with single and list relations, free list, read-only <code>type</code></td><td>F1</td></tr>
+<tr><td>K2</td><td>Workbench — suggestions open for <code>pov</code> (characters only)</td><td>F2</td></tr>
+<tr><td>K3</td><td>Workbench — field with unsaved chip changes, Save shown</td><td>F1</td></tr>
+<tr><td>K4</td><td>Workbench — save failed, draft kept, Retry</td><td>F1</td></tr>
+<tr><td>K5</td><td>Typed name with no match → unresolved chip</td><td>F3</td></tr>
+<tr><td>K6</td><td>Alias link <code>[[Mara Stoneway|Mara]]</code> shown as “Mara”</td><td>F4</td></tr>
+<tr><td>K7</td><td>Anvil editor pane — suggestions, immediate write</td><td>F2</td></tr>
+<tr><td>K8</td><td>Phone — tap targets, popover above the keyboard</td><td>F6</td></tr>
+<tr><td>K9</td><td>Lore <code>related</code> — suggestions across four kinds</td><td>F2</td></tr>
+</table>
+
+<!-- ═════ K1–K4 ═════ -->
+<h2>K1 – K4 · Workbench edit mode <span class="h2s">· draft + Save</span></h2>
+<div class="gallery">
+
+<figure><figcaption><b>K1 · Scene 5 in edit mode.</b> Single links (<code>pov</code>, <code>location</code>) hold one chip
+and no add control while filled. Lists have × per chip and <i>+ link</i>. <code>aliases</code> is a free list
+(<i>+ add</i>). <code>type</code> stays read-only. <span class="mk-tag new">new</span> today every chip row here is
+read-only.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Scene 5 – A Message in Salt</span><span class="badge">scene</span></div>
+<div class="body">
+<div class="fld"><span class="k">type</span><span class="fixed">scene</span></div>
+<div class="fld"><span class="k">status</span><span class="inp">draft ▾</span></div>
+<div class="fld"><span class="k">pov</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span></span></div>
+<div class="fld"><span class="k">location</span><span class="chips"><span class="chip">Moonharbor<x>×</x></span></span></div>
+<div class="fld"><span class="k">characters</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span><span class="chip">Jonas Kell<x>×</x></span><span class="chip">Elke Stoneway<x>×</x></span><span class="add">+ link</span></span></div>
+<div class="fld"><span class="k">plotlines</span><span class="chips"><span class="chip">The Salt Road<x>×</x></span><span class="add">+ link</span></span></div>
+<div class="fld"><span class="k">aliases</span><span class="chips"><span class="chip free">The Salt Letter<x>×</x></span><span class="add">+ add</span></span></div>
+</div></div>
+<p class="note"><b>plotlines</b> is now a link list (ADR-8): its chips are links and it suggests plotlines.</p>
+</figure>
+
+<figure><figcaption><b>K2 · Suggestions for <code>pov</code>.</b> The writer removed Mara (× — draft only), selected <i>+ link</i>
+and typed “to”. Only <b>characters</b> inside the story folders are listed. The first row is highlighted, not
+picked: Enter now would add “to” as typed. <span class="mk-tag new">new</span></figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Scene 5 – A Message in Salt</span><span class="badge">scene</span></div>
+<div class="body">
+<div class="fld"><span class="k dirty">pov</span><span class="chips"><span class="entry">to<span class="caret"></span></span></span></div>
+<div style="height:96px"></div>
+<div class="fld"><span class="k">location</span><span class="chips"><span class="chip">Moonharbor<x>×</x></span></span></div>
+</div>
+<div class="pop" style="left:106px;top:150px">
+<div class="hl"><span><b>To</b>bias Ferro</span></div>
+<div><span><b>To</b>mas Vell</span></div>
+<div><span>Vic<b>to</b>r Ashdown</span></div>
+</div></div>
+<p class="note"><b>Not offered:</b> <i>Tower of Moonharbor</i> (location), anything under <code>00 Meta</code> (outside
+scope). ↓ then Enter, or a click, takes Tobias Ferro.</p>
+</figure>
+
+<figure><figcaption><b>K3 · Unsaved chip changes.</b> In <code>characters</code> the writer removed Elke and added Tobias
+Ferro (outlined = not yet saved). The label shows • and <b>Save</b> sits under the chips <span class="mk-tag prop">P3</span>.
+Nothing has been written. Undo now says <i>Save your edit first</i>.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span class="dis">↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Scene 5 – A Message in Salt</span><span class="badge">scene</span></div>
+<div class="body">
+<div class="fld"><span class="k">pov</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span></span></div>
+<div class="fld"><span class="k dirty">characters</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span><span class="chip">Jonas Kell<x>×</x></span><span class="chip added">Tobias Ferro<x>×</x></span><span class="add">+ link</span></span>
+<span class="actions"><span class="btn">Save</span></span></div>
+<div class="fld"><span class="k">plotlines</span><span class="chips"><span class="chip">The Salt Road<x>×</x></span><span class="add">+ link</span></span></div>
+</div></div>
+<p class="note"><b>Save</b> writes <code>characters: ["[[Mara Stoneway]]", "[[Jonas Kell]]", "[[Tobias Ferro]]"]</code> in one
+write; undo then reverts the whole change in one step. Adding Elke back before saving makes the field clean again
+(Save disappears).</p>
+</figure>
+
+<figure><figcaption><b>K4 · Save failed.</b> The write failed (file locked). The draft stays exactly as it was, the
+message ends with <i>Your edits are kept.</i>, and <b>Retry</b> is offered — the existing Workbench error state, now
+for chip fields.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span class="dis">↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Scene 5 – A Message in Salt</span><span class="badge">scene</span></div>
+<div class="body">
+<div class="fld"><span class="k dirty">characters</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span><span class="chip">Jonas Kell<x>×</x></span><span class="chip added">Tobias Ferro<x>×</x></span><span class="add">+ link</span></span>
+<span class="actions"><span class="btn">Save</span><span class="btn sec">Retry</span></span>
+<span class="actions err">Could not write “Scene 5 – A Message in Salt”. Your edits are kept.</span></div>
+</div></div>
+</figure>
+
+</div>
+
+<!-- ═════ K5–K6 ═════ -->
+<h2>K5 – K6 · Link forms <span class="h2s">· both surfaces</span></h2>
+<div class="gallery">
+
+<figure><figcaption><b>K5 · A name without a note.</b> Typed “Captain Vell”, no character matches; the popover says
+so <span class="mk-tag prop">P2</span>. Enter adds <code>[[Captain Vell]]</code>, drawn unresolved: dashed, muted, not
+clickable, tooltip <i>No note with this name yet</i> <span class="mk-tag prop">P4</span>.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Scene 5 – A Message in Salt</span><span class="badge">scene</span></div>
+<div class="body">
+<div class="fld"><span class="k">characters</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span><span class="entry">Captain Vell<span class="caret"></span></span></span></div>
+<div style="height:58px"></div>
+<div class="fld"><span class="k dirty">characters</span><span class="chips"><span class="chip">Mara Stoneway<x>×</x></span><span class="chip unres added" title="No note with this name yet">Captain Vell<x>×</x></span><span class="add">+ link</span></span>
+<span class="actions"><span class="btn">Save</span></span></div>
+<div class="muted" style="font-size:11px;color:var(--faint)">↑ before Enter · after Enter ↓</div>
+</div>
+<div class="pop" style="left:106px;top:120px;width:260px">
+<span class="hint">No matching characters — Enter adds “Captain Vell” as a new link</span>
+</div></div>
+</figure>
+
+<figure><figcaption><b>K6 · A link with a display name.</b> <code>allies: ["[[Tobias Ferro|Toby]]", "[[Elke Stoneway]]"]</code>.
+The first chip reads <b>Toby</b> and opens Tobias Ferro (today it reads “Tobias Ferro|Toby” in the Anvil and does
+not resolve in the Workbench). Removing Elke and saving writes <code>["[[Tobias Ferro|Toby]]"]</code> — the
+untouched value exactly as it was.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">Mara Stoneway</span><span class="badge">character</span></div>
+<div class="body">
+<div class="fld"><span class="k">role</span><span class="inp">protagonist ▾</span></div>
+<div class="fld"><span class="k">allies</span><span class="chips"><span class="chip" title="Tobias Ferro">Toby<x>×</x></span><span class="chip">Elke Stoneway<x>×</x></span><span class="add">+ link</span></span></div>
+<div class="fld"><span class="k">enemies</span><span class="chips"><span class="add">+ link</span></span></div>
+</div></div>
+<p class="note">An empty list (<code>enemies: []</code>) shows only <i>+ link</i>.</p>
+</figure>
+
+</div>
+
+<!-- ═════ K7 ═════ -->
+<h2>K7 · Anvil editor pane <span class="h2s">· same suggestions, immediate write</span></h2>
+<div class="gallery">
+<figure><figcaption><b>K7 · Object <code>owner</code> in the Anvil.</b> <i>+ link</i>, typed “ma”, ↓ moved to Mara Stoneway
+(picked, filled). Enter writes <code>owner: "[[Mara Stoneway]]"</code> at once — one undo step, as every Anvil field
+today. No Save in the Anvil. <span class="mk-tag new">new</span> the popover; the chip row itself exists since spec 008.</figcaption>
+<div class="view anvil">
+<div class="ed-head"><b>The Salt Letter</b><span class="badge">object</span><span style="flex:1"></span><span class="muted">⇱ ⛶ ✕</span></div>
+<div class="ed-grid">
+<label>name</label><div class="ed-f">The Salt Letter</div>
+<label>status</label><div class="ed-f">intact ▾</div>
+<label>owner</label><div class="ed-f"><span class="entry">ma<span class="caret"></span></span></div>
+<label>age</label><div class="ed-f">—</div>
+<label>aliases</label><div class="ed-f span3"><span class="chip free">the letter<x>×</x></span><span class="add">+ add</span></div>
+<label>tags</label><div class="ed-f ro span3">canon/object</div>
+<div class="pop" style="left:112px;top:62px">
+<div class="pk"><span><b>Ma</b>ra Stoneway</span></div>
+<div><span>Tho<b>ma</b>s Ashdown</span></div>
+<div><span><b>Ma</b>rten Kell</span></div>
+</div>
+</div>
+<div style="height:70px"></div>
+</div>
+</figure>
+</div>
+
+<!-- ═════ K8–K9 ═════ -->
+<h2>K8 – K9 · Phone and multi-kind fields</h2>
+<div class="gallery">
+
+<figure><figcaption><b>K8 · Phone, Workbench edit mode.</b> × and <i>+ link</i> are always visible and at least 32 px tall;
+they do not overlap. The suggestion list opens above the keyboard and is chosen by tap (a tap always picks).
+<span class="mk-tag new">new</span></figcaption>
+<div class="phone">
+<div class="chead"><span class="t">Scene 5</span><span class="badge">scene</span><span style="flex:1"></span><span class="icons"><span class="on">✎</span></span></div>
+<div class="body">
+<div class="fld"><span class="k">characters</span><span class="chips"><span class="chip">Mara<x>×</x></span><span class="chip">Jonas Kell<x>×</x></span><span class="entry" style="font-size:13px">el<span class="caret"></span></span></span></div>
+</div>
+<div class="pop" style="position:relative;width:auto;margin:0 10px 6px;font-size:14px">
+<div style="padding:8px 10px"><span><b>El</b>ke Stoneway</span></div>
+<div style="padding:8px 10px"><span>Davi<b>el</b> Rook</span></div>
+</div>
+<div class="kbd">on-screen keyboard</div>
+</div>
+</figure>
+
+<figure><figcaption><b>K9 · Lore <code>related</code>.</b> The field accepts characters, locations, objects and lore, so each
+suggestion shows its kind <span class="mk-tag prop">P1</span>. Scenes and plotlines are not offered.</figcaption>
+<div class="view"><div class="vhead"><div class="tabs"><span class="sel">Codex</span><span>Navigator</span></div><div class="sp"></div>
+<div class="icons"><span>↶</span><span>↷</span><span>📌</span><span class="on">✎</span></div></div>
+<div class="chead"><span class="t">The Drowned Bell</span><span class="badge">lore</span></div>
+<div class="body">
+<div class="fld"><span class="k">related</span><span class="chips"><span class="chip">Moonharbor<x>×</x></span><span class="entry">sal<span class="caret"></span></span></span></div>
+<div style="height:96px"></div>
+</div>
+<div class="pop" style="left:106px;top:104px">
+<div class="hl"><span>The <b>Sal</b>t Letter</span><span class="kind">object</span></div>
+<div><span><b>Sal</b>t Road Inn</span><span class="kind">location</span></div>
+<div><span>Ver<b>sal</b> Guild</span><span class="kind">lore</span></div>
+</div></div>
+<p class="note">Not offered: <i>Scene 5 – A Message in Salt</i> (scene), <i>The Salt Road</i> (plotline).</p>
+</figure>
+
+</div>
+</body>
+</html>

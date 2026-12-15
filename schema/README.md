@@ -19,13 +19,15 @@ vault (`test/StoryForge/00 Meta/`), these artifacts:
 | `Schema/<type>.json` | per type | raw machine schema (byte-identical to `schema/<type>.json`); the runtime enum source-of-truth vault scripts read |
 | `src/editor/generatedUiHints.ts` | repo (not the vault) | the `ui` hints, keyed by FileClass, compiled into the plugin (`schema:check` fails on drift) |
 | `src/schema/generatedKinds.ts` | repo (not the vault) | `SCHEMA_KINDS`: every type with a non-empty `tag`, in schema file order (`schema:check` fails on drift) |
+| `src/editor/generatedRelationTargets.ts` | repo (not the vault) | `GENERATED_RELATION_TARGETS`: the kinds each relation field may point at (its `relation` key, or its `query`'s `{{sf:tag.<kind>}}` tokens), keyed by FileClass (`scripts/schema-relation-targets.mjs`; `schema:check` fails on drift) |
 | `.obsidian/types.json` | vault-wide | Obsidian's property→widget-type registry, **merge-only** (schema keys added, foreign keys preserved). Local-only — `.obsidian/` is gitignored |
 
 `npm run schema:check` is the gate: it verifies the human doc agrees with the schema
 (doc headings == template keys == FileClass field names, minus the `tags` classifier),
 that `Schema/<type>.json` matches the canonical `schema/<type>.json`, that
 `src/editor/generatedUiHints.ts` equals a fresh render of the `ui` hints, that
-`src/schema/generatedKinds.ts` equals a fresh render of the tagged types, and — when present
+`src/schema/generatedKinds.ts` equals a fresh render of the tagged types, that
+`src/editor/generatedRelationTargets.ts` equals a fresh render of the relation targets, and — when present
 — that `.obsidian/types.json` carries every schema-derived widget type (skipped when
 absent, e.g. a fresh clone / CI). It reads its type list from `schema/*.json`, so a new
 `schema/<type>.json` joins the gate with no script change.

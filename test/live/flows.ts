@@ -5,6 +5,7 @@
  * Obsidian's own API where a writer would use Obsidian (opening a note, editing a note).
  * Nothing here calls into Story Forge's internals except the settings tab's own deep link.
  */
+import type { CdpClient } from "./cdp";
 import type { Driver } from "./driver";
 import { PAUSE } from "./driver";
 import { lit, snippet, textsOf } from "./page";
@@ -36,6 +37,12 @@ export const SEL = {
 	anvil: '.workspace-leaf-content[data-type="story-forge-workspace"]',
 	workbench: '.workspace-leaf-content[data-type="story-forge-panel"]',
 	editorField: (name: string): string => `.workspace-leaf-content[data-type="story-forge-workspace"] [data-sf-ed-field="${name}"]`,
+	/** A relation or list field's chip row (spec 017 chipEditor) inside `scope` (the Workbench, the Anvil). */
+	chipRow: (scope: string, field: string): string => `${scope} .sf-ed-chips[aria-label="${field}"]`,
+	/** The Workbench Inspector row holding `field`'s chips; its label and Save/Retry live in it. */
+	inspectorRow: (field: string): string => `.workspace-leaf-content[data-type="story-forge-panel"] .sf-inspector-field:has(.sf-ed-chips[aria-label="${field}"])`,
+	inspectorCommit: (field: string): string => `.workspace-leaf-content[data-type="story-forge-panel"] [data-sf-inspector-commit="${field}"]`,
+	suggestion: ".suggestion-container .suggestion-item",
 } as const;
 
 // --- Settings › Story Forge › Entity tags (spec 013 D8) ------------------------------------
@@ -305,4 +312,263 @@ export async function baseViewText(d: Driver, basePath: string, accept: (text: s
 	return d.until<string>(snippet(`
 const leaf = app.workspace.getActiveViewOfType ? app.workspace.activeLeaf : null;
 return leaf?.view?.getViewType?.() === "bases" ? __text(leaf.view.containerEl) : "";`), accept, `${basePath} to render in Bases`, 20_000);
+}
+
+// --- relation chips and the link popover (spec 017) ---------------------------------------
+//
+// Keys and taps go through CDP's Input domain, not `__key`: only a trusted event walks the real
+// path. While a PopoverSuggest is open, Obsidian's keymap (a capture keydown on the window) handles
+// ↑/↓/Enter/Escape in the popover's Scope and stops them (preventDefault + stopPropagation) before
+// the entry box sees them; that is why `src/ui/arrowPick.ts` listens in capture on the field's
+// window. The popover's Enter guard (T2.2) and its Escape order (T3.1) depend on that path, and a
+// synthetic `dispatchEvent` on the input would skip the keymap and prove neither.
+
+/** What the input helpers need: the session's driver and its CDP client (a `Session` fits). */
+export interface Pilot {
+	readonly driver: Driver;
+	readonly cdp: CdpClient;
+}
+
+export type Key = "ArrowDown" | "ArrowUp" | "Enter" | "Escape";
+
+const KEY_CODES: Readonly<Record<Key, number>> = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Escape: 27 };
+
+/** The `Input.dispatchKeyEvent` params of one key press: down, then up. Enter carries its text (`\r`). */
+export function keyEvents(key: Key): Record<string, unknown>[] {
+	const code = KEY_CODES[key];
+	const base = { key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+	const down = key === "Enter" ? { type: "keyDown", ...base, text: "\r", unmodifiedText: "\r" } : { type: "rawKeyDown", ...base };
+	return [down, { type: "keyUp", ...base }];
+}
+
+/** Let the page keep focus while the OS window is in the background (the live run shares a desktop). */
+async function emulateFocus(cdp: CdpClient): Promise<void> {
+	await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
+}
+
+export async function pressKey(p: Pilot, key: Key): Promise<void> {
+	await emulateFocus(p.cdp);
+	for (const e of keyEvents(key)) await p.cdp.send("Input.dispatchKeyEvent", e);
+	await PAUSE(150);
+	p.driver.log.line(`[live] key ${key}`);
+}
+
+/** Type into the focused element as a writer does (one `input` event, trusted). */
+export async function typeText(p: Pilot, text: string): Promise<void> {
+	await emulateFocus(p.cdp);
+	await p.cdp.send("Input.insertText", { text });
+	await PAUSE(250);
+}
+
+/** A tap (left button down and up) at the centre of the first visible `sel`, in the main window. */
+export async function tap(p: Pilot, sel: string, text?: string): Promise<void> {
+	const at = await p.driver.until<{ x: number; y: number } | null>(snippet(`
+const el = __find(${lit(sel)}, ${lit(text ?? null)}, false);
+if (!el || el.ownerDocument !== document) return null;
+const r = el.getBoundingClientRect();
+return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`), (v) => v !== null, `a tappable ${sel}${text === undefined ? "" : ` "${text}"`}`);
+	if (at === null) throw new Error(`nothing to tap: ${sel}`);
+	await emulateFocus(p.cdp);
+	const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse });
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse });
+	await PAUSE(250);
+	p.driver.log.line(`[live] tap ${sel}${text === undefined ? "" : ` "${text}"`}`);
+}
+
+export interface ChipView {
+	readonly label: string;
+	/** `data-sf-link` of the chip name: null for an unresolved or a plain chip. */
+	readonly link: string | null;
+	readonly unresolved: boolean;
+	readonly pending: boolean;
+	readonly title: string | null;
+}
+
+export interface ChipRowView {
+	readonly chips: readonly ChipView[];
+	/** The *+ link* / *+ add* affordance is drawn. */
+	readonly add: boolean;
+	/** The entry box is open. */
+	readonly input: boolean;
+	/** What in the row holds focus: the entry box, the add affordance, or neither. */
+	readonly focus: "input" | "add" | null;
+}
+
+/** The first visible chip row matching `rowSel`, or null. */
+export function chipRowProbe(rowSel: string): string {
+	return snippet(`
+const row = __find(${lit(rowSel)});
+if (!row) return null;
+const chips = Array.from(row.querySelectorAll(".sf-ed-chip")).map((c) => {
+	const name = c.querySelector(".sf-ed-chip-label");
+	return {
+		label: __text(name),
+		link: name?.getAttribute("data-sf-link") ?? null,
+		unresolved: c.classList.contains("sf-ed-chip--unresolved"),
+		pending: c.classList.contains("sf-ed-chip--pending"),
+		title: c.getAttribute("title"),
+	};
+});
+const active = row.ownerDocument.activeElement;
+const focus = active && row.contains(active) ? (active.matches(".sf-ed-chip-input") ? "input" : active.matches(".sf-ed-chip-add") ? "add" : null) : null;
+return { chips, add: !!row.querySelector(".sf-ed-chip-add"), input: !!row.querySelector(".sf-ed-chip-input"), focus };`);
+}
+
+export async function chipRow(d: Driver, rowSel: string): Promise<ChipRowView> {
+	return d.until<ChipRowView | null>(chipRowProbe(rowSel), (v) => v !== null, `the chip row ${rowSel}`) as Promise<ChipRowView>;
+}
+
+/** The chip labels of a row, in order. */
+export async function chipNames(d: Driver, rowSel: string): Promise<string[]> {
+	return (await chipRow(d, rowSel)).chips.map((c) => c.label);
+}
+
+export interface SuggestionItem {
+	readonly name: string;
+	/** The kind label (multi-kind fields only, P1). */
+	readonly kind: string | null;
+	/** The no-match hint row's text (P2), else null. */
+	readonly hint: string | null;
+}
+
+export interface SuggestionsView {
+	readonly open: boolean;
+	readonly items: readonly SuggestionItem[];
+	/** Index of the highlighted item, -1 when none. */
+	readonly selected: number;
+}
+
+/** The open link popover: its rows and the highlighted one. */
+export function suggestionsProbe(): string {
+	return snippet(`
+const items = __all(${lit(SEL.suggestion)}).filter(__visible);
+return {
+	open: items.length > 0,
+	items: items.map((it) => {
+		const hint = it.querySelector(".sf-link-suggest-hint");
+		const kind = it.querySelector(".sf-link-suggest-kind");
+		const name = Array.from(it.children).find((c) => !c.matches(".sf-link-suggest-kind, .sf-link-suggest-hint"));
+		return { name: hint ? "" : __text(name ?? it), kind: kind ? __text(kind) : null, hint: hint ? __text(hint) : null };
+	}),
+	selected: items.findIndex((it) => it.classList.contains("is-selected")),
+};`);
+}
+
+export async function untilSuggestions(d: Driver, accept: (v: SuggestionsView) => boolean, what: string): Promise<SuggestionsView> {
+	return d.until<SuggestionsView>(suggestionsProbe(), accept, what);
+}
+
+/** Click the row's add affordance and wait until its entry box holds focus. */
+export async function openEntryBox(p: Pilot, rowSel: string): Promise<void> {
+	await p.driver.click(`${rowSel} .sf-ed-chip-add`);
+	await p.driver.until<ChipRowView | null>(chipRowProbe(rowSel), (v) => v?.focus === "input", `the focused entry box in ${rowSel}`);
+}
+
+/**
+ * Add a chip the way a writer does: *+ link*, type `query`, then take `pick` from the popover —
+ * by keys (↓ until it is highlighted, then Enter: Enter alone would add the typed text, ADR-4) or
+ * by a tap (a tap always picks). Returns the popover as it first listed `pick`.
+ */
+export async function addChipViaSuggestion(p: Pilot, rowSel: string, query: string, pick: string, how: "keys" | "tap" = "keys"): Promise<SuggestionsView> {
+	await openEntryBox(p, rowSel);
+	await typeText(p, query);
+	const listed = await untilSuggestions(p.driver, (v) => v.items.some((i) => i.name === pick), `"${pick}" suggested for "${query}"`);
+	if (how === "tap") {
+		await tap(p, SEL.suggestion, pick);
+	} else {
+		// At least one ↓ (Enter takes a suggestion only after ↑/↓, ADR-4); the list wraps, so at most
+		// one full round reaches `pick` wherever it starts.
+		let now = listed;
+		for (let i = 0; i < listed.items.length; i++) {
+			await pressKey(p, "ArrowDown");
+			now = await p.driver.eval<SuggestionsView>(suggestionsProbe());
+			if (now.items[now.selected]?.name === pick) break;
+		}
+		if (now.items[now.selected]?.name !== pick) throw new Error(`↓ never highlighted "${pick}": ${JSON.stringify(now)}`);
+		await pressKey(p, "Enter");
+	}
+	await p.driver.untilGone(SEL.suggestion);
+	p.driver.log.line(`[live] picked "${pick}" for "${query}" by ${how}`);
+	return listed;
+}
+
+/** Click a Workbench chip field's Save and wait until the field is clean again. */
+export async function saveField(d: Driver, field: string): Promise<void> {
+	await d.click(SEL.inspectorCommit(field), "Save", true);
+	await d.untilGone(SEL.inspectorCommit(field), 15_000);
+	d.log.line(`[live] saved ${field}`);
+}
+
+/** Whether a Workbench chip field's label carries the unsaved marker (P3). */
+export async function isMarkedUnsaved(d: Driver, field: string): Promise<boolean> {
+	return d.run<boolean>(`return !!__find(${lit(`${SEL.inspectorRow(field)} .sf-inspector-label.sf-inspector-label--unsaved`)});`);
+}
+
+/** A note's frontmatter as Obsidian's metadata cache has it (null when it has none). */
+export function frontmatterProbe(path: string): string {
+	return `(() => {
+const f = app.vault.getAbstractFileByPath(${lit(path)});
+const fm = f ? app.metadataCache.getFileCache(f)?.frontmatter : undefined;
+return fm ? JSON.parse(JSON.stringify(fm)) : null;
+})()`;
+}
+
+export async function untilFrontmatter(d: Driver, path: string, accept: (fm: Record<string, unknown> | null) => boolean, what: string, timeoutMs = 10_000): Promise<Record<string, unknown> | null> {
+	return d.until<Record<string, unknown> | null>(frontmatterProbe(path), accept, what, timeoutMs);
+}
+
+/** Show the Workbench: on a phone it sits in the right drawer, which opening a note closes. */
+export async function revealWorkbench(d: Driver): Promise<void> {
+	await d.eval(`(async () => {
+const leaf = app.workspace.getLeavesOfType("story-forge-panel")[0];
+if (leaf) await app.workspace.revealLeaf(leaf);
+return true;
+})()`);
+	await d.untilVisible(SEL.workbench);
+}
+
+/** Switch the Workbench into edit mode (the header pencil), unless it already is. */
+export async function enterEditMode(d: Driver): Promise<void> {
+	const btn = `${SEL.workbench} .sf-edit-btn`;
+	const pressed = await d.until<string | null>(snippet(`return __find(${lit(btn)})?.getAttribute("aria-pressed") ?? null;`), (v) => v !== null, "the edit-mode pencil");
+	if (pressed !== "true") await d.click(`${btn}[aria-disabled="false"]`);
+	await d.untilVisible(`${btn}[aria-pressed="true"]`);
+}
+
+export interface TapTarget {
+	readonly what: string;
+	readonly left: number;
+	readonly top: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+/** The ×s and the add affordance of a chip row, with their boxes (CSS px). */
+export async function tapTargets(d: Driver, rowSel: string): Promise<TapTarget[]> {
+	return d.run<TapTarget[]>(`
+const row = __find(${lit(rowSel)});
+if (!row) return [];
+return Array.from(row.querySelectorAll(".sf-ed-chip-x, .sf-ed-chip-add")).filter(__visible).map((el) => {
+	const r = el.getBoundingClientRect();
+	const what = el.matches(".sf-ed-chip-add") ? __text(el) : (el.getAttribute("aria-label") ?? "×");
+	return { what, left: r.left, top: r.top, width: r.width, height: r.height };
+});`);
+}
+
+/** Targets smaller than `min` px either way, and pairs whose boxes overlap (F6: ≥ 32 px, no overlap). */
+export function tapTargetProblems(targets: readonly TapTarget[], min = 32): string[] {
+	const out: string[] = [];
+	for (const t of targets) {
+		if (t.width < min || t.height < min) out.push(`${t.what} is ${Number(t.width.toFixed(1))}x${Number(t.height.toFixed(1))} px, under ${min}`);
+	}
+	targets.forEach((a, i) => {
+		for (const b of targets.slice(i + 1)) {
+			const x = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+			const y = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+			if (x > 0.5 && y > 0.5) out.push(`${a.what} overlaps ${b.what}`);
+		}
+	});
+	return out;
 }

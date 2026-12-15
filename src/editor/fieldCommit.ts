@@ -38,6 +38,7 @@
  */
 
 import { Notice, type App, type TFile } from "obsidian";
+import type { LinkEditingSeams } from "editor/chipEditor";
 import {
 	FIELD_CONTROL_ATTR,
 	renderFieldControl,
@@ -152,6 +153,8 @@ export interface FieldCommitOptions {
 	 * `Media` control without them would lose its preview and picker.
 	 */
 	readonly media?: MediaSeams;
+	/** The relation fields' link seams: a rebuilt chip row without them would lose its suggestions. */
+	readonly links?: LinkEditingSeams;
 }
 
 /**
@@ -237,6 +240,7 @@ export class FieldCommitter {
 		const fresh = renderFieldControl(parent, field, this._committed.get(name) ?? null, {
 			onEdit: this.onEdit,
 			...this._opts.media,
+			...this._opts.links,
 		});
 		parent.insertBefore(fresh.el, cell);
 		// Carry the control's id across, or T5.3's `<label for=...>` would name an

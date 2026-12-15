@@ -115,10 +115,9 @@ fields:
     path: ""
     id: s-location
   - name: plotlines
-    type: Multi
+    type: MultiFile
     options:
-      sourceType: ValuesList
-      valuesList: {}
+      dvQueryString: dv.pages("#planning/plotline")
     path: ""
     id: s-plotlines
   - name: arc

@@ -58,6 +58,8 @@ import type {
 	MenuItem,
 	BasesEntry,
 	Keymap,
+	Scope,
+	PopoverSuggest,
 	Tasks,
 	Debouncer,
 	Platform,
@@ -94,6 +96,8 @@ import type {
 	MenuItem as MockMenuItem,
 	BasesEntry as MockBasesEntry,
 	Keymap as MockKeymap,
+	Scope as MockScope,
+	PopoverSuggest as MockPopoverSuggest,
 	Tasks as MockTasks,
 	debounce as mockDebounce,
 	Platform as MockPlatform,
@@ -275,6 +279,10 @@ void _basesEntryOk;
 // ---------------------------------------------------------------------------
 
 const _keymapOk: AssertNoFiction<typeof MockKeymap, typeof Keymap> = true;
+// Spec 017: the keymap's scope stack and the popover's scope (key routing, T5.4 live defects).
+const _keymapInstanceOk: AssertNoFiction<MockKeymap, Keymap> = true;
+const _scopeOk: AssertNoFiction<MockScope, Scope> = true;
+const _popoverSuggestOk: AssertNoFiction<MockPopoverSuggest<unknown>, PopoverSuggest<unknown>> = true;
 const _tasksOk: AssertNoFiction<MockTasks, Tasks> = true;
 const _platformOk: AssertNoFiction<typeof MockPlatform, typeof Platform> = true;
 const _debouncerOk: AssertNoFiction<ReturnType<typeof mockDebounce<[], Promise<void>>>, Debouncer<[], Promise<void>>> = true;
