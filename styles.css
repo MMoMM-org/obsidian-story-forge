@@ -5603,3 +5603,14 @@ body {
 		min-width: 0;
 	}
 }
+
+/* Link suggestion popover (spec 017 P1, P2; mockups K5, K9) */
+.sf-link-suggest-kind {
+	padding-inline-start: var(--size-4-2);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.sf-link-suggest-hint {
+	color: var(--text-muted);
+}

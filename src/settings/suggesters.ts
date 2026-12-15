@@ -13,6 +13,8 @@
 
 import { AbstractInputSuggest, type App } from "obsidian";
 
+import { ArrowPick } from "./arrowPick";
+
 /** Choosing a suggestion is typing it: the field's own listeners (`input`, `change`) take over. */
 abstract class FieldSuggest extends AbstractInputSuggest<string> {
 	constructor(app: App, protected readonly field: HTMLInputElement) {
@@ -40,32 +42,28 @@ const matches = (candidate: string, typed: string): boolean => candidate.toLower
 
 /** Vault tags, shown without a leading `#`, filtered by the typed text. */
 class TagSuggest extends FieldSuggest {
-	/** The writer moved through the list with the arrow keys since the last typed character. */
-	private picked = false;
+	private readonly arrows: ArrowPick;
 
 	constructor(app: App, field: HTMLInputElement, private readonly tags: () => readonly string[]) {
 		super(app, field);
-		field.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") this.picked = true; });
-		field.addEventListener("input", () => { this.picked = false; });
+		this.arrows = new ArrowPick(field);
 	}
 
 	/** Whether an Enter now is the popover's (a picked suggestion), not the field's. */
 	picking(): boolean {
-		return this.picked;
+		return this.arrows.active;
 	}
 
 	/**
 	 * An Enter with no suggestion picked commits the typed text: the `change` event is the field's
-	 * commit, since Obsidian's keymap may take the Enter before the field sees it. `"key" in evt`,
-	 * not `instanceof`: the Settings window's events come from another realm.
+	 * commit, since Obsidian's keymap may take the Enter before the field sees it.
 	 */
 	selectSuggestion(value: string, evt?: MouseEvent | KeyboardEvent): void {
-		if (evt !== undefined && "key" in evt && !this.picked) {
+		if (!this.arrows.takes(evt)) {
 			this.close();
 			this.field.dispatchEvent(new Event("change", { bubbles: true }));
 			return;
 		}
-		this.picked = false;
 		super.selectSuggestion(value, evt);
 	}
 

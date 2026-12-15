@@ -1,0 +1,221 @@
+/**
+ * T2.2 — the link suggestion popover with the shared Enter rule (spec 017 ADR-4, P1, P2;
+ * mockups K2, K5, K9). The mock's `AbstractInputSuggest` is driven through `_byInput` and `_suggest()`;
+ * the candidate source is a fake, so only the popover's own rules are under test here.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { AbstractInputSuggest, App, createMockTFile } from "../__mocks__/obsidian";
+import type { TFile } from "obsidian";
+import { attachLinkSuggest, type LinkSuggestion } from "../../src/links/linkSuggest";
+
+const SOURCE_PATH = "Story/Scenes/Scene 5.md";
+const file = (basename: string, folder = "Story/Characters"): TFile =>
+	createMockTFile({ path: `${folder}/${basename}.md`, name: `${basename}.md`, basename, extension: "md" }) as unknown as TFile;
+const TOBIAS = file("Tobias Ferro");
+const TOMAS = file("Tomas Vell");
+const LETTER = file("The Salt Letter", "Story/Objects");
+
+function setup(opts: { targets?: readonly string[]; files?: TFile[]; held?: readonly string[]; kinds?: Record<string, string> } = {}) {
+	const input = document.body.createEl("input");
+	const source = {
+		candidates: vi.fn((_q: string, _t: readonly string[] | undefined, _h: readonly string[], _s: string) => opts.files ?? [TOBIAS, TOMAS]),
+		linkTo: vi.fn((f: TFile, _s: string) => `[[${f.basename}]]`),
+		resolves: vi.fn(() => true),
+	};
+	const onPick = vi.fn();
+	const onTyped = vi.fn();
+	attachLinkSuggest(new App() as never, input, {
+		source,
+		...(opts.targets ? { targets: opts.targets } : {}),
+		held: () => opts.held ?? [],
+		sourcePath: SOURCE_PATH,
+		onPick,
+		onTyped,
+		kindOf: (f) => opts.kinds?.[f.basename] ?? null,
+	});
+	const suggest = AbstractInputSuggest._byInput.get(input) as unknown as AbstractInputSuggest<LinkSuggestion> & {
+		renderSuggestion(v: LinkSuggestion, el: HTMLElement): void;
+	};
+	return { input, source, onPick, onTyped, suggest };
+}
+
+const type = (input: HTMLInputElement, text: string): void => {
+	input.value = text;
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+};
+const key = (input: HTMLInputElement, k: string): KeyboardEvent => {
+	const evt = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
+	input.dispatchEvent(evt);
+	return evt;
+};
+const enter = (): KeyboardEvent => new KeyboardEvent("keydown", { key: "Enter" });
+const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+afterEach(() => { document.body.innerHTML = ""; AbstractInputSuggest._byInput.clear(); });
+
+describe("link suggestions (K2)", () => {
+	it("asks the source with the typed text, the field's targets, the held links and the note's path", async () => {
+		const { input, source, suggest } = setup({ targets: ["character"], held: ["[[Mara Stoneway]]"] });
+		type(input, "to");
+		expect(await suggest._suggest()).toEqual([TOBIAS, TOMAS]);
+		expect(source.candidates).toHaveBeenCalledWith("to", ["character"], ["[[Mara Stoneway]]"], SOURCE_PATH);
+	});
+
+	it("shows the basename of each suggestion", () => {
+		const { suggest } = setup({ targets: ["character"] });
+		const el = document.body.createDiv();
+		suggest.renderSuggestion(TOBIAS, el);
+		expect(el.textContent).toBe("Tobias Ferro");
+	});
+});
+
+describe("the Enter rule (ADR-4)", () => {
+	it("Enter on a merely highlighted suggestion adds the typed text, not the suggestion (F3)", () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		suggest.selectSuggestion(TOBIAS, enter());
+		expect(onTyped).toHaveBeenCalledWith("to");
+		expect(onPick).not.toHaveBeenCalled();
+		expect(suggest.close).toHaveBeenCalled();
+	});
+
+	it("↓ then Enter takes the suggestion as [[link]] from the source", () => {
+		const { input, suggest, source, onPick, onTyped } = setup();
+		type(input, "to");
+		key(input, "ArrowDown");
+		suggest.selectSuggestion(TOBIAS, enter());
+		expect(source.linkTo).toHaveBeenCalledWith(TOBIAS, SOURCE_PATH);
+		expect(onPick).toHaveBeenCalledWith("[[Tobias Ferro]]");
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
+	it("a click or tap always takes the suggestion", () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		suggest.selectSuggestion(TOMAS, new MouseEvent("click"));
+		expect(onPick).toHaveBeenCalledWith("[[Tomas Vell]]");
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
+	it("typing after ↓ forgets the arrow, so Enter adds the typed text again", () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		key(input, "ArrowDown");
+		type(input, "tob");
+		suggest.selectSuggestion(TOBIAS, enter());
+		expect(onTyped).toHaveBeenCalledWith("tob");
+		expect(onPick).not.toHaveBeenCalled();
+	});
+
+	it("a pick uses up the arrow: the next Enter without ↑/↓ adds typed text", () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		key(input, "ArrowUp");
+		suggest.selectSuggestion(TOBIAS, enter());
+		suggest.selectSuggestion(TOMAS, enter());
+		expect(onPick).toHaveBeenCalledTimes(1);
+		expect(onTyped).toHaveBeenCalledWith("to");
+	});
+
+	it("Enter with the popover closed (nothing listed) adds the typed text from the box itself", async () => {
+		const { input, onTyped } = setup({ files: [] });
+		type(input, "Captain Vell");
+		key(input, "Enter");
+		await flush();
+		expect(onTyped).toHaveBeenCalledTimes(1);
+		expect(onTyped).toHaveBeenCalledWith("Captain Vell");
+	});
+
+	it("an Enter the popover took is not added a second time by the box", async () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		const evt = key(input, "Enter");
+		suggest.selectSuggestion(TOBIAS, evt);
+		await flush();
+		expect(onTyped).toHaveBeenCalledTimes(1);
+		key(input, "ArrowDown");
+		const picked = key(input, "Enter");
+		suggest.selectSuggestion(TOBIAS, picked);
+		await flush();
+		expect(onPick).toHaveBeenCalledTimes(1);
+		expect(onTyped).toHaveBeenCalledTimes(1);
+	});
+
+	it("blank typed text adds nothing", async () => {
+		const { input, suggest, onTyped } = setup({ files: [] });
+		type(input, "   ");
+		key(input, "Enter");
+		await flush();
+		suggest.selectSuggestion(TOBIAS, enter());
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
+	it("Escape closes the popover", () => {
+		const { input, suggest } = setup();
+		type(input, "to");
+		key(input, "Escape");
+		expect(suggest.close).toHaveBeenCalled();
+	});
+});
+
+describe("kind label (P1, K9)", () => {
+	const kinds = { "The Salt Letter": "object", "Tobias Ferro": "character" };
+
+	it("is shown next to each suggestion when the field accepts more than one kind", () => {
+		const { suggest } = setup({ targets: ["character", "location", "object", "lore"], kinds });
+		const el = document.body.createDiv();
+		suggest.renderSuggestion(LETTER, el);
+		expect(el.querySelector(".sf-link-suggest-kind")?.textContent).toBe("object");
+		expect(el.textContent).toBe("The Salt Letterobject");
+	});
+
+	it("is left out for a single-kind field and for a field of any note", () => {
+		for (const targets of [["character"], undefined]) {
+			const { suggest } = setup({ ...(targets ? { targets } : {}), kinds });
+			const el = document.body.createDiv();
+			suggest.renderSuggestion(TOBIAS, el);
+			expect(el.querySelector(".sf-link-suggest-kind"), String(targets)).toBeNull();
+			expect(el.textContent).toBe("Tobias Ferro");
+		}
+	});
+});
+
+describe("no match (P2, K5)", () => {
+	const hintFor = async (targets: readonly string[] | undefined, text: string): Promise<string> => {
+		const { input, suggest } = setup({ ...(targets ? { targets } : {}), files: [] });
+		type(input, text);
+		const items = await suggest._suggest();
+		expect(items).toHaveLength(1);
+		const el = document.body.createDiv();
+		suggest.renderSuggestion(items[0] as LinkSuggestion, el);
+		return el.textContent ?? "";
+	};
+
+	it("lists one hint line naming the field's kind and the typed text", async () => {
+		expect(await hintFor(["character"], "Captain Vell")).toBe("No matching characters — Enter adds “Captain Vell” as a new link");
+	});
+
+	it("names notes for a field of several kinds or of any note", async () => {
+		expect(await hintFor(["character", "object"], "Bell")).toBe("No matching notes — Enter adds “Bell” as a new link");
+		expect(await hintFor(undefined, "Bell")).toBe("No matching notes — Enter adds “Bell” as a new link");
+	});
+
+	it("lists nothing while the box is empty", async () => {
+		const { input, suggest } = setup({ files: [] });
+		type(input, "");
+		expect(await suggest._suggest()).toEqual([]);
+	});
+
+	it("taking the hint, by Enter or by tap, adds the typed text", async () => {
+		const { input, suggest, onPick, onTyped } = setup({ targets: ["character"], files: [] });
+		type(input, "Captain Vell");
+		const [hint] = await suggest._suggest();
+		suggest.selectSuggestion(hint as LinkSuggestion, enter());
+		key(input, "ArrowDown");
+		suggest.selectSuggestion(hint as LinkSuggestion, enter());
+		suggest.selectSuggestion(hint as LinkSuggestion, new MouseEvent("click"));
+		expect(onTyped).toHaveBeenCalledTimes(3);
+		expect(onTyped).toHaveBeenLastCalledWith("Captain Vell");
+		expect(onPick).not.toHaveBeenCalled();
+	});
+});
