@@ -19,6 +19,9 @@
  *
  * @ref docs/XDD/specs/017-relation-editing/requirements.md — F2 AC-1..AC-5, AC-9
  * @ref docs/XDD/specs/017-relation-editing/requirements.md — F1 AC-3, AC-7, AC-11; F4 AC-3
+ * T5.3: an `fc-scene` predating ADR-8 (`plotlines: Multi`) still yields link chips with
+ * plotline suggestions, on both surfaces.
+ * @ref docs/XDD/specs/017-relation-editing/plan/phase-5.md — T5.3
  * @ref docs/XDD/specs/017-relation-editing/mockups.html — K2, K9
  */
 
@@ -327,5 +330,60 @@ describe("a relation link in Workbench view mode (F1 AC-11)", () => {
 
 		expect(app.workspace.openLinkText).toHaveBeenCalledWith(MARA, SCENE, false);
 		expect(vi.mocked(app.fileManager.processFrontMatter)).not.toHaveBeenCalled();
+	});
+});
+
+describe("a stale fc-scene that still declares plotlines as Multi (T5.3, ADR-8)", () => {
+	const FC_SCENE = "00 Meta/FileClasses/fc-scene.md";
+
+	/** fc-scene as written before ADR-8: `plotlines` a free `Multi`, everything else as shipped. */
+	function makeFcSceneStale(): void {
+		const fm = app.fileManager._getFrontmatter(FC_SCENE);
+		const fields = (fm["fields"] as Array<Record<string, unknown>>).map((f) =>
+			f["name"] === "plotlines" ? { ...f, type: "Multi", options: {} } : f);
+		app.fileManager._setFrontmatter(FC_SCENE, { ...fm, fields });
+	}
+
+	/** The plotline notes, by their tag (independent of the scoping service), minus Scene 5's. */
+	function unheldPlotlines(): string[] {
+		return vault.notes
+			.filter((n) => !n.file.path.startsWith("00 Meta/"))
+			.filter((n) => (n.frontmatter["tags"] as unknown[] | undefined)?.includes("planning/plotline"))
+			.map((n) => n.file.path)
+			.filter((p) => !p.endsWith("/The Warden's Oath.md"))
+			.sort();
+	}
+
+	it("the Workbench still draws plotlines as link chips suggesting plotlines", async () => {
+		makeFcSceneStale();
+		const view = await workbenchOn(SCENE);
+		expect(chipLabels(view, "plotlines")).toEqual(["The Warden's Oath", "The Broken Lens"]);
+
+		const listed = await suggested(openEntry(view, "plotlines", ""));
+		expect(listed).toEqual(unheldPlotlines());
+		expect(listed.length).toBeGreaterThan(0);
+	});
+
+	it("the Anvil still draws plotlines as link chips suggesting plotlines", async () => {
+		makeFcSceneStale();
+		const anvil = new AnvilView(Object.assign(new WorkspaceLeaf(), { app }), {
+			drill: () => {},
+			editor: { getDock: () => "bottom", fileClasses: createFileClassCache(app as never, () => DEFAULT_FILE_CLASSES_FOLDER, () => {}) },
+		});
+		anvils.push(anvil);
+		document.body.appendChild(anvil.contentEl);
+		await anvil.onOpen();
+		anvil.inspect(fileAt(SCENE) as never);
+
+		const cell = anvil.contentEl.querySelector<HTMLElement>('[data-sf-ed-field="plotlines"]');
+		if (!cell) throw new Error("no plotlines cell");
+		cell.querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		const input = cell.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
+		if (!input) throw new Error("no plotlines entry box");
+		expect(input.getAttribute(CHIP_INPUT_ATTR)).toBe("link");
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		const suggest = AbstractInputSuggest._byInput.get(input) as unknown as Suggest | undefined;
+		if (!suggest) throw new Error("no suggestion popover on plotlines");
+		expect(await suggested(suggest)).toEqual(unheldPlotlines());
 	});
 });

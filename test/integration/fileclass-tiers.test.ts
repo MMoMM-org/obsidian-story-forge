@@ -11,7 +11,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App, WorkspaceLeaf, createMockCachedMetadata, createMockTFile, type TFile } from "obsidian";
+import { AbstractInputSuggest, App, WorkspaceLeaf, createMockCachedMetadata, createMockTFile, type TFile } from "obsidian";
+import { CHIP_ADD_ATTR, CHIP_INPUT_ATTR } from "editor/chipEditor";
 import type { AnvilView } from "anvil/AnvilView";
 import { SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { SidebarView } from "views/SidebarView";
@@ -42,7 +43,11 @@ interface World {
 
 const pathOf = (name: string): string => `${FOLDER}/${name}.md`;
 
-async function world(frontmatter: Fm, seed: Record<string, Fm> = {}): Promise<World> {
+/**
+ * `others` are ordinary notes beside Mara (path -> frontmatter): what a relation field's
+ * suggestions draw from, and what its links resolve to by name.
+ */
+async function world(frontmatter: Fm, seed: Record<string, Fm> = {}, others: Record<string, Fm> = {}): Promise<World> {
 	const { default: StoryForgePlugin } = await import("main");
 	const app = new App();
 	const classes = new Map(Object.entries(seed));
@@ -53,18 +58,23 @@ async function world(frontmatter: Fm, seed: Record<string, Fm> = {}): Promise<Wo
 		return file;
 	};
 	[...classes.keys()].forEach(fileOf);
+	const notes = [mara, ...Object.keys(others).map((path) =>
+		createMockTFile({ basename: path.slice(path.lastIndexOf("/") + 1, -".md".length), path }))];
 	app.fileManager._setFrontmatter(mara.path, frontmatter);
+	for (const [path, fm] of Object.entries(others)) app.fileManager._setFrontmatter(path, fm);
+	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((link) => notes.find((n) => n.basename === link) ?? null);
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((file) => {
-		if (file === mara) return createMockCachedMetadata({ frontmatter: app.fileManager._getFrontmatter(mara.path) });
+		if (notes.includes(file)) return createMockCachedMetadata({ frontmatter: app.fileManager._getFrontmatter(file.path) });
 		const declared = classes.get(file.basename);
 		return declared ? createMockCachedMetadata({ frontmatter: declared }) : null;
 	});
 	vi.mocked(app.vault.getMarkdownFiles).mockImplementation(() => [
 		...[...classes.keys()].map(fileOf),
-		mara,
+		...notes,
 	]);
 	vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((path) => {
-		if (path === mara.path) return mara;
+		const note = notes.find((n) => n.path === path);
+		if (note) return note;
 		return [...classes.keys()].map(fileOf).find((file) => file.path === path) ?? null;
 	});
 	app.workspace.getActiveFile = vi.fn(() => mara);
@@ -103,6 +113,7 @@ afterEach(async () => {
 		view?.contentEl.remove();
 		await view?.onClose();
 	}
+	AbstractInputSuggest._byInput.clear();
 });
 
 /** The Anvil, pane open on Mara, attached so focus behaves. */
@@ -359,5 +370,76 @@ describe("editing a FileClass reaches what is open", () => {
 
 		expect(workbenchField(el, "name")?.value).toBe("Mara S.");
 		expect(el.querySelector(".sf-inspector-section")?.textContent).toBe("Other properties");
+	});
+});
+
+describe("a link list outside the FileClass chain (spec 017 T5.3)", () => {
+	const JONAS = "30 Canon/31 Characters/Jonas.md";
+	const HARBOUR = "30 Canon/32 Locations/Harbour.md";
+	const others = {
+		[JONAS]: { tags: ["canon/character"] },
+		[HARBOUR]: { tags: ["canon/location"] },
+	};
+	const note = { tags: ["canon/character"], name: "Mara", allies: ["[[Jonas]]"] };
+	// No relation targets reach a key no FileClass declares: every note in folder scope is
+	// offered (the FileClass itself sits in the excluded 00 Meta), minus the link held.
+	const ALL_NOTES_BUT_JONAS = [HARBOUR, mara.path].sort();
+
+	const chipLabels = (row: Element): string[] =>
+		Array.from(row.querySelectorAll(".sf-ed-chip-label"), (l) => l.textContent ?? "");
+
+	/** + link on the row, then the entry box's popover (fails when none is attached). */
+	function openEntry(row: Element): AbstractInputSuggest<TFile> {
+		row.querySelector<HTMLElement>(`[${CHIP_ADD_ATTR}]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		const input = row.querySelector<HTMLInputElement>(`[${CHIP_INPUT_ATTR}]`);
+		if (!input) throw new Error("no chip entry box");
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		const suggest = AbstractInputSuggest._byInput.get(input);
+		if (!suggest) throw new Error("no suggestion popover on the chip entry box");
+		return suggest as AbstractInputSuggest<TFile>;
+	}
+
+	const suggested = async (suggest: AbstractInputSuggest<TFile>): Promise<string[]> =>
+		(await suggest._suggest()).map((f) => f.path).sort();
+
+	describe.each([
+		["tier 2 (no FileClass)", {}],
+		["tier 3 (Other properties)", { "fc-character": fileClass([["name", "Input"]], ["canon/character"]) }],
+	])("%s", (_tier, declared) => {
+		it("the Anvil edits it as link chips suggesting every note, one write per pick", async () => {
+			const w = await world(note, declared, others);
+			const el = await openAnvil(w);
+			const row = el.querySelector('[data-sf-ed-field="allies"]');
+			if (!row) throw new Error("no allies cell");
+			expect(chipLabels(row)).toEqual(["Jonas"]);
+
+			const suggest = openEntry(row);
+			expect(await suggested(suggest)).toEqual(ALL_NOTES_BUT_JONAS);
+			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
+
+			await vi.waitFor(() => { expect(w.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1); }, { interval: 1 });
+			expect(w.app.fileManager._getFrontmatter(mara.path)["allies"]).toEqual(["[[Jonas]]", "[[Harbour]]"]);
+		});
+
+		it("the Workbench edits it as link chips suggesting every note, written once on Save", async () => {
+			const w = await world(note, declared, others);
+			const el = await openWorkbench(w);
+			const row = (): Element => {
+				const found = el.querySelector('[data-sf-inspector-field-label="allies"]')?.closest(".sf-inspector-field");
+				if (!found) throw new Error("no allies row");
+				return found;
+			};
+			expect(chipLabels(row())).toEqual(["Jonas"]);
+
+			const suggest = openEntry(row());
+			expect(await suggested(suggest)).toEqual(ALL_NOTES_BUT_JONAS);
+			suggest.selectSuggestion(w.app.vault.getAbstractFileByPath(HARBOUR) as TFile, new MouseEvent("click"));
+			expect(chipLabels(row())).toEqual(["Jonas", "Harbour"]);
+			expect(w.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+
+			row().querySelector<HTMLElement>('[data-sf-inspector-commit="allies"]')?.click();
+			await vi.waitFor(() => { expect(w.app.fileManager.processFrontMatter).toHaveBeenCalledTimes(1); }, { interval: 1 });
+			expect(w.app.fileManager._getFrontmatter(mara.path)["allies"]).toEqual(["[[Jonas]]", "[[Harbour]]"]);
+		});
 	});
 });
