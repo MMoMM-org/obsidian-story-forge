@@ -444,7 +444,9 @@ function chipControl(
 		link: opts.link,
 		...(opts.max !== undefined ? { max: opts.max } : {}),
 		...(field.targets ? { targets: field.targets } : {}),
-		...(deps.attachSuggest ? { attachSuggest: deps.attachSuggest } : {}),
+		// Note suggestions belong to link rows only: a free list (`Multi`) holds typed
+		// text, and a picked `[[link]]` there would be a value the field never meant.
+		...(opts.link && deps.attachSuggest ? { attachSuggest: deps.attachSuggest } : {}),
 		...(deps.resolves ? { resolves: deps.resolves } : {}),
 		onChange: (values) => report(deps, field, project(values)),
 	});

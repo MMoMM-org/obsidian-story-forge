@@ -22,6 +22,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import {
+	AbstractInputSuggest,
 	App,
 	WorkspaceLeaf,
 	createMockCachedMetadata,
@@ -234,5 +235,43 @@ describe("main.ts wires cardTitleOpensNote into the Anvil, read live", () => {
 		plugin.settings = { ...plugin.settings, cardTitleOpensNote: false };
 		title()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 		expect(app.workspace.openLinkText).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("main.ts — relation suggestions read the live settings (spec 017 T3.2)", () => {
+	it("a pov box offers characters in folder scope, and a scope change applies on the next query", async () => {
+		const { plugin, app } = await makePlugin();
+		const scene = createMockTFile({ basename: "Scene 5", path: "10 Manuscript/Scene 5.md" });
+		const tobias = createMockTFile({ basename: "Tobias Ferro", path: "40 Archive/Tobias Ferro.md" });
+		const market = createMockTFile({ basename: "Moonharbor Market", path: "30 Canon/Moonharbor Market.md" });
+		const fcScene = createMockTFile({ basename: "fc-scene", path: "00 Meta/FileClasses/fc-scene.md" });
+		const files: TFile[] = [scene, mara, tobias, market, fcScene];
+		const caches = new Map<string, CachedMetadata>([
+			[scene.path, createMockCachedMetadata({ frontmatter: { tags: ["manuscript/scene"], fileClass: "fc-scene" } })],
+			[mara.path, createMockCachedMetadata({ frontmatter: { tags: ["canon/character"] } })],
+			[tobias.path, createMockCachedMetadata({ frontmatter: { tags: ["canon/character"] } })],
+			[market.path, createMockCachedMetadata({ frontmatter: { tags: ["canon/location"] } })],
+			[fcScene.path, createMockCachedMetadata({ frontmatter: { fields: [{ id: "f-pov", name: "pov", type: "File" }] } })],
+		]);
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => caches.get(f.path) ?? null);
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue(files);
+		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p) => files.find((f) => f.path === p) ?? null);
+		app.workspace.getActiveFile = vi.fn(() => null);
+		await plugin.onload();
+		const view = await openAnvil(plugin, app);
+		document.body.appendChild(view.contentEl);
+		view.inspect(scene);
+
+		bodyOf(view).querySelector<HTMLElement>('[data-sf-ed-field="pov"] [data-sf-ed-chip-add]')
+			?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		const input = bodyOf(view).querySelector<HTMLInputElement>('[data-sf-ed-field="pov"] [data-sf-ed-chip-input]');
+		const suggest = input ? (AbstractInputSuggest._byInput.get(input) as unknown as { _suggest(): Promise<TFile[]> }) : undefined;
+		if (!suggest) throw new Error("no suggestion popover on the pov box");
+
+		expect((await suggest._suggest()).map((f) => f.path).sort()).toEqual([tobias.path, mara.path].sort());
+		plugin.settings = { ...plugin.settings, excludedFolders: [...plugin.settings.excludedFolders, "40 Archive"] };
+		expect((await suggest._suggest()).map((f) => f.path)).toEqual([mara.path]);
+		view.contentEl.remove();
+		AbstractInputSuggest._byInput.clear();
 	});
 });

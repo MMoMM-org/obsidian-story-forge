@@ -116,11 +116,15 @@ import {
 import { FIELD_CONTROL_ATTR } from "editor/fieldControls";
 import { FieldCommitter } from "editor/fieldCommit";
 import { buildFieldModel } from "editor/fieldModel";
+import { GENERATED_RELATION_TARGETS } from "editor/generatedRelationTargets";
 import { GENERATED_UI_HINTS } from "editor/generatedUiHints";
 import { createMediaSeams } from "editor/mediaPicker";
 import { resolveFileClassChain } from "fileclass/fileClassReader";
 import type { FileClassCache } from "fileclass/fileClassVault";
 import { createLinkedImageResolver } from "panel/assetResolver";
+import { createLinkCandidateSource, type LinkCandidateSource } from "links/linkCandidates";
+import { createLinkEditingSeams } from "links/linkEditingSeams";
+import { ScopingService } from "scoping/ScopingService";
 import { createCardTileField } from "codex/cardTileField";
 import { createCardKindOf } from "codex/cards/shared";
 import type { BasesCapability } from "bases/basesCapability";
@@ -318,6 +322,12 @@ export class AnvilView extends ItemView {
 	private readonly _editor = new EditorPaneStore();
 	/** The plugin's FileClass cache, for the pane and the Codex's Cards (T6.4). */
 	private readonly fileClasses: FileClassCache | undefined;
+	/**
+	 * The relation fields' candidate source (spec 017 T3.2): one per view, built on first
+	 * use (`this.app` is the leaf's). It reads the entity tags and the folder scope through
+	 * the view's getters on every query, so a settings change applies on the next keystroke.
+	 */
+	private _links: { readonly source: LinkCandidateSource; readonly scoping: ScopingService } | null = null;
 	/**
 	 * Writes issued for the open note that have not landed yet (T5.4): field
 	 * name → the value on its way to the file.
@@ -1151,13 +1161,16 @@ export class AnvilView extends ItemView {
 		const frontmatter = this._shownFrontmatter(file);
 		const startName = source?.nameFor(file);
 		const chain = source && startName !== undefined ? resolveFileClassChain(startName, source.lookup) : [];
-		const model = buildFieldModel(chain, frontmatter, GENERATED_UI_HINTS);
+		const model = buildFieldModel(chain, frontmatter, GENERATED_UI_HINTS, GENERATED_RELATION_TARGETS);
 		const valueOf = (name: string): unknown => frontmatter[name] ?? null;
 
 		const media = createMediaSeams(this.app, file);
+		const { source: linkSource, scoping } = this._linkSource();
+		const links = createLinkEditingSeams(this.app, linkSource, scoping, file.path);
 		const commits = new FieldCommitter({
 			app: this.app,
 			media,
+			links,
 			file,
 			model,
 			host: fieldsEl,
@@ -1167,7 +1180,16 @@ export class AnvilView extends ItemView {
 			onNeedsReseed: (): void => { this._reconcileOwed = true; },
 		});
 
-		renderFieldSections(fieldsEl, model, { valueOf, onEdit: commits.onEdit, media });
+		renderFieldSections(fieldsEl, model, { valueOf, onEdit: commits.onEdit, media, links });
+	}
+
+	/** The view's one `LinkCandidateSource` and the scoping service that classifies its notes. */
+	private _linkSource(): { readonly source: LinkCandidateSource; readonly scoping: ScopingService } {
+		if (this._links === null) {
+			const scoping = new ScopingService(this.app, this.getEntityTags);
+			this._links = { source: createLinkCandidateSource(this.app, scoping, this.getFolderScope), scoping };
+		}
+		return this._links;
 	}
 
 	/**

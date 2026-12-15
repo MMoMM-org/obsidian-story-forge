@@ -38,6 +38,7 @@
  * @ref docs/XDD/specs/008-codex-surface/solution.md — ADR-28, ADR-31, ADR-33
  */
 
+import type { LinkEditingSeams } from "editor/chipEditor";
 import { renderFieldControl, type FieldEdit, type MediaSeams } from "editor/fieldControls";
 import type { FieldDef, FieldModel, FieldSection } from "editor/fieldModel";
 
@@ -280,6 +281,8 @@ export interface FieldSectionsDeps {
 	readonly onEdit?: (edit: FieldEdit) => void;
 	/** The `Media` control's vault seams (T5.5), passed to every control. */
 	readonly media?: MediaSeams;
+	/** The relation fields' link seams (spec 017): completion and the unresolved look. */
+	readonly links?: LinkEditingSeams;
 }
 
 /**
@@ -372,6 +375,7 @@ function renderLabelledField(
 	const handle = renderFieldControl(host, field, deps.valueOf(field.name), {
 		...(deps.onEdit ? { onEdit: deps.onEdit } : {}),
 		...deps.media,
+		...deps.links,
 	});
 
 	// `for` is written only when there is something to point AT. A Multi,

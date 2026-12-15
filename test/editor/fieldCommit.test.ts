@@ -106,6 +106,12 @@ function seedVault(app: App): void {
 	});
 	vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([mara, elke, fcFile]);
 	vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p) => byPath.get(p) ?? null);
+	// Link chips ask whether their note exists (spec 017, P4): notes by name, and any
+	// `.png` stands for an attachment that is there, as the fixture's images are.
+	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((link) =>
+		[...byPath.values()].find((f) => f.basename === link)
+		?? (link.endsWith(".png") ? createMockTFile({ basename: link, path: `Media/${link}` }) : null),
+	);
 	app.workspace.getActiveFile = vi.fn(() => null);
 	app.workspace.openLinkText = vi.fn(async () => {});
 }
@@ -127,6 +133,8 @@ async function openPane(app: App): Promise<AnvilView> {
 		},
 	});
 	views.push(view);
+	// On screen, as in Obsidian: the chip row drops entry-box callbacks from a detached box.
+	document.body.appendChild(view.contentEl);
 	await view.onOpen();
 	view.inspect(mara);
 	return view;
@@ -209,7 +217,11 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-	while (views.length > 0) await views.pop()?.onClose();
+	while (views.length > 0) {
+		const view = views.pop();
+		await view?.onClose();
+		view?.contentEl.remove();
+	}
 	while (mounted.length > 0) mounted.pop()?.remove();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
