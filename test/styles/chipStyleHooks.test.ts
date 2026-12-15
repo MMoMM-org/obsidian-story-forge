@@ -32,7 +32,7 @@ const ROOT = postcss.parse(readFileSync(CSS_PATH, "utf8"), { from: CSS_PATH });
 
 /**
  * The declarations of the base rules that style `cls` itself: top-level rules
- * (no media query, no `body.is-phone` touch layer) whose selector's last
+ * (no media query, no `body.is-mobile` touch layer) whose selector's last
  * compound carries the class. A class that only shows up as an ancestor or in
  * a touch override does not count — then nothing draws the base look.
  */
@@ -43,7 +43,7 @@ function baseDecls(cls: string): string[] {
 		if (node.type !== "rule") return;
 		const hit = node.selectors.some((sel) => {
 			const last = sel.trim().split(/\s+|>|\+|~/).filter(Boolean).pop() ?? "";
-			return !sel.trim().startsWith("body.is-phone") && own.test(last);
+			return !sel.trim().startsWith("body.is-mobile") && own.test(last);
 		});
 		if (hit) node.walkDecls((d) => void out.push(`${d.prop}: ${d.value}`));
 	});

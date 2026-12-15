@@ -4647,32 +4647,35 @@ body {
  * and at least 32px each way. The × fills the chip's right end instead of
  * overhanging it, so a tap target never reaches into a neighbour or the next
  * wrapped line. The same block twice: a body class and a media query cannot
- * share one selector. `is-phone` also covers desktop's mobile emulation, which
- * still reports hover; `(hover: none)` covers tablets. */
-body.is-phone .sf-ed-chips {
+ * share one selector. `is-mobile` is set whenever Obsidian runs as the mobile
+ * app: phones, tablets (also with a trackpad, which reports hover) and
+ * desktop's mobile emulation (which sets `is-tablet` at a wide window, never
+ * `is-phone`, and keeps hover). `(hover: none)` covers touch screens outside
+ * the mobile app. */
+body.is-mobile .sf-ed-chips {
 	gap: 6px;
 }
 
-body.is-phone .sf-ed-chip {
+body.is-mobile .sf-ed-chip {
 	min-height: 32px;
 	border-radius: 16px;
 	padding: 0 0 0 10px;
 	font-size: var(--font-ui-small);
 }
 
-body.is-phone .sf-ed-chip.sf-ed-chip--unresolved {
+body.is-mobile .sf-ed-chip.sf-ed-chip--unresolved {
 	padding: 0 0 0 9px;
 }
 
-body.is-phone .sf-ed-chip-x {
+body.is-mobile .sf-ed-chip-x {
 	display: inline-grid;
 	place-items: center;
 	min-width: 32px;
 	min-height: 32px;
 }
 
-body.is-phone .sf-ed-chip-add,
-body.is-phone .sf-ed-chip-input {
+body.is-mobile .sf-ed-chip-add,
+body.is-mobile .sf-ed-chip-input {
 	display: inline-flex;
 	align-items: center;
 	min-width: 32px;

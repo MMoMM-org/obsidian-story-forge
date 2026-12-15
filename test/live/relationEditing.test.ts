@@ -141,7 +141,7 @@ function workbenchJourney(session: () => Session, device: Device): void {
 		await s.driver.untilVisible(`${SEL.inspectorRow("characters")} .sf-inspector-actions [data-sf-inspector-commit="characters"]`, "Save");
 		expect(readVaultText(s.vaultDir, SCENE5)).toBe(rawBefore);
 		if (device === "phone") {
-			expect(await s.driver.eval<boolean>(`document.body.classList.contains("is-phone")`)).toBe(true);
+			expect(await s.driver.eval<boolean>(`document.body.classList.contains("is-mobile")`)).toBe(true);
 			const targets = await tapTargets(s.driver, CHARACTERS);
 			s.log.line(`[live] K8 tap targets: ${JSON.stringify(targets)}`);
 			expect(targets.length).toBe(4);

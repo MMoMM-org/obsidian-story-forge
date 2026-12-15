@@ -4,8 +4,10 @@
  * On a touch device there is no hover, so the chip row's × and "+ link" must be
  * visible and tappable as drawn: at least 32 px each way, never hidden, never
  * pulled over a neighbour by a negative margin. The touch layer applies on
- * `body.is-phone` (Obsidian's phone class) and under `@media (hover: none)`
- * (tablets, touch laptops). styles.css is parsed with postcss, so a rule is
+ * `body.is-mobile` (Obsidian running as the mobile app: phone, tablet, and
+ * desktop's mobile emulation) and under `@media (hover: none)` (touch screens
+ * outside the mobile app). Not `body.is-phone`: the emulation at a wide window
+ * sets `is-tablet` instead, and keeps hover (T5.4 live run). styles.css is parsed with postcss, so a rule is
  * found by its selector and context, not by its position in the file. The
  * visual result is checked in the live run (T5.4).
  *
@@ -22,8 +24,8 @@ const CSS_PATH = join(__dirname, "..", "..", "styles.css");
 const TAP_TARGETS = [".sf-ed-chip-x", ".sf-ed-chip-add"] as const;
 const MIN_TAP_PX = 32;
 
-type TouchContext = "body.is-phone" | "@media (hover: none)";
-const CONTEXTS: readonly TouchContext[] = ["body.is-phone", "@media (hover: none)"];
+type TouchContext = "body.is-mobile" | "@media (hover: none)";
+const CONTEXTS: readonly TouchContext[] = ["body.is-mobile", "@media (hover: none)"];
 
 const root: Root = postcss.parse(readFileSync(CSS_PATH, "utf8"), { from: CSS_PATH });
 
@@ -50,7 +52,7 @@ function declsFor(context: TouchContext, cls: string): Declaration[] {
 	const out: Declaration[] = [];
 	root.walkRules((rule) => {
 		const hit = rule.selectors.some((s) =>
-			targets(s, cls) && (context === "body.is-phone" ? s.trim().startsWith("body.is-phone ") : inHoverNone(rule)),
+			targets(s, cls) && (context === "body.is-mobile" ? s.trim().startsWith("body.is-mobile ") : inHoverNone(rule)),
 		);
 		if (hit) rule.walkDecls((d) => void out.push(d));
 	});
@@ -91,5 +93,15 @@ describe("chip touch targets (F6, K8)", () => {
 			rule.walkDecls((d) => { if (HIDES(d)) hiding.push(`${rule.selector} { ${d.toString()} }`); });
 		});
 		expect(hiding).toEqual([]);
+	});
+
+	it("no chip rule keys on body.is-phone (desktop mobile emulation and tablets never set it)", () => {
+		const phoneOnly: string[] = [];
+		root.walkRules((rule) => {
+			for (const s of rule.selectors) {
+				if (/\bbody\.is-phone\b/.test(s) && s.includes(".sf-ed-chip")) phoneOnly.push(s.trim());
+			}
+		});
+		expect(phoneOnly).toEqual([]);
 	});
 });
