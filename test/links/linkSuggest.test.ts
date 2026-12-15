@@ -141,6 +141,19 @@ describe("the Enter rule (ADR-4)", () => {
 		expect(onTyped).toHaveBeenCalledTimes(1);
 	});
 
+	it("an Enter the popover took before the box saw it is added exactly once", async () => {
+		const { input, suggest, onPick, onTyped } = setup();
+		type(input, "to");
+		key(input, "ArrowDown");
+		const evt = enter();
+		suggest.selectSuggestion(TOBIAS, evt);
+		input.dispatchEvent(evt);
+		await flush();
+		expect(onPick).toHaveBeenCalledTimes(1);
+		expect(onPick).toHaveBeenCalledWith("[[Tobias Ferro]]");
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
 	it("blank typed text adds nothing", async () => {
 		const { input, suggest, onTyped } = setup({ files: [] });
 		type(input, "   ");

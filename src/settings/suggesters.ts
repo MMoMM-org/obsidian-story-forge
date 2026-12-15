@@ -13,7 +13,7 @@
 
 import { AbstractInputSuggest, type App } from "obsidian";
 
-import { ArrowPick } from "./arrowPick";
+import { ArrowPick } from "../ui/arrowPick";
 
 /** Choosing a suggestion is typing it: the field's own listeners (`input`, `change`) take over. */
 abstract class FieldSuggest extends AbstractInputSuggest<string> {

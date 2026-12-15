@@ -20,7 +20,7 @@
 
 import { AbstractInputSuggest, type App, type TFile } from "obsidian";
 
-import { ArrowPick } from "../settings/arrowPick";
+import { ArrowPick } from "../ui/arrowPick";
 import type { LinkCandidateSource } from "./linkCandidates";
 
 /** The hint row shown instead of suggestions when nothing matches the typed text (P2). */
