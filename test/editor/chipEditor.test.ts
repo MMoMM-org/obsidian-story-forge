@@ -387,3 +387,45 @@ describe("chipEditor — attachSuggest seam", () => {
 		expect(c.changes).toEqual([]);
 	});
 });
+
+describe("chipEditor — new values under an open entry box (#102)", () => {
+	it("setValues shows the new chips and keeps the open box, its text and its focus", () => {
+		const m = mount(["[[Mara Stoneway]]"]);
+		click(addButton(m.host));
+		const box = entry(m.host)!;
+		box.value = "Tob";
+
+		m.handle.setValues(["[[Jonas Kell]]", "[[Elke Stoneway]]"]);
+
+		expect(labels(m.host)).toEqual(["Jonas Kell", "Elke Stoneway"]);
+		expect(entry(m.host)).toBe(box);
+		expect(m.handle.entryText()).toBe("Tob");
+		expect(document.activeElement).toBe(box);
+		expect(m.changes).toEqual([]);
+	});
+
+	it("setValues that fills a single link drops the box: the row offers no second link", () => {
+		const m = mount([], { max: 1 });
+		click(addButton(m.host));
+		entry(m.host)!.value = "Tob";
+
+		m.handle.setValues(["[[Jonas Kell]]"]);
+
+		expect(entry(m.host)).toBeNull();
+		expect(addButton(m.host)).toBeNull();
+		expect(m.handle.entryText()).toBe("");
+		expect(document.activeElement).toBe(m.host);
+	});
+
+	it("reports a box closed without adding: Escape, or Enter on no text", () => {
+		const closed = vi.fn();
+		const m = mount([], { onEntryClosed: closed });
+		click(addButton(m.host));
+		press(entry(m.host), "Escape");
+		click(addButton(m.host));
+		press(entry(m.host), "Enter");
+
+		expect(closed).toHaveBeenCalledTimes(2);
+		expect(m.changes).toEqual([]);
+	});
+});
