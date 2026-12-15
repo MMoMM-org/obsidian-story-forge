@@ -173,6 +173,67 @@ describe("the Enter rule (ADR-4)", () => {
 	});
 });
 
+// Live run 2026-12-15 (T5.4, trusted keys): Obsidian's keymap takes ↑/↓/Enter/Escape for an open
+// popover in a window capture listener and stops them there, so the box's own keydown never sees
+// them. These tests focus the box and type, so the mock's popover opens and routes keys that way.
+describe("keys through Obsidian's keymap, popover open (live T5.4)", () => {
+	const focusAndType = (input: HTMLInputElement, text: string): void => {
+		input.focus();
+		type(input, text);
+	};
+	const listed = (): string[] => [...document.querySelectorAll(".suggestion-item")].map((el) => el.textContent ?? "");
+
+	it("the popover opens on typing, first suggestion highlighted", () => {
+		const { input } = setup();
+		focusAndType(input, "to");
+		expect(listed()).toEqual(["Tobias Ferro", "Tomas Vell"]);
+		expect(document.querySelector(".suggestion-item.is-selected")?.textContent).toBe("Tobias Ferro");
+	});
+
+	it("↓ then Enter takes the highlighted suggestion, once", async () => {
+		const { input, onPick, onTyped } = setup();
+		focusAndType(input, "to");
+		key(input, "ArrowDown");
+		key(input, "Enter");
+		await flush();
+		expect(onPick).toHaveBeenCalledTimes(1);
+		expect(onPick).toHaveBeenCalledWith("[[Tomas Vell]]");
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
+	it("↓ ↑ then Enter takes the first suggestion: any arrow counts, not where it lands", async () => {
+		const { input, onPick, onTyped } = setup();
+		focusAndType(input, "to");
+		key(input, "ArrowDown");
+		key(input, "ArrowUp");
+		key(input, "Enter");
+		await flush();
+		expect(onPick).toHaveBeenCalledWith("[[Tobias Ferro]]");
+		expect(onTyped).not.toHaveBeenCalled();
+	});
+
+	it("Enter without ↑/↓ adds the typed text, once", async () => {
+		const { input, onPick, onTyped } = setup();
+		focusAndType(input, "to");
+		key(input, "Enter");
+		await flush();
+		expect(onTyped).toHaveBeenCalledTimes(1);
+		expect(onTyped).toHaveBeenCalledWith("to");
+		expect(onPick).not.toHaveBeenCalled();
+	});
+
+	it("typing after ↓ forgets the arrow: Enter adds the typed text", async () => {
+		const { input, onPick, onTyped } = setup();
+		focusAndType(input, "to");
+		key(input, "ArrowDown");
+		type(input, "tob");
+		key(input, "Enter");
+		await flush();
+		expect(onTyped).toHaveBeenCalledWith("tob");
+		expect(onPick).not.toHaveBeenCalled();
+	});
+});
+
 describe("Escape: popover first, then the box (spec 017 T3.1)", () => {
 	it("with suggestions listed, Escape only closes the popover; the next Escape cancels the box", async () => {
 		const { input, suggest, onCancel } = setup();

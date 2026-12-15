@@ -32,7 +32,7 @@ export default defineConfig({
 	},
 	test: {
 		globals: true,
-		setupFiles: ["test/setup/resetWriteRecorder.ts"],
+		setupFiles: ["test/setup/resetWriteRecorder.ts", "test/setup/resetKeymap.ts"],
 		environment: "jsdom",
 		include: ["test/**/*.test.ts"],
 		exclude: ["test/live/**"],

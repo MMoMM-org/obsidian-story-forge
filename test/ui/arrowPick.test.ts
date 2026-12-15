@@ -1,7 +1,7 @@
 /**
  * ArrowPick — the shared Enter rule of the input popovers (spec 011 E1c, spec 017 ADR-4).
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { ArrowPick } from "../../src/ui/arrowPick";
 
 const press = (field: HTMLElement, key: string): KeyboardEvent => {
@@ -53,6 +53,41 @@ describe("ArrowPick", () => {
 		expect(arrows.takes(new KeyboardEvent("keydown", { key: "Enter" }))).toBe(false);
 		press(field, "ArrowDown");
 		expect(arrows.takes(new KeyboardEvent("keydown", { key: "Enter" }))).toBe(true);
+	});
+
+	// Live run 2026-12-15 (spec 017 T5.4): Obsidian's keymap listens on the window in the capture
+	// phase, registered at app start, and stops a key the open popover handled — the field's own
+	// keydown never sees ↑/↓. Model that keymap here, registered before the ArrowPick.
+	it("sees ↑/↓ that the keymap stops before they reach the field", () => {
+		const keymap = (e: KeyboardEvent): void => { if (e.key.startsWith("Arrow")) { e.preventDefault(); e.stopPropagation(); } };
+		window.addEventListener("keydown", keymap, true);
+		try {
+			const { field, arrows } = setup();
+			const seenByField = vi.fn();
+			field.addEventListener("keydown", seenByField);
+			press(field, "ArrowDown");
+			expect(seenByField).not.toHaveBeenCalled();
+			expect(arrows.active).toBe(true);
+		} finally {
+			window.removeEventListener("keydown", keymap, true);
+		}
+	});
+
+	it("an arrow pressed in another field does not count", () => {
+		const { arrows } = setup();
+		const other = document.body.createEl("input");
+		press(other, "ArrowDown");
+		expect(arrows.active).toBe(false);
+	});
+
+	it("lets go of its window listener once the field is gone", () => {
+		const remove = vi.spyOn(window, "removeEventListener");
+		const { field, arrows } = setup();
+		field.remove();
+		press(document.body, "ArrowDown");
+		expect(remove).toHaveBeenCalledWith("keydown", expect.any(Function), true);
+		expect(arrows.active).toBe(false);
+		remove.mockRestore();
 	});
 
 	it("taking uses the arrow up", () => {

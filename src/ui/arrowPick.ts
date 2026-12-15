@@ -5,14 +5,31 @@
  * Enter takes one only after the writer moved through the list with ↑/↓ since the last typed
  * character; otherwise the Enter belongs to the field (its typed text). A click or tap always picks.
  * Used by the settings tag popover and the relation link popover.
+ *
+ * **Where the arrows are heard.** While a popover is open, Obsidian's keymap takes ↑/↓/Enter/Escape
+ * for it: one `keydown` listener on the window, capture phase, registered at app start, which calls
+ * `stopPropagation()` on every key the popover handles (Obsidian 1.15.0; live run 2026-12-15, spec
+ * 017 T5.4). The field's own `keydown` never sees those arrows. A capture listener on the field's
+ * window still does: `stopPropagation` stops the event leaving the window, not the window's other
+ * listeners. So the arrows are tracked there, for keys aimed at this field. The listener lets go
+ * of the window once the field has left the document.
  */
+
+const isArrow = (e: KeyboardEvent): boolean => e.key === "ArrowDown" || e.key === "ArrowUp";
 
 /** Tracks ↑/↓ on `field` since the last keystroke that changed its text. */
 export class ArrowPick {
 	private picked = false;
 
 	constructor(field: HTMLElement) {
-		field.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") this.picked = true; });
+		const win = field.ownerDocument.defaultView;
+		if (win !== null) {
+			const onKey = (e: KeyboardEvent): void => {
+				if (!field.isConnected) win.removeEventListener("keydown", onKey, true);
+				else if (e.target === field && isArrow(e)) this.picked = true;
+			};
+			win.addEventListener("keydown", onKey, true);
+		}
 		field.addEventListener("input", () => { this.picked = false; });
 	}
 
