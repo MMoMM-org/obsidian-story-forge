@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-15 |
@@ -49,6 +49,7 @@
 | 2026-12-15 | Deviation (T5.1): touch chip × sits inside a 32 px chip, no negative margin | K8's mockup CSS (`mockups.html` l.110) hangs the × over the chip edge with `margin:-6px -4px -6px 0`. The signed-off K8 caption requires ≥ 32 px targets that do not overlap; a hanging 32 px × reaches neighbours and the next wrapped line. The chip is 32 px tall and the × fills its right end; `test/styles/chipTouchStyles.test.ts` forbids negative margins on × and add. Visual result checked against K8 in the T5.4 live run; the mockup is not re-synced to the code. |
 | 2026-12-15 | Follow-ups outside this spec (to file as issues) | (1) An edit made while a Workbench save is in flight is then treated as committed (pre-existing scalar pattern, more reachable with chips). (2) An outside change that redraws a clean chip row loses an open entry box. (3) `src/workspace/workspaceModel.ts` keeps a local link regex. |
 | 2026-12-15 | Deviation (T5.4): touch layer keyed on `body.is-mobile`, not `body.is-phone` (SDD l.791, l.840) | Live run: desktop mobile emulation at 1920 px sets `is-mobile` + `is-tablet` and keeps hover, so neither `is-phone` nor `(hover: none)` matched and the K8 targets stayed small. `is-mobile` covers phones, tablets (also with a trackpad) and the emulation; `(hover: none)` stays for touch screens outside the mobile app. |
+| 2026-12-15 | Implementation complete | Branch feat/017-relation-editing (PR for #18). 5 phases, 17 tasks. Workbench chip editing (draft + Save), kind-aware completion on both surfaces, shared chipEditor, unresolved/alias chips, plotlines as a relation, touch layer. Live journey 13/13 on desktop and phone (Obsidian 1.15.0) after three live-found fixes (4ecc394, ee7b74e, 6f0c2ba). Suite 315 files / 6382 tests; 36 ACs traced (F6 AC-3 keyboard placement manual). Follow-ups: in-flight save edit, redraw drops an open entry box, workspaceModel link regex, self-link suggestion, K8a screenshot framing. |
 
 ## Context
 
