@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | SDD |
+| **Current Phase** | SDD (mockups) |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-15 |
@@ -15,8 +15,8 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-15 |
-| solution.md | in_progress | |
-| mockups.html | pending | Gate: sign-off before any UI code |
+| solution.md | completed | Approved 2026-12-15 (ADR-1..8) |
+| mockups.html | in_progress | K1–K9; gate: sign-off before any UI code |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -36,6 +36,7 @@
 | 2026-12-15 | Workbench chips follow the Workbench draft + Save model | Chip add/remove changes a draft; the field turns dirty; Save writes once (one undo step). Consistent with the other Workbench fields, "clicks must not mutate", and 009 U8 (a draft blocks undo). The Anvil keeps its immediate commit. Decided with the user. |
 | 2026-12-15 | Free text stays allowed; unmatched links render as unresolved | Completion suggests; Enter on typed text still adds `[[text]]` (forward references are normal in Obsidian; keeps 008's "a value a human could have typed"). Decided with the user. |
 | 2026-12-15 | PRD approved; F6 (touch) stays Should | 5 Must features (F1–F5), 2 Should, Could/Won't recorded. 16 relation fields in scope. |
+| 2026-12-15 | SDD approved, ADR-1..8 confirmed | Shared `chipEditor` (hosts own saving), generated relation targets (incl. `sf:tag` tokens of a `query`), `LinkCandidateSource` + `AbstractInputSuggest` with the E1c arrow-pick Enter rule, `fileToLinktext`, one `wikilinkText` module, Workbench draft per field, `plotlines` relation + "a field with targets is a link field". |
 
 ## Context
 
