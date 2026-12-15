@@ -638,6 +638,18 @@ describe("factValueEl()", () => {
 		expect(el.textContent).toBe("Scene 1");
 	});
 
+	it("links [[A#Heading]] to the note A, reading A (F4 AC-1, AC-2)", () => {
+		const el = factValueEl("[[Moonharbor#Harbour mole]]");
+		expect(el.getAttribute("data-sf-link")).toBe("Moonharbor");
+		expect(el.textContent).toBe("Moonharbor");
+	});
+
+	it("links [[A#Heading|b]] to A and reads b (F4 AC-1, AC-2)", () => {
+		const el = factValueEl("[[Moonharbor#Harbour mole|the mole]]");
+		expect(el.getAttribute("data-sf-link")).toBe("Moonharbor");
+		expect(el.textContent).toBe("the mole");
+	});
+
 	it("handles a single-entry array whose only entry is a wikilink", () => {
 		const el = factValueEl(["[[Moonharbor]]"]);
 		expect(el.getAttribute("data-sf-link")).toBe("Moonharbor");
