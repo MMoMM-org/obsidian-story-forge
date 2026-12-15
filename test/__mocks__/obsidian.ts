@@ -2071,6 +2071,39 @@ export class MarkdownRenderer {
 	);
 }
 
+/** obsidian.d.ts `SearchMatchPart` / `SearchResult`: matched `[start, end)` ranges and a score (higher is better). */
+export type SearchMatchPart = [number, number];
+export interface SearchResult {
+	score: number;
+	matches: SearchMatchPart[];
+}
+
+/**
+ * obsidian.d.ts `prepareFuzzySearch(query): (text) => SearchResult | null`.
+ * A stand-in, not Obsidian's algorithm: a case-insensitive greedy subsequence
+ * match, `null` on a miss; the score falls with the start offset and the gaps
+ * between matched characters, so an earlier, tighter match ranks higher.
+ */
+export function prepareFuzzySearch(query: string): (text: string) => SearchResult | null {
+	const needle = query.toLowerCase();
+	return (text: string): SearchResult | null => {
+		const hay = text.toLowerCase();
+		const matches: SearchMatchPart[] = [];
+		let at = 0;
+		for (const ch of needle) {
+			const found = hay.indexOf(ch, at);
+			if (found < 0) return null;
+			const last = matches[matches.length - 1];
+			if (last && last[1] === found) last[1] = found + 1;
+			else matches.push([found, found + 1]);
+			at = found + 1;
+		}
+		const start = matches[0]?.[0] ?? 0;
+		const span = at - start;
+		return { score: -(start + (span - needle.length)), matches };
+	};
+}
+
 // ---------------------------------------------------------------------------
 // Dataview API mock (T3.2 — engine registry tests)
 //
