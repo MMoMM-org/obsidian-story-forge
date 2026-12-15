@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.5.1...0.6.0) (2026-12-15)
+
+
+### Features
+
+* Codex sections as catalog views ([#11](https://github.com/MMoMM-org/obsidian-story-forge/issues/11)) ([#99](https://github.com/MMoMM-org/obsidian-story-forge/issues/99)) ([c050628](https://github.com/MMoMM-org/obsidian-story-forge/commit/c050628d6677422fb9cb16266b6f90d45edf8857))
+
 ## [0.5.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.5.0...0.5.1) (2026-12-14)
 
 
