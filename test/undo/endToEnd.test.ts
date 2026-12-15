@@ -339,7 +339,8 @@ function workbenchChips(s: Session, key: string): string[] {
 	const label = s.workbench.contentEl.querySelector(`[data-sf-inspector-field-label="${key}"]`);
 	const row = label?.closest(".sf-inspector-field");
 	if (!row) throw new Error(`the Workbench shows no ${key}`);
-	return [...row.querySelectorAll(".sf-inspector-chip, .sf-unres-text")].map((c) => c.textContent ?? "");
+	// Edit mode draws a chip field as chips (spec 017); read-only rows keep the old chips.
+	return [...row.querySelectorAll(".sf-ed-chip-label, .sf-inspector-chip, .sf-unres-text")].map((c) => c.textContent ?? "");
 }
 
 /** The ↶ ↷ controls of both views: they must agree, so one reading stands for both. */

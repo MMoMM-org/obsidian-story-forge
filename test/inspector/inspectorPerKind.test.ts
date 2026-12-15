@@ -136,19 +136,20 @@ describe("InspectorController, per shipped kind (T6.3)", () => {
 		}
 	});
 
-	it.each(named)("%s: read-only fields show their value, one chip per list item", (_entity, schema) => {
+	it.each(named)("%s: fixed fields show their value, relations and lists one chip per item (spec 017)", (_entity, schema) => {
 		const { host } = mount(app, schema);
 		for (const field of shown(schema)) {
 			if (EDITABLE.has(field.type)) continue;
 			const row = rowOf(host, field.name);
+			const chipLabels = row.querySelectorAll(".sf-ed-chip-label");
 			if (field.type === "fixed") {
 				expect(row.querySelector(".sf-inspector-readonly-value")?.textContent, field.name).toBe(field.value ?? schema.entity);
 			} else if (field.type === "relation") {
-				expect(row.querySelectorAll(".sf-inspector-ro-chip"), field.name).toHaveLength(1);
-			} else if (holdsLinks(field)) {
-				expect(row.querySelectorAll(".sf-inspector-chip-link"), field.name).toHaveLength(2);
+				expect(chipLabels, field.name).toHaveLength(1);
+				expect(row.querySelectorAll(".sf-ed-chip-label[data-sf-link]"), field.name).toHaveLength(1);
 			} else {
-				expect(row.querySelectorAll(".sf-inspector-chip"), field.name).toHaveLength(2);
+				expect(chipLabels, field.name).toHaveLength(2);
+				expect(row.querySelectorAll(".sf-ed-chip-label[data-sf-link]"), field.name).toHaveLength(holdsLinks(field) ? 2 : 0);
 			}
 		}
 	});

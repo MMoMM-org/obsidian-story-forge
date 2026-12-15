@@ -2483,6 +2483,45 @@ body {
 	font-style: italic;
 }
 
+/* Chip fields (spec 017 K3/K4): the chip row, then Save/Retry and the error on
+ * their own line under it (P3) — a wrapped chip row has no stable "next to". */
+.sf-inspector-field--chips {
+	flex-wrap: wrap;
+}
+
+.sf-inspector-chip-host {
+	flex: 1;
+	min-width: 0;
+}
+
+.sf-inspector-chip-host:focus {
+	outline: none;
+}
+
+.sf-inspector-actions {
+	display: flex;
+	flex-basis: 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	/* Aligned with the chips: label width + row gap. */
+	padding-left: calc(96px + 9px);
+}
+
+.sf-inspector-actions:empty {
+	display: none;
+}
+
+.sf-inspector-actions .sf-inspector-error {
+	flex-basis: 100%;
+}
+
+/* The unsaved marker on a chip field's label (K3). */
+.sf-inspector-label--unsaved::after {
+	content: " •";
+	color: var(--text-accent);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
  * Codex grid — F2. Read-only category table with a leading clickable Name
  * column. The grid template is driven by --sf-codex-cols (set per category by
