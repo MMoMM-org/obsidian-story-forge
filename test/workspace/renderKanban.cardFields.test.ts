@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderKanban, type KanbanDeps } from "workspace/renderKanban";
+import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { cardAnnouncement, kanbanModel, type Link, type SceneRow } from "workspace/workspaceModel";
 import type { CommitResult } from "inspector/frontmatterWriter";
@@ -312,5 +313,43 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 		const walked = walkTargetMarkers(more, host, createMarkerKindOf(ANVIL_MARKERS));
 		expect(walked.markers[0]).toBe("cardBody");
 		expect(walked.nearest).toBe(card);
+	});
+	it("+N gets the list when popoverHost is given", () => {
+		const popoverHost = document.body.createDiv();
+		try {
+			const deps: KanbanDeps = { app, popoverHost };
+			const gathering = makeSceneRow({
+				title: "The Gathering",
+				pov: link("Mara Stoneway"),
+				characters: [link("Jonas Kell"), link("Elke Stoneway"), link("Tomas Reed"), unresolved("Captain Vell")],
+			});
+			renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+			const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
+			more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+			const list = popoverHost.querySelector(".sf-kb-more-list") as HTMLElement;
+			expect(list).not.toBeNull();
+			expect(host.querySelector(".sf-kb-more-list")).toBeNull();
+			expect(Array.from(list.children).map((c) => c.textContent)).toEqual(["Tomas Reed", "Captain Vell"]);
+		} finally {
+			closeHiddenNames(popoverHost);
+			popoverHost.remove();
+		}
+	});
+
+	it("renderKanban closes an open list on render", () => {
+		const gathering = makeSceneRow({
+			title: "The Gathering",
+			characters: [link("A"), link("B"), link("C"), link("D")],
+		});
+		const deps: KanbanDeps = { app, popoverHost: host };
+		renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+		const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
+		more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+		expect(host.querySelectorAll(".sf-kb-more-list")).toHaveLength(1);
+
+		// The Anvil empties only its body, not contentEl: the list survives unless the render closes it.
+		host.querySelector(".sf-kb-board")?.remove();
+		renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+		expect(host.querySelectorAll(".sf-kb-more-list")).toHaveLength(0);
 	});
 });

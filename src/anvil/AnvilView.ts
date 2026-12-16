@@ -1324,6 +1324,8 @@ export class AnvilView extends ItemView {
 						await commit(this.app, w.file, "order", w.order, ORDER_FIELD, groupOption(group));
 					}
 				},
+				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
+				popoverHost: this.contentEl,
 			},
 			this._handler,
 		);

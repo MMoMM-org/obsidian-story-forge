@@ -3291,6 +3291,54 @@ body {
 	font-size: 10.5px;
 }
 
+/* K4d: pointer on +N — the list of the hidden names opens under it. */
+.sf-kb-card-more:hover {
+	color: var(--text-normal);
+	text-decoration: underline;
+}
+
+/* The +N hover list (spec 018 K4d, ADR-5): mounted in the Anvil's contentEl,
+ * fixed to the viewport at the +N position hiddenNamesList computes. */
+.sf-kb-more-list {
+	position: fixed;
+	top: var(--sf-kb-more-top, 0);
+	left: var(--sf-kb-more-left, 0);
+	z-index: var(--layer-popover);
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 130px;
+	max-width: 260px;
+	padding: 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	font-size: 11.5px;
+}
+
+.sf-kb-more-item {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 2px 6px;
+	border-radius: var(--radius-s);
+	color: var(--link-color);
+}
+
+.sf-kb-more-item[data-sf-link] {
+	cursor: pointer;
+}
+
+.sf-kb-more-item[data-sf-link]:hover {
+	background: var(--background-modifier-hover);
+	text-decoration: underline;
+}
+
+.sf-kb-more-item.sf-kb-more-item--unresolved {
+	color: var(--text-muted);
+}
+
 .sf-kb-card-loc {
 	overflow: hidden;
 	text-overflow: ellipsis;
