@@ -3229,6 +3229,80 @@ body {
 	text-decoration: underline;
 }
 
+/* Spec 018 (mockups K1–K5): subtitle, character pills and location between
+ * the title and the meta row. */
+.sf-kb-card-subtitle {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+	font-size: 11px;
+	font-style: italic;
+	line-height: 1.3;
+	color: var(--text-muted);
+}
+
+.sf-kb-card-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	min-width: 0;
+}
+
+.sf-kb-pill {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 0 6px;
+	border-radius: 10px;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: 10.5px;
+}
+
+.sf-kb-pill-key {
+	color: var(--text-faint);
+}
+
+.sf-kb-pill-name[data-sf-link],
+.sf-kb-card-loc[data-sf-link] {
+	color: var(--link-color);
+	cursor: pointer;
+}
+
+.sf-kb-pill-name[data-sf-link]:hover,
+.sf-kb-card-loc[data-sf-link]:hover {
+	text-decoration: underline;
+}
+
+/* A name with no note yet (spec 017's unresolved chip look). The 1px border
+ * comes out of the padding so the pill keeps a resolved pill's size. */
+.sf-kb-pill.sf-kb-pill--unresolved {
+	padding: 0 5px;
+	border: 1px dashed var(--text-faint);
+	background: transparent;
+	color: var(--text-muted);
+}
+
+.sf-kb-card-more {
+	padding: 0 3px;
+	color: var(--text-faint);
+	font-size: 10.5px;
+}
+
+.sf-kb-card-loc {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.sf-kb-card-loc::before {
+	content: "📍 ";
+}
+
 /* Meta row */
 .sf-kb-card-meta {
 	display: flex;
