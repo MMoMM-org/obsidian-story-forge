@@ -8,7 +8,7 @@
 | **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
-| **Last Updated** | 2026-12-15 |
+| **Last Updated** | 2026-12-16 |
 
 ## Documents
 
@@ -37,6 +37,7 @@
 | 2026-12-15 | No compact setting now | User decision. Empty fields take no space; a compact card setting can follow if boards feel too long. |
 | 2026-12-15 | Fixed field set; configurable card fields deferred | Research: the Board is an opinionated management view, so a fixed set fits the extensibility contract. Configurable card fields would serve the Kanban and Codex Hero cards together, as a follow-up issue. |
 | 2026-12-15 | PRD approved; mockups before the SDD | User approved requirements.md (7 features, F7 Should) and chose mockups next. |
+| 2026-12-16 | `+N` lists the hidden names on hover (desktop) | User request at mockup review (K4a). **Deviation from Storyline**, whose `+N` is plain text (`scene-card-char-more`): the hidden characters stay reachable from the board without opening the scene. Names in the list behave like names on the card (links, unresolved muted, no drag, never writes). Touch keeps `+N` as text. Mockup K4d, open point P5 (click on `+N`); requirements.md F2 updated. |
 
 ## Context
 

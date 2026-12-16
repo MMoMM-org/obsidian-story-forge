@@ -87,6 +87,15 @@
   .pill.lnk.u{text-decoration:underline}
   .pill.unres{background:transparent;border:1px dashed var(--c-faint);color:var(--c-muted)}
   .pill.more{background:transparent;color:var(--c-faint);padding:0 3px}
+  .pill.more.u{color:var(--c-text);text-decoration:underline dotted}
+  /* new: +N list — Obsidian popover look; names as on the card */
+  .more-wrap{position:relative}
+  .more-pop{position:absolute;left:96px;top:58px;z-index:3;min-width:130px;background:var(--c-bg);
+    border:1px solid var(--c-border);border-radius:6px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.45);
+    display:flex;flex-direction:column;gap:1px;font-size:11.5px}
+  .more-pop .it{padding:2px 6px;border-radius:4px;color:var(--c-link);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .more-pop .it.u{background:var(--c-bg-alt);text-decoration:underline}
+  .more-pop .it.unres{color:var(--c-muted)}
   /* new: location — Timeline .sf-tl-loc look */
   .loc{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-link)}
   .loc::before{content:"📍 "}
@@ -128,7 +137,7 @@ All cards are drawn at the board's real column widths (160–220&nbsp;px).</p>
 <p class="rule">• Line order: <b>title</b> → <b>subtitle</b> (italic, at most 2 lines) → <b>character pills</b> → <b>📍 location</b>
 → <b>meta row</b> (status, day, words — as today).</p>
 <p class="rule">• Pills: <code>POV: Name</code> first, then the other <code>characters</code> in stored order; at most
-3 pills, then <code>+N</code>. The POV is never shown twice. A display name (<code>[[Mara Stoneway|Mara]]</code>) shows as
+3 pills, then <code>+N</code>; on desktop, hovering <code>+N</code> lists the hidden names as links (K4d). The POV is never shown twice. A display name (<code>[[Mara Stoneway|Mara]]</code>) shows as
 <i>Mara</i>.</p>
 <p class="rule">• An empty field draws nothing — no line, no gap, no “No POV”. A scene with none of the four fields looks
 exactly as today.</p>
@@ -153,6 +162,9 @@ inline text like Timeline (<i>POV: Mara · Jonas · Elke</i>)?
 <span class="rec">Recommendation: yes — one unresolved look across Story Forge.</span></li>
 <li><b>P4 · Subtitle style.</b> Italic and muted, like Storyline's subtitle (as drawn), or upright?
 <span class="rec">Recommendation: italic — it separates the logline from the title and names.</span></li>
+<li><b>P5 · Click on <code>+N</code>.</b> Hover opens the list of the hidden names (K4d). Should a click on
+<code>+N</code> also open it and keep it open until the pointer leaves (as drawn), or should a click on <code>+N</code>
+inspect the scene like the rest of the card body? <span class="rec">Recommendation: open the list; inspecting stays one click away on the body.</span></li>
 </ol>
 </div>
 
@@ -272,7 +284,8 @@ then today's meta row.</figcaption>
 <h2>K4 · Many characters <span class="h2s">— three pills, then +N</span></h2>
 <div class="gallery">
 <figure>
-<figcaption><b>K4a</b> · POV plus 4 others: 3 pills and <code>+2</code>. <code>+2</code> is text, not a link.</figcaption>
+<figcaption><b>K4a</b> · POV plus 4 others: 3 pills and <code>+2</code>. <code>+2</code> is not a link itself; on hover
+it lists the two hidden names (K4d).</figcaption>
 <div class="col"><div class="col-body">
   <div class="card"><span class="title">The Gathering</span>
     <div class="subt">Everyone the fire touched is in one room.</div>
@@ -280,7 +293,24 @@ then today's meta row.</figcaption>
     <div class="loc">Warden Hall</div>
     <div class="meta"><span class="badge" style="background:var(--st-revised)">revised</span><span class="day">Day 12</span><span class="words">3010w</span></div></div>
 </div></div>
-<p class="note">The <code>+2</code> carries the hidden names as its tooltip.</p>
+</figure>
+<figure>
+<figcaption><b>K4d</b> · pointer on <code>+2</code> <span class="mk-tag prop">P5</span>: a small list opens under it
+with the hidden names, drawn as on the card — links, unresolved ones muted (<i>Captain Vell</i>). The pointer can move
+into the list; clicking <i>Tomas Reed</i> opens his note and closes the list. The list closes when the pointer leaves
+<code>+2</code> and the list, or on Esc. Nothing is written; pressing on <code>+2</code> or the list does not drag
+the card.</figcaption>
+<div class="col"><div class="col-body more-wrap">
+  <div class="card hover"><span class="title">The Gathering</span>
+    <div class="subt">Everyone the fire touched is in one room.</div>
+    <div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span><span class="pill more u">+2</span></div>
+    <div class="loc">Warden Hall</div>
+    <div class="meta"><span class="badge" style="background:var(--st-revised)">revised</span><span class="day">Day 12</span><span class="words">3010w</span></div></div>
+  <div class="more-pop"><span class="it u">Tomas Reed</span><span class="it unres" title="No note with this name yet">Captain Vell</span></div>
+</div></div>
+<p class="note">Desktop only. On a phone there is no hover: <code>+2</code> stays text and a tap inspects the scene,
+whose sidebar lists every character (K9). Screen readers already hear all names in the card's label (K8), so the
+list adds no tab stop.</p>
 </figure>
 <figure>
 <figcaption><b>K4b</b> · the POV is also listed in <code>characters</code>, stored as <code>[[Mara Stoneway|Mara]]</code>: shown once, as the POV.</figcaption>
