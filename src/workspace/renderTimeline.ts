@@ -21,7 +21,7 @@
 
 import { section, emptyLine } from "../panel/components";
 import { actBeatLink, type Group, type SceneRow, type SwimlaneGrid } from "./workspaceModel";
-import { appendDot, appendStatusBadge, rowColor } from "./renderShared";
+import { appendDot, appendStatusBadge, fieldLink, rowColor } from "./renderShared";
 
 export type TimelineMode = "rail" | "swimlane";
 
@@ -33,17 +33,6 @@ export interface TimelineDeps {
 export interface TimelineOptions {
 	/** The swimlane grid (lanes + act rows + laneOf). Required for swimlane mode. */
 	swimlane?: SwimlaneGrid;
-}
-
-/** Append a drill link span; a "" path renders as plain (non-clickable) text. */
-function fieldLink(parent: HTMLElement, cls: string, name: string, path: string): HTMLElement {
-	const el = parent.createSpan({ cls, text: name });
-	if (path !== "") {
-		el.setAttribute("data-sf-link", path);
-		el.setAttribute("role", "link");
-		el.setAttribute("tabindex", "0");
-	}
-	return el;
 }
 
 /**
