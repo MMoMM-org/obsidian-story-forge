@@ -33,6 +33,7 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 		beatName: o.beatName ?? "",
 		beatPath: o.beatPath ?? "",
 		wordcount: o.wordcount ?? null,
+		subtitle: "",
 	};
 }
 

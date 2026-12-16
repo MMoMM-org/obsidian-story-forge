@@ -81,6 +81,7 @@ function makeSceneRow(
 		beatName: "",
 		beatPath: "",
 		wordcount: o.wordcount ?? null,
+		subtitle: "",
 	};
 }
 

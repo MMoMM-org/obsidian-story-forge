@@ -11,6 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { createMockTFile } from "../__mocks__/obsidian";
 import {
+	laneKeysFor,
 	swimlaneModel,
 	type SwimlaneKey,
 	type SceneRow,
@@ -40,6 +41,7 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 		beatName: o.beatName ?? "",
 		beatPath: o.beatPath ?? "",
 		wordcount: o.wordcount ?? null,
+		subtitle: "",
 	};
 }
 
@@ -347,5 +349,16 @@ describe("swimlaneModel — Fix 3: correct GroupKind per lane type", () => {
 		// Optional resolver: existing signature still works
 		const rows = [row({ title: "S1", plotlines: ["[[Alpha]]"], storyDay: 1 })];
 		expect(() => swimlaneModel(rows, "plotline")).not.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// laneKeysFor — spec 018: link labels are presentation only (ADR-1)
+// ---------------------------------------------------------------------------
+
+describe("laneKeysFor", () => {
+	it("labelled POV still yields pov:Mara Stoneway (grouping keys unchanged)", () => {
+		const scene = row({ title: "S", pov: { name: "Mara Stoneway", path: "Mara Stoneway.md", label: "Mara" } });
+		expect(laneKeysFor(scene, "pov")).toEqual(["pov:Mara Stoneway"]);
 	});
 });

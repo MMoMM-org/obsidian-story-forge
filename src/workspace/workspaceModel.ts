@@ -22,8 +22,12 @@ import { wikilinkTarget } from "links/wikilinkText";
 
 /** A resolved relation target: display name + vault path (`path: ""` = unresolved, not clickable). */
 export interface Link {
+	/** The note's basename (resolved) or raw link text — the grouping/lane key (spec 018 ADR-1). */
 	name: string;
+	/** "" = unresolved. */
 	path: string;
+	/** The link's own display text ([[Note|Label]] → "Label"); absent when the link has none. Presentation only. */
+	label?: string;
 }
 
 /** A plain, Bases-free render row mapped from a scene note. */
@@ -52,6 +56,8 @@ export interface SceneRow {
 	/** Resolved beat-note path, or "" when empty/unresolved. */
 	beatPath: string;
 	wordcount: number | null;
+	/** `subtitle` frontmatter, trimmed; "" when absent or not a string. */
+	subtitle: string;
 }
 
 export type GroupKind = "act" | "plotline" | "pov" | "location" | "status" | "unassigned" | "no-act" | "unresolved";
