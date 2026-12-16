@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Scene data and card model"
-status: pending
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -35,7 +35,7 @@ phase: 1
 Gives every scene row what the card needs (subtitle, display labels, POV from a list) and decides, in
 pure functions, who a card shows and what it announces.
 
-- [ ] **T1.1 SceneRow carries subtitle, link labels and a POV from a list** `[activity: domain-modeling]`
+- [x] **T1.1 SceneRow carries subtitle, link labels and a POV from a list** `[activity: domain-modeling]`
 
   1. Prime: SDD mapper example and ADR-1 `[ref: SDD/Implementation Examples; lines: 379-443]`; `mapSceneRow`
   2. Test: `mapSceneRow` — `subtitle` read and trimmed, "" for missing/non-string; `[[Mara Stoneway|Mara]]`
@@ -50,7 +50,7 @@ pure functions, who a card shows and what it announces.
   5. Success: display names and list POVs available to the card `[ref: PRD/F2 AC-6]`, `[ref: PRD/F2 Edge: pov list]`;
      subtitle available `[ref: PRD/F1 AC-1, AC-3]`; lanes unchanged `[ref: SDD/ADR-1]`
 
-- [ ] **T1.2 cardPeople and linkText** `[activity: domain-modeling]`
+- [x] **T1.2 cardPeople and linkText** `[activity: domain-modeling]`
 
   1. Prime: SDD cardPeople trace (K4a) `[ref: SDD/Implementation Examples; lines: 379-443]`
   2. Test: POV first; others in stored order; POV in `characters` (same path, other label) not repeated;
@@ -61,7 +61,7 @@ pure functions, who a card shows and what it announces.
   4. Validate: unit tests; mutation-check (off-by-one in `room`, drop dedupe, compare by name for resolved).
   5. Success: `[ref: PRD/F2 AC-1, AC-2, AC-3, AC-5]`; `[ref: PRD/F2 Rules 1-4, 6]`
 
-- [ ] **T1.3 cardAnnouncement** `[activity: domain-modeling]`
+- [x] **T1.3 cardAnnouncement** `[activity: domain-modeling]`
 
   1. Prime: SDD cardAnnouncement example and mockup K8 `[ref: SDD/Implementation Examples]`
   2. Test: full card equals the K8 string exactly; no POV → "… — draft. With Jonas Kell. …"; hidden people
@@ -71,7 +71,7 @@ pure functions, who a card shows and what it announces.
   4. Validate: unit tests; mutation-check (drop hidden people; leave a trailing separator).
   5. Success: `[ref: PRD/F6 AC-1, AC-2]`
 
-- [ ] **T1.4 Phase Validation** `[activity: validate]`
+- [x] **T1.4 Phase Validation** `[activity: validate]`
 
   - Run all Phase 1 tests and the full suite. Typecheck (`typecheck`, `typecheck:test`), lint. Verify
     `Link.name` untouched for grouping (swimlane and plotgrid suites green without edits beyond builders).

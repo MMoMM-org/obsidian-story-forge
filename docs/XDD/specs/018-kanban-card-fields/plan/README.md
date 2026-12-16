@@ -138,7 +138,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 > **Tracking Principle**: Track logical units that produce verifiable outcomes. The TDD cycle is the method, not separate tracked items.
 
-- [ ] [Phase 1: Scene data and card model](phase-1.md)
+- [x] [Phase 1: Scene data and card model](phase-1.md)
 - [ ] [Phase 2: The card and the +N list](phase-2.md)
 - [ ] [Phase 3: Docs, integration and live validation](phase-3.md)
 
