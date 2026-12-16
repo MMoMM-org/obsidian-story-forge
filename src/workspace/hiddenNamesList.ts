@@ -11,7 +11,7 @@
  * on a click in it, and at every board render (`closeHiddenNames`). Touch and pen
  * never open it; a click on `+N` itself stays a card-body click (P5). Nothing is written.
  *
- * Popout-safe: listeners, timers and the window height come from the anchor's own
+ * Popout-safe: listeners, timers and the window size come from the anchor's own
  * document and window.
  *
  * @ref docs/XDD/specs/018-kanban-card-fields/solution.md — ADR-5, Runtime View, Error Handling
@@ -111,15 +111,21 @@ function openList(moreEl: HTMLElement, hidden: Link[], host: HTMLElement): void 
 	openLists.set(host, { anchor: moreEl, listEl, keep: cancelClose, close });
 }
 
-/** Under `+N`, or above it when the window has too little room below. */
+/**
+ * Under `+N`, or above it when the window has too little room below (below when it fits
+ * neither). Left-aligned with `+N`, moved left as far as needed to end inside the window,
+ * but never past its left edge.
+ */
 function place(listEl: HTMLElement, moreEl: HTMLElement, win: Window): void {
 	const anchor = moreEl.getBoundingClientRect();
 	const height = listEl.offsetHeight;
 	const below = anchor.bottom + OFFSET_PX;
+	const above = anchor.top - OFFSET_PX - height;
 	const fitsBelow = below + height <= win.innerHeight;
-	const top = fitsBelow || anchor.top - OFFSET_PX - height < 0 ? below : anchor.top - OFFSET_PX - height;
+	const top = fitsBelow || above < 0 ? below : above;
+	const left = Math.max(0, Math.min(anchor.left, win.innerWidth - listEl.offsetWidth));
 	listEl.setCssProps({
 		"--sf-kb-more-top": `${top}px`,
-		"--sf-kb-more-left": `${anchor.left}px`,
+		"--sf-kb-more-left": `${left}px`,
 	});
 }

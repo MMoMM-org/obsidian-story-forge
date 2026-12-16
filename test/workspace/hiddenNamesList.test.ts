@@ -138,20 +138,6 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 	});
 
 	it("Escape closes the list and removes its key listener", () => {
-		// A list whose +N left the DOM (board re-drawn elsewhere) closes on its next key.
-		attachHiddenNames(more, HIDDEN, host);
-		pointer(more, "pointerenter");
-		more.remove();
-		document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
-		expect(lists()).toHaveLength(0);
-		// ... or on its next pointer move.
-		board.appendChild(more);
-		pointer(more, "pointerenter");
-		more.remove();
-		pointer(document.body, "pointermove");
-		expect(lists()).toHaveLength(0);
-		more = board.createSpan({ cls: "sf-kb-card-more", text: "+3" });
-
 		const add = vi.spyOn(document, "addEventListener");
 		const remove = vi.spyOn(document, "removeEventListener");
 		attachHiddenNames(more, HIDDEN, host);
@@ -166,6 +152,25 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 		expect(lists()).toHaveLength(0);
 		expect(remove.mock.calls.some((c) => c[0] === "keydown" && c[1] === listener)).toBe(true);
+	});
+
+	// The Anvil drew another layout: the +N left the DOM while its list was open.
+	it("a detached +N closes its list on the next key", () => {
+		attachHiddenNames(more, HIDDEN, host);
+		pointer(more, "pointerenter");
+		more.remove();
+		expect(lists()).toHaveLength(1);
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+		expect(lists()).toHaveLength(0);
+	});
+
+	it("a detached +N closes its list on the next pointer move", () => {
+		attachHiddenNames(more, HIDDEN, host);
+		pointer(more, "pointerenter");
+		more.remove();
+		expect(lists()).toHaveLength(1);
+		pointer(document.body, "pointermove");
+		expect(lists()).toHaveLength(0);
 	});
 
 	it("a click on a name closes the list and reaches the host", () => {
@@ -217,5 +222,66 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 		} finally {
 			handler.destroy();
 		}
+	});
+
+	// jsdom has no layout: each test stubs the +N's rect, the list's size and the anchor window's size.
+	describe("placement", () => {
+		const WINDOW = { width: 800, height: 600 };
+		const LIST = { width: 200, height: 100 };
+		const ANCHOR = { width: 20, height: 16 };
+
+		/** Open the list for a +N whose top-left corner is at `at`; read where the list went. */
+		function openAt(at: { left: number; top: number }, windowSize: Partial<typeof WINDOW> = {}): { top: string; left: string } {
+			const win = { ...WINDOW, ...windowSize };
+			vi.spyOn(more, "getBoundingClientRect").mockReturnValue(new DOMRect(at.left, at.top, ANCHOR.width, ANCHOR.height));
+			const listSize = (key: "offsetWidth" | "offsetHeight", value: number): void => {
+				vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
+					return this.classList.contains("sf-kb-more-list") ? value : 0;
+				});
+			};
+			listSize("offsetWidth", LIST.width);
+			listSize("offsetHeight", LIST.height);
+			const anchorWindow = more.ownerDocument.defaultView;
+			if (anchorWindow === null) throw new Error("the +N has no window");
+			vi.spyOn(anchorWindow, "innerWidth", "get").mockReturnValue(win.width);
+			vi.spyOn(anchorWindow, "innerHeight", "get").mockReturnValue(win.height);
+
+			attachHiddenNames(more, HIDDEN, host);
+			pointer(more, "pointerenter");
+			const list = theList();
+			return {
+				top: list.style.getPropertyValue("--sf-kb-more-top"),
+				left: list.style.getPropertyValue("--sf-kb-more-left"),
+			};
+		}
+
+		it("opens 2px under +N, at its left edge, when the list fits below", () => {
+			// +N spans 100–116: the list spans 118–218 of a 600px window.
+			expect(openAt({ left: 50, top: 100 })).toEqual({ top: "118px", left: "50px" });
+		});
+
+		it("still opens below when the list ends exactly at the window bottom", () => {
+			// +N spans 482–498: the list spans 500–600.
+			expect(openAt({ left: 50, top: 482 }).top).toBe("500px");
+		});
+
+		it("flips 2px above +N when the room below is too small", () => {
+			// +N spans 540–556: below would end at 658, so the list spans 438–538.
+			expect(openAt({ left: 50, top: 540 }).top).toBe("438px");
+		});
+
+		it("stays below when the list fits neither below nor above", () => {
+			// A 150px window, +N spans 60–76: below would end at 178, above would start at -42.
+			expect(openAt({ left: 50, top: 60 }, { height: 150 }).top).toBe("78px");
+		});
+
+		it("a +N near the right edge keeps the list inside the window", () => {
+			// From 700 the list would end at 900: it moves left until it ends at 800.
+			expect(openAt({ left: 700, top: 100 }).left).toBe("600px");
+		});
+
+		it("a window narrower than the list pins the list to its left edge", () => {
+			expect(openAt({ left: 20, top: 100 }, { width: 150 }).left).toBe("0px");
+		});
 	});
 });

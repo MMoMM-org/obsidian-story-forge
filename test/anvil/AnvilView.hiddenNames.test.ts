@@ -83,6 +83,7 @@ describe("AnvilView — the +N hover list (spec 018 T2.3)", () => {
 	afterEach(async () => {
 		await view.onClose();
 		view.contentEl.remove();
+		vi.restoreAllMocks();
 	});
 
 	const openList = (): HTMLElement => {
@@ -112,5 +113,25 @@ describe("AnvilView — the +N hover list (spec 018 T2.3)", () => {
 		expect(fx.app.workspace.openLinkText).not.toHaveBeenCalled();
 		expect(fx.app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 		expect(view.contentEl.querySelector(".sf-kb-more-list")).toBeNull();
+	});
+
+	it("closing the view closes the list and removes its document listeners", async () => {
+		const add = vi.spyOn(document, "addEventListener");
+		const remove = vi.spyOn(document, "removeEventListener");
+		openList();
+		const listenerFor = (type: string): unknown => {
+			const adds = add.mock.calls.filter((c) => c[0] === type);
+			expect(adds).toHaveLength(1);
+			return adds[0]?.[1];
+		};
+		const onKey = listenerFor("keydown");
+		const onMove = listenerFor("pointermove");
+
+		await view.onClose();
+
+		expect(document.querySelector(".sf-kb-more-list")).toBeNull();
+		// Removed with the view, not left waiting for the next key or pointer move.
+		expect(remove).toHaveBeenCalledWith("keydown", onKey);
+		expect(remove).toHaveBeenCalledWith("pointermove", onMove);
 	});
 });
