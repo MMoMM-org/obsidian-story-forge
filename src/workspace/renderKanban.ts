@@ -51,7 +51,7 @@ import {
 	RENUMBER,
 } from "./workspaceModel";
 import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
-import { appendDot, appendStatusBadge, fieldLink, statusColumnColor } from "./renderShared";
+import { appendDot, appendStatusBadge, fieldLink, statusColumnColor, UNRESOLVED_NAME_TITLE } from "./renderShared";
 import type { Draggable, GestureContext, InteractionHandler } from "./interactionHandler";
 import type { JournalGroup } from "../undo/journalTypes";
 
@@ -374,8 +374,6 @@ function renderCard(
 	return cardEl;
 }
 
-/** Tooltip for a name with no note yet (spec 018 P3, mockup K5). */
-const UNRESOLVED_TITLE = "No note with this name yet";
 
 /**
  * Subtitle, character pills and location, between the title and the meta row
@@ -404,7 +402,7 @@ function renderCardFields(cardEl: HTMLElement, scene: SceneRow, popoverHost: HTM
 		const text = linkText(scene.location);
 		const locEl = fieldLink(cardEl, "sf-kb-card-loc", text, scene.location.path, {
 			tabStop: false,
-			unresolvedTitle: UNRESOLVED_TITLE,
+			unresolvedTitle: UNRESOLVED_NAME_TITLE,
 		});
 		if (scene.location.path !== "") locEl.setAttribute("title", text);
 	}
@@ -415,7 +413,7 @@ function appendPill(parent: HTMLElement, person: Link, isPov: boolean): void {
 	const resolved = person.path !== "";
 	const text = linkText(person);
 	const pillEl = parent.createSpan({ cls: resolved ? "sf-kb-pill" : "sf-kb-pill sf-kb-pill--unresolved" });
-	pillEl.setAttribute("title", resolved ? text : UNRESOLVED_TITLE);
+	pillEl.setAttribute("title", resolved ? text : UNRESOLVED_NAME_TITLE);
 	if (isPov) pillEl.createSpan({ cls: "sf-kb-pill-key", text: "POV: " });
 	fieldLink(pillEl, "sf-kb-pill-name", text, person.path, { tabStop: false });
 }

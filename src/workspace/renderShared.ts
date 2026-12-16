@@ -69,6 +69,9 @@ export interface FieldLinkOptions {
 	unresolvedTitle?: string;
 }
 
+/** Tooltip for a name with no note yet (spec 018 P3, mockup K5). */
+export const UNRESOLVED_NAME_TITLE = "No note with this name yet";
+
 /**
  * Append a name span: `data-sf-link` + `role=link` when `path !== ""`; plain text
  * (no link marker) when `""`. One definition of "a name" for Timeline and Kanban (ADR-3).

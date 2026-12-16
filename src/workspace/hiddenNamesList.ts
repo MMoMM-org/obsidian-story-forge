@@ -17,14 +17,13 @@
  * @ref docs/XDD/specs/018-kanban-card-fields/solution.md — ADR-5, Runtime View, Error Handling
  */
 
-import { fieldLink } from "./renderShared";
+import { fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
 import { linkText, type Link } from "./workspaceModel";
 
 /** Pointer gap the list bridges between `+N` and itself. */
 const GRACE_MS = 150;
 /** Gap between `+N` and the list. */
 const OFFSET_PX = 2;
-const UNRESOLVED_TITLE = "No note with this name yet";
 
 interface OpenList {
 	anchor: HTMLElement;
@@ -62,7 +61,7 @@ function openList(moreEl: HTMLElement, hidden: Link[], host: HTMLElement): void 
 	for (const person of hidden) {
 		const resolved = person.path !== "";
 		const cls = resolved ? "sf-kb-more-item" : "sf-kb-more-item sf-kb-more-item--unresolved";
-		fieldLink(listEl, cls, linkText(person), person.path, { tabStop: false, unresolvedTitle: UNRESOLVED_TITLE });
+		fieldLink(listEl, cls, linkText(person), person.path, { tabStop: false, unresolvedTitle: UNRESOLVED_NAME_TITLE });
 	}
 	place(listEl, moreEl, win);
 
