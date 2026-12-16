@@ -52,7 +52,13 @@ The issue's description ("POV, location and a short synopsis") came from a live-
   A link click navigates and never writes.
 - The board redraws on every `metadataCache` `changed`, `rename` and `deleted` (AnvilView, debounced),
   so names stay current. The extra cost per card is negligible.
-- Kanban can be grouped by `pov` or `location` (`workspaceModel.ts:461-527, 585-597`).
+- ~~Kanban can be grouped by `pov` or `location`~~ — **corrected 2026-12-16:** the board groups only by
+  status (`AnvilView._renderKanban` → `kanbanModel(rows, STATUS_VOCAB)`). The `pov`/`location`
+  grouping in `workspaceModel.ts:461-527, 585-597` is the Timeline swimlane. Storyline's board has a
+  Group by (Act default, Chapter, Status, POV, custom dropdown fields; a drop writes the field) — #4.
+- A name click in the Anvil follows `linkClickAction` (`drill` default = inspect in the pane,
+  Cmd/Ctrl-click opens; `navigationController.resolveNameOutcome`). `mapSceneRow` sets `Link.name` to
+  the note's basename, not the link's display text, and reads `pov` only from a single-link key.
 
 ## Extensibility
 

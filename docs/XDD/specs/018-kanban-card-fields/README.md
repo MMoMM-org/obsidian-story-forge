@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-16 |
@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-15 |
-| solution.md | pending | |
+| solution.md | completed | ADR-1..5 + name-click rule, confirmed 2026-12-16 |
 | research.md | completed | Four research passes plus Storyline's source on GitHub |
 | plan/ | pending | |
 | mockups.html | completed | Signed off 2026-12-16 (K1–K11, K4d; P1–P5) |
@@ -39,6 +39,9 @@
 | 2026-12-15 | PRD approved; mockups before the SDD | User approved requirements.md (7 features, F7 Should) and chose mockups next. |
 | 2026-12-16 | `+N` lists the hidden names on hover (desktop) | User request at mockup review (K4a). **Deviation from Storyline**, whose `+N` is plain text (`scene-card-char-more`): the hidden characters stay reachable from the board without opening the scene. Names in the list behave like names on the card (links, unresolved muted, no drag, never writes). Touch keeps `+N` as text. Mockup K4d, open point P5 (click on `+N`); requirements.md F2 updated. |
 | 2026-12-16 | Mockups signed off | User approved K1–K11 and K4d. P1 location on its own line with 📍; P2 pills; P3 dashed muted unresolved pill with tooltip; P4 italic subtitle — all as recommended. **P5: the alternative** — a click on `+N` inspects the scene like the card body; the hidden-names list opens on hover only. |
+| 2026-12-16 | F7 moved to #4; #4 broadened to Kanban Group by | Code check during SDD: the board groups only by status (`kanbanModel(rows, STATUS_VOCAB)`); the POV/location grouping in research.md was the Timeline swimlane (research corrected). User asked whether the board can group otherwise: Storyline has Group by Act/Chapter/Status/POV/custom fields with drop write-back. User decided: a Group by belongs in #4, and F7 goes with it. #4 retitled and rescoped; K7 kept in mockups as input for #4. |
+| 2026-12-16 | Name clicks follow `linkClickAction` | User decision. Card and `+N`-list names behave as every Anvil name (default drill = inspect in the pane, Cmd/Ctrl-click opens), like Timeline names. PRD F4 and Rule 7 reworded from "opens the note". |
+| 2026-12-16 | SDD: ADR-1..5 confirmed | ADR-1 `Link.label?` + `SceneRow.subtitle`, POV from a list (`Link.name` stays the grouping key); ADR-2 pure `cardPeople`/`cardAnnouncement`; ADR-3 `fieldLink` to `renderShared` with `tabStop`; ADR-4 touch by CSS only; ADR-5 `+N` list module mounted in the Anvil contentEl (board and zoom wrapper clip/transform), clicks via the existing router. |
 
 ## Context
 

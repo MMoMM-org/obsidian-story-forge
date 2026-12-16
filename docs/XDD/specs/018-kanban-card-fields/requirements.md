@@ -120,7 +120,7 @@ stays where it is (frontmatter); the card only reads it.
         pills are shown and a `+N` pill counts the rest
   - [ ] Given a card with a `+N` pill on desktop, When the pointer rests on `+N`, Then a list of the
         hidden names opens, drawn as on the card (links; unresolved names muted), And clicking a name
-        opens its note and closes the list, And the list closes when the pointer leaves `+N` and the
+        acts as a name click (Feature 4) and closes the list, And the list closes when the pointer leaves `+N` and the
         list or on Escape (a recorded deviation: Storyline's `+N` is plain text)
   - [ ] Given a scene with no `pov` and no `characters`, When the card is drawn, Then no character row
         and no gap appears
@@ -136,11 +136,12 @@ stays where it is (frontmatter); the card only reads it.
   - [ ] Given a scene with no `location`, When the card is drawn, Then no location and no gap appears
 
 #### Feature 4: Names lead to their notes, and nothing writes
-- **User Story:** As a planning writer, I want to click a character or a place on a card to open its
+- **User Story:** As a planning writer, I want to click a character or a place on a card to reach its
   note, as on Timeline cards, so that I can follow the story's links from the board.
 - **Acceptance Criteria:**
   - [ ] Given a POV, character or location that resolves to a note, When the writer clicks its name on
-        desktop, Then that note opens, And nothing is written to any note
+        desktop, Then it acts as any name click in the Anvil (the `linkClickAction` setting: inspect by
+        default, Cmd/Ctrl-click opens), And nothing is written to any note
   - [ ] Given a name whose link does not resolve, When the card is drawn, Then the name is shown muted
         and is not clickable
   - [ ] Given the writer presses on a name and drags, When the pointer moves, Then no card drag starts
@@ -174,16 +175,9 @@ stays where it is (frontmatter); the card only reads it.
         of its accessible name, with no empty labels
 
 ### Should Have Features
-
-#### Feature 7: No repeat of the column's own field
-- **User Story:** As a planning writer, I want the card not to repeat what its column heading already
-  says so that grouped boards stay compact.
-- **Acceptance Criteria:**
-  - [ ] Given the board is grouped by POV, When cards are drawn, Then the `POV:` pill is left out, And
-        the other characters still show
-  - [ ] Given the board is grouped by location, When cards are drawn, Then the location is left out
-  - [ ] Given the board is grouped by anything else, When cards are drawn, Then POV and location show
-        as in Features 2 and 3
+- None for this spec. Feature 7 (leave out the field the board is grouped by) moved to #4 on
+  2026-12-16: the Kanban board groups only by status today, so the rule has no trigger until #4 adds
+  other groupings.
 
 ### Could Have Features
 - None for this spec. Every behaviour worth having is a Must or Should above; the rest is listed under
@@ -202,6 +196,8 @@ stays where it is (frontmatter); the card only reads it.
 - **Editing from the card:** clicks must not write; editing stays in the Workbench and the Anvil.
 - **Other views:** Timeline, Navigator, Plotgrid and Plotlines cards are unchanged.
 - **A schema change:** all fields used already exist in `schema/scene.json`.
+- **Leaving out the field the board is grouped by** (was Feature 7): the board groups only by status
+  today. #4 (Kanban Group by, as Storyline's Act | Chapter | Status | POV) carries the rule and mockup K7.
 
 ## Detailed Feature Specifications
 
@@ -216,15 +212,14 @@ card.
 3. The writer clicks a pill on desktop; the character's note opens. On a phone the pill is text.
 
 **Business Rules:**
-- Rule 1: The POV pill reads `POV: <name>` and is always first when the scene has a `pov` (unless the
-  board is grouped by POV, Feature 7).
+- Rule 1: The POV pill reads `POV: <name>` and is always first when the scene has a `pov`.
 - Rule 2: Other characters follow in the order they are stored in `characters`.
 - Rule 3: A character equal to the POV (the same note) is not repeated.
 - Rule 4: At most three pills are shown; when more exist, a `+N` pill gives the number not shown.
-  When the POV pill is left out (Feature 7), the three pills are all other characters.
 - Rule 5: A name shows the link's display name when it has one, else the note's name.
 - Rule 6: A link that does not resolve is shown muted and is not clickable; it still counts as a pill.
-- Rule 7: Clicking a name opens the note; nothing is ever written.
+- Rule 7: Clicking a name acts as a name click anywhere in the Anvil: it follows the `linkClickAction`
+  setting (default: inspect the note in the Anvil's pane; Cmd/Ctrl-click opens it). Nothing is ever written.
 
 **Edge Cases:**
 - `pov` is set but `characters` is empty → Expected: only the POV pill.
