@@ -140,7 +140,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 - [x] [Phase 1: Scene data and card model](phase-1.md)
 - [x] [Phase 2: The card and the +N list](phase-2.md)
-- [ ] [Phase 3: Docs, integration and live validation](phase-3.md)
+- [x] [Phase 3: Docs, integration and live validation](phase-3.md)
 
 Order: Phase 1 → Phase 2 → Phase 3. Inside Phase 1, T1.1 first (types), then T1.2 → T1.3 (same file).
 Inside Phase 2, T2.1 → T2.2 → T2.3 → T2.4 (shared `renderKanban.ts` / `styles.css`). In Phase 3, T3.1
@@ -176,6 +176,27 @@ runs beside T3.2; T3.3 after both.
 | F6 AC-2 missing parts left out | T1.3, T2.2 |
 
 ---
+
+### Verification (2026-12-16)
+
+Every row above passes: unit and integration tests in `test/workspace/` (`sceneMapper`,
+`workspaceModel.cardPeople`, `workspaceModel.cardAnnouncement`, `renderShared.fieldLink`,
+`renderKanban.cardFields`, `hiddenNamesList`), `test/anvil/AnvilView.hiddenNames.test.ts`,
+`test/styles/kanbanCardTouchStyles.test.ts`, `test/integration/kanbanCardFields.integration.test.ts`; the
+layout rows (F1 AC-2, F2 AC-4, F4 AC-4) also in the live journey `test/live/kanbanCardFields.test.ts`, green
+on desktop and phone emulation (run 2026-12-16T16-34-47).
+
+Final gate: build, `npm test` (324 files, 6502 tests), `typecheck`, `typecheck:test`, `lint`,
+`schema:check` green.
+
+### Mutation checks
+
+Every new test was checked against a mutation that must break it, and each one failed as expected:
+`displayText !== link` guard, `pov` only, `room` off by one, dedupe removed, resolved compared by name,
+hidden people dropped from the announcement, trailing separator, Tab stop kept, marker on `+N`, list
+opened for touch, grace timer, Esc, flip above, left clamp, `onClose` close, touch CSS rules, 12
+integration mutations, 6 live-helper mutations, and for the live fix: no origin compensation, wrong
+sign, placement-helper checks disabled.
 
 ## Plan Verification
 

@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Docs, integration and live validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -54,7 +54,7 @@ Documents the card, proves it with the real metadata cache and in real Obsidian,
   4. Validate: full `npm test`; mutation-check each new integration test.
   5. Success: no regression; F4/F5 hold end to end `[ref: SDD/Quality Requirements]`
 
-- [ ] **T3.3 Live run (desktop + emulated mobile)** `[activity: testing]`
+- [x] **T3.3 Live run (desktop + emulated mobile)** `[activity: testing]`
 
   1. Prime: `docs/live-testing.md`; existing live journeys and `flows.ts`
   2. Test: `test/live/kanbanCardFields.test.ts` on a copy of `test/StoryForge` — open the Board; every scene
@@ -67,7 +67,7 @@ Documents the card, proves it with the real metadata cache and in real Obsidian,
      screenshots compared with the mockups.
   5. Success: the PRD journeys work in real Obsidian `[ref: PRD/Success Metrics]`
 
-- [ ] **T3.4 Final Validation** `[activity: validate]`
+- [x] **T3.4 Final Validation** `[activity: validate]`
 
   - `npm run build`, `npm test`, `typecheck`, `typecheck:test`, `lint`, `schema:check` green. Every PRD
     acceptance criterion traced to a passing test (traceability table in `plan/README.md`). Mutation-check

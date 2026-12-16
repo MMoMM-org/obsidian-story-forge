@@ -641,6 +641,9 @@ N/A.
 
 - jsdom has no layout: the placement maths is unit-tested with stubbed sizes; the on-screen result and the
   2-line clamp are verified in the live run.
+- Obsidian's workspace leaf is the containing block of fixed descendants, so `place` subtracts the list's
+  origin (measured at `0,0`) from the viewport coordinates. The first live run caught the shift; the
+  journey now asserts the list sits at `+N` (`listPlacementProblems`).
 - Desktop mobile emulation reports hover; touch behaviour is checked on the phone emulation (`is-mobile`).
 
 ### Technical Debt
