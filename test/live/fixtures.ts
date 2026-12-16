@@ -112,3 +112,59 @@ export function crowdFiles(count: number, tag: string): Record<string, string> {
  * story files" writes them with install records (they then follow a tag change, PRD F4).
  */
 export const STORY_FILE_FOLDERS = ["00 Meta/FileClasses", "00 Meta/Templates", "00 Meta/Schema"] as const;
+
+// --- the Board's card fields (spec 018 T3.3) ------------------------------------------------
+
+export const SCENES_FOLDER = "10 Manuscript/Wardens of Moonharbor";
+/** Full card (K1): subtitle, POV, one more character, location — as shipped. */
+export const FULL_SCENE = `${SCENES_FOLDER}/Scene 1 - The Extinguished Fire.md`;
+/** POV plus four others, one without a note (K4a/K4d), and a subtitle too long for two lines. */
+export const CROWDED_SCENE = `${SCENES_FOLDER}/Scene 6 - The Long Watch.md`;
+/** Unresolved POV and location (K5). */
+export const UNRESOLVED_SCENE = `${SCENES_FOLDER}/Scene 3 - The Black Cliffs.md`;
+/** No subtitle: the card draws none (an empty field draws nothing, K2). */
+export const BARE_SCENE = `${SCENES_FOLDER}/Scene 4 - The Signal Tower.md`;
+
+export const NO_NOTE_CHARACTER = "Captain Vell";
+export const NO_NOTE_LOCATION = "The Salt Market";
+export const LONG_SUBTITLE =
+	"The night the town keeps vigil on the cliffs, every lantern lit against the dark, while Elke counts " +
+	"the boats that do not come home and Mara waits for a signal the old tower never sends back.";
+
+/** Replace each `from` in `text` exactly once; throws when the seed vault no longer has it. */
+export function replaceOnce(text: string, edits: readonly (readonly [string, string])[], what: string): string {
+	let out = text;
+	for (const [from, to] of edits) {
+		const at = out.indexOf(from);
+		if (at === -1 || out.indexOf(from, at + from.length) !== -1) {
+			throw new Error(`${what}: expected exactly one ${JSON.stringify(from)} in the seed vault`);
+		}
+		out = out.slice(0, at) + to + out.slice(at + from.length);
+	}
+	return out;
+}
+
+/**
+ * The scene edits the Board journey needs, applied to the temp vault's copies (the seed vault ships
+ * no scene with 4+ characters, no unresolved name and no subtitle past two lines). `read` returns a
+ * seed scene's text by its vault path.
+ */
+export function kanbanCardFiles(read: (rel: string) => string): Record<string, string> {
+	return {
+		[CROWDED_SCENE]: replaceOnce(read(CROWDED_SCENE), [
+			['subtitle: "The night the town keeps vigil."', `subtitle: "${LONG_SUBTITLE}"`],
+			[
+				'characters:\n  - "[[Elke Stoneway]]"\n  - "[[Mara Stoneway]]"\n',
+				'characters:\n  - "[[Elke Stoneway]]"\n  - "[[Mara Stoneway]]"\n  - "[[Jonas Kell]]"\n' +
+					`  - "[[Tobias Ferro]]"\n  - "[[${NO_NOTE_CHARACTER}]]"\n`,
+			],
+		], CROWDED_SCENE),
+		[UNRESOLVED_SCENE]: replaceOnce(read(UNRESOLVED_SCENE), [
+			['pov: "[[Mara Stoneway]]"', `pov: "[[${NO_NOTE_CHARACTER}]]"`],
+			['location: "[[The Black Cliffs]]"', `location: "[[${NO_NOTE_LOCATION}]]"`],
+		], UNRESOLVED_SCENE),
+		[BARE_SCENE]: replaceOnce(read(BARE_SCENE), [
+			['subtitle: "Tobias lights the old signal against the dark."\n', ""],
+		], BARE_SCENE),
+	};
+}

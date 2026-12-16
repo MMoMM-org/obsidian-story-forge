@@ -701,3 +701,29 @@ Status:
 - [ ] 016-C7 Library › Sections (C7a–C7f)
 - [ ] 016-C8 Import rules (C8a–C8f)
 - [ ] 016-X Extra checks (X1–X7)
+
+## Spec 018 — Board card fields (automated live run, T3.3, #33)
+
+`test/live/kanbanCardFields.test.ts` checks the Anvil Board's scene cards in real Obsidian, on a temp
+COPY of `test/StoryForge`. It launches twice: once on desktop, once with `emulateMobile(true)` (the
+emulation reloads the window). Run it on the Mac host:
+
+```bash
+npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.live.config.ts test/live/kanbanCardFields.test.ts
+```
+
+- The copy edits three scenes (`fixtures.ts › kanbanCardFiles`): Scene 6 gets POV plus four others,
+  one with no note (*Captain Vell*), and a subtitle too long for two lines. Scene 3 gets an unresolved
+  POV and location (*The Salt Market*). Scene 4 loses its subtitle. The seed vault is not changed.
+- On both devices: every scene card shows exactly the fields its frontmatter has, read from
+  Obsidian's metadata cache (6 of 6, the PRD KPI).
+- On desktop: the subtitle is two lines high and clamped. A real mouse hover on `+2` lists the hidden
+  names. A click on a name drills into the Anvil's editor pane, opens no note and writes nothing.
+  A click on `+2` inspects the scene. An unresolved name is dashed, not in link colour, and a click
+  on it inspects the scene.
+- On the phone: names take no pointer and are drawn in text colour. A touch tap on a name inspects
+  the scene. A touch tap on `+2` opens no list and inspects the scene. The run checks that the page
+  received the taps as `pointerType: touch`.
+- `STORY_FORGE_LIVE_SCREENSHOTS=1` captures K1a, K4a, K4d, K5a (desktop) and K9a (phone), each dark
+  and light, into `test/live/output/screenshots-018-<ts>/`. Compare them with
+  `docs/XDD/specs/018-kanban-card-fields/mockups.html` by hand.
