@@ -112,20 +112,20 @@ as does Enter on a focused card. A drag does not count as a click.
 **What a card shows.** Each card shows the scene title, then, when the scene has them:
 
 - **Subtitle:** the scene's `subtitle` Property, in italics under the title, up to two lines.
-- **Characters:** one pill per person. The POV character comes first, marked "POV: name".
-  Up to three more characters follow. If there are others, a "+N" shows how many are
-  hidden. Hover "+N" with a mouse to see the hidden names as links. A click on "+N" opens the
-  scene in the editor pane, like the rest of the card.
+- **Characters:** one pill per person. The POV character comes first, marked "POV: name", then
+  the other characters, at most three pills in all. If there are more, "+N" shows how many are
+  hidden. Hover "+N" with a mouse to see them as links. A click on "+N" opens the scene in the
+  editor pane, like the rest of the card.
 - **Location:** the scene's location, after a 📍.
 
 A card with none of these looks as it always did, with its status, day and word count.
 
 **Names on a card.** A name that has a note acts like a name anywhere else in the Anvil. A
-click follows the **Link click action** setting (see "Clicking names" near the top of this page): by default
-it shows the note in the editor pane, and Cmd/Ctrl-click opens it. A name with no note yet is
-muted and dashed, and a click on it does nothing. Pressing on a name never starts a drag, and a click
-never writes to a note. On phones and touch screens names are plain text, and a tap on the card
-opens the scene.
+click follows the **Link click action** setting (see "Clicking names" near the top of this
+page): by default it shows the note in the editor pane, and Cmd/Ctrl-click opens it. A name
+with no note yet is muted and dashed, and a click on it does nothing. Pressing on a name never
+starts a drag, and a click never writes to a note. On phones and touch screens names are plain
+text, and a tap on the card opens the scene.
 
 The Board groups by status only. Other groupings are planned in
 [#4](https://github.com/MMoMM-org/obsidian-story-forge/issues/4).
