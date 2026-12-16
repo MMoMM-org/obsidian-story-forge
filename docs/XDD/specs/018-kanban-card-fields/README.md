@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | PLAN |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | Ready |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-16 |
 
 ## Documents
@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-15 |
 | solution.md | completed | ADR-1..5 + name-click rule, confirmed 2026-12-16 |
 | research.md | completed | Four research passes plus Storyline's source on GitHub |
-| plan/ | pending | |
+| plan/ | completed | Incremental tier: 3 phases, 13 tasks |
 | mockups.html | completed | Signed off 2026-12-16 (K1–K11, K4d; P1–P5) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -42,6 +42,8 @@
 | 2026-12-16 | F7 moved to #4; #4 broadened to Kanban Group by | Code check during SDD: the board groups only by status (`kanbanModel(rows, STATUS_VOCAB)`); the POV/location grouping in research.md was the Timeline swimlane (research corrected). User asked whether the board can group otherwise: Storyline has Group by Act/Chapter/Status/POV/custom fields with drop write-back. User decided: a Group by belongs in #4, and F7 goes with it. #4 retitled and rescoped; K7 kept in mockups as input for #4. |
 | 2026-12-16 | Name clicks follow `linkClickAction` | User decision. Card and `+N`-list names behave as every Anvil name (default drill = inspect in the pane, Cmd/Ctrl-click opens), like Timeline names. PRD F4 and Rule 7 reworded from "opens the note". |
 | 2026-12-16 | SDD: ADR-1..5 confirmed | ADR-1 `Link.label?` + `SceneRow.subtitle`, POV from a list (`Link.name` stays the grouping key); ADR-2 pure `cardPeople`/`cardAnnouncement`; ADR-3 `fieldLink` to `renderShared` with `tabStop`; ADR-4 touch by CSS only; ADR-5 `+N` list module mounted in the Anvil contentEl (board and zoom wrapper clip/transform), clicks via the existing router. |
+| 2026-12-16 | Decomposition tier: Incremental | Classifier recommended Incremental (feature/6 Must features, 22 acceptance criteria; 1 new component `hiddenNamesList`). Accepted. |
+| 2026-12-16 | Model tier: hard | Classifier recommended hard (novel_pattern=true: hover list mounted in the Anvil contentEl; adr_count=5; no High risks). Accepted. |
 
 ## Context
 
