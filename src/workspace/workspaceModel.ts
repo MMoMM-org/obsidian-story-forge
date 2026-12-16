@@ -324,6 +324,44 @@ export function kanbanModel(rows: SceneRow[], statuses: string[]): Group[] {
 }
 
 // ---------------------------------------------------------------------------
+// Kanban card people (spec 018 — T1.2)
+// ---------------------------------------------------------------------------
+
+/** The name a card shows for a link: its display label, else its name. */
+export function linkText(link: Link): string {
+	return link.label ?? link.name;
+}
+
+/** Who a kanban card shows (spec 018 PRD F2). */
+export interface CardPeople {
+	/** Shown first as "POV: …". */
+	pov: Link | null;
+	/** Other characters drawn as pills (POV pill + shown ≤ cap). */
+	shown: Link[];
+	/** The rest, in stored order — the +N list. */
+	hidden: Link[];
+}
+
+/**
+ * Who a card shows. Pure. POV first; other characters in stored order, a character
+ * equal to the POV (same note) not repeated, duplicates once; at most `cap` pills,
+ * the rest hidden. Resolved links compare by path, unresolved ones by name.
+ */
+export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
+	const same = (a: Link, b: Link): boolean =>
+		a.path !== "" || b.path !== "" ? a.path === b.path : a.name === b.name;
+	const pov = scene.pov;
+	const others: Link[] = [];
+	for (const c of scene.characters) {
+		if (pov && same(c, pov)) continue;
+		if (others.some((o) => same(o, c))) continue;
+		others.push(c);
+	}
+	const room = Math.max(0, cap - (pov ? 1 : 0));
+	return { pov, shown: others.slice(0, room), hidden: others.slice(room) };
+}
+
+// ---------------------------------------------------------------------------
 // Plotgrid (M6 — T1.2)
 // ---------------------------------------------------------------------------
 
