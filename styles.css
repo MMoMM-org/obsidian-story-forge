@@ -3287,14 +3287,18 @@ body {
 
 .sf-kb-card-more {
 	padding: 0 3px;
+	border-bottom: 1px dotted transparent;
 	color: var(--text-faint);
 	font-size: 10.5px;
 }
 
-/* K4d: pointer on +N — the list of the hidden names opens under it. */
+/* K4d: pointer on +N — the list of the hidden names opens under it. The
+ * dotted underline is a border (stylelint's Chrome target rejects a dotted
+ * text-decoration); the base rule reserves it transparent so hover only
+ * recolours it and nothing shifts. */
 .sf-kb-card-more:hover {
+	border-bottom-color: currentcolor;
 	color: var(--text-normal);
-	text-decoration: underline;
 }
 
 /* The +N hover list (spec 018 K4d, ADR-5): mounted in the Anvil's contentEl,
