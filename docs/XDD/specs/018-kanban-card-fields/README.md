@@ -18,7 +18,7 @@
 | solution.md | pending | |
 | research.md | completed | Four research passes plus Storyline's source on GitHub |
 | plan/ | pending | |
-| mockups.html | in_progress | Sign-off required before any UI code (CLAUDE.md) |
+| mockups.html | completed | Signed off 2026-12-16 (K1–K11, K4d; P1–P5) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -38,6 +38,7 @@
 | 2026-12-15 | Fixed field set; configurable card fields deferred | Research: the Board is an opinionated management view, so a fixed set fits the extensibility contract. Configurable card fields would serve the Kanban and Codex Hero cards together, as a follow-up issue. |
 | 2026-12-15 | PRD approved; mockups before the SDD | User approved requirements.md (7 features, F7 Should) and chose mockups next. |
 | 2026-12-16 | `+N` lists the hidden names on hover (desktop) | User request at mockup review (K4a). **Deviation from Storyline**, whose `+N` is plain text (`scene-card-char-more`): the hidden characters stay reachable from the board without opening the scene. Names in the list behave like names on the card (links, unresolved muted, no drag, never writes). Touch keeps `+N` as text. Mockup K4d, open point P5 (click on `+N`); requirements.md F2 updated. |
+| 2026-12-16 | Mockups signed off | User approved K1–K11 and K4d. P1 location on its own line with 📍; P2 pills; P3 dashed muted unresolved pill with tooltip; P4 italic subtitle — all as recommended. **P5: the alternative** — a click on `+N` inspects the scene like the card body; the hidden-names list opens on hover only. |
 
 ## Context
 

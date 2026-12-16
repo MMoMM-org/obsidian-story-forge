@@ -234,8 +234,8 @@ card.
 - The same character is listed twice in `characters` → Expected: shown once.
 - `pov` holds a list instead of one link → Expected: the first resolvable entry is the POV.
 - A very long name → Expected: cut with an ellipsis on one line; the full name is available on hover.
-- `+N` is not a link itself. On desktop it lists the hidden names on hover; pressing on `+N` or the
-  list never starts a drag and nothing is written. On touch `+N` is text and a tap inspects the scene,
+- `+N` is not a link itself. On desktop it lists the hidden names on hover; a click on `+N` inspects
+  the scene like the card body. Pressing on a name in the list never starts a drag and nothing is written. On touch `+N` is text and a tap inspects the scene,
   whose sidebar lists every character.
 
 ## Success Metrics
