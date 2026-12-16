@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-15 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-16 |
@@ -47,6 +47,7 @@
 | 2026-12-16 | `+N` hover underline dotted via a border | Spec review of T2.3 found the hover underline solid instead of K4d's dotted (stylelint `no-unsupported-browser-features` rejects a dotted text-decoration). User decided: dotted `border-bottom`, transparent in the base rule so nothing shifts — matches K4d, no deviation (0a6d8ed). |
 | 2026-12-16 | Model escalation: T2.3 opus → opus@max | Trigger: second review FAIL (spec review: dotted underline; code review: placement untested). |
 | 2026-12-16 | Live run: `+N` list shifted, fixed | First host run: the list opened ~335 px right and ~55 px below `+N` — Obsidian's leaf is the containing block for `position: fixed`. `place` now subtracts that origin; the journey asserts the placement (885f054). Second run green, list at `+N`. No design change. |
+| 2026-12-16 | Implementation complete | Branch spec/018-kanban-card-fields: card subtitle, character pills (POV first, cap 3, `+N` hover list), location, `cardAnnouncement`; hiddenNamesList module; 6502 unit tests, live journey green on desktop and phone emulation. Phase 3 drift check Good (3 doc warnings fixed). PR closes #33, notes #4. |
 
 ## Context
 

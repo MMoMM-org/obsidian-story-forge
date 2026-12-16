@@ -109,7 +109,8 @@ The Board shows scenes in columns by `status`: **idea**, **outline**, **draft**,
 **Click a card to open its scene in the editor pane.** A click anywhere on the card does this,
 as does Enter on a focused card. A drag does not count as a click.
 
-**What a card shows.** Each card shows the scene title, then, when the scene has them:
+**What a card shows** ([#33](https://github.com/MMoMM-org/obsidian-story-forge/issues/33)). Each card
+shows the scene title, then, when the scene has them:
 
 - **Subtitle:** the scene's `subtitle` Property, in italics under the title, up to two lines.
 - **Characters:** one pill per person. The POV character comes first, marked "POV: name", then

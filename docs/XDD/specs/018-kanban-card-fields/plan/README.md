@@ -1,6 +1,6 @@
 ---
 title: "Kanban card fields (#33)"
-status: draft
+status: completed
 version: "1.0"
 ---
 

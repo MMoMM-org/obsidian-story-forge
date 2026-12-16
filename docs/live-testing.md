@@ -245,7 +245,8 @@ a cheap guard; the live walk in Phase 6 checks the Workbench refusal instead.
 
 **Found on the way, not part of 009:**
 - Kanban cards show only the title, the status and the tag. Storyline's cards carry more
-  (POV, location, synopsis), so this is a gap against the reference model.
+  (POV, location, synopsis), so this is a gap against the reference model. Closed by spec 018
+  (#33): cards now show subtitle, characters and location.
 - Clicking a card with the grab cursor focuses it but does not switch the editor pane. Only a
   click near the title (pointer cursor) does. Storyline opens the scene on any click on the card.
 
