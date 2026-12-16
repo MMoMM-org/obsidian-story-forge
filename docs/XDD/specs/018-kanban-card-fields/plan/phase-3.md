@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Docs, integration and live validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 3
 ---
@@ -32,7 +32,7 @@ phase: 3
 
 Documents the card, proves it with the real metadata cache and in real Obsidian, and closes the spec.
 
-- [ ] **T3.1 User docs** `[activity: documentation]` `[parallel: true]`
+- [x] **T3.1 User docs** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: PRD F1–F6; README decision log (deviations)
   2. Test: doc review — `docs/anvil.md` Board section names subtitle, character pills (POV first, 3, `+N`
@@ -42,7 +42,7 @@ Documents the card, proves it with the real metadata cache and in real Obsidian,
   4. Validate: English only; links resolve.
   5. Success: docs match behaviour `[ref: SDD/Directory Map]`
 
-- [ ] **T3.2 Integration coverage** `[activity: testing]`
+- [x] **T3.2 Integration coverage** `[activity: testing]`
 
   1. Prime: `test/integration/degradationMatrix.test.ts`, AnvilView Kanban tests
   2. Test: AnvilView with the mock metadata cache and the test-vault scenes: cards show subtitle, POV,
