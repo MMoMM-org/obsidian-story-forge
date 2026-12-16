@@ -113,7 +113,8 @@ function openList(moreEl: HTMLElement, hidden: Link[], host: HTMLElement): void 
 /**
  * Under `+N`, or above it when the window has too little room below (below when it fits
  * neither). Left-aligned with `+N`, moved left as far as needed to end inside the window,
- * but never past its left edge.
+ * but never past its left edge. All in viewport coordinates, then shifted by the containing
+ * block's origin.
  */
 function place(listEl: HTMLElement, moreEl: HTMLElement, win: Window): void {
 	const anchor = moreEl.getBoundingClientRect();
@@ -123,6 +124,22 @@ function place(listEl: HTMLElement, moreEl: HTMLElement, win: Window): void {
 	const fitsBelow = below + height <= win.innerHeight;
 	const top = fitsBelow || above < 0 ? below : above;
 	const left = Math.max(0, Math.min(anchor.left, win.innerWidth - listEl.offsetWidth));
+	const origin = fixedOrigin(listEl);
+	setPosition(listEl, top - origin.top, left - origin.left);
+}
+
+/**
+ * Where `top: 0; left: 0` puts the fixed list in the viewport. An ancestor with CSS
+ * `contain` or a transform (Obsidian's workspace leaf) becomes the containing block of
+ * fixed descendants, so the list's coordinates start at that ancestor, not the viewport.
+ */
+function fixedOrigin(listEl: HTMLElement): { top: number; left: number } {
+	setPosition(listEl, 0, 0);
+	const { top, left } = listEl.getBoundingClientRect();
+	return { top, left };
+}
+
+function setPosition(listEl: HTMLElement, top: number, left: number): void {
 	listEl.setCssProps({
 		"--sf-kb-more-top": `${top}px`,
 		"--sf-kb-more-left": `${left}px`,

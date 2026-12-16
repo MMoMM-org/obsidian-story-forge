@@ -231,9 +231,20 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 		const ANCHOR = { width: 20, height: 16 };
 
 		/** Open the list for a +N whose top-left corner is at `at`; read where the list went. */
-		function openAt(at: { left: number; top: number }, windowSize: Partial<typeof WINDOW> = {}): { top: string; left: string } {
+		function openAt(
+			at: { left: number; top: number },
+			windowSize: Partial<typeof WINDOW> = {},
+			origin: { left: number; top: number } = { left: 0, top: 0 },
+		): { top: string; left: string } {
 			const win = { ...WINDOW, ...windowSize };
-			vi.spyOn(more, "getBoundingClientRect").mockReturnValue(new DOMRect(at.left, at.top, ANCHOR.width, ANCHOR.height));
+			// The list's rect follows its CSS vars, shifted by a containing block at `origin`
+			// (a `contain` ancestor anchors fixed descendants, not the viewport).
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+				if (this === more) return new DOMRect(at.left, at.top, ANCHOR.width, ANCHOR.height);
+				if (!this.classList.contains("sf-kb-more-list")) return new DOMRect();
+				const css = (name: string): number => parseFloat(this.style.getPropertyValue(name)) || 0;
+				return new DOMRect(origin.left + css("--sf-kb-more-left"), origin.top + css("--sf-kb-more-top"), LIST.width, LIST.height);
+			});
 			const listSize = (key: "offsetWidth" | "offsetHeight", value: number): void => {
 				vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
 					return this.classList.contains("sf-kb-more-list") ? value : 0;
@@ -282,6 +293,27 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 
 		it("a window narrower than the list pins the list to its left edge", () => {
 			expect(openAt({ left: 20, top: 100 }, { width: 150 }).left).toBe("0px");
+		});
+
+		describe("inside a containing block that does not start at the viewport origin", () => {
+			// Obsidian's workspace leaf uses CSS `contain`, so it — not the viewport — anchors the fixed list.
+			const ORIGIN = { left: 344, top: 40 };
+			const landing = (at: { left: number; top: number }, windowSize: Partial<typeof WINDOW> = {}): { top: number; left: number } => {
+				const css = openAt(at, windowSize, ORIGIN);
+				return { top: ORIGIN.top + parseFloat(css.top), left: ORIGIN.left + parseFloat(css.left) };
+			};
+
+			it("still lands 2px under +N, at its left edge", () => {
+				expect(landing({ left: 400, top: 100 })).toEqual({ top: 118, left: 400 });
+			});
+
+			it("still flips above +N when the room below is too small", () => {
+				expect(landing({ left: 400, top: 540 }).top).toBe(438);
+			});
+
+			it("still clamps against the window, not the containing block", () => {
+				expect(landing({ left: 700, top: 100 }).left).toBe(600);
+			});
 		});
 	});
 });

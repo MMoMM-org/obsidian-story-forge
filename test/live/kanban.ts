@@ -258,6 +258,49 @@ export async function moreList(d: Driver): Promise<MoreItemView[] | null> {
 	return d.eval<MoreItemView[] | null>(moreListProbe());
 }
 
+/** A viewport rectangle (CSS px), as `getBoundingClientRect` gives it. */
+export interface Rect {
+	readonly left: number;
+	readonly top: number;
+	readonly width: number;
+	readonly height: number;
+}
+
+/** Where the open `+N` list sits against its `+N` and the window. */
+export interface MorePlacement {
+	readonly anchor: Rect;
+	readonly list: Rect;
+	readonly viewportWidth: number;
+}
+
+/** The open list's and `path`'s `+N` viewport rects, or null when either is missing. */
+export function morePlacementProbe(path: string): string {
+	return snippet(`
+const list = __find(${lit(KB.moreList)});
+const more = __find(${lit(KB.more(path))});
+if (!list || !more) return null;
+const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+return { anchor: rect(more), list: rect(list), viewportWidth: list.ownerDocument.defaultView.innerWidth };`);
+}
+
+/**
+ * Whether the list sits directly under `+N` or directly above it, left-aligned with it or
+ * moved left only as far as the window demands (ADR-5). Pure. A containing block between
+ * the list and the viewport (a `contain` ancestor) would shift it by that block's origin.
+ */
+export function listPlacementProblems(p: MorePlacement, tolerance = 12): string[] {
+	const { anchor, list } = p;
+	const out: string[] = [];
+	const under = anchor.top + anchor.height;
+	const listBottom = list.top + list.height;
+	if (Math.abs(list.top - under) > tolerance && Math.abs(anchor.top - listBottom) > tolerance) {
+		out.push(`list top ${list.top} px is neither under +N (${under} px) nor above it (${anchor.top} px)`);
+	}
+	const left = Math.max(0, Math.min(anchor.left, p.viewportWidth - list.width));
+	if (Math.abs(list.left - left) > tolerance) out.push(`list left ${list.left} px, not ${left} px`);
+	return out;
+}
+
 export interface ClampBox {
 	readonly height: number;
 	readonly scrollHeight: number;

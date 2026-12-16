@@ -15,8 +15,8 @@ import {
 	BARE_SCENE, CROWDED_SCENE, kanbanCardFiles, LONG_SUBTITLE, NO_NOTE_CHARACTER, NO_NOTE_LOCATION, replaceOnce, UNRESOLVED_SCENE,
 } from "../live/fixtures";
 import {
-	boardCardsProbe, cardShape, clampProblems, expectedCard, moreListProbe,
-	type CardView, type MoreItemView, type SceneFacts, type SceneLinkFact,
+	boardCardsProbe, cardShape, clampProblems, expectedCard, listPlacementProblems, moreListProbe, morePlacementProbe,
+	type CardView, type MoreItemView, type MorePlacement, type SceneFacts, type SceneLinkFact,
 } from "../live/kanban";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -160,6 +160,16 @@ describe("the Board probes against renderKanban", () => {
 			{ text: NO_NOTE_CHARACTER, link: null, unresolved: true, title: "No note with this name yet" },
 		]);
 	});
+
+	it("reads where the open +N list sits against its +N and the window", async () => {
+		expect(await run<MorePlacement | null>(morePlacementProbe(CROWDED_FACTS.path))).toBeNull();
+		const more = host.querySelector<HTMLElement>(`.sf-kb-card[data-sf-card-path="${CROWDED_FACTS.path}"] .sf-kb-card-more`);
+		more?.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+		const zero = { left: 0, top: 0, width: 0, height: 0 };
+		expect(await run<MorePlacement | null>(morePlacementProbe(CROWDED_FACTS.path))).toEqual({
+			anchor: zero, list: zero, viewportWidth: window.innerWidth,
+		});
+	});
 });
 
 describe("expectedCard", () => {
@@ -198,6 +208,45 @@ describe("clampProblems", () => {
 	it("rejects a box that is not two lines high, or that clamps nothing", () => {
 		expect(clampProblems({ height: 42.9, scrollHeight: 71.5, lineHeight: 14.3 })).toHaveLength(1);
 		expect(clampProblems({ height: 28.6, scrollHeight: 28.6, lineHeight: 14.3 })).toEqual(["nothing is clamped: scrollHeight 28.6 px for a 28.6 px box"]);
+	});
+});
+
+describe("listPlacementProblems", () => {
+	// The live defect: +2 at about (1015, 541), the list at about (1350, 595) — shifted by the leaf's origin.
+	const ANCHOR = { left: 1015, top: 541, width: 20, height: 16 };
+	const LIST = { width: 160, height: 60 };
+	const at = (left: number, top: number, anchor = ANCHOR, viewportWidth = 1600): MorePlacement =>
+		({ anchor, list: { left, top, ...LIST }, viewportWidth });
+
+	it("accepts a list right under +N at its left edge", () => {
+		expect(listPlacementProblems(at(1015, 559))).toEqual([]);
+	});
+
+	it("accepts a list right above +N", () => {
+		expect(listPlacementProblems(at(1015, 541 - 2 - LIST.height))).toEqual([]);
+	});
+
+	it("accepts a list moved left to end at the window's right edge", () => {
+		const anchor = { ...ANCHOR, left: 1550 };
+		expect(listPlacementProblems(at(1600 - LIST.width, 559, anchor))).toEqual([]);
+	});
+
+	it("accepts a list pinned to the window's left edge when the window is narrower than it", () => {
+		const anchor = { ...ANCHOR, left: 40 };
+		expect(listPlacementProblems(at(0, 559, anchor, 120))).toEqual([]);
+	});
+
+	it("rejects the list the containing block shifted away from +N", () => {
+		expect(listPlacementProblems(at(1350, 595))).toEqual([
+			"list top 595 px is neither under +N (557 px) nor above it (541 px)",
+			"list left 1350 px, not 1015 px",
+		]);
+	});
+
+	it("allows a few pixels either way, not more", () => {
+		expect(listPlacementProblems(at(1015 + 12, 559 + 10))).toEqual([]);
+		expect(listPlacementProblems(at(1015 + 13, 559))).toHaveLength(1);
+		expect(listPlacementProblems(at(1015, 557 + 13))).toHaveLength(1);
 	});
 });
 

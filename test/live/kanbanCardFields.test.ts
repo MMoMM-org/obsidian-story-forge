@@ -38,9 +38,10 @@ import {
 import { hover, hoverAway, tap, touchTap } from "./flows";
 import { launch, type Session } from "./harness";
 import {
-	boardCardsProbe, cardShape, clampProblems, closePane, expectedCard, KB, moreList, moreListProbe, nameHit, openBoard, openMarkdownPaths,
-	recordedPointerTypes, recordPointerTypes, sceneFacts, scrollIntoView, subtitleBox, UNRESOLVED_NAME_TITLE, untilInspected,
-	type CardView, type MoreItemView,
+	boardCardsProbe, cardShape, clampProblems, closePane, expectedCard, KB, listPlacementProblems, moreList, moreListProbe,
+	morePlacementProbe, nameHit, openBoard, openMarkdownPaths, recordedPointerTypes, recordPointerTypes, sceneFacts, scrollIntoView,
+	subtitleBox, UNRESOLVED_NAME_TITLE, untilInspected,
+	type CardView, type MoreItemView, type MorePlacement,
 } from "./kanban";
 import { liveContext } from "./liveContext";
 import type { Device, Theme } from "./mockups";
@@ -164,6 +165,11 @@ describe.skipIf(skip !== null)("spec 018 T3.3: kanban card fields on the Board (
 			{ text: "Tobias Ferro", link: TOBIAS, unresolved: false, title: null },
 			{ text: NO_NOTE_CHARACTER, link: null, unresolved: true, title: UNRESOLVED_NAME_TITLE },
 		]);
+		// The list opens at its +N, not shifted by the workspace leaf (a `contain` containing block).
+		const placement = await s.driver.eval<MorePlacement | null>(morePlacementProbe(CROWDED_SCENE));
+		s.log.line(`[live] +N list placement: ${JSON.stringify(placement)}`);
+		if (placement === null) throw new Error("the +N list or its +N is gone");
+		expect(listPlacementProblems(placement)).toEqual([]);
 		await shots(s, "K4d", "desktop", KB.moreList, { fit: "none", prepare: async () => { await openList(); } });
 		if ((await moreList(s.driver)) === null) await openList();
 
