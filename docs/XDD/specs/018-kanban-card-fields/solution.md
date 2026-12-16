@@ -453,7 +453,8 @@ it("hides the 4th+ person behind +N and never repeats the POV", () => {
 3. For `hidden.length > 0`, `renderCard` draws `+N` (`.sf-kb-card-more`, no marker) and calls
    `attachHiddenNames(moreEl, hidden, popoverHost)`.
 4. Pointer (mouse) enters `+N` → the list opens under `+N` in `popoverHost`, positioned `fixed` from
-   `moreEl.getBoundingClientRect()`; flips above when the space below in the window is too small.
+   `moreEl.getBoundingClientRect()`; flips above when the space below in the window is too small;
+   `left` is clamped to the window (`max(0, min(anchor.left, innerWidth − listWidth))`).
 5. Pointer moves into the list (grace timer 150 ms bridges the gap) → stays open.
 6. Click on "Tomas Reed" (`data-sf-link`) → the Anvil router classifies `name` → drill (default) or
    open; the list closes on that click. Nothing is written.
@@ -636,7 +637,8 @@ N/A.
 
 ### Known Technical Issues
 
-- jsdom has no layout: list positioning and the 2-line clamp are verified in the live run, not in unit tests.
+- jsdom has no layout: the placement maths is unit-tested with stubbed sizes; the on-screen result and the
+  2-line clamp are verified in the live run.
 - Desktop mobile emulation reports hover; touch behaviour is checked on the phone emulation (`is-mobile`).
 
 ### Technical Debt

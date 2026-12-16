@@ -44,6 +44,8 @@
 | 2026-12-16 | SDD: ADR-1..5 confirmed | ADR-1 `Link.label?` + `SceneRow.subtitle`, POV from a list (`Link.name` stays the grouping key); ADR-2 pure `cardPeople`/`cardAnnouncement`; ADR-3 `fieldLink` to `renderShared` with `tabStop`; ADR-4 touch by CSS only; ADR-5 `+N` list module mounted in the Anvil contentEl (board and zoom wrapper clip/transform), clicks via the existing router. |
 | 2026-12-16 | Decomposition tier: Incremental | Classifier recommended Incremental (feature/6 Must features, 22 acceptance criteria; 1 new component `hiddenNamesList`). Accepted. |
 | 2026-12-16 | Model tier: hard | Classifier recommended hard (novel_pattern=true: hover list mounted in the Anvil contentEl; adr_count=5; no High risks). Accepted. |
+| 2026-12-16 | `+N` hover underline dotted via a border | Spec review of T2.3 found the hover underline solid instead of K4d's dotted (stylelint `no-unsupported-browser-features` rejects a dotted text-decoration). User decided: dotted `border-bottom`, transparent in the base rule so nothing shifts — matches K4d, no deviation (0a6d8ed). |
+| 2026-12-16 | Model escalation: T2.3 opus → opus@max | Trigger: second review FAIL (spec review: dotted underline; code review: placement untested). |
 
 ## Context
 

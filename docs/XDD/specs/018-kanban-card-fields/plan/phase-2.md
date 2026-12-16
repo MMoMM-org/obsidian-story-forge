@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: The card and the +N list"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 2
 ---
@@ -41,7 +41,7 @@ phase: 2
 
 Draws the new card lines and the hover list, and makes them behave on desktop, keyboard and touch.
 
-- [ ] **T2.1 fieldLink shared with options** `[activity: frontend-ui]`
+- [x] **T2.1 fieldLink shared with options** `[activity: frontend-ui]`
 
   1. Prime: ADR-3; `renderTimeline.fieldLink` and its tests
   2. Test: resolved → `data-sf-link`, `role=link`, `tabindex=0` by default; `tabStop:false` → no `tabindex`;
@@ -50,7 +50,7 @@ Draws the new card lines and the hover list, and makes them behave on desktop, k
   4. Validate: workspace render suites; mutation-check (`tabStop` ignored → test fails).
   5. Success: `[ref: PRD/F4 AC-2, AC-5]`; Timeline unchanged `[ref: SDD/Implementation Boundaries]`
 
-- [ ] **T2.2 Card content and accessible name** `[activity: frontend-ui]`
+- [x] **T2.2 Card content and accessible name** `[activity: frontend-ui]`
 
   1. Prime: mockups K1–K5, K8, K11; SDD UI & UX (line order, classes)
   2. Test (jsdom, `renderKanban`): line order title → subtitle → pills → location → meta; subtitle element
@@ -66,7 +66,7 @@ Draws the new card lines and the hover list, and makes them behave on desktop, k
   5. Success: `[ref: PRD/F1 AC-1..AC-3]`, `[ref: PRD/F2 AC-1, AC-2, AC-3, AC-5, AC-6]`, `[ref: PRD/F3 AC-1, AC-2]`,
      `[ref: PRD/F4 AC-2, AC-3, AC-5]`, `[ref: PRD/F5 AC-1..AC-3]`, `[ref: PRD/F6 AC-1, AC-2]`
 
-- [ ] **T2.3 The +N hover list** `[activity: frontend-ui]`
+- [x] **T2.3 The +N hover list** `[activity: frontend-ui]`
 
   1. Prime: mockup K4d; ADR-5; SDD Runtime View and Error Handling
   2. Test (jsdom, `hiddenNamesList`): mouse `pointerenter` on `+N` opens one list in the host with one name
@@ -79,7 +79,7 @@ Draws the new card lines and the hover list, and makes them behave on desktop, k
      (drill by default), with no write.
   3. Implement: `src/workspace/hiddenNamesList.ts`; `KanbanDeps.popoverHost`; call in `renderCard` /
      `renderKanban`; `AnvilView._renderKanban` passes `this.contentEl`; list CSS (`position: fixed`,
-     popover look per K4d, flips above when space below is short).
+     popover look per K4d, flips above when space below is short, left clamped to the window).
   4. Validate: unit tests; mutation-check (no grace → moving into the list closes; Esc listener left
      attached; open on touch).
   5. Success: `[ref: PRD/F2 AC-4]`; `[ref: PRD/F4 AC-1]` for list names
