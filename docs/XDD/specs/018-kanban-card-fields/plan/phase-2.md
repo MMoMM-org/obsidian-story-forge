@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: The card and the +N list"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -84,7 +84,7 @@ Draws the new card lines and the hover list, and makes them behave on desktop, k
      attached; open on touch).
   5. Success: `[ref: PRD/F2 AC-4]`; `[ref: PRD/F4 AC-1]` for list names
 
-- [ ] **T2.4 Touch rules** `[activity: frontend-ui]`
+- [x] **T2.4 Touch rules** `[activity: frontend-ui]`
 
   1. Prime: mockup K9; ADR-4; spec 017 touch block (`styles.css` l.4650) and `test/styles/chipTouchStyles.test.ts`
   2. Test: a CSS rule test asserts `body.is-mobile` and `@media (hover: none)` blocks set
@@ -93,7 +93,7 @@ Draws the new card lines and the hover list, and makes them behave on desktop, k
   4. Validate: stylelint; mutation-check (key rules on `body.is-phone` → test fails).
   5. Success: `[ref: PRD/F4 AC-4]`
 
-- [ ] **T2.5 Phase Validation** `[activity: validate]`
+- [x] **T2.5 Phase Validation** `[activity: validate]`
 
   - Run all Phase 2 tests and the full suite; build; lint; typecheck. Drift check against the SDD and
     the signed-off mockups (classes, line order, P1–P5).

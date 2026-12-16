@@ -481,7 +481,8 @@ sequenceDiagram
 - Unresolved names → `path ""` → muted text, `title="No note with this name yet"`, no marker, still
   counted in the cap.
 - The board re-renders while the list is open (metadata change) → `closeHiddenNames` at render start
-  removes it; a list whose anchor is disconnected closes on its next pointer or key event.
+  removes it; the Anvil closing (`onClose`) calls `closeHiddenNames(contentEl)` too, so its document
+  listeners go with the view; a list whose anchor is disconnected closes on its next pointer or key event.
 - Esc while open → closes the list (keydown listener on the anchor's document, added on open, removed
   on close).
 - `popoverHost` absent → `+N` renders with no list (degrades to plain text).
@@ -532,7 +533,8 @@ None.
 - **Location:** `.sf-kb-card-loc` with `📍` via `::before`, one line, ellipsis.
 - **`+N` (P5):** `.sf-kb-card-more` faint text; click = card body (inspect); hover (mouse) = list.
 - **Touch (K9):** under `body.is-mobile` and `(hover: none)`: names `pointer-events: none`,
-  `color: var(--text-muted)` (pills keep their shape, no link colour), larger font per K9; the list
+  no link colour — pill names in normal text colour, the location muted, as K9 draws them (pills keep
+  their shape), larger font per K9; the list
   never opens (pointerType ≠ mouse).
 
 #### UI Visualization Guide
