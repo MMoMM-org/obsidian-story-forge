@@ -361,6 +361,22 @@ export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
 	return { pov, shown: others.slice(0, room), hidden: others.slice(room) };
 }
 
+/**
+ * The card's accessible name (mockup K8). Pure. Today's label
+ * (`{title} — {status || "no status"}`) followed by POV, every other character
+ * (hidden ones included), location and subtitle — each left out when empty.
+ */
+export function cardAnnouncement(scene: SceneRow, statusLabel: string): string {
+	const { pov, shown, hidden } = cardPeople(scene);
+	const others = [...shown, ...hidden].map(linkText).join(", ");
+	let text = `${scene.title} — ${statusLabel || "no status"}`;
+	if (pov) text += `. POV ${linkText(pov)}`;
+	if (others) text += pov ? `, with ${others}` : `. With ${others}`;
+	if (scene.location) text += `. At ${linkText(scene.location)}`;
+	if (scene.subtitle) text += `. ${scene.subtitle}`;
+	return text;
+}
+
 // ---------------------------------------------------------------------------
 // Plotgrid (M6 — T1.2)
 // ---------------------------------------------------------------------------
