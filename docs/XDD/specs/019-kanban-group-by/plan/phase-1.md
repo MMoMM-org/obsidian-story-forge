@@ -65,7 +65,7 @@ It also gives the writer the ability to remove a key.
   5. Success: non-numeric acts and chapters are available to the model
      `[ref: PRD/F2 AC-3, AC-4; PRD/Edge: act "II"]`.
 
-- [ ] **T1.2 boardGrouping: GROUPINGS and boardModel** `[activity: domain-modeling]`
+- [x] **T1.2 boardGrouping: GROUPINGS and boardModel** `[activity: domain-modeling]`
 
   1. Prime: the interface spec, the Act trace and the Complex Logic table
      `[ref: SDD/Interface Specifications; SDD/Implementation Examples; SDD/Complex Logic]`, and
