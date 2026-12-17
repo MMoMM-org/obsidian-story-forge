@@ -6,8 +6,9 @@
  * rather than re-implementing the reverse-lookup: a book/plotline's scenes are its typed
  * backlinks; a scene scopes to its book; anything else falls back to whole-vault scenes.
  *
- * Also exports `resolvePlotlineScope` for the Plotgrid read-only view: gathers ALL
- * plotline-type notes in scope (excluding meta folders), resolved as Link objects.
+ * Also exports `resolveEntityScope` (spec 019 ADR-6): ALL notes of one entity kind in scope,
+ * resolved as Link objects — the Board's character / location columns — and
+ * `resolvePlotlineScope`, its plotline case, for the Plotgrid read-only view.
  *
  * Structure-agnostic (CON-7): scenes are INCLUDED by kind (tag/type), and membership by
  * folder is decided by the caller-supplied `FolderScope` via `inFolderScope` only (spec 015):
@@ -23,6 +24,7 @@
  * @ref docs/XDD/specs/008-codex-surface/plan/phase-3.md — T3.5
  * @ref PRD/F3
  * @ref docs/XDD/specs/015-folder-scope/plan/phase-2.md — T2.1
+ * @ref docs/XDD/specs/019-kanban-group-by/plan/phase-1.md — T1.5
  */
 
 import { TFile, type App } from "obsidian";
@@ -56,10 +58,35 @@ function uniqueByPath(files: TFile[]): TFile[] {
 	return out;
 }
 
+/** The entity kinds whose in-scope notes become columns (Plotgrid, Board — spec 019 ADR-6). */
+export type ScopedEntityKind = "character" | "location" | "plotline";
+
+/**
+ * Gather ALL notes of `kind` in scope as Link objects, sorted by name. Each note has
+ * `name = file.basename` and `path = file.path`. Notes outside `folderScope` (spec 015) are
+ * left out; the kind comes from the configured entity tags (spec 011).
+ *
+ * The one in-scope rule for entity columns (spec 019 ADR-6): the Plotgrid's plotline columns
+ * and the Board's character / location columns, so a column exists even when no scene
+ * references the entity. Characters are vault-wide within the folder scope, not book-bound.
+ */
+export function resolveEntityScope(
+	app: App,
+	tags: () => Readonly<EntityTags>,
+	folderScope: FolderScope,
+	kind: ScopedEntityKind,
+): Link[] {
+	const scoping = new ScopingService(app, tags);
+	return app.vault
+		.getMarkdownFiles()
+		.filter((f) => inFolderScope(f.path, folderScope) && scoping.classify(f) === kind)
+		.map((f) => ({ name: f.basename, path: f.path }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Gather ALL plotline-type notes in scope as Link objects (for the Plotgrid read-only
- * coverage view). Each plotline note has `name = file.basename` and `path = file.path`.
- * Notes outside `folderScope` (spec 015) are left out.
+ * coverage view): `resolveEntityScope(…, "plotline")` (spec 019 ADR-6).
  *
  * This is the persistent column set: the Plotgrid will never collapse even if no scene
  * references a given plotline, because columns come from this scope-wide list.
@@ -73,12 +100,7 @@ export function resolvePlotlineScope(
 	tags: () => Readonly<EntityTags>,
 	folderScope: FolderScope = DEFAULT_FOLDER_SCOPE,
 ): Link[] {
-	const scoping = new ScopingService(app, tags);
-	return app.vault
-		.getMarkdownFiles()
-		.filter((f) => inFolderScope(f.path, folderScope) && scoping.classify(f) === "plotline")
-		.map((f) => ({ name: f.basename, path: f.path }))
-		.sort((a, b) => a.name.localeCompare(b.name));
+	return resolveEntityScope(app, tags, folderScope, "plotline");
 }
 
 /**

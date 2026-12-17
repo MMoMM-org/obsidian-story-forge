@@ -19,7 +19,12 @@ import {
 	type CachedMetadata,
 	type TFile,
 } from "../__mocks__/obsidian";
-import { resolveWorkspaceScope, resolvePlotlineScope } from "scoping/workspaceScope";
+import {
+	DEFAULT_FOLDER_SCOPE,
+	resolveEntityScope,
+	resolveWorkspaceScope,
+	resolvePlotlineScope,
+} from "scoping/workspaceScope";
 import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_EXCLUDED_FOLDERS } from "types/index";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "tags/entityTags";
@@ -364,5 +369,71 @@ describe("workspace scope — included folders (spec 015)", () => {
 		expect(resolvePlotlineScope(makeApp(), defaults, ASH_ONLY).map((l) => l.name)).toEqual(["Ember Arc"]);
 		expect(resolvePlotlineScope(makeApp(), defaults, excludedOnly([])).map((l) => l.name))
 			.toEqual(["Ember Arc", "Frost Arc"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Spec 019 T1.5 — resolveEntityScope(kind): the Board's entity columns (ADR-6)
+// ---------------------------------------------------------------------------
+
+describe("resolveEntityScope", () => {
+	const mara = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/Mara Stoneway.md" });
+	const elke = createMockTFile({ basename: "Elke Brandt", path: "30 Canon/Elke Brandt.md" });
+	const tobias = createMockTFile({ basename: "Tobias Vale", path: "Other Book/Tobias Vale.md" });
+	const harbor = createMockTFile({ basename: "The Harbor", path: "30 Canon/The Harbor.md" });
+	const archive = createMockTFile({ basename: "Archive", path: "30 Canon/Archive.md" });
+	const arc = createMockTFile({ basename: "Moon Arc", path: "20 Planning/Moon Arc.md" });
+	const charTemplate = createMockTFile({ basename: "character", path: "00 Meta/Templates/character.md" });
+	const scene = createMockTFile({ basename: "Scene 1", path: "10 Manuscript/WoM/Scene 1.md" });
+
+	function makeApp(): App {
+		const app = new App();
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => {
+			if (f === mara || f === elke || f === tobias || f === charTemplate) return tagCache("#canon/character");
+			if (f === harbor || f === archive) return tagCache("#canon/location");
+			if (f === arc) return tagCache("#planning/plotline");
+			if (f === scene) return tagCache("#manuscript/scene");
+			return null;
+		});
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([
+			mara, harbor, tobias, scene, arc, elke, charTemplate, archive,
+		]);
+		return app;
+	}
+
+	it("returns the characters in the folder scope, by the entity tags, sorted by name", () => {
+		expect(resolveEntityScope(makeApp(), defaults, DEFAULT_FOLDER_SCOPE, "character")).toEqual([
+			{ name: "Elke Brandt", path: "30 Canon/Elke Brandt.md" },
+			{ name: "Mara Stoneway", path: "30 Canon/Mara Stoneway.md" },
+			{ name: "Tobias Vale", path: "Other Book/Tobias Vale.md" },
+		]);
+	});
+
+	it("returns the locations in the folder scope, sorted by name", () => {
+		expect(resolveEntityScope(makeApp(), defaults, DEFAULT_FOLDER_SCOPE, "location")).toEqual([
+			{ name: "Archive", path: "30 Canon/Archive.md" },
+			{ name: "The Harbor", path: "30 Canon/The Harbor.md" },
+		]);
+	});
+
+	it("leaves out notes outside the folder scope", () => {
+		const canonOnly: FolderScope = { included: ["30 Canon"], excluded: [] };
+		expect(resolveEntityScope(makeApp(), defaults, canonOnly, "character").map((l) => l.name))
+			.toEqual(["Elke Brandt", "Mara Stoneway"]);
+		expect(resolveEntityScope(makeApp(), defaults, excludedOnly([]), "character").map((l) => l.name))
+			.toEqual(["character", "Elke Brandt", "Mara Stoneway", "Tobias Vale"]);
+	});
+
+	it("follows the configured entity tags", () => {
+		const renamed: EntityTags = { ...DEFAULT_ENTITY_TAGS, character: "people/cast" };
+		expect(resolveEntityScope(makeApp(), () => renamed, DEFAULT_FOLDER_SCOPE, "character")).toEqual([]);
+	});
+
+	it("resolvePlotlineScope equals resolveEntityScope(\"plotline\")", () => {
+		const app = makeApp();
+		const scope = excludedOnly(DEFAULT_EXCLUDED_FOLDERS);
+		expect(resolvePlotlineScope(app, defaults, scope))
+			.toEqual(resolveEntityScope(app, defaults, scope, "plotline"));
+		expect(resolveEntityScope(app, defaults, scope, "plotline").map((l) => l.name)).toEqual(["Moon Arc"]);
 	});
 });
