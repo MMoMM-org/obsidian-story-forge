@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Board model, order and writer"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -49,7 +49,7 @@ phase: 1
 This phase delivers the Board's pure model: which columns exist and where a moved card's order lands.
 It also gives the writer the ability to remove a key.
 
-- [ ] **T1.1 SceneRow carries chapter and actText** `[activity: domain-modeling]`
+- [x] **T1.1 SceneRow carries chapter and actText** `[activity: domain-modeling]`
 
   1. Prime: ADR-7 and the Data Models section `[ref: SDD/Application Data Models]`; `mapSceneRow`.
   2. Test: `mapSceneRow` sets:
