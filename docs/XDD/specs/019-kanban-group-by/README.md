@@ -50,6 +50,9 @@
 | 2026-12-17 | Model tier: hard | Classifier recommended hard (novel_pattern=true: grouping table, key removal via commitMany; high_risks=1; adr_count=12). Accepted. |
 | 2026-12-17 | Plan written | 4 phases: model/order/writer (T1.1–T1.7), rendering/interaction (T2.1–T2.5), Anvil wiring/persistence/styles (T3.1–T3.4), docs/integration/live (T4.1–T4.4). All 31 PRD acceptance criteria traced in plan/README.md. |
 | 2026-12-17 | T1.2: `groupField(groupBy, value?)`; text act label "Act II" | Found by the T1.2 implementer: a drop into a text-act column ("II") would write a string into a number-typed field, which `commitMany` refuses. `groupField` takes the column value; a text act gets a text spec. SDD Internal API updated. A text act column is labelled "Act <text>" without a beat suffix (not specified before). "No status" keeps today's faint dot under Status (CON-4 parity). |
+| 2026-12-17 | T1.3: `placeInColumn` renumbers around null, zero and fractional orders | Code review found that null-order neighbours and an order-0 first card produced wrong or duplicate orders (also true of today's Board code); frontmatter `order` may be fractional. `placeInColumn` renumbers whenever the result would not lie strictly between its neighbours or a null-order card precedes the slot. Property test over 2000 seeded columns. SDD ADR-8 + gotcha updated. |
+| 2026-12-17 | Phase 1 drift check: Needs Attention → spec updated | 0 FAIL, 11 WARN, mostly SDD text behind approved code choices (GROUPINGS/STATUS_VOCAB/ScopedEntityKind in the interface block, null-last card order, same-name columns, placement rules). User chose: update the spec. |
+| 2026-12-17 | A whole-number string act (`act: "2"`) joins numeric act 2 on the Board | User decision (drift #2). Coerced in the act grouping only; mapper and Timeline unchanged. "II", "2.5" stay text columns. |
 
 ## Context
 

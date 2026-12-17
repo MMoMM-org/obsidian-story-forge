@@ -105,7 +105,7 @@ It also gives the writer the ability to remove a key.
      act without `actLabel`; sort chapters as plain strings; let a POV link write its label.
   5. Success: the columns for every grouping are correct `[ref: PRD/F2 AC-1..9; PRD/F4 AC-1, AC-3]`.
 
-- [ ] **T1.3 placeInColumn: the single order decision** `[activity: domain-modeling]`
+- [x] **T1.3 placeInColumn: the single order decision** `[activity: domain-modeling]`
 
   1. Prime: ADR-8, CON-5 and `insertOrder` / `RENUMBER` `[ref: SDD/ADR-8; SDD/Constraints CON-5]`,
      plus the `bindCard` renumber path in `renderKanban.ts`, which is the logic being moved.

@@ -342,7 +342,11 @@ No change to notes beyond the fields the user moves. No schema change (CON-6).
 // boardGrouping.ts
 export type BoardGroupBy = "status" | "act" | "chapter" | "pov" | "location";
 export const BOARD_GROUP_BY: readonly BoardGroupBy[] = ["status", "act", "chapter", "pov", "location"]; // G1b order
-export const BOARD_GROUP_LABEL: Record<BoardGroupBy, string>; // "Status", "Act", "Chapter", "POV", "Location"
+export const BOARD_GROUP_LABEL: Readonly<Record<BoardGroupBy, string>>; // "Status", "Act", "Chapter", "POV", "Location"
+export const STATUS_VOCAB: readonly string[]; // the single status list (idea … final); BoardContext.statuses is this list
+/** One declaration per grouping (ADR-1): field, value, order, labels, and optional hooks
+ *  keyOf / columnColor / newValue / fieldFor. Nothing outside the table branches on a grouping name. */
+export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>>;
 
 export type ColumnValue =
   | { kind: "text"; text: string }            // status, chapter, non-numeric act
@@ -354,7 +358,7 @@ export interface BoardColumn {
   label: string;               // header text (columnLabel)
   role: "value" | "none" | "new";
   value: ColumnValue | null;   // null for "none" and "new"
-  scenes: SceneRow[];          // ordered by order, then title; [] for "new"
+  scenes: SceneRow[];          // ordered by order (null last), then title; [] for "new"
   unresolved?: boolean;        // link value with path ""
   color?: string;              // status columns only (statusColumnColor), else undefined (P4)
 }
@@ -375,12 +379,17 @@ export function toFrontmatter(v: ColumnValue): string | number;
 
 // placeInColumn.ts (ADR-8)
 export interface Placement { order: number; renumber: { path: string; order: number }[] }
-/** Order for `moved` inserted before `beforePath` (or at the end) in `column`; renumber when no gap. */
+/** Order for `moved` inserted before `beforePath` (or at the end) in `column`. Renumbers the whole post-drop
+ *  sequence (10, 20, …) when insertOrder finds no gap, when a null-order card precedes the slot, or when the
+ *  result would not lie strictly between its neighbours (order 0 first card; fractional orders). Slot 0 of an
+ *  all-null column gets 10 with no sibling writes. A same-column move that keeps its slot is a no-op only when
+ *  the card has an order. */
 export function placeInColumn(column: BoardColumn, movedPath: string, beforePath: string | null): Placement;
 
 // workspaceScope.ts (ADR-6)
 export function resolveEntityScope(app: App, tags: () => Readonly<EntityTags>,
-  folderScope: FolderScope, kind: "character" | "location" | "plotline"): Link[]; // sorted by name
+  folderScope: FolderScope, kind: ScopedEntityKind): Link[]; // sorted by name
+export type ScopedEntityKind = "character" | "location" | "plotline";
 
 // workspaceModel.ts
 export function cardPeople(scene: SceneRow, cap?: number, opts?: { omitPov?: boolean }): CardPeople;
@@ -461,7 +470,7 @@ GROUPINGS.act.valueOf(row) = row.act !== null ? {number, row.act}
                            : row.actText !== "" ? {text, row.actText} : null
 buckets: number 1 → [S1,S2,S3]; number 2 → [S4,S5,S6]; none → []
 order:   numbers ascending (1, 2), then texts natural ("II"), then "new", then "none"
-labels:  columnLabel(number 1, scenes) = actLabel(1, scenes) = "Act 1 · The Failing Light"
+labels:  GROUPINGS.act.label(number 1, scenes) = actLabel(1, scenes) = "Act 1 · The Failing Light"
 result:  [ {key "act:1", role value, label "Act 1 · The Failing Light", scenes S1..S3 by order},
            {key "act:2", role value, label "Act 2 · The Gathering Dark", scenes S4..S6},
            {key "new",  role new,  label "New act", scenes []},
@@ -709,6 +718,9 @@ All confirmed by the user on 2026-12-17.
   - Rationale: CON-5, so #3 redirects two seams to `longform.scenes`.
   - Trade-off: the drag strategy, the key path and the chapter prompt all call `placeInColumn`, with no
     local order maths.
+  - Detail (Phase 1 review): a placement renumbers when a null-order card precedes the slot or when the
+    computed order would tie a neighbour (order 0 first card, fractional orders), so no write ever produces
+    duplicate orders.
   - User confirmed: Yes.
 - [x] **ADR-9 K7 through the renderer.** `renderCard` takes `groupBy`, and
   `cardPeople(scene, cap, { omitPov })` frees the POV's slot. `cardAnnouncement` is untouched.
@@ -803,7 +815,14 @@ All confirmed by the user on 2026-12-17.
 - **Link format:** `toFrontmatter(link)` writes `[[name]]` using `Link.name` (the basename, or the
   raw text when unresolved). Never use `label`: the alias is presentation only (spec 018 ADR-1).
 - **Key strings:** column keys for links use `Link.name`, so two unresolved links that differ only in
-  case are two columns. This is accepted.
+  case are two columns, and two notes with the same basename (or an unresolved value whose text equals an
+  in-scope entity's name) share one column. This is accepted (ADR-2).
+- **Fractional `order`:** frontmatter `order` may be fractional (1.5); `placeInColumn` renumbers instead of
+  writing a tie (ADR-8).
+- **String acts:** a whole-number string act (`act: "2"`) joins the numeric column act 2 on the Board; other
+  strings ("II", "2.5") are text columns. The mapper and the Timeline are unchanged (`act` stays null there).
+- **Status vocabulary:** the status `FieldSpec.values` and the status columns both come from `STATUS_VOCAB`
+  (`BoardContext.statuses` is that list); a different `ctx.statuses` is not supported.
 - **Live helpers:** `test/live/kanban.ts` selects on `data-sf-status`; keep that attribute on status
   columns (ADR-2). `expectedCard` needs a `groupBy` parameter for K7.
 - **Mock:** `test/__mocks__/obsidian.ts` `processFrontMatter` must honour `delete`. Check it before
