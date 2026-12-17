@@ -7,7 +7,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { createMockTFile } from "../__mocks__/obsidian";
+import { App, TFile, createMockTFile } from "../__mocks__/obsidian";
+import { commitMany } from "inspector/frontmatterWriter";
 import type { Link, SceneRow } from "workspace/workspaceModel";
 import {
 	BOARD_GROUP_BY,
@@ -372,6 +373,33 @@ describe("groupField", () => {
 		expect(groupField("chapter")).toEqual({ key: "chapter", field: { name: "chapter", type: "text" } });
 		expect(groupField("pov")).toEqual({ key: "pov", field: { name: "pov", type: "relation" } });
 		expect(groupField("location")).toEqual({ key: "location", field: { name: "location", type: "relation" } });
+	});
+});
+
+describe("groupField — act value kind", () => {
+	it("returns a text spec for a text act value", () => {
+		expect(groupField("act", { kind: "text", text: "II" })).toEqual({ key: "act", field: { name: "act", type: "text" } });
+	});
+
+	it("returns the number spec for a number act value or no value", () => {
+		expect(groupField("act", { kind: "number", n: 2 })).toEqual({ key: "act", field: { name: "act", type: "number" } });
+		expect(groupField("act")).toEqual({ key: "act", field: { name: "act", type: "number" } });
+	});
+
+	it("other groupings ignore the value", () => {
+		expect(groupField("chapter", { kind: "number", n: 1 })).toEqual(groupField("chapter"));
+		expect(groupField("status", { kind: "text", text: "draft" })).toEqual(groupField("status"));
+	});
+
+	it("a text act column's value passes the writer's validation", async () => {
+		const app = new App();
+		const file = new TFile();
+		file.path = "Scenes/S1.md";
+		const cols = boardModel([row({ title: "T", actText: "II" })], "act", ctx());
+		const value = col(cols, "act:t:II").value!;
+		const { key, field } = groupField("act", value);
+		const result = await commitMany(app, file, [{ key, value: toFrontmatter(value), field }]);
+		expect(result).toEqual({ ok: true });
 	});
 });
 

@@ -217,8 +217,13 @@ export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): C
 	return { kind: "number", n: max + 1 };
 }
 
-/** The field a grouping writes. */
-export function groupField(groupBy: BoardGroupBy): { key: string; field: FieldSpec } {
+/**
+ * The field a grouping writes. For "act", a text `value` (a column like "II") gets a
+ * text spec so the writer accepts the string; a number or no value gets the number
+ * spec. Other groupings ignore `value`.
+ */
+export function groupField(groupBy: BoardGroupBy, value?: ColumnValue): { key: string; field: FieldSpec } {
+	if (groupBy === "act" && value?.kind === "text") return { key: "act", field: { name: "act", type: "text" } };
 	const field = GROUPINGS[groupBy].field;
 	return { key: field.name, field };
 }
