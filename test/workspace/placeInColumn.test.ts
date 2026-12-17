@@ -189,14 +189,24 @@ describe("placeInColumn — same-column move", () => {
 // Null and zero orders: renumber whenever insertOrder cannot place the card
 // ---------------------------------------------------------------------------
 
-/** Applies a placement and returns the column's paths in board order (order asc, null last, then title). */
-function afterPlacement(c: BoardColumn, movedPath: string, beforePath: string | null): string[] {
+/** Non-null orders in `orders` (board order) are strictly ascending, i.e. no ties. */
+function strictlyAscending(orders: (number | null)[]): boolean {
+	const nums = orders.filter((o): o is number => o !== null);
+	return nums.every((o, i) => i === 0 || nums[i - 1]! < o);
+}
+
+/**
+ * Applies a placement and returns the column's paths in board order (order asc,
+ * null last, then title). When the column's orders had no ties, asserts that the
+ * result has none either.
+ */
+function afterPlacement(c: BoardColumn, movedPath: string, beforePath: string | null, label = ""): string[] {
 	const place = placeInColumn(c, movedPath, beforePath);
 	const orders = new Map<string, number | null>();
 	for (const s of c.scenes) orders.set(s.file.path, s.order);
 	for (const r of place.renumber) orders.set(r.path, r.order);
 	orders.set(movedPath, place.order);
-	return [...orders.entries()]
+	const sorted = [...orders.entries()]
 		.sort(([pa, oa], [pb, ob]) => {
 			if (oa !== ob) {
 				if (oa === null) return 1;
@@ -204,8 +214,11 @@ function afterPlacement(c: BoardColumn, movedPath: string, beforePath: string | 
 				return oa - ob;
 			}
 			return pa.localeCompare(pb);
-		})
-		.map(([path]) => path);
+		});
+	if (strictlyAscending(c.scenes.map((s) => s.order))) {
+		expect(strictlyAscending(sorted.map(([, o]) => o)), `${label} tied orders ${JSON.stringify(sorted)}`).toBe(true);
+	}
+	return sorted.map(([path]) => path);
 }
 
 describe("placeInColumn — null and zero orders", () => {
@@ -235,6 +248,18 @@ describe("placeInColumn — null and zero orders", () => {
 		// 10 already sorts ahead of every null-order card: slot 0 needs no sibling write.
 		const c = column([row("A", null), row("B", null)]);
 		expect(placeInColumn(c, p("X"), p("A"))).toEqual({ order: 10, renumber: [] });
+	});
+
+	it("renumbers rather than tie a fractional neighbour (floor of the midpoint)", () => {
+		// insertOrder(1, 2.5) = floor(1.75) = 1, a tie with A.
+		const c = column([row("A", 1), row("B", 2.5)]);
+		expect(placeInColumn(c, p("X"), p("B"))).toEqual({
+			order: 20,
+			renumber: [
+				{ path: p("A"), order: 10 },
+				{ path: p("B"), order: 30 },
+			],
+		});
 	});
 
 	it("renumbers rather than tie a first card at order 0", () => {
@@ -271,7 +296,7 @@ describe("placeInColumn — property", () => {
 		const pick = (n: number): number => Math.floor(rand() * n);
 		for (let run = 0; run < 2000; run++) {
 			const size = pick(6);
-			const numbers = Array.from({ length: size }, () => (rand() < 0.3 ? null : pick(4) * pick(12)));
+			const numbers = Array.from({ length: size }, () => (rand() < 0.3 ? null : pick(4) * pick(12) + (rand() < 0.3 ? 0.5 : 0)));
 			const scenes = numbers
 				.map((o, i) => row(`S${i}`, o))
 				.sort((a, b) => {
@@ -298,7 +323,7 @@ describe("placeInColumn — property", () => {
 						: others.indexOf(beforePath);
 			const expected = [...others.slice(0, slot), moved, ...others.slice(slot)];
 			const label = `run ${run}: ${JSON.stringify(numbers)} moved ${moved} before ${String(beforePath)}`;
-			expect(afterPlacement(c, moved, beforePath), label).toEqual(expected);
+			expect(afterPlacement(c, moved, beforePath, label), label).toEqual(expected);
 		}
 	});
 });
