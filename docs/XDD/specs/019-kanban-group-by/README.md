@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-17 |
-| **Current Phase** | Initialization |
+| **Current Phase** | PRD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-17 |
@@ -14,9 +14,9 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | pending | |
+| requirements.md | completed | Approved 2026-12-17 |
 | solution.md | pending | |
-| research.md | pending | |
+| research.md | completed | Storyline BoardView + our Board code |
 | plan/ | pending | |
 | mockups.html | pending | Sign-off required before code |
 
@@ -31,6 +31,18 @@
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-12-17 | Spec scaffolded for #4 | User picked #4 after spec 018 (#33) and #105 merged. Part of epic #24 (Storyline fidelity). UI change, so mockups need sign-off before code. Card rule K7a/K7b (former spec 018 F7) moves here. |
+| 2026-12-17 | Research done (research.md) | Storyline: Act default, Act/Chapter/Status/POV + custom dropdown fields, columns from used values, drop writes the field, one global `lastBoardGroupBy`, card unchanged by grouping. Ours: `kanbanModel` status-only, column label doubles as the status value, swimlane key held in memory only. |
+| 2026-12-17 | Groupings: Status, Act, Chapter, POV, Location | User decision. Plotline (multi-value) and custom FileClass Select fields stay out of this spec. Chapter needs `chapter` mapped into `SceneRow`. |
+| 2026-12-17 | Drop writes the grouped field; "No …" removes the key | User decision. The drop writes act / chapter / pov / location (+ `order`). A drop into a "No …" column deletes the key, which also fixes today's `status: ""` quirk. **Deviation from Storyline**, whose "No Status" writes `'no status'` and whose "No Act" leaves `act` unchanged. |
+| 2026-12-17 | Grouping remembered per scope, persisted | User decision. Stored in the plugin data (operational state, allowed by the invariant). **Deviation from Storyline**, which keeps one global value. |
+| 2026-12-17 | Default grouping: Status | User decision. Existing boards stay as they are. **Deviation from Storyline** (default Act). |
+| 2026-12-17 | POV/location columns include in-scope entities with no scenes | User decision: otherwise a new POV or location could never be given by drag. **Deviation from Storyline** (used values only). |
+| 2026-12-17 | Act/Chapter: used values + one "new" drop target | User decision. There is no project acts/chapters list to draw empty columns from. |
+| 2026-12-17 | K7 hides the field on the card only; the announcement keeps it | User decision: a focused card's announcement does not read the column header. |
+| 2026-12-17 | Column headers show a card count | User decision, as Storyline. |
+| 2026-12-17 | "New chapter" asks for the name | User decision. Chapters are free text, so a drop opens a prompt (prefilled with the next number when chapters are numbers); the write happens only on confirm, cancel writes nothing. "New act" writes highest act + 1 without a prompt. |
+| 2026-12-17 | Empty "No …" columns are always shown | User decision: otherwise a field could never be cleared by drag. **Deviation from Storyline**, which hides an empty "No Act". "No status" therefore also shows when empty. |
+| 2026-12-17 | PRD approved; mockups next | User approved requirements.md (Must F1–F4, Should F5 = K7). Mockups before the SDD, as in spec 018. |
 
 ## Context
 
