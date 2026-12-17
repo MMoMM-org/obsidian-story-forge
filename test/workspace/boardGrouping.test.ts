@@ -188,6 +188,32 @@ describe("boardModel — act", () => {
 		expect(titles(ii.scenes)).toEqual(["T"]);
 	});
 
+	it("puts a whole-number string act in the numeric column it names", () => {
+		const cols = boardModel(
+			[row({ title: "Quoted", actText: "2" }), row({ title: "Plain", act: 2 }), row({ title: "Neg", actText: " -1 " })],
+			"act",
+			ctx(),
+		);
+		expect(keys(cols)).toEqual(["act:-1", "act:2", "new", "none"]);
+		expect(titles(col(cols, "act:2").scenes)).toEqual(["Plain", "Quoted"]);
+		expect(col(cols, "act:2").value).toEqual({ kind: "number", n: 2 });
+		expect(col(cols, "act:-1").value).toEqual({ kind: "number", n: -1 });
+	});
+
+	it("keeps a non-integer string act as text (II, 2.5)", () => {
+		const cols = boardModel(
+			[row({ title: "R", actText: "II" }), row({ title: "F", actText: "2.5" }), row({ title: "N", act: 1 })],
+			"act",
+			ctx(),
+		);
+		expect(keys(cols)).toEqual(["act:1", "act:t:2.5", "act:t:II", "new", "none"]);
+	});
+
+	it("newColumnValue counts a whole-number string act", () => {
+		const cols = boardModel([row({ title: "N", act: 1 }), row({ title: "Q", actText: "4" })], "act", ctx());
+		expect(newColumnValue(cols, "act")).toEqual({ kind: "number", n: 5 });
+	});
+
 	it("puts a scene without an act in none", () => {
 		const cols = boardModel([row({ title: "Loose" })], "act", ctx());
 		expect(titles(col(cols, "none").scenes)).toEqual(["Loose"]);
@@ -328,7 +354,7 @@ describe("boardModel — all groupings", () => {
 					title: `S${i}`,
 					status: pick(r, ["", "idea", "draft", "final", "weird"]),
 					act: actRoll < 0.6 ? pick(r, [0, 1, 2, 3]) : null,
-					actText: actRoll >= 0.6 && actRoll < 0.8 ? pick(r, ["II", "Coda"]) : "",
+					actText: actRoll >= 0.6 && actRoll < 0.8 ? pick(r, ["II", "Coda", "2", "2.5"]) : "",
 					chapter: pick(r, ["", "1", "1a", "10", "Prologue"]),
 					pov: pick(r, people),
 					location: pick(r, people),

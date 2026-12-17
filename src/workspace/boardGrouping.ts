@@ -115,6 +115,18 @@ function linkGrouping(name: "pov" | "location", noneLabel: string,
 	};
 }
 
+const WHOLE_NUMBER = /^-?\d+$/;
+
+/**
+ * A string act's column value: a whole number (`act: "2"`, quoted in YAML) joins the
+ * numeric column, so a drop writes the number; anything else ("II", "2.5") stays text.
+ */
+function actTextValue(actText: string): ColumnValue | null {
+	const text = actText.trim();
+	if (text === "") return null;
+	return WHOLE_NUMBER.test(text) ? { kind: "number", n: Number(text) } : { kind: "text", text };
+}
+
 export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 	status: {
 		field: { name: "status", type: "select", values: [...STATUS_VOCAB] },
@@ -128,9 +140,7 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 	},
 	act: {
 		field: { name: "act", type: "number" },
-		valueOf: (row) =>
-			row.act !== null ? { kind: "number", n: row.act }
-				: row.actText !== "" ? { kind: "text", text: row.actText } : null,
+		valueOf: (row) => (row.act !== null ? { kind: "number", n: row.act } : actTextValue(row.actText)),
 		fixedValues: () => [],
 		compare: (a, b) => {
 			if (a.kind === "number" && b.kind === "number") return a.n - b.n;
