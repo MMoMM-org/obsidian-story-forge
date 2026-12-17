@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Board model, order and writer"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -163,7 +163,7 @@ It also gives the writer the ability to remove a key.
      `undefined` instead of deleting.
   5. Success: "No …" removes the field and undo restores it `[ref: PRD/F3 AC-3, AC-5]`.
 
-- [ ] **T1.7 Phase validation** `[activity: validate]`
+- [x] **T1.7 Phase validation** `[activity: validate]`
 
   - Run all Phase 1 tests, `npm run typecheck`, `npm run typecheck:test` and `npm run lint`.
   - Check every new function against the SDD Interface Specifications.
