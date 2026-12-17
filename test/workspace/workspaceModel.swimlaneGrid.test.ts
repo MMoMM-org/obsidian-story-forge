@@ -32,6 +32,8 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 		beat: o.beat ?? "",
 		beatName: o.beatName ?? "",
 		beatPath: o.beatPath ?? "",
+		chapter: "",
+		actText: "",
 		wordcount: o.wordcount ?? null,
 		subtitle: "",
 	};

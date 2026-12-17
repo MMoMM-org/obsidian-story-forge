@@ -31,7 +31,7 @@ function makeScene(characters: Link[]): SceneRow {
 		file: createMockTFile({ path: "scenes/The Gathering.md", basename: "The Gathering" }),
 		title: "The Gathering", act: null, order: 10, storyDay: null, when: "", status: "draft",
 		pov: null, location: null, characters, plotline: null, plotlines: [],
-		beat: "", beatName: "", beatPath: "", wordcount: null, subtitle: "",
+		beat: "", beatName: "", beatPath: "", chapter: "", actText: "", wordcount: null, subtitle: "",
 	};
 }
 

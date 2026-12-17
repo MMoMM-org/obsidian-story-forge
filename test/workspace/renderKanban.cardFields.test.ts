@@ -49,6 +49,8 @@ function makeSceneRow(o: Partial<SceneRow> & { title: string }): SceneRow {
 		beat: "",
 		beatName: "",
 		beatPath: "",
+		chapter: "",
+		actText: "",
 		wordcount: o.wordcount ?? null,
 		subtitle: o.subtitle ?? "",
 	};

@@ -86,7 +86,7 @@ function rowOf(facts: SceneFacts): SceneRow {
 	return {
 		file, title: typeof facts.title === "string" ? facts.title : facts.basename, act: null, order: 10, storyDay: null, when: "",
 		status: "draft", pov: field("pov")[0] ?? null, location: field("location")[0] ?? null, characters: field("characters"),
-		plotline: null, plotlines: [], beat: "", beatName: "", beatPath: "", wordcount: null,
+		plotline: null, plotlines: [], beat: "", beatName: "", beatPath: "", chapter: "", actText: "", wordcount: null,
 		subtitle: typeof facts.subtitle === "string" ? facts.subtitle : "",
 	};
 }

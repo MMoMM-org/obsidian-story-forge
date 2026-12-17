@@ -34,7 +34,12 @@ export interface Link {
 export interface SceneRow {
 	file: TFile;
 	title: string;
+	/** Numeric `act`, or null when absent or not a number — drives the Timeline (unchanged). */
 	act: number | null;
+	/** `act` when it is a non-empty string (e.g. "II"), trimmed; "" otherwise (spec 019 ADR-7). */
+	actText: string;
+	/** `chapter` frontmatter: a string trimmed, a finite number as String(n); "" otherwise (spec 019 ADR-7). */
+	chapter: string;
 	order: number | null;
 	storyDay: number | null;
 	when: string;
