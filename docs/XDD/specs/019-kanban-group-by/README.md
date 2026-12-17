@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-17 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-17 |
@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-17 |
 | solution.md | completed | ADR-1..12 confirmed 2026-12-17 |
 | research.md | completed | Storyline BoardView + our Board code |
-| plan/ | in_progress | Incremental tier |
+| plan/ | completed | Incremental tier: 4 phases, 19 tasks |
 | mockups.html | completed | Signed off 2026-12-17 (G1–G12; P1–P7 as recommended) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -48,6 +48,7 @@
 | 2026-12-17 | SDD: ADR-1..12 confirmed | ADR-1 grouping table + `boardModel` (replaces `kanbanModel`); ADR-2 `data-sf-col-key`, `data-sf-status` kept on status columns; ADR-3 `commitMany` removes a key for `value: undefined`; ADR-4 "New chapter" prompt outside the handler, own undo group; ADR-5 `settings.boardGroupBy` per scope (status not stored); ADR-6 `resolveEntityScope(kind)`; ADR-7 `SceneRow.chapter` + `actText`; ADR-8 `placeInColumn` + `renumber` as the only order seams (Longform); ADR-9 K7 via `groupBy` + `cardPeople({omitPov})`; ADR-10 `describeKeyMove`; ADR-11 `onDragOver`/`onDragEnd`; ADR-12 Board bar like the Timeline bar. |
 | 2026-12-17 | Decomposition tier: Incremental | Classifier recommended Incremental (3 new components: boardGrouping, placeInColumn, ChapterNameModal; 4 Must features, ~31 acceptance criteria). Accepted. |
 | 2026-12-17 | Model tier: hard | Classifier recommended hard (novel_pattern=true: grouping table, key removal via commitMany; high_risks=1; adr_count=12). Accepted. |
+| 2026-12-17 | Plan written | 4 phases: model/order/writer (T1.1–T1.7), rendering/interaction (T2.1–T2.5), Anvil wiring/persistence/styles (T3.1–T3.4), docs/integration/live (T4.1–T4.4). All 31 PRD acceptance criteria traced in plan/README.md. |
 
 ## Context
 
