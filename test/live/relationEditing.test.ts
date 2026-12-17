@@ -62,7 +62,11 @@ const OWNER = SEL.chipRow(SEL.anvil, "owner");
 let shotsDir = "";
 
 /** Opt-in evidence (STORY_FORGE_LIVE_SCREENSHOTS=1); a failed capture is logged, never fails the step. */
-async function shot(s: Session, stateId: string, device: Device, subject: string): Promise<void> {
+/**
+ * Capture `subject`. On the phone the `characters` row sits below the fold of the Workbench, so
+ * `reveal` scrolls that row to the middle first and the viewport is kept as it is (#105).
+ */
+async function shot(s: Session, stateId: string, device: Device, subject: string, reveal?: string): Promise<void> {
 	if (!cfg.screenshots) return;
 	try {
 		if (shotsDir === "") {
@@ -70,7 +74,10 @@ async function shot(s: Session, stateId: string, device: Device, subject: string
 			fs.mkdirSync(shotsDir, { recursive: true });
 		}
 		await setTheme(s.driver, "light");
-		await capture(s.driver, s.cdp, s.port, cfg.window, shotsDir, { stateId, variant: { device, theme: "light" }, subject });
+		if (reveal !== undefined) await s.driver.run(`__find(${lit(reveal)})?.scrollIntoView({ block: "center" }); return true;`);
+		await capture(s.driver, s.cdp, s.port, cfg.window, shotsDir, {
+			stateId, variant: { device, theme: "light" }, subject, ...(reveal !== undefined ? { fit: "none" as const } : {}),
+		});
 	} catch (err) {
 		s.log.line(`[live] capture ${stateId} (${device}) failed: ${String(err)}`);
 	}
@@ -146,7 +153,7 @@ function workbenchJourney(session: () => Session, device: Device): void {
 			s.log.line(`[live] K8 tap targets: ${JSON.stringify(targets)}`);
 			expect(targets.length).toBe(4);
 			expect(tapTargetProblems(targets)).toEqual([]);
-			await shot(s, "K8a", "phone", SEL.workbench);
+			await shot(s, "K8a", "phone", SEL.workbench, SEL.inspectorRow("characters"));
 		} else {
 			await shot(s, "K3a", "desktop", SEL.workbench);
 		}
@@ -184,7 +191,7 @@ function workbenchJourney(session: () => Session, device: Device): void {
 		const vell = row.chips[2];
 		expect(vell).toMatchObject({ unresolved: true, link: null, title: "No note with this name yet" });
 		expect(await isMarkedUnsaved(s.driver, "characters")).toBe(true);
-		await shot(s, "K5a", device, SEL.workbench);
+		await shot(s, "K5a", device, SEL.workbench, device === "phone" ? SEL.inspectorRow("characters") : undefined);
 
 		await s.driver.click(`${CHARACTERS} .sf-ed-chip-x[aria-label="Remove ${NO_NOTE}"]`);
 		await s.driver.untilGone(SEL.inspectorCommit("characters"));
