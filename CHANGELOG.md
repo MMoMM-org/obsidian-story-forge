@@ -1,3 +1,10 @@
+# [0.8.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.4...0.8.0) (2026-12-17)
+
+
+### Features
+
+* **kanban:** show subtitle, characters and location on Board cards ([#33](https://github.com/MMoMM-org/obsidian-story-forge/issues/33)) ([#120](https://github.com/MMoMM-org/obsidian-story-forge/issues/120)) ([f8ea15d](https://github.com/MMoMM-org/obsidian-story-forge/commit/f8ea15dce71adc97c7e56f985f71410495c14d92))
+
 ## [0.7.4](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.3...0.7.4) (2026-12-15)
 
 
