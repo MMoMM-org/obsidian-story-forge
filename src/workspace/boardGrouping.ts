@@ -78,6 +78,14 @@ interface GroupingSpec {
 	noneLabel: string;
 	/** "New …" column label, or null when the grouping has none. */
 	newLabel: string | null;
+	/** Column key suffix after "<groupBy>:"; absent → the value's text. */
+	keyOf?(value: ColumnValue): string;
+	/** Header colour for a value column, or for "none" (null); absent → no colour. */
+	columnColor?(value: ColumnValue | null): string;
+	/** The value a drop on the "new" column writes; absent → null. */
+	newValue?(columns: BoardColumn[]): ColumnValue;
+	/** The field written for a column value; absent (or no value) → `field`. */
+	fieldFor?(value: ColumnValue): FieldSpec;
 }
 
 const naturalCompare = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
@@ -87,6 +95,10 @@ const textOf = (v: ColumnValue): string =>
 
 const STARTS_WITH_DIGIT = /^\d/;
 
+/**
+ * POV / location: columns key by `Link.name` (ADR-2), so two notes with the same
+ * basename share one column.
+ */
 function linkGrouping(name: "pov" | "location", noneLabel: string,
 	pick: (row: SceneRow) => Link | null, entities: (ctx: BoardContext) => readonly Link[]): GroupingSpec {
 	return {
@@ -112,6 +124,7 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 		label: (v) => textOf(v),
 		noneLabel: "No status",
 		newLabel: null,
+		columnColor: (v) => statusColumnColor(v === null ? "" : textOf(v)),
 	},
 	act: {
 		field: { name: "act", type: "number" },
@@ -128,6 +141,17 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 		label: (v, scenes) => (v.kind === "number" ? actLabel(v.n, scenes) : `Act ${textOf(v)}`),
 		noneLabel: "No act",
 		newLabel: "New act",
+		keyOf: (v) => (v.kind === "text" ? `t:${v.text}` : textOf(v)),
+		/** Max numeric act + 1, else 1. */
+		newValue: (columns) => {
+			let max = 0;
+			for (const c of columns) {
+				if (c.value?.kind === "number" && c.value.n > max) max = c.value.n;
+			}
+			return { kind: "number", n: max + 1 };
+		},
+		/** A text act column ("II") writes a string, so it needs a text spec. */
+		fieldFor: (v) => (v.kind === "text" ? { name: "act", type: "text" } : { name: "act", type: "number" }),
 	},
 	chapter: {
 		field: { name: "chapter", type: "text" },
@@ -152,7 +176,7 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 // ---------------------------------------------------------------------------
 
 function valueKey(groupBy: BoardGroupBy, v: ColumnValue): string {
-	return groupBy === "act" && v.kind === "text" ? `act:t:${v.text}` : `${groupBy}:${textOf(v)}`;
+	return `${groupBy}:${GROUPINGS[groupBy].keyOf?.(v) ?? textOf(v)}`;
 }
 
 function compareCards(a: SceneRow, b: SceneRow): number {
@@ -184,12 +208,11 @@ export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardCo
 	const compare = spec.compare;
 	if (compare !== null) entries.sort(([, a], [, b]) => compare(a.value, b.value));
 
-	const color = (status: string): string | undefined => (groupBy === "status" ? statusColumnColor(status) : undefined);
 	const columns: BoardColumn[] = entries.map(([key, { value, scenes }]) => {
 		const sorted = [...scenes].sort(compareCards);
 		const column: BoardColumn = { key, label: spec.label(value, sorted), role: "value", value, scenes: sorted };
 		if (value.kind === "link" && value.link.path === "") column.unresolved = true;
-		const c = color(textOf(value));
+		const c = spec.columnColor?.(value);
 		if (c !== undefined) column.color = c;
 		return column;
 	});
@@ -197,7 +220,7 @@ export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardCo
 		columns.push({ key: "new", label: spec.newLabel, role: "new", value: null, scenes: [] });
 	}
 	const noneColumn: BoardColumn = { key: "none", label: spec.noneLabel, role: "none", value: null, scenes: [...none].sort(compareCards) };
-	const noneColor = color("");
+	const noneColor = spec.columnColor?.(null);
 	if (noneColor !== undefined) noneColumn.color = noneColor;
 	columns.push(noneColumn);
 	return columns;
@@ -209,12 +232,7 @@ export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardCo
 
 /** The value a drop on the "new" column writes for act (max numeric act + 1, else 1); null for others. */
 export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): ColumnValue | null {
-	if (groupBy !== "act") return null;
-	let max = 0;
-	for (const c of columns) {
-		if (c.value?.kind === "number" && c.value.n > max) max = c.value.n;
-	}
-	return { kind: "number", n: max + 1 };
+	return GROUPINGS[groupBy].newValue?.(columns) ?? null;
 }
 
 /**
@@ -223,8 +241,8 @@ export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): C
  * spec. Other groupings ignore `value`.
  */
 export function groupField(groupBy: BoardGroupBy, value?: ColumnValue): { key: string; field: FieldSpec } {
-	if (groupBy === "act" && value?.kind === "text") return { key: "act", field: { name: "act", type: "text" } };
-	const field = GROUPINGS[groupBy].field;
+	const spec = GROUPINGS[groupBy];
+	const field = (value !== undefined ? spec.fieldFor?.(value) : undefined) ?? spec.field;
 	return { key: field.name, field };
 }
 
