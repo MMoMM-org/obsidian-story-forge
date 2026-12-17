@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-17 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-17 |
@@ -18,7 +18,7 @@
 | solution.md | pending | |
 | research.md | completed | Storyline BoardView + our Board code |
 | plan/ | pending | |
-| mockups.html | in_progress | G1–G12, open points P1–P7; sign-off required before code |
+| mockups.html | completed | Signed off 2026-12-17 (G1–G12; P1–P7 as recommended) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -43,6 +43,8 @@
 | 2026-12-17 | "New chapter" asks for the name | User decision. Chapters are free text, so a drop opens a prompt (prefilled with the next number when chapters are numbers); the write happens only on confirm, cancel writes nothing. "New act" writes highest act + 1 without a prompt. |
 | 2026-12-17 | Empty "No …" columns are always shown | User decision: otherwise a field could never be cleared by drag. **Deviation from Storyline**, which hides an empty "No Act". "No status" therefore also shows when empty. |
 | 2026-12-17 | PRD approved; mockups next | User approved requirements.md (Must F1–F4, Should F5 = K7). Mockups before the SDD, as in spec 018. |
+| 2026-12-17 | Mockups signed off | User approved G1–G12. P1 control on the left in the Board's own bar; P2 visible "Group by" label; P3 "New act"/"New chapter" as a narrow dashed column of its own; P4 no dot or icon outside Status; P5 "Chapter N" for values starting with a digit, others as written; P6 keyboard moves announce "Moved X to <column>, position i of n" for every grouping (replaces "Updated …: key=value"); P7 the column under the pointer is outlined while dragging. |
+| 2026-12-17 | Longform must be considered (ADR-0004) | User condition at sign-off: changes that need a Longform change must take Longform into account. Check: no Longform code exists yet (#3 open). ADR-0004 §5 sends #4's order writes to `longform.scenes` when the integration is on. Therefore: the Board writes `order` in this spec, through **one** order-write path that #3 can redirect; act/chapter/pov/location are not Longform's and need no change. Noted on #3: a within-column position on a grouped board (e.g. by POV) is not a manuscript position, and chapters may map to Longform's nested scenes. |
 
 ## Context
 

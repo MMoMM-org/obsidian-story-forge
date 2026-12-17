@@ -309,6 +309,11 @@ the test vault.
 - **Mockups are a gate.** The control, each grouping's columns, the "New …" targets, the chapter prompt
   and K7 are drawn in `mockups.html` and signed off before code.
 - **Storyline is the reference.** Every deviation is recorded in the decision log (README).
+- **Longform (ADR-0004):** with the Longform integration on, the manuscript order lives in the draft's
+  `longform.scenes`, and Story Forge writes reorders there instead of `order`. The integration is not built
+  yet (#3), so this spec writes `order`, and every order write the Board makes goes through one place that
+  #3 can redirect. The grouped fields (`act`, `chapter`, `pov`, `location`) are not Longform's and are
+  unaffected.
 - English only for UI text and fixtures. Works on desktop and the mobile app.
 
 ### Assumptions
