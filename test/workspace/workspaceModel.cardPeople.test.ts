@@ -162,6 +162,59 @@ describe("cardPeople", () => {
 });
 
 // ---------------------------------------------------------------------------
+// cardPeople — omitPov (spec 019 T1.4, mockup K7a / G6)
+// ---------------------------------------------------------------------------
+
+describe("cardPeople with omitPov", () => {
+	it("leaves the POV out of the result", () => {
+		const scene = row({ title: "S", pov: person("Mara"), characters: [person("Jonas")] });
+		expect(cardPeople(scene, 3, { omitPov: true }).pov).toBeNull();
+	});
+
+	it("gives all three places to the other characters; +N counts the rest", () => {
+		const scene = row({
+			title: "S",
+			pov: person("Mara"),
+			characters: [person("A"), person("B"), person("C"), person("D"), person("E")],
+		});
+		const people = cardPeople(scene, 3, { omitPov: true });
+		expect(names(people.shown)).toEqual(["A", "B", "C"]);
+		expect(names(people.hidden)).toEqual(["D", "E"]);
+	});
+
+	it("a POV listed in characters is still not shown", () => {
+		const scene = row({
+			title: "S",
+			pov: person("Mara Stoneway"),
+			characters: [person("Jonas"), person("Mara Stoneway", "Mara"), person("Elke")],
+		});
+		const people = cardPeople(scene, 3, { omitPov: true });
+		expect(people.pov).toBeNull();
+		expect(names(people.shown)).toEqual(["Jonas", "Elke"]);
+		expect(people.hidden).toEqual([]);
+	});
+
+	it("without the option the result is identical to today", () => {
+		const scene = row({
+			title: "The Gathering",
+			pov: person("Mara Stoneway"),
+			characters: [
+				person("Jonas"),
+				person("Mara Stoneway", "Mara"),
+				person("Elke"),
+				person("Tomas"),
+				unresolved("Captain Vell"),
+			],
+		});
+		const today = cardPeople(scene);
+		expect(cardPeople(scene, 3, {})).toEqual(today);
+		expect(cardPeople(scene, 3, { omitPov: false })).toEqual(today);
+		expect(today.pov?.name).toBe("Mara Stoneway");
+		expect(names(today.shown)).toEqual(["Jonas", "Elke"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
 // linkText
 // ---------------------------------------------------------------------------
 

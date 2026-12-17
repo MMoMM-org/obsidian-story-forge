@@ -351,8 +351,10 @@ export interface CardPeople {
  * Who a card shows. Pure. POV first; other characters in stored order, a character
  * equal to the POV (same note) not repeated, duplicates once; at most `cap` pills,
  * the rest hidden. Resolved links compare by path, unresolved ones by name.
+ * `omitPov` (spec 019 K7a, grouped by POV): no POV in the result and its slot goes to
+ * the others; the POV is still left out of the characters.
  */
-export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
+export function cardPeople(scene: SceneRow, cap = 3, opts: { omitPov?: boolean } = {}): CardPeople {
 	const same = (a: Link, b: Link): boolean =>
 		a.path !== "" || b.path !== "" ? a.path === b.path : a.name === b.name;
 	const pov = scene.pov;
@@ -362,8 +364,9 @@ export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
 		if (others.some((o) => same(o, c))) continue;
 		others.push(c);
 	}
-	const room = Math.max(0, cap - (pov ? 1 : 0));
-	return { pov, shown: others.slice(0, room), hidden: others.slice(room) };
+	const shownPov = opts.omitPov ? null : pov;
+	const room = Math.max(0, cap - (shownPov ? 1 : 0));
+	return { pov: shownPov, shown: others.slice(0, room), hidden: others.slice(room) };
 }
 
 /**
