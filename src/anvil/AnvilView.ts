@@ -61,6 +61,7 @@ import {
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
 import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
+import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
 import { createTimelineZoom } from "workspace/timelineZoom";
 import { InteractionHandler } from "workspace/interactionHandler";
@@ -699,6 +700,8 @@ export class AnvilView extends ItemView {
 		this._paneStale = false;
 		this._noteIndex = null;
 		this._undoGroupEl = null;
+		// The +N list's document listeners go with the view, not at the next key or pointer move.
+		closeHiddenNames(this.contentEl);
 		this.contentEl.empty();
 	}
 
@@ -1324,6 +1327,8 @@ export class AnvilView extends ItemView {
 						await commit(this.app, w.file, "order", w.order, ORDER_FIELD, groupOption(group));
 					}
 				},
+				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
+				popoverHost: this.contentEl,
 			},
 			this._handler,
 		);

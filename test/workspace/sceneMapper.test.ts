@@ -15,6 +15,7 @@ import {
 	createMockFrontmatterLink,
 	createMockTFile,
 	type CachedMetadata,
+	type FrontmatterLinkCache,
 } from "../__mocks__/obsidian";
 import { mapSceneRow } from "workspace/sceneMapper";
 
@@ -149,5 +150,96 @@ describe("mapSceneRow", () => {
 		const rowResult = mapSceneRow(app, scene);
 		expect(rowResult.beat).toBe("Ghost Beat");
 		expect(rowResult.beatName).toBe("");
+	});
+});
+
+describe("mapSceneRow — spec 018 card fields", () => {
+	let app: App;
+	const scene = createMockTFile({ basename: "S", path: "S.md" });
+	const mara = createMockTFile({ basename: "Mara Stoneway", path: "30 Canon/31 Characters/Mara Stoneway.md" });
+	const tobias = createMockTFile({ basename: "Tobias Ferro", path: "30 Canon/31 Characters/Tobias Ferro.md" });
+	const lighthouse = createMockTFile({ basename: "Moonharbor Lighthouse", path: "30 Canon/32 Locations/Moonharbor Lighthouse.md" });
+
+	function withScene(frontmatter: Record<string, unknown>, frontmatterLinks: FrontmatterLinkCache[] = []): void {
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f): CachedMetadata | null =>
+			f === scene ? createMockCachedMetadata({ frontmatter, frontmatterLinks }) : null,
+		);
+	}
+
+	beforeEach(() => {
+		app = new App();
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
+		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((link) => {
+			if (link === "Mara Stoneway") return mara;
+			if (link === "Tobias Ferro") return tobias;
+			if (link === "Moonharbor Lighthouse") return lighthouse;
+			return null;
+		});
+	});
+
+	it("subtitle is read and trimmed", () => {
+		withScene({ subtitle: "  The lamp goes dark  " });
+		expect(mapSceneRow(app, scene).subtitle).toBe("The lamp goes dark");
+	});
+
+	it("subtitle is \"\" when missing or non-string", () => {
+		withScene({});
+		expect(mapSceneRow(app, scene).subtitle).toBe("");
+		withScene({ subtitle: 42 });
+		expect(mapSceneRow(app, scene).subtitle).toBe("");
+		withScene({ subtitle: ["a", "b"] });
+		expect(mapSceneRow(app, scene).subtitle).toBe("");
+	});
+
+	it("[[Mara Stoneway|Mara]] gives name \"Mara Stoneway\" and label \"Mara\"", () => {
+		withScene({}, [createMockFrontmatterLink("pov", "Mara Stoneway", "Mara")]);
+		expect(mapSceneRow(app, scene).pov).toEqual({ name: "Mara Stoneway", path: mara.path, label: "Mara" });
+	});
+
+	it("[[Mara Stoneway]] gives no label", () => {
+		// Obsidian sets displayText to the link text for an unaliased link; mirror that here.
+		withScene({}, [
+			createMockFrontmatterLink("pov", "Mara Stoneway", "Mara Stoneway"),
+			createMockFrontmatterLink("location", "Moonharbor Lighthouse"),
+		]);
+		const rowResult = mapSceneRow(app, scene);
+		expect(rowResult.pov).toEqual({ name: "Mara Stoneway", path: mara.path });
+		expect(rowResult.pov).not.toHaveProperty("label");
+		expect(rowResult.location).not.toHaveProperty("label");
+	});
+
+	it("label is carried for pov, location and each characters entry", () => {
+		withScene({}, [
+			createMockFrontmatterLink("pov", "Mara Stoneway", "Mara"),
+			createMockFrontmatterLink("location", "Moonharbor Lighthouse", "the Lighthouse"),
+			createMockFrontmatterLink("characters.0", "Mara Stoneway", "Mara"),
+			createMockFrontmatterLink("characters.1", "Tobias Ferro", "Tobias"),
+			createMockFrontmatterLink("characters.2", "Nobody Known", "Nobody"),
+		]);
+		const rowResult = mapSceneRow(app, scene);
+		expect(rowResult.pov?.label).toBe("Mara");
+		expect(rowResult.location).toEqual({ name: "Moonharbor Lighthouse", path: lighthouse.path, label: "the Lighthouse" });
+		expect(rowResult.characters).toEqual([
+			{ name: "Mara Stoneway", path: mara.path, label: "Mara" },
+			{ name: "Tobias Ferro", path: tobias.path, label: "Tobias" },
+			{ name: "Nobody Known", path: "", label: "Nobody" },
+		]);
+	});
+
+	it("list POV (pov.0, pov.1) takes the first resolvable entry", () => {
+		withScene({}, [
+			createMockFrontmatterLink("pov.0", "Ghost Narrator"),
+			createMockFrontmatterLink("pov.1", "Mara Stoneway", "Mara"),
+			createMockFrontmatterLink("pov.2", "Tobias Ferro"),
+		]);
+		expect(mapSceneRow(app, scene).pov).toEqual({ name: "Mara Stoneway", path: mara.path, label: "Mara" });
+	});
+
+	it("list POV falls back to the first unresolved entry when none resolve", () => {
+		withScene({}, [
+			createMockFrontmatterLink("pov.0", "Ghost Narrator"),
+			createMockFrontmatterLink("pov.1", "Other Ghost"),
+		]);
+		expect(mapSceneRow(app, scene).pov).toEqual({ name: "Ghost Narrator", path: "" });
 	});
 });

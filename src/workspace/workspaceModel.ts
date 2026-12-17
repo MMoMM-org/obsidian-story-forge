@@ -22,8 +22,12 @@ import { wikilinkTarget } from "links/wikilinkText";
 
 /** A resolved relation target: display name + vault path (`path: ""` = unresolved, not clickable). */
 export interface Link {
+	/** The note's basename (resolved) or raw link text — the grouping/lane key (spec 018 ADR-1). */
 	name: string;
+	/** "" = unresolved. */
 	path: string;
+	/** The link's own display text ([[Note|Label]] → "Label"); absent when the link has none. Presentation only. */
+	label?: string;
 }
 
 /** A plain, Bases-free render row mapped from a scene note. */
@@ -52,6 +56,8 @@ export interface SceneRow {
 	/** Resolved beat-note path, or "" when empty/unresolved. */
 	beatPath: string;
 	wordcount: number | null;
+	/** `subtitle` frontmatter, trimmed; "" when absent or not a string. */
+	subtitle: string;
 }
 
 export type GroupKind = "act" | "plotline" | "pov" | "location" | "status" | "unassigned" | "no-act" | "unresolved";
@@ -315,6 +321,60 @@ export function kanbanModel(rows: SceneRow[], statuses: string[]): Group[] {
 	}
 
 	return groups;
+}
+
+// ---------------------------------------------------------------------------
+// Kanban card people (spec 018 — T1.2)
+// ---------------------------------------------------------------------------
+
+/** The name a card shows for a link: its display label, else its name. */
+export function linkText(link: Link): string {
+	return link.label ?? link.name;
+}
+
+/** Who a kanban card shows (spec 018 PRD F2). */
+export interface CardPeople {
+	/** Shown first as "POV: …". */
+	pov: Link | null;
+	/** Other characters drawn as pills (POV pill + shown ≤ cap). */
+	shown: Link[];
+	/** The rest, in stored order — the +N list. */
+	hidden: Link[];
+}
+
+/**
+ * Who a card shows. Pure. POV first; other characters in stored order, a character
+ * equal to the POV (same note) not repeated, duplicates once; at most `cap` pills,
+ * the rest hidden. Resolved links compare by path, unresolved ones by name.
+ */
+export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
+	const same = (a: Link, b: Link): boolean =>
+		a.path !== "" || b.path !== "" ? a.path === b.path : a.name === b.name;
+	const pov = scene.pov;
+	const others: Link[] = [];
+	for (const c of scene.characters) {
+		if (pov && same(c, pov)) continue;
+		if (others.some((o) => same(o, c))) continue;
+		others.push(c);
+	}
+	const room = Math.max(0, cap - (pov ? 1 : 0));
+	return { pov, shown: others.slice(0, room), hidden: others.slice(room) };
+}
+
+/**
+ * The card's accessible name (mockup K8). Pure. Today's label
+ * (`{title} — {status || "no status"}`) followed by POV, every other character
+ * (hidden ones included), location and subtitle — each left out when empty.
+ */
+export function cardAnnouncement(scene: SceneRow, statusLabel: string): string {
+	const { pov, shown, hidden } = cardPeople(scene);
+	const others = [...shown, ...hidden].map(linkText).join(", ");
+	let text = `${scene.title} — ${statusLabel || "no status"}`;
+	if (pov) text += `. POV ${linkText(pov)}`;
+	if (others) text += pov ? `, with ${others}` : `. With ${others}`;
+	if (scene.location) text += `. At ${linkText(scene.location)}`;
+	if (scene.subtitle) text += `. ${scene.subtitle}`;
+	return text;
 }
 
 // ---------------------------------------------------------------------------

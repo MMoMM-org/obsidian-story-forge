@@ -60,3 +60,36 @@ const STATUS_COLUMN_COLORS: Record<string, string> = {
 export function statusColumnColor(status: string): string {
 	return STATUS_COLUMN_COLORS[status] ?? "var(--text-faint)";
 }
+
+/** Options for `fieldLink`. */
+export interface FieldLinkOptions {
+	/** Make the link a Tab stop (Timeline: true; Kanban card: false). Default true. */
+	tabStop?: boolean;
+	/** Tooltip for an unresolved name. */
+	unresolvedTitle?: string;
+}
+
+/** Tooltip for a name with no note yet (spec 018 P3, mockup K5). */
+export const UNRESOLVED_NAME_TITLE = "No note with this name yet";
+
+/**
+ * Append a name span: `data-sf-link` + `role=link` when `path !== ""`; plain text
+ * (no link marker) when `""`. One definition of "a name" for Timeline and Kanban (ADR-3).
+ */
+export function fieldLink(
+	parent: HTMLElement,
+	cls: string,
+	text: string,
+	path: string,
+	options: FieldLinkOptions = {},
+): HTMLElement {
+	const el = parent.createSpan({ cls, text });
+	if (path !== "") {
+		el.setAttribute("data-sf-link", path);
+		el.setAttribute("role", "link");
+		if (options.tabStop ?? true) el.setAttribute("tabindex", "0");
+	} else if (options.unresolvedTitle !== undefined) {
+		el.setAttribute("title", options.unresolvedTitle);
+	}
+	return el;
+}

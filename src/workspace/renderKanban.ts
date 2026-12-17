@@ -21,6 +21,10 @@
  *     — a click on the body inspects the scene (spec 008 F2 "cardBody", #32);
  *       the click ending a drag does not (InteractionHandler)
  *     .sf-kb-card-title  [data-sf-link] — drill span (NOT drag surface)
+ *     .sf-kb-card-subtitle — italic, 2-line clamp (spec 018), absent when empty
+ *     .sf-kb-card-pills  — .sf-kb-pill per shown person (POV first), then .sf-kb-card-more "+N"
+ *                          (hover → .sf-kb-more-list in deps.popoverHost, hiddenNamesList)
+ *     .sf-kb-card-loc    — location, a [data-sf-link] when resolved
  *     .sf-kb-card-meta   — status badge etc.
  *
  * Column DOM:
@@ -38,11 +42,16 @@ import { emptyLine } from "../panel/components";
 import type { CommitEntry } from "../inspector/frontmatterWriter";
 import {
 	type Group,
+	type Link,
 	type SceneRow,
+	cardAnnouncement,
+	cardPeople,
 	insertOrder,
+	linkText,
 	RENUMBER,
 } from "./workspaceModel";
-import { appendDot, appendStatusBadge, statusColumnColor } from "./renderShared";
+import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
+import { appendDot, appendStatusBadge, fieldLink, statusColumnColor, UNRESOLVED_NAME_TITLE } from "./renderShared";
 import type { Draggable, GestureContext, InteractionHandler } from "./interactionHandler";
 import type { JournalGroup } from "../undo/journalTypes";
 
@@ -86,6 +95,8 @@ export interface KanbanDeps {
 	 * separately via the handler's onWrite.
 	 */
 	renumber?: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>;
+	/** Where the +N list is mounted (the Anvil contentEl). Absent → +N has no list (tests, other hosts). */
+	popoverHost?: HTMLElement;
 }
 
 // ---------------------------------------------------------------------------
@@ -283,6 +294,7 @@ export function renderKanban(
 	deps: KanbanDeps,
 	handler: InteractionHandler,
 ): void {
+	if (deps.popoverHost) closeHiddenNames(deps.popoverHost);
 	if (groups.length === 0) {
 		emptyLine(host, "No scenes in scope.");
 		return;
@@ -312,7 +324,7 @@ export function renderKanban(
 
 		// Render cards
 		for (const scene of group.scenes) {
-			const cardEl = renderCard(bodyEl, scene, group.label);
+			const cardEl = renderCard(bodyEl, scene, group.label, deps.popoverHost);
 			bindCard(cardEl, scene, groups, deps, handler);
 		}
 	}
@@ -322,7 +334,12 @@ export function renderKanban(
 // Card rendering
 // ---------------------------------------------------------------------------
 
-function renderCard(parent: HTMLElement, scene: SceneRow, currentStatus: string): HTMLElement {
+function renderCard(
+	parent: HTMLElement,
+	scene: SceneRow,
+	currentStatus: string,
+	popoverHost: HTMLElement | undefined,
+): HTMLElement {
 	const cardEl = parent.createDiv({
 		cls: "sf-kb-card",
 	});
@@ -334,13 +351,15 @@ function renderCard(parent: HTMLElement, scene: SceneRow, currentStatus: string)
 	cardEl.setAttribute("data-sf-order", scene.order !== null ? String(scene.order) : "");
 	cardEl.setAttribute("role", "button");
 	cardEl.setAttribute("tabindex", "0");
-	cardEl.setAttribute("aria-label", `${scene.title} — ${currentStatus || "no status"}`);
+	cardEl.setAttribute("aria-label", cardAnnouncement(scene, currentStatus));
 
 	// Title as [data-sf-link] drill span — NOT the drag surface
 	const titleEl = cardEl.createSpan({ cls: "sf-kb-card-title", text: scene.title });
 	titleEl.setAttribute("data-sf-link", scene.file.path);
 	titleEl.setAttribute("role", "link");
 	titleEl.setAttribute("tabindex", "0");
+
+	renderCardFields(cardEl, scene, popoverHost);
 
 	// Meta row
 	const metaEl = cardEl.createDiv({ cls: "sf-kb-card-meta" });
@@ -353,6 +372,50 @@ function renderCard(parent: HTMLElement, scene: SceneRow, currentStatus: string)
 	}
 
 	return cardEl;
+}
+
+
+/**
+ * Subtitle, character pills and location, between the title and the meta row
+ * (spec 018 P1). An empty part draws no element. Names are links but not Tab
+ * stops (F4 AC-5); `+N` carries no marker, so its click falls to the card body (P5).
+ * Hovering `+N` lists the hidden people when there is a popover host (K4d, ADR-5).
+ */
+function renderCardFields(cardEl: HTMLElement, scene: SceneRow, popoverHost: HTMLElement | undefined): void {
+	if (scene.subtitle) {
+		const subEl = cardEl.createDiv({ cls: "sf-kb-card-subtitle", text: scene.subtitle });
+		subEl.setAttribute("title", scene.subtitle);
+	}
+
+	const { pov, shown, hidden } = cardPeople(scene);
+	if (pov || shown.length > 0) {
+		const pillsEl = cardEl.createDiv({ cls: "sf-kb-card-pills" });
+		if (pov) appendPill(pillsEl, pov, true);
+		for (const person of shown) appendPill(pillsEl, person, false);
+		if (hidden.length > 0) {
+			const moreEl = pillsEl.createSpan({ cls: "sf-kb-card-more", text: `+${hidden.length}` });
+			if (popoverHost) attachHiddenNames(moreEl, hidden, popoverHost);
+		}
+	}
+
+	if (scene.location) {
+		const text = linkText(scene.location);
+		const locEl = fieldLink(cardEl, "sf-kb-card-loc", text, scene.location.path, {
+			tabStop: false,
+			unresolvedTitle: UNRESOLVED_NAME_TITLE,
+		});
+		if (scene.location.path !== "") locEl.setAttribute("title", text);
+	}
+}
+
+/** One person pill: optional faint `POV: ` key, then the name (a link when resolved). */
+function appendPill(parent: HTMLElement, person: Link, isPov: boolean): void {
+	const resolved = person.path !== "";
+	const text = linkText(person);
+	const pillEl = parent.createSpan({ cls: resolved ? "sf-kb-pill" : "sf-kb-pill sf-kb-pill--unresolved" });
+	pillEl.setAttribute("title", resolved ? text : UNRESOLVED_NAME_TITLE);
+	if (isPov) pillEl.createSpan({ cls: "sf-kb-pill-key", text: "POV: " });
+	fieldLink(pillEl, "sf-kb-pill-name", text, person.path, { tabStop: false });
 }
 
 // ---------------------------------------------------------------------------

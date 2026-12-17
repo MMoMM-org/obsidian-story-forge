@@ -49,6 +49,7 @@ function makeSceneRow(
 		beatName: "",
 		beatPath: "",
 		wordcount: null,
+		subtitle: "",
 	};
 }
 

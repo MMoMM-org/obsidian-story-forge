@@ -360,14 +360,52 @@ export async function typeText(p: Pilot, text: string): Promise<void> {
 	await PAUSE(250);
 }
 
-/** A tap (left button down and up) at the centre of the first visible `sel`, in the main window. */
-export async function tap(p: Pilot, sel: string, text?: string): Promise<void> {
+/** The centre of the first visible `sel` (containing `text`) in the main window, waiting for it. */
+async function centreOf(p: Pilot, sel: string, text: string | undefined, what: string): Promise<{ x: number; y: number }> {
 	const at = await p.driver.until<{ x: number; y: number } | null>(snippet(`
 const el = __find(${lit(sel)}, ${lit(text ?? null)}, false);
 if (!el || el.ownerDocument !== document) return null;
 const r = el.getBoundingClientRect();
-return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`), (v) => v !== null, `a tappable ${sel}${text === undefined ? "" : ` "${text}"`}`);
-	if (at === null) throw new Error(`nothing to tap: ${sel}`);
+return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`), (v) => v !== null, `a ${what} ${sel}${text === undefined ? "" : ` "${text}"`}`);
+	if (at === null) throw new Error(`nothing to ${what}: ${sel}`);
+	return at;
+}
+
+/**
+ * Move the mouse onto the centre of `sel` (a trusted move: `pointerenter` with pointerType
+ * "mouse"), as a writer's pointer does. The `+N` list opens only on such a hover.
+ */
+export async function hover(p: Pilot, sel: string, text?: string): Promise<void> {
+	const at = await centreOf(p, sel, text, "hoverable");
+	await emulateFocus(p.cdp);
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+	await PAUSE(250);
+	p.driver.log.line(`[live] hover ${sel}${text === undefined ? "" : ` "${text}"`}`);
+}
+
+/** Move the mouse to the window's top-left corner, off every card and list. */
+export async function hoverAway(p: Pilot): Promise<void> {
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+	await PAUSE(400);
+}
+
+/**
+ * A finger tap at the centre of `sel`: a touch tap gesture, so the page sees pointerType "touch"
+ * (the `tap` above is a mouse click). Touch emulation is switched on first; Chromium synthesises
+ * the tap's pointer events and its click.
+ */
+export async function touchTap(p: Pilot, sel: string, text?: string): Promise<void> {
+	const at = await centreOf(p, sel, text, "touchable");
+	await emulateFocus(p.cdp);
+	await p.cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+	await p.cdp.send("Input.synthesizeTapGesture", { x: at.x, y: at.y, gestureSourceType: "touch" });
+	await PAUSE(400);
+	p.driver.log.line(`[live] touch tap ${sel}${text === undefined ? "" : ` "${text}"`}`);
+}
+
+/** A tap (left button down and up) at the centre of the first visible `sel`, in the main window. */
+export async function tap(p: Pilot, sel: string, text?: string): Promise<void> {
+	const at = await centreOf(p, sel, text, "tappable");
 	await emulateFocus(p.cdp);
 	const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };
 	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });

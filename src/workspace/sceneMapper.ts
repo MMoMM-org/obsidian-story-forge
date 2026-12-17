@@ -7,10 +7,11 @@
  * the Timeline act label (ADR-11). Never throws; missing data → ""/[]/null.
  *
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-11
- * @ref schema/scene.json — act, order, storyDay, when, status, wordcount, pov, location, characters, plotlines, beat
+ * @ref docs/XDD/specs/018-kanban-card-fields/solution.md — ADR-1 (link labels are presentation only)
+ * @ref schema/scene.json — act, order, storyDay, when, status, wordcount, subtitle, pov, location, characters, plotlines, beat
  */
 
-import type { App, TFile } from "obsidian";
+import type { App, FrontmatterLinkCache, TFile } from "obsidian";
 import type { Link, SceneRow } from "./workspaceModel";
 
 function fmNumber(v: unknown): number | null {
@@ -34,8 +35,9 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 
 	const linkByKey = (key: string): string | null =>
 		links.find((l) => l.key === key)?.link ?? null;
-	const linksByField = (field: string): string[] =>
-		links.filter((l) => l.key === field || l.key.startsWith(`${field}.`)).map((l) => l.link);
+	const linksOf = (field: string): FrontmatterLinkCache[] =>
+		links.filter((l) => l.key === field || l.key.startsWith(`${field}.`));
+	const linksByField = (field: string): string[] => linksOf(field).map((l) => l.link);
 
 	// Resolve a link text to a {name, path} Link. Null only when there is no link text;
 	// an unresolved link keeps its text as the name with an empty path (not clickable).
@@ -43,6 +45,26 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 		if (!linktext) return null;
 		const dest = app.metadataCache.getFirstLinkpathDest(linktext, file.path);
 		return dest ? { name: dest.basename, path: dest.path } : { name: linktext, path: "" };
+	};
+
+	// A frontmatter link → Link, carrying its display text as `label` only for [[Note|Label]].
+	// `name` stays the basename: it is the grouping key (ADR-1).
+	const toLink = (fl: FrontmatterLinkCache): Link | null => {
+		const base = resolveLink(fl.link);
+		if (!base) return null;
+		const label = fl.displayText && fl.displayText !== fl.link ? fl.displayText : undefined;
+		return label ? { ...base, label } : base;
+	};
+
+	// pov: a single link ("pov") or a list ("pov.0", "pov.1", …) → the first entry that
+	// resolves, else the first entry (unresolved), else null.
+	const firstResolvedOf = (field: string): Link | null => {
+		const candidates = linksOf(field).flatMap((fl) => toLink(fl) ?? []);
+		return candidates.find((l) => l.path !== "") ?? candidates[0] ?? null;
+	};
+	const singleLink = (key: string): Link | null => {
+		const fl = links.find((l) => l.key === key);
+		return fl ? toLink(fl) : null;
 	};
 
 	const beat = linkByKey("beat") ?? "";
@@ -57,15 +79,16 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 		storyDay: fmNumber(fm["storyDay"]),
 		when: fmString(fm["when"]),
 		status: fmString(fm["status"]),
-		pov: resolveLink(linkByKey("pov")),
-		location: resolveLink(linkByKey("location")),
-		characters: linksByField("characters").flatMap((t) => resolveLink(t) ?? []),
+		pov: firstResolvedOf("pov"),
+		location: singleLink("location"),
+		characters: linksOf("characters").flatMap((fl) => toLink(fl) ?? []),
 		plotline: plotlineLinks.length > 0 ? resolveLink(plotlineLinks[0]!) : null,
 		plotlines: plotlineLinks, // raw; the model resolves/strips these
 		beat,
 		beatName: beatDest ? beatDisplayName(app, beatDest) : "",
 		beatPath: beatDest?.path ?? "",
 		wordcount: fmNumber(fm["wordcount"]),
+		subtitle: fmString(fm["subtitle"]).trim(),
 	};
 }
 
