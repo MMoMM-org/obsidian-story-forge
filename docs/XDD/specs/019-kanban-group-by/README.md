@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-17 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-17 |
 
 ## Documents
@@ -15,9 +15,9 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-17 |
-| solution.md | pending | |
+| solution.md | completed | ADR-1..12 confirmed 2026-12-17 |
 | research.md | completed | Storyline BoardView + our Board code |
-| plan/ | pending | |
+| plan/ | in_progress | Incremental tier |
 | mockups.html | completed | Signed off 2026-12-17 (G1–G12; P1–P7 as recommended) |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -45,6 +45,9 @@
 | 2026-12-17 | PRD approved; mockups next | User approved requirements.md (Must F1–F4, Should F5 = K7). Mockups before the SDD, as in spec 018. |
 | 2026-12-17 | Mockups signed off | User approved G1–G12. P1 control on the left in the Board's own bar; P2 visible "Group by" label; P3 "New act"/"New chapter" as a narrow dashed column of its own; P4 no dot or icon outside Status; P5 "Chapter N" for values starting with a digit, others as written; P6 keyboard moves announce "Moved X to <column>, position i of n" for every grouping (replaces "Updated …: key=value"); P7 the column under the pointer is outlined while dragging. |
 | 2026-12-17 | Longform must be considered (ADR-0004) | User condition at sign-off: changes that need a Longform change must take Longform into account. Check: no Longform code exists yet (#3 open). ADR-0004 §5 sends #4's order writes to `longform.scenes` when the integration is on. Therefore: the Board writes `order` in this spec, through **one** order-write path that #3 can redirect; act/chapter/pov/location are not Longform's and need no change. Noted on #3: a within-column position on a grouped board (e.g. by POV) is not a manuscript position, and chapters may map to Longform's nested scenes. |
+| 2026-12-17 | SDD: ADR-1..12 confirmed | ADR-1 grouping table + `boardModel` (replaces `kanbanModel`); ADR-2 `data-sf-col-key`, `data-sf-status` kept on status columns; ADR-3 `commitMany` removes a key for `value: undefined`; ADR-4 "New chapter" prompt outside the handler, own undo group; ADR-5 `settings.boardGroupBy` per scope (status not stored); ADR-6 `resolveEntityScope(kind)`; ADR-7 `SceneRow.chapter` + `actText`; ADR-8 `placeInColumn` + `renumber` as the only order seams (Longform); ADR-9 K7 via `groupBy` + `cardPeople({omitPov})`; ADR-10 `describeKeyMove`; ADR-11 `onDragOver`/`onDragEnd`; ADR-12 Board bar like the Timeline bar. |
+| 2026-12-17 | Decomposition tier: Incremental | Classifier recommended Incremental (3 new components: boardGrouping, placeInColumn, ChapterNameModal; 4 Must features, ~31 acceptance criteria). Accepted. |
+| 2026-12-17 | Model tier: hard | Classifier recommended hard (novel_pattern=true: grouping table, key removal via commitMany; high_risks=1; adr_count=12). Accepted. |
 
 ## Context
 
