@@ -18,7 +18,7 @@
 | solution.md | pending | |
 | research.md | completed | Storyline BoardView + our Board code |
 | plan/ | pending | |
-| mockups.html | pending | Sign-off required before code |
+| mockups.html | in_progress | G1–G12, open points P1–P7; sign-off required before code |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -39,7 +39,7 @@
 | 2026-12-17 | POV/location columns include in-scope entities with no scenes | User decision: otherwise a new POV or location could never be given by drag. **Deviation from Storyline** (used values only). |
 | 2026-12-17 | Act/Chapter: used values + one "new" drop target | User decision. There is no project acts/chapters list to draw empty columns from. |
 | 2026-12-17 | K7 hides the field on the card only; the announcement keeps it | User decision: a focused card's announcement does not read the column header. |
-| 2026-12-17 | Column headers show a card count | User decision, as Storyline. |
+| 2026-12-17 | Column headers show a card count | User decision, as Storyline. Code check while drawing the mockups: `renderKanban` already draws `sf-kb-col-count`, so every grouping keeps it and nothing is new. |
 | 2026-12-17 | "New chapter" asks for the name | User decision. Chapters are free text, so a drop opens a prompt (prefilled with the next number when chapters are numbers); the write happens only on confirm, cancel writes nothing. "New act" writes highest act + 1 without a prompt. |
 | 2026-12-17 | Empty "No …" columns are always shown | User decision: otherwise a field could never be cleared by drag. **Deviation from Storyline**, which hides an empty "No Act". "No status" therefore also shows when empty. |
 | 2026-12-17 | PRD approved; mockups next | User approved requirements.md (Must F1–F4, Should F5 = K7). Mockups before the SDD, as in spec 018. |
