@@ -81,9 +81,15 @@ describe("placeInColumn — gap available", () => {
 		expect(placeInColumn(c, p("X"), p("Elsewhere"))).toEqual({ order: 30, renumber: [] });
 	});
 
-	it("follows insertOrder for null-order neighbours (null, null → 10)", () => {
+	it("renumbers an all-null column when a card is dropped after its first card", () => {
 		const c = column([row("A", null), row("B", null)]);
-		expect(placeInColumn(c, p("X"), p("B"))).toEqual({ order: 10, renumber: [] });
+		expect(placeInColumn(c, p("X"), p("B"))).toEqual({
+			order: 20,
+			renumber: [
+				{ path: p("A"), order: 10 },
+				{ path: p("B"), order: 30 },
+			],
+		});
 	});
 });
 
@@ -176,5 +182,123 @@ describe("placeInColumn — same-column move", () => {
 				{ path: p("B"), order: 30 },
 			],
 		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Null and zero orders: renumber whenever insertOrder cannot place the card
+// ---------------------------------------------------------------------------
+
+/** Applies a placement and returns the column's paths in board order (order asc, null last, then title). */
+function afterPlacement(c: BoardColumn, movedPath: string, beforePath: string | null): string[] {
+	const place = placeInColumn(c, movedPath, beforePath);
+	const orders = new Map<string, number | null>();
+	for (const s of c.scenes) orders.set(s.file.path, s.order);
+	for (const r of place.renumber) orders.set(r.path, r.order);
+	orders.set(movedPath, place.order);
+	return [...orders.entries()]
+		.sort(([pa, oa], [pb, ob]) => {
+			if (oa !== ob) {
+				if (oa === null) return 1;
+				if (ob === null) return -1;
+				return oa - ob;
+			}
+			return pa.localeCompare(pb);
+		})
+		.map(([path]) => path);
+}
+
+describe("placeInColumn — null and zero orders", () => {
+	it("renumbers when a null-order card precedes the end slot", () => {
+		const c = column([row("A", 10), row("B", null)]);
+		expect(afterPlacement(c, p("X"), null)).toEqual([p("A"), p("B"), p("X")]);
+		expect(placeInColumn(c, p("X"), null)).toEqual({
+			order: 30,
+			renumber: [
+				{ path: p("A"), order: 10 },
+				{ path: p("B"), order: 20 },
+			],
+		});
+	});
+
+	it("renumbers when a null-order card precedes the slot among null-order cards", () => {
+		const c = column([row("A", 10), row("B", null), row("C", null)]);
+		expect(afterPlacement(c, p("X"), p("C"))).toEqual([p("A"), p("B"), p("X"), p("C")]);
+	});
+
+	it("places ahead of null-order cards without renumber when only numeric cards precede", () => {
+		const c = column([row("A", 10), row("B", null)]);
+		expect(placeInColumn(c, p("X"), p("B"))).toEqual({ order: 20, renumber: [] });
+	});
+
+	it("places first in an all-null column at 10 without renumber", () => {
+		// 10 already sorts ahead of every null-order card: slot 0 needs no sibling write.
+		const c = column([row("A", null), row("B", null)]);
+		expect(placeInColumn(c, p("X"), p("A"))).toEqual({ order: 10, renumber: [] });
+	});
+
+	it("renumbers rather than tie a first card at order 0", () => {
+		const c = column([row("B", 0), row("C", 10)]);
+		expect(afterPlacement(c, p("X"), p("B"))).toEqual([p("X"), p("B"), p("C")]);
+		expect(placeInColumn(c, p("X"), p("B"))).toEqual({
+			order: 10,
+			renumber: [
+				{ path: p("B"), order: 20 },
+				{ path: p("C"), order: 30 },
+			],
+		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Property: the moved card lands at the slot, the others keep their sequence
+// ---------------------------------------------------------------------------
+
+/** Deterministic PRNG (mulberry32) so a failure reproduces. */
+function prng(seed: number): () => number {
+	let a = seed;
+	return () => {
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+describe("placeInColumn — property", () => {
+	it("puts the moved card at the slot and keeps the others' sequence", () => {
+		const rand = prng(19);
+		const pick = (n: number): number => Math.floor(rand() * n);
+		for (let run = 0; run < 2000; run++) {
+			const size = pick(6);
+			const numbers = Array.from({ length: size }, () => (rand() < 0.3 ? null : pick(4) * pick(12)));
+			const scenes = numbers
+				.map((o, i) => row(`S${i}`, o))
+				.sort((a, b) => {
+					if (a.order !== b.order) {
+						if (a.order === null) return 1;
+						if (b.order === null) return -1;
+						return a.order - b.order;
+					}
+					return a.title.localeCompare(b.title);
+				});
+			const c = column(scenes);
+			const fromColumn = size > 0 && rand() < 0.5;
+			const moved = fromColumn ? scenes[pick(size)]!.file.path : p("X");
+			const others = scenes.map((s) => s.file.path).filter((path) => path !== moved);
+			const choice = pick(others.length + 2);
+			const beforePath = choice < others.length ? others[choice]! : choice === others.length ? null : moved;
+			const slot =
+				beforePath === null
+					? others.length
+					: beforePath === moved
+						? fromColumn
+							? scenes.findIndex((s) => s.file.path === moved)
+							: others.length
+						: others.indexOf(beforePath);
+			const expected = [...others.slice(0, slot), moved, ...others.slice(slot)];
+			const label = `run ${run}: ${JSON.stringify(numbers)} moved ${moved} before ${String(beforePath)}`;
+			expect(afterPlacement(c, moved, beforePath), label).toEqual(expected);
+		}
 	});
 });

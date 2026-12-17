@@ -43,11 +43,11 @@ export function placeInColumn(column: BoardColumn, movedPath: string, beforePath
 		return { order: moved.order, renumber: [] };
 	}
 
-	const before = others[slot - 1]?.order ?? null;
-	const after = others[slot]?.order ?? null;
-	const order = insertOrder(before, after);
+	const order = gapOrder(others, slot);
 	if (order !== RENUMBER) return { order, renumber: [] };
 
+	// Post-drop sequence: others before the slot keep index i, the moved card takes
+	// `slot`, others from the slot on shift by one; position k gets (k + 1) * STEP.
 	return {
 		order: (slot + 1) * STEP,
 		renumber: others.map((s, i) => ({
@@ -55,6 +55,27 @@ export function placeInColumn(column: BoardColumn, movedPath: string, beforePath
 			order: (i < slot ? i + 1 : i + 2) * STEP,
 		})),
 	};
+}
+
+/**
+ * The order `insertOrder` gives the slot, or RENUMBER when it cannot place the card
+ * there. Null orders sort last, so a null-order card before the slot cannot be
+ * expressed as a neighbour. The order must also be strictly below the next card's:
+ * insertOrder clamps at 0, so dropping before a first card at 0 would tie. (With a
+ * numeric `before` insertOrder always returns more than it, so the lower bound
+ * holds by construction.) A null-order card after the slot is no neighbour: any
+ * number sorts ahead of it, which is why slot 0 of an all-null column gets 10
+ * without sibling writes.
+ */
+function gapOrder(others: BoardColumn["scenes"], slot: number): number | null {
+	const prev = others[slot - 1];
+	if (prev !== undefined && prev.order === null) return RENUMBER;
+	const before = prev?.order ?? null;
+	const after = others[slot]?.order ?? null;
+	const order = insertOrder(before, after);
+	if (order === RENUMBER) return RENUMBER;
+	if (after !== null && order >= after) return RENUMBER;
+	return order;
 }
 
 /** Index in `others` (the column without the moved card) the moved card is inserted at. */
