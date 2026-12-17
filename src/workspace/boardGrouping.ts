@@ -1,0 +1,233 @@
+/**
+ * boardGrouping — the Board's pure column model (spec 019, ADR-1).
+ *
+ * One generic `boardModel(rows, groupBy, ctx)` driven by the `GROUPINGS` table: each
+ * grouping says which value a scene has, how its value columns are ordered and
+ * labelled, and whether it has a "New …" column. Every scene lands in exactly one
+ * column; a scene without a value goes to the "none" column, which is always drawn.
+ * No DOM, no App.
+ *
+ * @ref docs/XDD/specs/019-kanban-group-by/solution.md — Internal API Changes, Complex Logic, ADR-1, ADR-2, ADR-7
+ */
+
+import type { FieldSpec } from "inspector/frontmatterWriter";
+import { statusColumnColor } from "./renderShared";
+import { actLabel, type Link, type SceneRow } from "./workspaceModel";
+
+// ---------------------------------------------------------------------------
+// Types and constants
+// ---------------------------------------------------------------------------
+
+export type BoardGroupBy = "status" | "act" | "chapter" | "pov" | "location";
+
+/** The groupings in Board-bar order (mockup G1b). */
+export const BOARD_GROUP_BY: readonly BoardGroupBy[] = ["status", "act", "chapter", "pov", "location"];
+
+export const BOARD_GROUP_LABEL: Readonly<Record<BoardGroupBy, string>> = {
+	status: "Status",
+	act: "Act",
+	chapter: "Chapter",
+	pov: "POV",
+	location: "Location",
+};
+
+/** The scene status vocabulary, in column order (single source, schema/scene.json). */
+export const STATUS_VOCAB: readonly string[] = ["idea", "outline", "draft", "revised", "done", "final"];
+
+export type ColumnValue =
+	| { kind: "text"; text: string }
+	| { kind: "number"; n: number }
+	| { kind: "link"; link: Link };
+
+export interface BoardColumn {
+	/** Stable key: "status:draft", "act:2", "act:t:II", "chapter:1a", "pov:<name>", "none", "new" (ADR-2). */
+	key: string;
+	/** Header text. */
+	label: string;
+	role: "value" | "none" | "new";
+	/** null for "none" and "new". */
+	value: ColumnValue | null;
+	/** Ordered by order (null last), then title; [] for "new". */
+	scenes: SceneRow[];
+	/** A link value with path "". */
+	unresolved?: boolean;
+	/** Status grouping only (statusColumnColor); undefined otherwise. */
+	color?: string;
+}
+
+export interface BoardContext {
+	statuses: readonly string[];
+	characters: readonly Link[];
+	locations: readonly Link[];
+}
+
+// ---------------------------------------------------------------------------
+// GROUPINGS
+// ---------------------------------------------------------------------------
+
+interface GroupingSpec {
+	/** The frontmatter key the grouping reads and writes. */
+	field: FieldSpec;
+	/** The scene's value, or null → "none". */
+	valueOf(row: SceneRow, ctx: BoardContext): ColumnValue | null;
+	/** Value columns drawn even when empty. */
+	fixedValues(ctx: BoardContext): ColumnValue[];
+	/** Orders value columns; null keeps `fixedValues` order then first appearance. */
+	compare: ((a: ColumnValue, b: ColumnValue) => number) | null;
+	label(value: ColumnValue, scenes: SceneRow[]): string;
+	noneLabel: string;
+	/** "New …" column label, or null when the grouping has none. */
+	newLabel: string | null;
+}
+
+const naturalCompare = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
+
+const textOf = (v: ColumnValue): string =>
+	v.kind === "text" ? v.text : v.kind === "number" ? String(v.n) : v.link.name;
+
+const STARTS_WITH_DIGIT = /^\d/;
+
+function linkGrouping(name: "pov" | "location", noneLabel: string,
+	pick: (row: SceneRow) => Link | null, entities: (ctx: BoardContext) => readonly Link[]): GroupingSpec {
+	return {
+		field: { name, type: "relation" },
+		valueOf: (row) => {
+			const l = pick(row);
+			return l === null ? null : { kind: "link", link: l };
+		},
+		fixedValues: (ctx) => entities(ctx).map((link) => ({ kind: "link", link })),
+		compare: (a, b) => textOf(a).localeCompare(textOf(b)),
+		label: (v) => textOf(v),
+		noneLabel,
+		newLabel: null,
+	};
+}
+
+export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
+	status: {
+		field: { name: "status", type: "select", values: [...STATUS_VOCAB] },
+		valueOf: (row, ctx) => (ctx.statuses.includes(row.status) ? { kind: "text", text: row.status } : null),
+		fixedValues: (ctx) => ctx.statuses.map((text) => ({ kind: "text", text })),
+		compare: null,
+		label: (v) => textOf(v),
+		noneLabel: "No status",
+		newLabel: null,
+	},
+	act: {
+		field: { name: "act", type: "number" },
+		valueOf: (row) =>
+			row.act !== null ? { kind: "number", n: row.act }
+				: row.actText !== "" ? { kind: "text", text: row.actText } : null,
+		fixedValues: () => [],
+		compare: (a, b) => {
+			if (a.kind === "number" && b.kind === "number") return a.n - b.n;
+			if (a.kind === "number") return -1;
+			if (b.kind === "number") return 1;
+			return naturalCompare(textOf(a), textOf(b));
+		},
+		label: (v, scenes) => (v.kind === "number" ? actLabel(v.n, scenes) : `Act ${textOf(v)}`),
+		noneLabel: "No act",
+		newLabel: "New act",
+	},
+	chapter: {
+		field: { name: "chapter", type: "text" },
+		valueOf: (row) => (row.chapter !== "" ? { kind: "text", text: row.chapter } : null),
+		fixedValues: () => [],
+		compare: (a, b) => {
+			const da = STARTS_WITH_DIGIT.test(textOf(a));
+			const db = STARTS_WITH_DIGIT.test(textOf(b));
+			if (da !== db) return da ? -1 : 1;
+			return naturalCompare(textOf(a), textOf(b));
+		},
+		label: (v) => (STARTS_WITH_DIGIT.test(textOf(v)) ? `Chapter ${textOf(v)}` : textOf(v)),
+		noneLabel: "No chapter",
+		newLabel: "New chapter",
+	},
+	pov: linkGrouping("pov", "No POV", (row) => row.pov, (ctx) => ctx.characters),
+	location: linkGrouping("location", "No location", (row) => row.location, (ctx) => ctx.locations),
+};
+
+// ---------------------------------------------------------------------------
+// boardModel
+// ---------------------------------------------------------------------------
+
+function valueKey(groupBy: BoardGroupBy, v: ColumnValue): string {
+	return groupBy === "act" && v.kind === "text" ? `act:t:${v.text}` : `${groupBy}:${textOf(v)}`;
+}
+
+function compareCards(a: SceneRow, b: SceneRow): number {
+	const ao = a.order ?? Number.POSITIVE_INFINITY;
+	const bo = b.order ?? Number.POSITIVE_INFINITY;
+	if (ao !== bo) return ao - bo;
+	return a.title.localeCompare(b.title);
+}
+
+/** The Board's columns for `groupBy`: value columns, then "new" (act, chapter), then "none" (always). */
+export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext): BoardColumn[] {
+	const spec = GROUPINGS[groupBy];
+	const buckets = new Map<string, { value: ColumnValue; scenes: SceneRow[] }>();
+	for (const value of spec.fixedValues(ctx)) {
+		const key = valueKey(groupBy, value);
+		if (!buckets.has(key)) buckets.set(key, { value, scenes: [] });
+	}
+	const none: SceneRow[] = [];
+	for (const row of rows) {
+		const value = spec.valueOf(row, ctx);
+		if (value === null) { none.push(row); continue; }
+		const key = valueKey(groupBy, value);
+		const bucket = buckets.get(key) ?? { value, scenes: [] };
+		bucket.scenes.push(row);
+		buckets.set(key, bucket);
+	}
+
+	const entries = [...buckets.entries()];
+	const compare = spec.compare;
+	if (compare !== null) entries.sort(([, a], [, b]) => compare(a.value, b.value));
+
+	const color = (status: string): string | undefined => (groupBy === "status" ? statusColumnColor(status) : undefined);
+	const columns: BoardColumn[] = entries.map(([key, { value, scenes }]) => {
+		const sorted = [...scenes].sort(compareCards);
+		const column: BoardColumn = { key, label: spec.label(value, sorted), role: "value", value, scenes: sorted };
+		if (value.kind === "link" && value.link.path === "") column.unresolved = true;
+		const c = color(textOf(value));
+		if (c !== undefined) column.color = c;
+		return column;
+	});
+	if (spec.newLabel !== null) {
+		columns.push({ key: "new", label: spec.newLabel, role: "new", value: null, scenes: [] });
+	}
+	const noneColumn: BoardColumn = { key: "none", label: spec.noneLabel, role: "none", value: null, scenes: [...none].sort(compareCards) };
+	const noneColor = color("");
+	if (noneColor !== undefined) noneColumn.color = noneColor;
+	columns.push(noneColumn);
+	return columns;
+}
+
+// ---------------------------------------------------------------------------
+// Writing helpers
+// ---------------------------------------------------------------------------
+
+/** The value a drop on the "new" column writes for act (max numeric act + 1, else 1); null for others. */
+export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): ColumnValue | null {
+	if (groupBy !== "act") return null;
+	let max = 0;
+	for (const c of columns) {
+		if (c.value?.kind === "number" && c.value.n > max) max = c.value.n;
+	}
+	return { kind: "number", n: max + 1 };
+}
+
+/** The field a grouping writes. */
+export function groupField(groupBy: BoardGroupBy): { key: string; field: FieldSpec } {
+	const field = GROUPINGS[groupBy].field;
+	return { key: field.name, field };
+}
+
+/** ColumnValue → frontmatter value: text → string, number → number, link → "[[name]]" (never the label). */
+export function toFrontmatter(v: ColumnValue): string | number {
+	switch (v.kind) {
+		case "text": return v.text;
+		case "number": return v.n;
+		case "link": return `[[${v.link.name}]]`;
+	}
+}
