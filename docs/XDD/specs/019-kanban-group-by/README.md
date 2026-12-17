@@ -49,6 +49,7 @@
 | 2026-12-17 | Decomposition tier: Incremental | Classifier recommended Incremental (3 new components: boardGrouping, placeInColumn, ChapterNameModal; 4 Must features, ~31 acceptance criteria). Accepted. |
 | 2026-12-17 | Model tier: hard | Classifier recommended hard (novel_pattern=true: grouping table, key removal via commitMany; high_risks=1; adr_count=12). Accepted. |
 | 2026-12-17 | Plan written | 4 phases: model/order/writer (T1.1–T1.7), rendering/interaction (T2.1–T2.5), Anvil wiring/persistence/styles (T3.1–T3.4), docs/integration/live (T4.1–T4.4). All 31 PRD acceptance criteria traced in plan/README.md. |
+| 2026-12-17 | T1.2: `groupField(groupBy, value?)`; text act label "Act II" | Found by the T1.2 implementer: a drop into a text-act column ("II") would write a string into a number-typed field, which `commitMany` refuses. `groupField` takes the column value; a text act gets a text spec. SDD Internal API updated. A text act column is labelled "Act <text>" without a beat suffix (not specified before). "No status" keeps today's faint dot under Status (CON-4 parity). |
 
 ## Context
 

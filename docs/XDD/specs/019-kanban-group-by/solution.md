@@ -368,8 +368,8 @@ export interface BoardContext {
 export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext): BoardColumn[];
 /** The value a drop on the "new" column writes for act (max numeric act + 1, else 1); null for others. */
 export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): ColumnValue | null;
-/** The field a grouping writes. */
-export function groupField(groupBy: BoardGroupBy): { key: string; field: FieldSpec };
+/** The field a grouping writes; for act, a text value (e.g. "II") gets a text spec, else number. */
+export function groupField(groupBy: BoardGroupBy, value?: ColumnValue): { key: string; field: FieldSpec };
 /** ColumnValue → frontmatter value: text → string, number → number, link → "[[name]]". */
 export function toFrontmatter(v: ColumnValue): string | number;
 

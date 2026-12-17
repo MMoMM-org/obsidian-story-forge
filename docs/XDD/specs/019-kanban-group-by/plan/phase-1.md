@@ -122,7 +122,7 @@ It also gives the writer the ability to remove a key.
      index.
   5. Success: every Board order comes from one function `[ref: PRD/F3 AC-1, AC-4; SDD/ADR-8]`.
 
-- [ ] **T1.4 cardPeople({ omitPov })** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.4 cardPeople({ omitPov })** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: ADR-9, spec 018's `cardPeople` and mockup K7a / G6.
   2. Test:
@@ -134,7 +134,7 @@ It also gives the writer the ability to remove a key.
   4. Validate: unit tests. Mutation-check: keep `room = cap - 1` under `omitPov`.
   5. Success: the K7a pill set `[ref: PRD/F5 AC-1]`.
 
-- [ ] **T1.5 resolveEntityScope(kind)** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.5 resolveEntityScope(kind)** `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: ADR-6; `resolvePlotlineScope`; spec 015's folder scope.
   2. Test:
@@ -146,7 +146,7 @@ It also gives the writer the ability to remove a key.
   4. Validate: unit tests. Mutation-check: drop the folder filter.
   5. Success: the empty entity columns have a source `[ref: PRD/F2 AC-5, AC-6]`.
 
-- [ ] **T1.6 commitMany removes a key** `[activity: backend-api]` `[parallel: true]`
+- [x] **T1.6 commitMany removes a key** `[activity: backend-api]` `[parallel: true]`
 
   1. Prime: ADR-3 and the gotcha "Removal through `processFrontMatter`"; `captureInto`, `slotOf`,
      `makeRestore`; the mock's `processFrontMatter`.
