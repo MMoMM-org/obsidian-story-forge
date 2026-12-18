@@ -603,6 +603,9 @@ sequenceDiagram
 4. G5c: if the name matches an existing chapter, the button reads "Move to chapter N". The write is the
    same, and order is appended at the end of that column through `placeInColumn`. Confirming a chapter
    the scene already holds at the same slot writes nothing and adds no undo step.
+   The button label reflects the chapters that existed when the dialog opened; if a scene joins
+   that chapter while it is open, the button still reads "Create", but the write always uses the
+   current column, so the scene is appended to the existing chapter.
 
 ### Error Handling
 

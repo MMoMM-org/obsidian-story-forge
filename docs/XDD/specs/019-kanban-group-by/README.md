@@ -71,6 +71,7 @@
 | 2026-12-18 | Entity lists resolved only for the grouping that needs them | T3.2 quality review. `GroupingSpec.needs` names the list; `_renderKanban` passes `[]` for the other. |
 | 2026-12-18 | `renumberTracked`: one sibling-write path and one warning | T3.2 quality review. The drag strategy and `_writeNewChapter` share it. |
 | 2026-12-18 | Bar label id unique per view; `getGroupBy` reads own keys; a no-op chapter confirm writes nothing | Several Anvils must not share a label id; a scope key like "constructor" must not read a prototype member; confirming the chapter a scene already holds at the same slot adds no undo step. |
+| 2026-12-18 | New chapter dialog label vs. write | The "Move to chapter N" label reflects the chapters at open time; the write recomputes the column at Create. If a scene joins that chapter while the dialog is open, the button reads "Create" but the scene still joins the existing chapter. Follows from the recompute-at-confirm decision; recorded per the spec 019 spec review. |
 
 ## Context
 
