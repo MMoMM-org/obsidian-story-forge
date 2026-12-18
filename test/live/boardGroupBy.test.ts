@@ -62,9 +62,10 @@ import {
 } from "./kanban";
 import { liveContext } from "./liveContext";
 import type { Device, Theme } from "./mockups";
-import { lit } from "./page";
+import { lit, snippet } from "./page";
 import { runLog } from "./runLog";
 import type { VaultSpec } from "./vault";
+import { metricsFor } from "./viewport";
 
 type GroupBy = "status" | "act" | "chapter" | "pov" | "location";
 
@@ -402,7 +403,8 @@ return {
 		await expectCards(s, "pov");
 		const views = await s.driver.eval<Record<string, CardView>>(boardCardsProbe());
 		expect(Object.values(views).flatMap((v) => v.pills.filter((p) => p.key !== null).map((p) => `${v.path}: ${p.key}`))).toEqual([]);
-		expect(views[S1]?.pills).toEqual([]);
+		// K7a: the POV's place goes to the others: Scene 1 (POV Mara, with Tobias) shows Tobias alone.
+		expect(views[S1]?.pills.map((p) => [p.key, p.name])).toEqual([[null, "Tobias Ferro"]]);
 		expect(await cardLabel(s, S2)).toBe("The Salty Gull — draft. POV Mara Stoneway, with Jonas Kell, Elke Stoneway. At The Salty Gull. A rumour points to the west cape.");
 		await shots(s, "G6a", "desktop", KB.board);
 		await PAUSE(800);
@@ -501,6 +503,54 @@ return {
 	}, 180_000);
 });
 
+interface ScrollBox {
+	readonly scrollWidth: number;
+	readonly clientWidth: number;
+}
+
+interface PhoneLayout {
+	readonly headWidth: number;
+	readonly headLeft: number;
+	readonly headPadLeft: number;
+	readonly barTop: number;
+	readonly barLeft: number;
+	readonly tabsBottom: number;
+	readonly labelFont: string;
+	readonly selectFont: string;
+	readonly selectHeight: number;
+	/** `.sf-kb-board` (overflow-x: auto). */
+	readonly board: ScrollBox;
+	/** The `.sf-zoom-wrap` the Board is drawn in (overflow: auto); zeros when there is none. */
+	readonly zoomWrap: ScrollBox;
+}
+
+/** The Anvil header, the Board bar, the tabs and the Board's two scrollers, or null. */
+function phoneLayoutProbe(): string {
+	return snippet(`
+const bar = __find(${lit(KB.bar)});
+const label = __find(${lit(KB.barLabel)});
+const sel = __find(${lit(KB.groupSelect)});
+const board = __find(${lit(KB.board)});
+const head = bar ? bar.parentElement : null;
+const tabs = __all(${lit(`${SEL.anvil} .sf-ws-mode[data-ws-layout]`)}).filter(__visible);
+if (!bar || !label || !sel || !board || !head || tabs.length === 0) return null;
+const wrap = board.closest(".sf-zoom-wrap");
+const box = (el) => (el ? { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth } : { scrollWidth: 0, clientWidth: 0 });
+return {
+	headWidth: head.getBoundingClientRect().width,
+	headLeft: head.getBoundingClientRect().left,
+	headPadLeft: parseFloat(getComputedStyle(head).paddingLeft),
+	barTop: bar.getBoundingClientRect().top,
+	barLeft: bar.getBoundingClientRect().left,
+	tabsBottom: Math.max(...tabs.map((t) => t.getBoundingClientRect().bottom)),
+	labelFont: getComputedStyle(label).fontSize,
+	selectFont: getComputedStyle(sel).fontSize,
+	selectHeight: sel.getBoundingClientRect().height,
+	board: box(board),
+	zoomWrap: box(wrap),
+};`);
+}
+
 describe.skipIf(skip !== null)("spec 019 T4.3: Group by on the Board (phone emulation)", () => {
 	let s: Session;
 
@@ -521,31 +571,27 @@ describe.skipIf(skip !== null)("spec 019 T4.3: Group by on the Board (phone emul
 		expect(asCols(cols)).toEqual(POV_BOARD);
 		await expectCards(s, "pov");
 
-		const layout = await s.driver.run<{ barTop: number; tabsBottom: number; labelFont: string; selectFont: string; selectHeight: number; scrollWidth: number; clientWidth: number } | null>(`
-const bar = __find(${lit(KB.bar)});
-const label = __find(${lit(KB.barLabel)});
-const sel = __find(${lit(KB.groupSelect)});
-const board = __find(${lit(KB.board)});
-const tabs = __all(${lit(`${SEL.anvil} .sf-ws-mode[data-ws-layout]`)}).filter(__visible);
-if (!bar || !label || !sel || !board || tabs.length === 0) return null;
-let scroller = board;
-while (scroller && scroller.scrollWidth <= scroller.clientWidth + 1 && scroller !== document.body) scroller = scroller.parentElement;
-return {
-	barTop: bar.getBoundingClientRect().top,
-	tabsBottom: Math.max(...tabs.map((t) => t.getBoundingClientRect().bottom)),
-	labelFont: getComputedStyle(label).fontSize,
-	selectFont: getComputedStyle(sel).fontSize,
-	selectHeight: sel.getBoundingClientRect().height,
-	scrollWidth: scroller ? scroller.scrollWidth : 0,
-	clientWidth: scroller ? scroller.clientWidth : 0,
-};`);
+		// Mobile emulation keeps the desktop window's width; the phone's width is what makes the
+		// header wrap (G11), so the layout is measured at the phone metrics the G11a capture uses.
+		const phone = metricsFor("phone", cfg.window);
+		await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: phone.width, height: phone.height, deviceScaleFactor: phone.dpr, mobile: phone.mobile });
+		let layout: PhoneLayout | null;
+		try {
+			layout = await s.driver.until<PhoneLayout | null>(phoneLayoutProbe(), (v) => v !== null && v.headWidth <= phone.width, `the Anvil laid out ${phone.width} px wide`);
+		} finally {
+			await s.cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => undefined);
+		}
 		s.log.line(`[live] G11 layout: ${JSON.stringify(layout)}`);
 		if (layout === null) throw new Error("the phone Anvil has no Board bar, tabs or board");
+		// Its own row: the bar starts below the last tab and at the header's left edge (wrapped).
 		expect(layout.barTop).toBeGreaterThanOrEqual(layout.tabsBottom - 1);
+		expect(layout.barLeft - layout.headLeft).toBeLessThanOrEqual(layout.headPadLeft + 2);
 		expect(layout.labelFont).toBe("12.5px");
 		expect(layout.selectFont).toBe("13px");
 		expect(Math.round(layout.selectHeight)).toBe(32);
-		expect(layout.scrollWidth).toBeGreaterThan(layout.clientWidth);
+		// The Board scrolls sideways: the board itself (overflow-x: auto) or the zoom wrapper it is drawn in.
+		const scrolls = (b: { scrollWidth: number; clientWidth: number }): boolean => b.scrollWidth > b.clientWidth + 1;
+		expect(scrolls(layout.board) || scrolls(layout.zoomWrap)).toBe(true);
 		await shots(s, "G11a", "phone", SEL.anvil, { fit: "none" });
 
 		await PAUSE(800);
