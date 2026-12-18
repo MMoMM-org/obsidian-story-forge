@@ -568,6 +568,76 @@ describe("makeBoardDraggable — drag outline (P7)", () => {
 		expect(over(b)).toEqual([]);
 	});
 
+	// G9a: while a card hovers "New act", its hint names the act the drop would create.
+	const hint = (b: Board): string => col(b, "new").querySelector(".sf-kb-col-hint")?.textContent ?? "";
+	const actBoard = (): Board => render([scene({ title: "One", act: 1 }), scene({ title: "Two", act: 2 })], "act");
+
+	it("hovering \"New act\" shows the act the drop would create (G9a)", () => {
+		const b = actBoard();
+		expect(hint(b)).toBe("Drop a scene here");
+		pointer("pointerdown", card(b, "One"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		expect(hint(b)).toBe("Act 3");
+	});
+
+	it("moving off \"New act\" restores its hint, to another column or to nothing", () => {
+		const b = actBoard();
+		pointer("pointerdown", card(b, "One"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		underPointer = body(b, "none");
+		pointer("pointermove", window, 130);
+		expect(hint(b)).toBe("Drop a scene here");
+
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 140);
+		expect(hint(b)).toBe("Act 3");
+		underPointer = null;
+		pointer("pointermove", window, 150);
+		expect(hint(b)).toBe("Drop a scene here");
+	});
+
+	it("a drop elsewhere restores the \"New act\" hint", async () => {
+		const b = actBoard();
+		pointer("pointerdown", card(b, "One"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		underPointer = document.body;
+		pointer("pointerup", window, 120);
+		await vi.runAllTimersAsync();
+		expect(hint(b)).toBe("Drop a scene here");
+	});
+
+	it("a drop on \"New act\" restores its hint (the drag ends with the pointer still over it)", async () => {
+		const b = actBoard();
+		pointer("pointerdown", card(b, "One"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		pointer("pointerup", window, 120);
+		await vi.runAllTimersAsync();
+		expect(b.writes).toHaveLength(1);
+		expect(hint(b)).toBe("Drop a scene here");
+	});
+
+	it("a cancelled drag restores the \"New act\" hint", () => {
+		const b = actBoard();
+		pointer("pointerdown", card(b, "One"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		pointer("pointercancel", window, 120);
+		expect(hint(b)).toBe("Drop a scene here");
+	});
+
+	it("hovering \"New chapter\" leaves its hint unchanged: there is no value yet", () => {
+		const b = render([scene({ title: "A", chapter: "1" })], "chapter");
+		pointer("pointerdown", card(b, "A"), 100);
+		underPointer = col(b, "new");
+		pointer("pointermove", window, 120);
+		expect(over(b)).toEqual(["new"]);
+		expect(hint(b)).toBe("Drop a scene here");
+	});
+
 	it("does not outline before the drag is armed", () => {
 		const b = render([scene({ title: "One", act: 1 })], "act");
 		pointer("pointerdown", card(b, "One"), 100);

@@ -14,7 +14,7 @@
  *     is written once, by the handler's onWrite, through one commitMany.
  * Key moves announce "Moved <title> to <column>, position i of n" (`describeKeyMove`,
  * ADR-10); while a drag is armed the column under the pointer carries `sf-kb-col--over`
- * (ADR-11).
+ * (ADR-11), and a hovered "New act" hint names the act the drop would create (G9a).
  *
  * Card DOM:
  *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-col][data-sf-card-body]
@@ -108,6 +108,9 @@ export interface KanbanDeps {
 /** The class on the column (or "new" target) under the pointer while a drag is armed (P7). */
 const OVER_CLASS = "sf-kb-col--over";
 
+/** The "new" target's resting hint; while a card hovers "New act" it names the act instead (G9a). */
+const NEW_HINT = "Drop a scene here";
+
 const WHOLE_NUMBER = /^\d+$/;
 
 /**
@@ -118,7 +121,8 @@ const WHOLE_NUMBER = /^\d+$/;
  * The outline state lives in this strategy: the handler calls `onDragOver`/`onDragEnd` on
  * the strategy of the card being dragged. When the handler is destroyed mid-drag it does
  * not call `onDragEnd`, but destroying it goes with rebuilding (or closing) the board, so
- * the outlined column is a detached element by then and the outline cannot outlive it.
+ * the outlined column is a detached element by then and the outline (or a "New act" hint)
+ * cannot outlive it.
  */
 export function makeBoardDraggable(
 	row: SceneRow,
@@ -133,8 +137,16 @@ export function makeBoardDraggable(
 
 	function outline(el: Element | null): void {
 		if (el === outlined) return;
-		outlined?.classList.remove(OVER_CLASS);
-		el?.classList.add(OVER_CLASS);
+		if (outlined) {
+			outlined.classList.remove(OVER_CLASS);
+			setNewHint(outlined, NEW_HINT);
+		}
+		if (el) {
+			el.classList.add(OVER_CLASS);
+			const target = columns.find((c) => c.key === el.getAttribute("data-sf-col-key"));
+			const label = target?.role === "new" ? moveLabel(target) : null;
+			if (label !== null) setNewHint(el, label);
+		}
 		outlined = el;
 	}
 
@@ -326,7 +338,7 @@ function renderNewColumn(boardEl: HTMLElement, column: BoardColumn): void {
 	const colEl = boardEl.createDiv({ cls: "sf-kb-col sf-kb-col--new" });
 	colEl.setAttribute("data-sf-col-key", column.key);
 	colEl.createSpan({ cls: "sf-kb-col-label", text: `+ ${column.label}` });
-	colEl.createDiv({ cls: "sf-kb-col-hint", text: "Drop a scene here" });
+	colEl.createDiv({ cls: "sf-kb-col-hint", text: NEW_HINT });
 }
 
 // ---------------------------------------------------------------------------
@@ -436,6 +448,13 @@ function appendPill(parent: HTMLElement, person: Link, isPov: boolean): void {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** Set the hint of a "new" target; any other column is left alone. */
+function setNewHint(colEl: Element, text: string): void {
+	if (colEl.getAttribute("data-sf-col-key") !== "new") return;
+	const hintEl = colEl.querySelector(".sf-kb-col-hint");
+	if (hintEl) hintEl.textContent = text;
+}
 
 function warnRenumberFailed(err: unknown): void {
 	console.warn("[StoryForge] Kanban: renumbering the column failed.", err);
