@@ -80,6 +80,18 @@ export interface Draggable {
 	 * Returning [] means no-op (no write).
 	 */
 	computeKey(card: HTMLElement, key: string, ctx: GestureContext): CommitEntry[];
+
+	/**
+	 * Text announced after a successful key move; absent or null → the default
+	 * "Updated …: key=value" text (ADR-10). Called before the write, announced only on success.
+	 */
+	describeKeyMove?(card: HTMLElement, key: string): string | null;
+
+	/** Called on pointer move while armed, with the element under the pointer (null on leave) (ADR-11). */
+	onDragOver?(target: Element | null): void;
+
+	/** Called once when an armed drag ends (drop or cancel) (ADR-11). */
+	onDragEnd?(): void;
 }
 
 /**
@@ -152,6 +164,9 @@ export class InteractionHandler {
 	 * Pointer-drop applies set it to false, preventing spurious announcements.
 	 */
 	private readonly _announceOnFlush = new Map<string, boolean>();
+
+	/** Per-file announcement text from the most recent key move's describeKeyMove (ADR-10). */
+	private readonly _keyMoveText = new Map<string, string>();
 
 	/**
 	 * Per-file debounced flush functions.
@@ -271,6 +286,7 @@ export class InteractionHandler {
 		this._flushFns.clear();
 		this._pending.clear();
 		this._announceOnFlush.clear();
+		this._keyMoveText.clear();
 		this._cards.clear();
 		this._drag = null;
 		// Remove any live ghost (prevent leak if destroyed mid-drag).
@@ -379,6 +395,10 @@ export class InteractionHandler {
 			// Update ghost position to track the pointer.
 			placeGhost(this._ghost, e);
 		}
+
+		if (this._drag.armed) {
+			this._drag.strategy.onDragOver?.(activeDocument.elementFromPoint(e.clientX, e.clientY));
+		}
 	}
 
 	private _onPointerUp(e: PointerEvent): void {
@@ -394,6 +414,8 @@ export class InteractionHandler {
 		drag.card.classList.remove("sf-dragging");
 
 		if (!drag.armed) return; // threshold not reached — no-op
+
+		drag.strategy.onDragEnd?.();
 
 		this._swallowClick = true;
 		window.setTimeout(() => { this._swallowClick = false; }, 0);
@@ -417,9 +439,11 @@ export class InteractionHandler {
 
 	private _onPointerCancel(_e: PointerEvent): void {
 		if (!this._drag) return;
-		this._drag.card.classList.remove("sf-dragging");
+		const drag = this._drag;
+		drag.card.classList.remove("sf-dragging");
 		this._drag = null;
 		this._removeGhost();
+		if (drag.armed) drag.strategy.onDragEnd?.();
 	}
 
 	// ---------------------------------------------------------------------------
@@ -468,8 +492,11 @@ export class InteractionHandler {
 			return; // no-op
 		}
 
-		// Keyboard path — announce on success (F8, AC-11).
-		this._apply(binding.file, entries, true);
+		// Keyboard path — announce on success (F8, AC-11); the text is computed now (ADR-10).
+		const text = this._guarded(binding.file, g, () =>
+			binding.strategy.describeKeyMove?.(card, key) ?? null,
+		);
+		this._apply(binding.file, entries, true, text);
 	}
 
 	// ---------------------------------------------------------------------------
@@ -484,8 +511,14 @@ export class InteractionHandler {
 	 *
 	 * @param shouldAnnounce — true when called from the keyboard path; announce()
 	 *   will be called on successful flush. The pointer path passes false.
+	 * @param keyMoveText — the strategy's describeKeyMove text; null → the default text.
 	 */
-	private _apply(file: TFile, entries: CommitEntry[], shouldAnnounce: boolean): void {
+	private _apply(
+		file: TFile,
+		entries: CommitEntry[],
+		shouldAnnounce: boolean,
+		keyMoveText: string | null = null,
+	): void {
 		// Merge: build a key→entry map, latest wins per key.
 		const existing = this._pending.get(file.path) ?? [];
 		const map = new Map<string, CommitEntry>(existing.map((e) => [e.key, e]));
@@ -498,6 +531,8 @@ export class InteractionHandler {
 		// Most-recent write determines whether the flush announces:
 		// if the last apply was a keyboard action, announce; otherwise don't.
 		this._announceOnFlush.set(file.path, shouldAnnounce);
+		if (shouldAnnounce && keyMoveText !== null) this._keyMoveText.set(file.path, keyMoveText);
+		else this._keyMoveText.delete(file.path);
 
 		// Schedule or reset the per-file debounced flush.
 		if (!this._flushFns.has(file.path)) {
@@ -534,10 +569,12 @@ export class InteractionHandler {
 		if (!entries || entries.length === 0) return;
 
 		const shouldAnnounce = this._announceOnFlush.get(file.path) ?? false;
+		const keyMoveText = this._keyMoveText.get(file.path) ?? null;
 
 		// Clear pending state before the write so re-entrant applies start fresh.
 		this._pending.delete(file.path);
 		this._announceOnFlush.delete(file.path);
+		this._keyMoveText.delete(file.path);
 		const group = this._groups.get(file.path) ?? null;
 		this._groups.delete(file.path);
 
@@ -559,7 +596,7 @@ export class InteractionHandler {
 			this._opts.onAfter(file);
 			if (shouldAnnounce && this._opts.announce) {
 				const keyStr = entries.map((e) => `${e.key}=${String(e.value)}`).join(", ");
-				this._opts.announce(`Updated ${file.basename ?? file.name}: ${keyStr}`);
+				this._opts.announce(keyMoveText ?? `Updated ${file.basename ?? file.name}: ${keyStr}`);
 			}
 		} else {
 			this._opts.onError?.(file, result);
