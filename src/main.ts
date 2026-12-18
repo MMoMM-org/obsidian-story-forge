@@ -267,6 +267,18 @@ export default class StoryForgePlugin extends Plugin {
 							void this.saveSettings();
 						},
 					},
+					board: {
+						// ADR-5: per scope; an absent scope is Status, the default.
+						getGroupBy: (scopeKey) => this.settings.boardGroupBy[scopeKey] ?? "status",
+						onGroupByChange: (scopeKey, groupBy) => {
+							// Operational state (CON-2) — never written to a note's frontmatter.
+							// Status is the default and is not stored: choosing it deletes the entry.
+							const { [scopeKey]: _previous, ...rest } = this.settings.boardGroupBy;
+							const boardGroupBy = groupBy === "status" ? rest : { ...rest, [scopeKey]: groupBy };
+							this.settings = { ...this.settings, boardGroupBy };
+							void this.saveSettings();
+						},
+					},
 					codex: buildAnvilCodexOpts({
 						library: this.library,
 						getRecord: async (id) => (await this.store.getViews())[id],

@@ -2,6 +2,7 @@ import { BUILT_IN_COLLECTIONS } from "codex/builtinCollections";
 import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
 import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 import { normalizeFolderList } from "scoping/folderScope";
+import { BOARD_GROUP_BY, type BoardGroupBy } from "workspace/boardGrouping";
 import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
@@ -59,6 +60,14 @@ export interface PluginSettings {
 	 * @ref SDD/Data Storage Changes — Settings.editorDock
 	 */
 	editorDock: "bottom" | "right";
+	/**
+	 * The Board's grouping per Anvil scope (spec 019, ADR-5), keyed by the AnvilView scope key
+	 * (`"book:<path>"`, `"plotline:<path>"`, `"none"`). Operational state (CON-2), never written
+	 * to a note. Status is the default and is never stored: choosing it deletes the scope's
+	 * entry, and an absent scope reads as `"status"`. Default `{}`.
+	 * @ref SDD/Data Storage Changes — boardGroupBy
+	 */
+	boardGroupBy: Record<string, BoardGroupBy>;
 	/**
 	 * The Card a collection is rendered with (T4.4), keyed by collection id. Operational
 	 * state (CON-2) — which Card draws a collection's entries, never story data, and never
@@ -181,6 +190,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	includedFolders: [],
 	excludedFolders: [...DEFAULT_EXCLUDED_FOLDERS],
 	editorDock: DEFAULT_EDITOR_DOCK,
+	boardGroupBy: {},
 	cardByCollection: {},
 	dismissedHints: [],
 	keepUndoHistory: true,
@@ -331,6 +341,16 @@ export function normalizeCardByCollection(v: unknown): Record<string, string> {
 	return isCardByCollection(v) ? { ...v } : {};
 }
 
+/**
+ * Normalizer for `boardGroupBy` (ADR-5): keeps the string-keyed entries whose value is one of
+ * `BOARD_GROUP_BY` and drops the rest; a non-object fails closed to `{}`. Always a fresh object.
+ */
+export function normalizeBoardGroupBy(v: unknown): Record<string, BoardGroupBy> {
+	if (v === null || typeof v !== "object" || Array.isArray(v)) return {};
+	const valid = Object.entries(v).filter((e): e is [string, BoardGroupBy] => (BOARD_GROUP_BY as readonly unknown[]).includes(e[1]));
+	return Object.fromEntries(valid);
+}
+
 /** Type guard: returns true if `v` is a valid `dismissedHints` value (an array of strings). */
 export function isDismissedHints(v: unknown): v is string[] {
 	return Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -436,6 +456,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		includedFolders: normalizeIncludedFolders(stored.includedFolders),
 		excludedFolders: normalizeExcludedFolders(stored.excludedFolders),
 		editorDock: normalizeEditorDock(stored.editorDock),
+		boardGroupBy: normalizeBoardGroupBy(stored.boardGroupBy),
 		cardByCollection: normalizeCardByCollection(stored.cardByCollection),
 		dismissedHints: normalizeDismissedHints(stored.dismissedHints),
 		keepUndoHistory: typeof stored.keepUndoHistory === "boolean" ? stored.keepUndoHistory : DEFAULT_SETTINGS.keepUndoHistory,

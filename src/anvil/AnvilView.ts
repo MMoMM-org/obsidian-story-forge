@@ -60,7 +60,7 @@ import {
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
 import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
-import { boardModel, STATUS_VOCAB } from "workspace/boardGrouping";
+import { boardModel, STATUS_VOCAB, type BoardGroupBy } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
 import { createTimelineZoom } from "workspace/timelineZoom";
@@ -281,6 +281,17 @@ export interface AnvilViewOpts {
 		onDockChange?: (dock: EditorDock) => void;
 	};
 
+	/** The Board's grouping per scope (spec 019, ADR-5), persisted in `PluginSettings.boardGroupBy`. */
+	board?: {
+		/** Reads the live grouping of a scope (the `_scopeKey`). Defaults to `"status"`. */
+		getGroupBy: (scopeKey: string) => BoardGroupBy;
+		/**
+		 * Persist a grouping choice for a scope — write-through to settings only, never to a
+		 * note's frontmatter (CON-2). Status deletes the scope's entry. Defaults to a no-op.
+		 */
+		onGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
+	};
+
 	/** Bases capability + hint dismissal (T4.6, ADR-36). */
 	bases?: {
 		/**
@@ -409,6 +420,8 @@ export class AnvilView extends ItemView {
 	private _shownCollectionId: string | null = null;
 	private readonly getEditorDock: () => EditorDock;
 	private readonly onEditorDockChange: (dock: EditorDock) => void;
+	private readonly getBoardGroupBy: (scopeKey: string) => BoardGroupBy;
+	private readonly onBoardGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
 	private readonly _debouncedRender: ReturnType<typeof debounce<[], void>>;
 	/** T7.4 S1: the host's "a view opened" call (the capability screen's first-run trigger). */
 	private readonly _onOpened: (() => void) | undefined;
@@ -454,6 +467,8 @@ export class AnvilView extends ItemView {
 		this.getEditorDock = opts?.editor?.getDock ?? ((): EditorDock => "bottom");
 		this.fileClasses = opts?.editor?.fileClasses;
 		this.onEditorDockChange = opts?.editor?.onDockChange ?? ((): void => {});
+		this.getBoardGroupBy = opts?.board?.getGroupBy ?? ((): BoardGroupBy => "status");
+		this.onBoardGroupByChange = opts?.board?.onGroupByChange ?? ((): void => {});
 		this._debouncedRender = debounce((): void => { this._reconcile(); }, DEBOUNCE_MS, true);
 	}
 
