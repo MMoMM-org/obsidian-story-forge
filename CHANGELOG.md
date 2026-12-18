@@ -1,3 +1,10 @@
+# [0.9.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.8.0...0.9.0) (2026-12-18)
+
+
+### Features
+
+* **board:** Group by status, act, chapter, POV or location ([#4](https://github.com/MMoMM-org/obsidian-story-forge/issues/4)) ([#126](https://github.com/MMoMM-org/obsidian-story-forge/issues/126)) ([0f9098f](https://github.com/MMoMM-org/obsidian-story-forge/commit/0f9098f6dda533c22ff57ab1c8ef132726ba40b9)), closes [#24](https://github.com/MMoMM-org/obsidian-story-forge/issues/24) [#3](https://github.com/MMoMM-org/obsidian-story-forge/issues/3) [#3](https://github.com/MMoMM-org/obsidian-story-forge/issues/3) [#3](https://github.com/MMoMM-org/obsidian-story-forge/issues/3)
+
 # [0.8.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.7.4...0.8.0) (2026-12-17)
 
 
