@@ -33,7 +33,8 @@
  *
  * Column DOM (ADR-2):
  *   .sf-kb-col[data-sf-col-key][data-sf-status — status grouping only]
- *     .sf-kb-col-head — dot (status only, P4), .sf-kb-col-label (--unresolved), count
+ *     .sf-kb-col-head — dot (status only, P4), .sf-kb-col-label (--unresolved; an act's
+ *                       shared beat as .sf-kb-col-beat inside it), count
  *     .sf-kb-col-body — card drop zone; an empty "none" column holds .sf-kb-col-hint
  *   .sf-kb-col.sf-kb-col--new[data-sf-col-key="new"] — "+ New act/chapter" label and hint
  *
@@ -334,8 +335,14 @@ export function renderKanban(
 		if (column.color !== undefined) appendDot(headEl, "sf-kb-col-dot", column.color);
 		const labelEl = headEl.createSpan({
 			cls: column.unresolved ? "sf-kb-col-label sf-kb-col-label--unresolved" : "sf-kb-col-label",
-			text: column.label,
 		});
+		if (column.labelParts) {
+			// The beat is styled apart from the uppercase head (mockup G3).
+			labelEl.appendText(column.labelParts.head);
+			labelEl.createSpan({ cls: "sf-kb-col-beat", text: ` · ${column.labelParts.beat}` });
+		} else {
+			labelEl.setText(column.label);
+		}
 		if (column.unresolved) labelEl.setAttribute("title", UNRESOLVED_NAME_TITLE);
 		headEl.createSpan({ cls: "sf-kb-col-count", text: String(column.scenes.length) });
 

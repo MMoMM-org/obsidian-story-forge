@@ -164,6 +164,22 @@ describe("boardModel — act", () => {
 			ctx(),
 		);
 		expect(col(cols, "act:1").label).toBe("Act 1");
+		expect(col(cols, "act:1").labelParts).toBeUndefined();
+	});
+
+	it("carries a shared beat apart from the label's head, for the header (G3)", () => {
+		const cols = boardModel(vault(), "act", ctx());
+		expect(col(cols, "act:1").labelParts).toEqual({ head: "Act 1", beat: "The Failing Light" });
+		expect(col(cols, "act:2").labelParts).toEqual({ head: "Act 2", beat: "The Gathering Dark" });
+		expect(col(cols, "new").labelParts).toBeUndefined();
+		expect(col(cols, "none").labelParts).toBeUndefined();
+	});
+
+	it("a text act and other groupings carry no beat", () => {
+		const acts = boardModel([row({ title: "A", actText: "II", beatName: "X" })], "act", ctx());
+		expect(col(acts, "act:t:II").labelParts).toBeUndefined();
+		const chapters = boardModel([row({ title: "A", chapter: "1", beatName: "X" })], "chapter", ctx());
+		expect(chapters.every((c) => c.labelParts === undefined)).toBe(true);
 	});
 
 	it("sorts numeric acts ascending", () => {

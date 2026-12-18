@@ -12,7 +12,7 @@
 
 import type { FieldSpec } from "inspector/frontmatterWriter";
 import { statusColumnColor } from "./renderShared";
-import { actLabel, type Link, type SceneRow } from "./workspaceModel";
+import { actBeatLink, actLabel, type Link, type SceneRow } from "./workspaceModel";
 
 // ---------------------------------------------------------------------------
 // Types and constants
@@ -42,8 +42,13 @@ export type ColumnValue =
 export interface BoardColumn {
 	/** Stable key: "status:draft", "act:2", "act:t:II", "chapter:1a", "pov:<name>", "none", "new" (ADR-2). */
 	key: string;
-	/** Header text. */
+	/** Header text, in full ("Act 1 · The Failing Light"): what announcements read. */
 	label: string;
+	/**
+	 * The label split for the header when it ends in a shared beat (act only, mockup G3):
+	 * `label === \`${head} · ${beat}\``. Absent when there is no beat.
+	 */
+	labelParts?: { head: string; beat: string };
 	role: "value" | "none" | "new";
 	/** null for "none" and "new". */
 	value: ColumnValue | null;
@@ -75,6 +80,8 @@ interface GroupingSpec {
 	/** Orders value columns; null keeps `fixedValues` order then first appearance. */
 	compare: ((a: ColumnValue, b: ColumnValue) => number) | null;
 	label(value: ColumnValue, scenes: SceneRow[]): string;
+	/** The header's head and beat when the label ends in a beat; absent or null → none. */
+	labelParts?(value: ColumnValue, scenes: SceneRow[]): { head: string; beat: string } | null;
 	noneLabel: string;
 	/** "New …" column label, or null when the grouping has none. */
 	newLabel: string | null;
@@ -149,6 +156,12 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 			return naturalCompare(textOf(a), textOf(b));
 		},
 		label: (v, scenes) => (v.kind === "number" ? actLabel(v.n, scenes) : `Act ${textOf(v)}`),
+		/** The beat actLabel appends (one shared beat), kept apart for the header. */
+		labelParts: (v, scenes) => {
+			if (v.kind !== "number") return null;
+			const beat = actBeatLink(scenes);
+			return beat === null ? null : { head: actLabel(v.n, []), beat: beat.name };
+		},
 		noneLabel: "No act",
 		newLabel: "New act",
 		keyOf: (v) => (v.kind === "text" ? `t:${v.text}` : textOf(v)),
@@ -222,6 +235,8 @@ export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardCo
 		const sorted = [...scenes].sort(compareCards);
 		const column: BoardColumn = { key, label: spec.label(value, sorted), role: "value", value, scenes: sorted };
 		if (value.kind === "link" && value.link.path === "") column.unresolved = true;
+		const parts = spec.labelParts?.(value, sorted) ?? null;
+		if (parts !== null) column.labelParts = parts;
 		const c = spec.columnColor?.(value);
 		if (c !== undefined) column.color = c;
 		return column;

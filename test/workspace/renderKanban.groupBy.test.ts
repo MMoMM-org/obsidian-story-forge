@@ -42,7 +42,7 @@ function scene(o: Partial<SceneRow> & { title: string }): SceneRow {
 		plotline: null,
 		plotlines: [],
 		beat: "",
-		beatName: "",
+		beatName: o.beatName ?? "",
 		beatPath: "",
 		wordcount: null,
 		subtitle: o.subtitle ?? "",
@@ -162,6 +162,24 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 				expect(c.querySelector(".sf-kb-col-dot")).toBeNull();
 				expect(c.hasAttribute("data-sf-status")).toBe(false);
 			}
+		});
+
+		it("an act header draws its shared beat as its own span inside the label (G3)", () => {
+			draw([
+				scene({ title: "A", act: 1, beatName: "The Failing Light" }),
+				scene({ title: "B", act: 2, beatName: "X" }),
+				scene({ title: "C", act: 2, beatName: "Y" }),
+			], "act");
+
+			const withBeat = col("act:1").querySelector(".sf-kb-col-label")!;
+			expect(withBeat.textContent).toBe("Act 1 · The Failing Light");
+			const beat = withBeat.querySelector(":scope > .sf-kb-col-beat");
+			expect(beat?.textContent).toBe(" · The Failing Light");
+			expect(withBeat.firstChild?.textContent).toBe("Act 1");
+
+			const without = col("act:2").querySelector(".sf-kb-col-label")!;
+			expect(without.textContent).toBe("Act 2");
+			expect(without.querySelector(".sf-kb-col-beat")).toBeNull();
 		});
 
 		it("the new column reads + New act with its hint", () => {
