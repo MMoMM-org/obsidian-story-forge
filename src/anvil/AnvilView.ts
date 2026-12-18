@@ -74,7 +74,6 @@ import {
 	STATUS_VOCAB,
 	boardModel,
 	groupField,
-	type BoardColumn,
 	type BoardGroupBy,
 } from "workspace/boardGrouping";
 import { placeInColumn } from "workspace/placeInColumn";
