@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-17 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-18 |
@@ -75,6 +75,7 @@
 | 2026-12-18 | An empty scope shows only "No scenes in scope." | User decision. Found by the T4.1 integration tests: spec 007 requires an empty-state message, never a blank board (007 requirements.md:132), but the Board has always drawn empty columns because the model always returns them. With no scene in scope the Board now shows only the message; once any scene is in scope every column draws as before, including the always-shown "No …" columns. The 019 mockups had no state for an empty scope. |
 | 2026-12-18 | "+ New act" is max numeric act + 1 | Existing behaviour, accepted. The new act value is the largest numeric act in scope plus one, so a fractional act (2.5) yields 3.5. |
 | 2026-12-18 | POV and location columns are keyed by the link's note name | Existing behaviour, accepted. Two notes with the same basename share one column (cf. the Phase 1 "same-name columns" drift item). |
+| 2026-12-18 | Implementation complete | Branch spec/019-kanban-group-by (PR pending): Board Group by status/act/chapter/POV/location per scope, placeInColumn order seam, ChapterNameModal, styles; 336 files / 6851 tests green; live journey green on macOS 2026-12-18 |
 
 ## Context
 
