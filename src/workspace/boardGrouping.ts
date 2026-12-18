@@ -77,6 +77,8 @@ interface GroupingSpec {
 	valueOf(row: SceneRow, ctx: BoardContext): ColumnValue | null;
 	/** Value columns drawn even when empty. */
 	fixedValues(ctx: BoardContext): ColumnValue[];
+	/** The in-scope entity list `fixedValues` reads; absent → none, so the caller need not resolve one. */
+	needs?: "characters" | "locations";
 	/** Orders value columns; null keeps `fixedValues` order then first appearance. */
 	compare: ((a: ColumnValue, b: ColumnValue) => number) | null;
 	label(value: ColumnValue, scenes: SceneRow[]): string;
@@ -107,14 +109,15 @@ const STARTS_WITH_DIGIT = /^\d/;
  * basename share one column.
  */
 function linkGrouping(name: "pov" | "location", noneLabel: string,
-	pick: (row: SceneRow) => Link | null, entities: (ctx: BoardContext) => readonly Link[]): GroupingSpec {
+	pick: (row: SceneRow) => Link | null, needs: "characters" | "locations"): GroupingSpec {
 	return {
 		field: { name, type: "relation" },
 		valueOf: (row) => {
 			const l = pick(row);
 			return l === null ? null : { kind: "link", link: l };
 		},
-		fixedValues: (ctx) => entities(ctx).map((link) => ({ kind: "link", link })),
+		fixedValues: (ctx) => ctx[needs].map((link) => ({ kind: "link", link })),
+		needs,
 		compare: (a, b) => textOf(a).localeCompare(textOf(b)),
 		label: (v) => textOf(v),
 		noneLabel,
@@ -190,8 +193,8 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 		noneLabel: "No chapter",
 		newLabel: "New chapter",
 	},
-	pov: linkGrouping("pov", "No POV", (row) => row.pov, (ctx) => ctx.characters),
-	location: linkGrouping("location", "No location", (row) => row.location, (ctx) => ctx.locations),
+	pov: linkGrouping("pov", "No POV", (row) => row.pov, "characters"),
+	location: linkGrouping("location", "No location", (row) => row.location, "locations"),
 };
 
 // ---------------------------------------------------------------------------

@@ -53,6 +53,7 @@ import {
 	plotlineModel,
 	plotgridModelFromScope,
 	swimlaneGrid,
+	type Link,
 	type LinkResolver,
 	type SwimlaneKey,
 	type SceneRow,
@@ -63,6 +64,7 @@ import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
 import {
 	BOARD_GROUP_BY,
 	BOARD_GROUP_LABEL,
+	GROUPINGS,
 	STATUS_VOCAB,
 	boardModel,
 	groupField,
@@ -1370,11 +1372,14 @@ export class AnvilView extends ItemView {
 	private _renderKanban(body: HTMLElement, rows: SceneRow[]): void {
 		if (!this._handler) return;
 		const groupBy = this.getBoardGroupBy(this._scopeKey);
-		const folderScope = this.getFolderScope();
+		// Each list costs a vault scan: resolve only the one the grouping's columns read.
+		const needs = GROUPINGS[groupBy].needs;
+		const entities = (list: "characters" | "locations", kind: "character" | "location"): Link[] =>
+			needs === list ? resolveEntityScope(this.app, this.getEntityTags, this.getFolderScope(), kind) : [];
 		const columns = boardModel(rows, groupBy, {
 			statuses: STATUS_VOCAB,
-			characters: resolveEntityScope(this.app, this.getEntityTags, folderScope, "character"),
-			locations: resolveEntityScope(this.app, this.getEntityTags, folderScope, "location"),
+			characters: entities("characters", "character"),
+			locations: entities("locations", "location"),
 		});
 		renderKanban(
 			body,

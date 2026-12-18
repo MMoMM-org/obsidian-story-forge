@@ -25,7 +25,14 @@ import { AnvilView } from "anvil/AnvilView";
 import { ANVIL_TABS } from "anvil/anvilTabs";
 import { BOARD_GROUP_BY, BOARD_GROUP_LABEL, STATUS_VOCAB, type BoardGroupBy } from "workspace/boardGrouping";
 import { GROUP_TIMEOUT_MS } from "undo/undoJournal";
+import { resolveEntityScope } from "scoping/workspaceScope";
 import { MARA, setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
+
+// The real resolveEntityScope, observed: a Board render scans for the entities its grouping needs only.
+vi.mock("scoping/workspaceScope", async (importOriginal) => {
+	const real = await importOriginal<typeof import("scoping/workspaceScope")>();
+	return { ...real, resolveEntityScope: vi.fn(real.resolveEntityScope) };
+});
 
 // ---------------------------------------------------------------------------
 // jsdom shims (as in the Kanban suites)
@@ -322,6 +329,20 @@ describe("BoardContext", () => {
 	it("characters come from resolveEntityScope: Mara has a column though no scene names her", async () => {
 		const a = await openAnvil(new Map([[`book:${BOOK}`, "pov"]]));
 		expect(a.colKeys()).toEqual(["pov:Mara Stoneway", "none"]);
+	});
+
+	it.each([
+		["status", []],
+		["act", []],
+		["chapter", []],
+		["pov", ["character"]],
+		["location", ["location"]],
+	] as const)("under %s, a render resolves only the entities its columns need", async (groupBy, kinds) => {
+		const a = await openAnvil(new Map([[`book:${BOOK}`, groupBy]]));
+		const calls = vi.mocked(resolveEntityScope);
+		calls.mockClear();
+		a.view.setLayout("kanban");
+		expect(calls.mock.calls.map((c) => c[3])).toEqual(kinds);
 	});
 
 	it("locations come from resolveEntityScope: the Harbor has a column though no scene names it", async () => {
