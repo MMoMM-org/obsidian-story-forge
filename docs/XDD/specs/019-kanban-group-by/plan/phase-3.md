@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Anvil wiring, persistence and styles"
-status: pending
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -42,7 +42,7 @@ phase: 3
 
 This phase puts the control in the Anvil, remembers the choice per scope, and styles the new columns.
 
-- [ ] **T3.1 PluginSettings.boardGroupBy and its wiring** `[activity: backend-api]`
+- [x] **T3.1 PluginSettings.boardGroupBy and its wiring** `[activity: backend-api]`
 
   1. Prime: ADR-5; the `editorDock` normalizer and its `main.ts` wiring.
   2. Test:
@@ -60,7 +60,7 @@ This phase puts the control in the Anvil, remembers the choice per scope, and st
   5. Success: the grouping is remembered per scope across restarts, and a bad value falls back to
      Status `[ref: PRD/F1 AC-2, AC-4, AC-5]`.
 
-- [ ] **T3.2 Board bar, rendering and the New chapter write in AnvilView** `[activity: frontend-ui]`
+- [x] **T3.2 Board bar, rendering and the New chapter write in AnvilView** `[activity: frontend-ui]`
 
   1. Prime: ADR-12 and ADR-4; the Timeline bar's build in `onOpen`; `_syncToggle`; `_renderKanban`;
      `_writeCard`.
@@ -98,7 +98,7 @@ This phase puts the control in the Anvil, remembers the choice per scope, and st
   5. Success: the control works per scope and writes nothing by itself, and "New chapter" is one
      undoable step `[ref: PRD/F1 AC-1..4; PRD/F4 AC-2]`.
 
-- [ ] **T3.3 Styles: Board bar, New / none / over / unresolved columns, phone** `[activity: frontend-ui]`
+- [x] **T3.3 Styles: Board bar, New / none / over / unresolved columns, phone** `[activity: frontend-ui]`
 
   1. Prime: `mockups.html` G1, G3, G6–G9, G11 and G12; the UX section; the existing `.sf-ws-tlbar` and
      `.sf-kb-col--neutral` rules.
@@ -122,7 +122,7 @@ This phase puts the control in the Anvil, remembers the choice per scope, and st
   4. Validate: `npm run lint`; the CSS test. Mutation-check: drop the outline rule.
   5. Success: the visuals match G1–G12 `[ref: mockups G1–G12; PRD/F2 AC-8]`.
 
-- [ ] **T3.4 Phase validation** `[activity: validate]`
+- [x] **T3.4 Phase validation** `[activity: validate]`
 
   - Run `npm run build`, `npm test`, typecheck, typecheck:test and lint.
   - Check the DOM against the G1–G12 mockups, and raise any divergence (CON-3).
