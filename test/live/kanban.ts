@@ -8,19 +8,43 @@
  * `frontmatterLinks` from the metadata cache, links resolved by `getFirstLinkpathDest` — not Story
  * Forge's scene mapper, and turns it into a card by the PRD's rules (F1–F3): subtitle when set,
  * POV first, the other characters in stored order without the POV or repeats, at most three pills,
- * the rest as `+N`, the location when set; a name is a link exactly when its note exists.
+ * the rest as `+N`, the location when set; a name is a link exactly when its note exists. Under
+ * a grouping (spec 019 K7) the card leaves out the field its column names: the POV pill under POV,
+ * the location line under Location.
+ *
+ * Spec 019 (Group by, #4) adds the Board bar, the columns by `data-sf-col-key`, and a real
+ * pointer drag (trusted CDP mouse events, the path a writer's mouse takes through the
+ * InteractionHandler).
  */
+import type { BoardGroupBy } from "workspace/boardGrouping";
 import type { Driver } from "./driver";
 import { PAUSE } from "./driver";
-import { SEL } from "./flows";
+import { SEL, type Pilot } from "./flows";
 import { lit, snippet } from "./page";
 
 /** The pills a card shows at most, POV included (PRD F2). */
 export const PILL_CAP = 3;
 export const UNRESOLVED_NAME_TITLE = "No note with this name yet";
 
+/** `v` as the inside of a double-quoted CSS attribute value. */
+const attr = (v: string): string => v.replace(/["\\]/g, "\\$&");
+
+const BOARD = `${SEL.anvil} .sf-kb-board`;
+const column = (key: string): string => `${BOARD} .sf-kb-col[data-sf-col-key="${attr(key)}"]`;
+
 export const KB = {
-	board: `${SEL.anvil} .sf-kb-board`,
+	board: BOARD,
+	/** The Board bar (spec 019 G1): "Group by" and its dropdown. */
+	bar: `${SEL.anvil} .sf-ws-kbbar`,
+	barLabel: `${SEL.anvil} .sf-ws-kbbar .sf-ws-kbbar-label`,
+	groupSelect: `${SEL.anvil} .sf-ws-kbbar select.sf-ws-kbkey-select`,
+	/** A column by its stable key (`act:1`, `pov:Mara Stoneway`, `new`, `none`; ADR-2). */
+	column,
+	columnBody: (key: string): string => `${column(key)} .sf-kb-col-body`,
+	/** `path`'s card, only when it sits in the column `key`. */
+	cardIn: (key: string, path: string): string => `${column(key)} .sf-kb-card[data-sf-card-path="${attr(path)}"]`,
+	/** The Anvil's aria-live region: what a key move announces. */
+	live: `${SEL.anvil} .sf-ws-live`,
 	card: (path: string): string => `${SEL.anvil} .sf-kb-card[data-sf-card-path="${path}"]`,
 	more: (path: string): string => `${SEL.anvil} .sf-kb-card[data-sf-card-path="${path}"] .sf-kb-card-more`,
 	/** The name of the pill on `path`'s card that links to `target`. */
@@ -170,17 +194,22 @@ function nameOf(l: SceneLinkFact): NameShape {
 
 const sameName = (a: NameShape, b: NameShape): boolean => (a.path !== "" || b.path !== "" ? a.path === b.path : a.text === b.text);
 
-/** What the card of `facts` should show (PRD F1–F3). Pure. */
-export function expectedCard(facts: SceneFacts, cap = PILL_CAP): CardShape {
+/**
+ * What the card of `facts` should show (PRD F1–F3) on a Board grouped by `groupBy`. Pure.
+ * Under `pov` the POV pill goes and its place goes to the others (spec 019 K7a); under
+ * `location` the location line goes (K7b).
+ */
+export function expectedCard(facts: SceneFacts, groupBy: BoardGroupBy = "status", cap = PILL_CAP): CardShape {
 	const linksOf = (field: string): NameShape[] => facts.links.filter((l) => fieldOf(l.key) === field).map(nameOf);
 	const povs = linksOf("pov");
-	const pov = povs.find((p) => p.path !== "") ?? povs[0] ?? null;
+	const scenePov = povs.find((p) => p.path !== "") ?? povs[0] ?? null;
 	const others: NameShape[] = [];
 	for (const c of linksOf("characters")) {
-		if (pov !== null && sameName(c, pov)) continue;
+		if (scenePov !== null && sameName(c, scenePov)) continue;
 		if (others.some((o) => sameName(o, c))) continue;
 		others.push(c);
 	}
+	const pov = groupBy === "pov" ? null : scenePov;
 	const room = Math.max(0, cap - (pov === null ? 0 : 1));
 	const subtitle = typeof facts.subtitle === "string" ? facts.subtitle.trim() : "";
 	const title = typeof facts.title === "string" && facts.title !== "" ? facts.title : facts.basename;
@@ -190,7 +219,7 @@ export function expectedCard(facts: SceneFacts, cap = PILL_CAP): CardShape {
 		pov,
 		others: others.slice(0, room),
 		more: Math.max(0, others.length - room),
-		location: linksOf("location")[0] ?? null,
+		location: groupBy === "location" ? null : linksOf("location")[0] ?? null,
 	};
 }
 
@@ -396,4 +425,202 @@ return true;
 
 export async function recordedPointerTypes(d: Driver): Promise<string[]> {
 	return d.eval<string[]>("window.__sfPointerTypes ?? []");
+}
+
+// --- spec 019: the Board bar, the columns, a real drag -----------------------------------
+
+/** One Board column as drawn, in board order. */
+export interface ColumnView {
+	readonly key: string;
+	/** The header text in full: "Act 1 · The Failing Light", "+ New act", "No POV". */
+	readonly label: string;
+	/** The count in the header; null for "New …", which has none. */
+	readonly count: number | null;
+	readonly role: "value" | "new" | "none";
+	/** A muted name: a value with no note (an unresolved POV or location). */
+	readonly unresolved: boolean;
+	/** The drop hint ("Drop a scene here", "Drop here to clear the POV"), or null. */
+	readonly hint: string | null;
+	/** The cards in the column, each with the column its `data-sf-card-col` names. */
+	readonly cards: readonly { readonly path: string; readonly col: string }[];
+}
+
+/** The Board's columns in order, or null when the Anvil shows no board. */
+export function boardColumnsProbe(): string {
+	return snippet(`
+const board = __find(${lit(KB.board)});
+if (!board) return null;
+return Array.from(board.querySelectorAll(":scope > .sf-kb-col[data-sf-col-key]")).map((col) => {
+	const label = col.querySelector(".sf-kb-col-label");
+	const count = col.querySelector(".sf-kb-col-count");
+	const hint = col.querySelector(".sf-kb-col-hint");
+	return {
+		key: col.getAttribute("data-sf-col-key"),
+		label: __text(label),
+		count: count ? Number(__text(count)) : null,
+		role: col.classList.contains("sf-kb-col--new") ? "new" : col.classList.contains("sf-kb-col--neutral") ? "none" : "value",
+		unresolved: !!label && label.classList.contains("sf-kb-col-label--unresolved"),
+		hint: hint ? __text(hint) : null,
+		cards: Array.from(col.querySelectorAll(".sf-kb-card[data-sf-card-path]")).map((c) => ({ path: c.getAttribute("data-sf-card-path"), col: c.getAttribute("data-sf-card-col") })),
+	};
+});`);
+}
+
+/** Wait until the Board's columns satisfy `accept`; returns them. */
+export async function untilColumns(d: Driver, accept: (cols: readonly ColumnView[]) => boolean, what: string, timeoutMs = 15_000): Promise<ColumnView[]> {
+	const cols = await d.until<ColumnView[] | null>(boardColumnsProbe(), (v) => v !== null && accept(v), what, timeoutMs);
+	return cols ?? [];
+}
+
+/** The Board bar as a writer meets it: shown or not, the dropdown's value and options, its name. */
+export interface BarView {
+	readonly visible: boolean;
+	readonly value: string | null;
+	readonly options: readonly { readonly value: string; readonly text: string }[];
+	/** The text of the element `aria-labelledby` points to: the dropdown's accessible name. */
+	readonly name: string | null;
+}
+
+export async function boardBar(d: Driver): Promise<BarView> {
+	return d.run<BarView>(`
+const bar = __all(${lit(KB.bar)})[0];
+const sel = bar?.querySelector("select.sf-ws-kbkey-select");
+const by = sel?.getAttribute("aria-labelledby");
+const named = by ? sel.ownerDocument.getElementById(by) : null;
+return {
+	visible: __visible(bar),
+	value: sel ? sel.value : null,
+	options: sel ? Array.from(sel.options).map((o) => ({ value: o.value, text: o.textContent })) : [],
+	name: named ? __text(named) : null,
+};`);
+}
+
+/**
+ * Choose `groupBy` in the Board bar's dropdown and wait for its columns. The dropdown is native:
+ * its open list is drawn by the OS, out of CDP's reach, so the choice is made the way the list
+ * makes it — the value set, then one `change` event — and the board's redraw is the proof.
+ */
+export async function chooseGroupBy(d: Driver, groupBy: BoardGroupBy): Promise<ColumnView[]> {
+	const ok = await d.run<boolean>(`
+const sel = __find(${lit(KB.groupSelect)});
+if (!sel) return false;
+sel.focus();
+sel.value = ${lit(groupBy)};
+sel.dispatchEvent(new (sel.ownerDocument.defaultView.Event)("change", { bubbles: true }));
+return sel.value === ${lit(groupBy)};`);
+	if (!ok) throw new Error(`the Board bar has no "${groupBy}" option`);
+	d.log.line(`[live] group by ${groupBy}`);
+	return untilColumns(d, (cols) => cols.some((c) => c.key.startsWith(`${groupBy}:`)), `the Board grouped by ${groupBy}`);
+}
+
+export interface Point {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** The pointer's path from `from` to `to` in `n` even steps, ending on `to`. Pure. */
+export function dragSteps(from: Point, to: Point, n: number): Point[] {
+	if (!(n >= 1)) throw new Error("a drag needs at least one step");
+	return Array.from({ length: n }, (_, i) => ({ x: from.x + ((to.x - from.x) * (i + 1)) / n, y: from.y + ((to.y - from.y) * (i + 1)) / n }));
+}
+
+/**
+ * A point on `path`'s card that starts a drag: inside the card and on no name (a press on a
+ * `[data-sf-link]` drills instead, AC-F8.3). Tries the meta row, then the card's padding.
+ */
+function grabPointProbe(path: string): string {
+	return snippet(`
+const card = __find(${lit(KB.card(path))});
+if (!card) return null;
+const doc = card.ownerDocument;
+const r = card.getBoundingClientRect();
+const meta = card.querySelector(".sf-kb-card-meta")?.getBoundingClientRect();
+const tries = [];
+if (meta) tries.push([meta.left + meta.width * 0.75, meta.top + meta.height / 2], [meta.right - 4, meta.top + meta.height / 2]);
+tries.push([r.left + 4, r.top + r.height / 2], [r.right - 4, r.bottom - 4], [r.left + 4, r.top + 4]);
+for (const [x, y] of tries) {
+	const at = doc.elementFromPoint(x, y);
+	if (at && card.contains(at) && !at.closest("[data-sf-link]")) return { x, y };
+}
+return null;`);
+}
+
+/** Where a drop lands in column `key`: low in its body (after its cards), else its centre. */
+function dropPointProbe(key: string): string {
+	return snippet(`
+const col = __find(${lit(KB.column(key))});
+if (!col) return null;
+const doc = col.ownerDocument;
+const r = col.getBoundingClientRect();
+const tries = [[r.left + r.width / 2, r.bottom - 10], [r.left + r.width / 2, r.top + r.height / 2], [r.left + r.width / 2, r.top + 12]];
+for (const [x, y] of tries) {
+	if (x < 0 || y < 0 || x > doc.defaultView.innerWidth || y > doc.defaultView.innerHeight) continue;
+	const at = doc.elementFromPoint(x, y);
+	if (at && col.contains(at) && !at.closest(".sf-kb-card")) return { x, y };
+}
+for (const [x, y] of tries) {
+	const at = doc.elementFromPoint(x, y);
+	if (at && col.contains(at)) return { x, y };
+}
+return null;`);
+}
+
+/** A drag in progress: the pointer is down over the target column. */
+export interface Drag {
+	release(): Promise<void>;
+}
+
+/**
+ * Press on `path`'s card and move the mouse, in steps, over the column `toKey` (trusted CDP
+ * mouse events: the InteractionHandler sees real pointerdown/pointermove). The drag stays armed
+ * until `release()`, so the outlined column (P7) can be checked and captured.
+ */
+export async function startDrag(p: Pilot, path: string, toKey: string): Promise<Drag> {
+	const d = p.driver;
+	await d.run(`__find(${lit(KB.column(toKey))})?.scrollIntoView({ block: "nearest", inline: "nearest" }); return true;`);
+	await PAUSE(200);
+	const from = await d.until<Point | null>(grabPointProbe(path), (v) => v !== null, `a point to grab ${path}'s card by`, 5_000);
+	const to = await d.until<Point | null>(dropPointProbe(toKey), (v) => v !== null, `a point in column ${toKey}`, 5_000);
+	if (from === null || to === null) throw new Error(`cannot drag ${path} to ${toKey}`);
+	await p.cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
+	const mouse = { button: "left", clickCount: 1 };
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y });
+	await p.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from.x, y: from.y, buttons: 1, ...mouse });
+	for (const at of dragSteps(from, to, 12)) {
+		await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, button: "left", buttons: 1 });
+		await PAUSE(30);
+	}
+	await PAUSE(300);
+	d.log.line(`[live] dragging ${path} over ${toKey}`);
+	return {
+		release: async (): Promise<void> => {
+			await p.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to.x, y: to.y, buttons: 0, ...mouse });
+			await PAUSE(400);
+			d.log.line(`[live] dropped ${path} on ${toKey}`);
+		},
+	};
+}
+
+export async function dragCard(p: Pilot, path: string, toKey: string): Promise<void> {
+	await (await startDrag(p, path, toKey)).release();
+}
+
+/** The keys of the columns outlined as the drop target right now (P7). */
+export async function outlinedColumns(d: Driver): Promise<string[]> {
+	return d.run<string[]>(`return __all(${lit(`${KB.board} .sf-kb-col.sf-kb-col--over`)}).map((c) => c.getAttribute("data-sf-col-key"));`);
+}
+
+/** Focus `path`'s card (a Tab stop) as Tab would; true when it holds the focus. */
+export async function focusCard(d: Driver, path: string): Promise<boolean> {
+	return d.run<boolean>(`
+const card = __find(${lit(KB.card(path))});
+if (!card) return false;
+card.scrollIntoView({ block: "nearest", inline: "nearest" });
+card.focus();
+return card.ownerDocument.activeElement === card;`);
+}
+
+/** What the Anvil's aria-live region says now ("" when nothing). */
+export async function announcement(d: Driver): Promise<string> {
+	return d.run<string>(`return __text(__all(${lit(KB.live)})[0]);`);
 }

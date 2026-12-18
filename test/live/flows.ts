@@ -329,9 +329,9 @@ export interface Pilot {
 	readonly cdp: CdpClient;
 }
 
-export type Key = "ArrowDown" | "ArrowUp" | "Enter" | "Escape";
+export type Key = "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight" | "Enter" | "Escape";
 
-const KEY_CODES: Readonly<Record<Key, number>> = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Escape: 27 };
+const KEY_CODES: Readonly<Record<Key, number>> = { ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27 };
 
 /** The `Input.dispatchKeyEvent` params of one key press: down, then up. Enter carries its text (`\r`). */
 export function keyEvents(key: Key): Record<string, unknown>[] {

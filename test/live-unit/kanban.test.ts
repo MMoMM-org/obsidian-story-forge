@@ -9,15 +9,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { renderKanban } from "workspace/renderKanban";
-import { boardModel, type BoardColumn } from "workspace/boardGrouping";
+import { boardModel, type BoardColumn, type BoardContext, type BoardGroupBy } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import type { Link, SceneRow } from "workspace/workspaceModel";
 import {
 	BARE_SCENE, CROWDED_SCENE, kanbanCardFiles, LONG_SUBTITLE, NO_NOTE_CHARACTER, NO_NOTE_LOCATION, replaceOnce, UNRESOLVED_SCENE,
 } from "../live/fixtures";
 import {
-	boardCardsProbe, cardShape, clampProblems, expectedCard, listPlacementProblems, moreListProbe, morePlacementProbe,
-	type CardView, type MoreItemView, type MorePlacement, type SceneFacts, type SceneLinkFact,
+	boardCardsProbe, boardColumnsProbe, cardShape, clampProblems, dragSteps, expectedCard, KB, listPlacementProblems, moreListProbe,
+	morePlacementProbe,
+	type ColumnView, type CardView, type MoreItemView, type MorePlacement, type SceneFacts, type SceneLinkFact,
 } from "../live/kanban";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -178,6 +179,120 @@ describe("the Board probes against renderKanban", () => {
 	});
 });
 
+describe("the Board's columns and K7 cards against renderKanban (spec 019)", () => {
+	let host: HTMLElement;
+	let handler: InteractionHandler;
+	const app = new App();
+	const rows = (): SceneRow[] => {
+		const [crowded, unresolved, bare] = [CROWDED_FACTS, UNRESOLVED_FACTS, BARE_FACTS].map(rowOf) as [SceneRow, SceneRow, SceneRow];
+		return [
+			{ ...crowded, act: 2, chapter: "6", beatName: "The Gathering Dark" },
+			{ ...unresolved, act: 1, chapter: "3", beatName: "The Failing Light" },
+			{ ...bare, act: null, chapter: "" },
+		];
+	};
+	const CTX: BoardContext = {
+		statuses: STATUSES,
+		characters: [{ name: "Elke Stoneway", path: ELKE }, { name: "Lyra Tidecall", path: "30 Canon/31 Characters/Lyra Tidecall.md" }, { name: "Mara Stoneway", path: MARA }],
+		locations: [{ name: "The Black Cliffs", path: CLIFFS }, { name: "Moonharbor", path: "30 Canon/32 Locations/Moonharbor.md" }],
+	};
+
+	function draw(groupBy: BoardGroupBy): void {
+		renderKanban(host, boardModel(rows(), groupBy, CTX), groupBy, { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host }, handler);
+	}
+
+	beforeEach(() => {
+		(globalThis as G).__laidOut = () => true;
+		const leaf = document.createElement("div");
+		leaf.className = "workspace-leaf-content";
+		leaf.setAttribute("data-type", "story-forge-workspace");
+		host = augmentEl(document.createElement("div"));
+		leaf.appendChild(host);
+		document.body.appendChild(leaf);
+		handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0, dragThreshold: 5 });
+	});
+
+	afterEach(() => {
+		closeHiddenNames(host);
+		handler.destroy();
+		document.body.innerHTML = "";
+		delete (globalThis as G).__laidOut;
+	});
+
+	it("reads the act columns in order: keys, labels with the beat, counts, roles, hints and cards", async () => {
+		draw("act");
+		const cols = await run<ColumnView[] | null>(boardColumnsProbe());
+		expect(cols).toEqual([
+			{ key: "act:1", label: "Act 1 · The Failing Light", count: 1, role: "value", unresolved: false, hint: null, cards: [{ path: UNRESOLVED_FACTS.path, col: "act:1" }] },
+			{ key: "act:2", label: "Act 2 · The Gathering Dark", count: 1, role: "value", unresolved: false, hint: null, cards: [{ path: CROWDED_FACTS.path, col: "act:2" }] },
+			{ key: "new", label: "+ New act", count: null, role: "new", unresolved: false, hint: "Drop a scene here", cards: [] },
+			{ key: "none", label: "No act", count: 1, role: "none", unresolved: false, hint: null, cards: [{ path: BARE_FACTS.path, col: "none" }] },
+		]);
+	});
+
+	it("reads an empty POV column and an empty \"No …\" column with its hint", async () => {
+		draw("pov");
+		const cols = await run<ColumnView[] | null>(boardColumnsProbe());
+		expect(cols?.map((c) => [c.key, c.count, c.cards.length])).toEqual([
+			["pov:Captain Vell", 1, 1], ["pov:Elke Stoneway", 1, 1], ["pov:Lyra Tidecall", 0, 0], ["pov:Mara Stoneway", 1, 1], ["none", 0, 0],
+		]);
+		expect(cols?.find((c) => c.key === "pov:Captain Vell")?.unresolved).toBe(true);
+		expect(cols?.at(-1)).toMatchObject({ label: "No POV", role: "none", hint: "Drop here to clear the POV" });
+	});
+
+	it("reads a card's own data-sf-card-col, so a card left in the wrong column shows", async () => {
+		draw("act");
+		host.querySelector(`.sf-kb-card[data-sf-card-path="${CROWDED_FACTS.path}"]`)?.setAttribute("data-sf-card-col", "act:1");
+		const cols = await run<ColumnView[] | null>(boardColumnsProbe());
+		expect(cols?.find((c) => c.key === "act:2")?.cards).toEqual([{ path: CROWDED_FACTS.path, col: "act:1" }]);
+	});
+
+	it("returns null when the Anvil has no board", async () => {
+		expect(await run<ColumnView[] | null>(boardColumnsProbe())).toBeNull();
+	});
+
+	for (const groupBy of ["status", "act", "chapter", "pov", "location"] as const) {
+		it(`grouped by ${groupBy}, every drawn card is the card expectedCard(…, "${groupBy}") expects (K7)`, async () => {
+			draw(groupBy);
+			const cards = await run<Record<string, CardView>>(boardCardsProbe());
+			for (const facts of [CROWDED_FACTS, UNRESOLVED_FACTS, BARE_FACTS]) {
+				const card = cards[facts.path];
+				if (card === undefined) throw new Error(`no card for ${facts.path}`);
+				const { shape, problems } = cardShape(card);
+				expect(problems).toEqual([]);
+				expect(shape).toEqual(expectedCard(facts, groupBy));
+			}
+		});
+	}
+
+	it("KB finds a column, its body and a card in it by column key", () => {
+		draw("pov");
+		const one = (sel: string): Element[] => Array.from(document.querySelectorAll(sel));
+		expect(one(KB.column("pov:Mara Stoneway"))).toHaveLength(1);
+		expect(one(KB.column("pov:Mara Stoneway"))[0]?.getAttribute("data-sf-col-key")).toBe("pov:Mara Stoneway");
+		expect(one(KB.columnBody("none"))).toHaveLength(1);
+		expect(one(KB.cardIn("pov:Elke Stoneway", CROWDED_FACTS.path))).toHaveLength(1);
+		expect(one(KB.cardIn("pov:Mara Stoneway", CROWDED_FACTS.path))).toHaveLength(0);
+		expect(one(KB.column("status:draft"))).toHaveLength(0);
+	});
+
+	it("KB escapes a quote in a column key", () => {
+		expect(KB.column('act:t:"II"')).toContain('[data-sf-col-key="act:t:\\"II\\""]');
+	});
+});
+
+describe("dragSteps", () => {
+	it("moves from the start to the end in even steps, ending exactly on the end", () => {
+		expect(dragSteps({ x: 0, y: 0 }, { x: 100, y: 50 }, 4)).toEqual([
+			{ x: 25, y: 12.5 }, { x: 50, y: 25 }, { x: 75, y: 37.5 }, { x: 100, y: 50 },
+		]);
+	});
+
+	it("needs at least one step", () => {
+		expect(() => dragSteps({ x: 0, y: 0 }, { x: 1, y: 1 }, 0)).toThrow("at least one step");
+	});
+});
+
 describe("expectedCard", () => {
 	it("puts the POV first, drops it from the others, caps at three pills and counts the rest", () => {
 		expect(expectedCard(CROWDED_FACTS)).toEqual({
@@ -193,6 +308,27 @@ describe("expectedCard", () => {
 	it("keeps unresolved names by their text, a display name, and leaves empty fields out", () => {
 		expect(expectedCard(UNRESOLVED_FACTS)).toMatchObject({ pov: { text: NO_NOTE_CHARACTER, path: "" }, location: { text: NO_NOTE_LOCATION, path: "" }, more: 0 });
 		expect(expectedCard(BARE_FACTS)).toEqual({ title: "Bare", subtitle: null, pov: { text: "Mara", path: MARA }, others: [], more: 0, location: null });
+	});
+
+	it("grouped by POV leaves the POV out and gives its place to the others (K7a)", () => {
+		expect(expectedCard(CROWDED_FACTS, "pov")).toEqual({
+			title: "The Long Watch",
+			subtitle: LONG_SUBTITLE,
+			pov: null,
+			others: [{ text: "Mara Stoneway", path: MARA }, { text: "Jonas Kell", path: JONAS }, { text: "Tobias Ferro", path: TOBIAS }],
+			more: 1,
+			location: { text: "The Black Cliffs", path: CLIFFS },
+		});
+		expect(expectedCard(BARE_FACTS, "pov")).toMatchObject({ pov: null, others: [], more: 0 });
+	});
+
+	it("grouped by location leaves the location out and keeps the POV (K7b)", () => {
+		expect(expectedCard(CROWDED_FACTS, "location")).toEqual({ ...expectedCard(CROWDED_FACTS), location: null });
+		expect(expectedCard(UNRESOLVED_FACTS, "location")).toMatchObject({ pov: { text: NO_NOTE_CHARACTER, path: "" }, location: null });
+	});
+
+	it("grouped by status, act or chapter draws the whole card", () => {
+		for (const g of ["status", "act", "chapter"] as const) expect(expectedCard(CROWDED_FACTS, g)).toEqual(expectedCard(CROWDED_FACTS));
 	});
 });
 

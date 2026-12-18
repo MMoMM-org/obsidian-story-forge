@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildVault, defaultPluginData, filesNaming, isCopied, writeProfile } from "../live/vault";
-import { bodyOf, codeBlocks, describeDiff, diffSnapshots, isSameSnapshot, snapshotVault } from "../live/disk";
+import { bodyOf, codeBlocks, describeDiff, diffSnapshots, frontmatterOf, isSameSnapshot, restoredProblems, snapshotVault, type Snapshot } from "../live/disk";
 
 let tmp: string;
 
@@ -153,5 +153,38 @@ describe("filesNaming", () => {
 		write(root, "20 Planning/x.base", "planning/plotline");
 		write(root, ".obsidian/a.md", "planning/plotline");
 		expect(filesNaming(root, "planning/plotline", ["00 Meta"])).toEqual(["20 Planning/P.md"]);
+	});
+});
+
+describe("frontmatterOf", () => {
+	it("parses the frontmatter block as YAML", () => {
+		expect(frontmatterOf('---\nact: 1\nchapter: "1"\ntags: [manuscript/scene]\n---\nbody\n')).toEqual({ act: 1, chapter: "1", tags: ["manuscript/scene"] });
+	});
+
+	it("is null without a frontmatter block", () => {
+		expect(frontmatterOf("body only\n")).toBeNull();
+	});
+});
+
+describe("restoredProblems", () => {
+	const snap = (files: Record<string, string>): Snapshot => new Map(Object.entries(files).map(([k, v]) => [k, Buffer.from(v)]));
+	const NOTE = '---\nact: 1\ntags: [manuscript/scene]\n---\nText.\n';
+
+	it("accepts identical bytes, and a note whose frontmatter only changed its YAML layout", () => {
+		expect(restoredProblems(snap({ "a.md": NOTE, "b.txt": "x" }), snap({ "a.md": NOTE, "b.txt": "x" }))).toEqual([]);
+		expect(restoredProblems(snap({ "a.md": NOTE }), snap({ "a.md": "---\nact: 1\ntags:\n  - manuscript/scene\n---\nText.\n" }))).toEqual([]);
+	});
+
+	it("names a changed value, a removed key, a changed body, a changed non-note, an added and a removed file", () => {
+		const before = snap({ "a.md": NOTE, "b.md": NOTE, "c.md": NOTE, "d.txt": "x", "gone.md": NOTE });
+		const after = snap({ "a.md": NOTE.replace("act: 1", "act: 3"), "b.md": NOTE.replace("act: 1\n", ""), "c.md": NOTE.replace("Text.", "Other."), "d.txt": "y", "new.md": NOTE });
+		expect(restoredProblems(before, after)).toEqual([
+			"a.md: frontmatter differs: {\"act\":1,\"tags\":[\"manuscript/scene\"]} → {\"act\":3,\"tags\":[\"manuscript/scene\"]}",
+			"b.md: frontmatter differs: {\"act\":1,\"tags\":[\"manuscript/scene\"]} → {\"tags\":[\"manuscript/scene\"]}",
+			"c.md: the body differs",
+			"d.txt: changed",
+			"added new.md",
+			"removed gone.md",
+		]);
 	});
 });

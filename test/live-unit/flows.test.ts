@@ -112,6 +112,14 @@ describe("keyEvents", () => {
 		expect(keyEvents("ArrowDown")[0]).toEqual({ type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40, nativeVirtualKeyCode: 40 });
 		expect(keyEvents("Escape").map((e) => e["windowsVirtualKeyCode"])).toEqual([27, 27]);
 	});
+
+	it("sends ← and → (a Board card's key move) with their key codes", () => {
+		expect(keyEvents("ArrowRight")).toEqual([
+			{ type: "rawKeyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39 },
+			{ type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39 },
+		]);
+		expect(keyEvents("ArrowLeft").map((e) => e["windowsVirtualKeyCode"])).toEqual([37, 37]);
+	});
 });
 
 describe("tapTargetProblems", () => {

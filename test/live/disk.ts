@@ -5,6 +5,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { parse as parseYaml } from "yaml";
 
 export type Snapshot = ReadonlyMap<string, Buffer>;
 
@@ -69,4 +71,35 @@ export function codeBlocks(text: string): string[] {
 export function bodyOf(text: string): string {
 	const m = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(text);
 	return m === null ? text : text.slice(m[0].length);
+}
+
+/** The note's frontmatter parsed as YAML, or null when the text has no frontmatter block. */
+export function frontmatterOf(text: string): Record<string, unknown> | null {
+	const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
+	if (m === null) return null;
+	const parsed: unknown = parseYaml(m[1] ?? "");
+	return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+}
+
+/**
+ * What keeps `after` from being `before` restored: one line per note whose frontmatter values or
+ * body differ, per other file whose bytes differ, per added and removed file. A note whose
+ * frontmatter only changed its YAML layout (quoting, list style, key order: what Obsidian's
+ * `processFrontMatter` rewrites) counts as restored; the caller can still log `diffSnapshots`.
+ */
+export function restoredProblems(before: Snapshot, after: Snapshot): string[] {
+	const diff = diffSnapshots(before, after);
+	const out: string[] = [];
+	for (const p of diff.changed) {
+		if (!p.endsWith(".md")) { out.push(`${p}: changed`); continue; }
+		const was = (before.get(p) ?? Buffer.alloc(0)).toString("utf8");
+		const now = (after.get(p) ?? Buffer.alloc(0)).toString("utf8");
+		const fmWas = frontmatterOf(was);
+		const fmNow = frontmatterOf(now);
+		if (!isDeepStrictEqual(fmWas, fmNow)) out.push(`${p}: frontmatter differs: ${JSON.stringify(fmWas)} → ${JSON.stringify(fmNow)}`);
+		else if (bodyOf(was) !== bodyOf(now)) out.push(`${p}: the body differs`);
+	}
+	for (const p of diff.added) out.push(`added ${p}`);
+	for (const p of diff.removed) out.push(`removed ${p}`);
+	return out;
 }
