@@ -8,7 +8,7 @@
 | **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-17 |
+| **Last Updated** | 2026-12-18 |
 
 ## Documents
 
@@ -53,6 +53,15 @@
 | 2026-12-17 | T1.3: `placeInColumn` renumbers around null, zero and fractional orders | Code review found that null-order neighbours and an order-0 first card produced wrong or duplicate orders (also true of today's Board code); frontmatter `order` may be fractional. `placeInColumn` renumbers whenever the result would not lie strictly between its neighbours or a null-order card precedes the slot. Property test over 2000 seeded columns. SDD ADR-8 + gotcha updated. |
 | 2026-12-17 | Phase 1 drift check: Needs Attention → spec updated | 0 FAIL, 11 WARN, mostly SDD text behind approved code choices (GROUPINGS/STATUS_VOCAB/ScopedEntityKind in the interface block, null-last card order, same-name columns, placement rules). User chose: update the spec. |
 | 2026-12-17 | A whole-number string act (`act: "2"`) joins numeric act 2 on the Board | User decision (drift #2). Coerced in the act grouping only; mapper and Timeline unchanged. "II", "2.5" stay text columns. |
+| 2026-12-18 | Phase 2 drift check: SDD synced | `BoardColumn.labelParts` and `GroupingSpec.labelParts`; `ChapterNameModal` constructor; `renumber` required; draggable hook guarantees (`finally`, fallback text, no `onDragEnd` on destroy); drop-onto-itself guard and the "New chapter" suggestion; key-move announcement rules; "Drop a scene here"; outline on the card area; "No status" card attributes; ADR-8/CON-5 write paths. |
+| 2026-12-18 | Act header beat is its own span via `BoardColumn.labelParts` | Mockups G3/G12 show the beat styled apart from the head. Found in the T2.2 spec review. `label` stays the full text. |
+| 2026-12-18 | "Drop a scene here" capitalised | The mockup shows lowercase; the obsidianmd lint rule requires sentence case. Mockup deviation recorded. |
+| 2026-12-18 | Key-move announcements: new act label, removal without position, append at end | A key move into "New act" announces the new act's label ("Moved X to Act 3, position 1 of 1"), not "New act". A removal reads "Moved X to No POV". Key moves append at the end of the column. |
+| 2026-12-18 | Key move onto "New chapter" announces nothing | User decision: the dialog opening and taking focus is the feedback. P6 covered only the act case. |
+| 2026-12-18 | Hover hint on "+ New act" shows the would-be act label | User decision: build as G9a shows ("Act 3"). Reverts on leave, drop and cancel. |
+| 2026-12-18 | Drop outline on the card area, as in G8a | User decision. `sf-kb-col--over` stays on the whole column; the styles (T3.3) outline `.sf-kb-col--over .sf-kb-col-body`. |
+| 2026-12-18 | `KanbanDeps.renumber` is required | User decision: ADR-8 forbids ties, and an absent hook could leave them. |
+| 2026-12-18 | Longform seam has three parts | `placeInColumn` (the value), `renumber` (siblings) and the moved card's own `order` CommitEntry flushed by the handler through `_writeCard`. The issue #3 note is amended; #3 must redirect all three. |
 
 ## Context
 

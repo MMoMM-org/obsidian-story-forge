@@ -82,8 +82,14 @@ This phase puts the control in the Anvil, remembers the choice per scope, and st
        - Create writes `chapter` + `order` through `_writeCard` in one new undo group, and one ↶
          reverts it;
        - Cancel writes nothing.
+     - **Wiring:**
+       - `existing` passed to `promptNewChapter` / `ChapterNameModal` holds raw chapter values ("3",
+         not "Chapter 3");
+       - `deps.renumber` is passed to `renderKanban` (it is required).
   3. Implement:
      - The `sf-ws-kbbar` build and sync.
+     - Pass `renumber` (required) and `promptNewChapter` in the `KanbanDeps`; `existing` is the raw
+       chapter values.
      - `_renderKanban` through `boardModel` and `renderKanban(…, groupBy, …)`.
      - `promptNewChapter` → modal → `placeInColumn` → `_writeCard` with `openGroup`.
      - Remove `kanbanModel` and the duplicate `STATUS_VOCAB`.
@@ -103,6 +109,12 @@ This phase puts the control in the Anvil, remembers the choice per scope, and st
        - `.sf-kb-col--new`: dashed border, 120 px;
        - `.sf-kb-col--over`: accent outline;
        - `.sf-kb-col--neutral`: dashed when empty, with the hint style;
+       - `.sf-kb-col-beat`: normal case, regular weight, faint colour (`mockups.html:89`);
+       - `.sf-kb-col-hint`: the none-column empty hint and the new-column hint;
+       - `.sf-kb-col--over .sf-kb-col-body`: the outline on the card area (G8a);
+       - `.sf-kb-col--new.sf-kb-col--over`: the outline on the whole target;
+       - `sf-chapter-modal`, `sf-chapter-input`, `sf-chapter-hint` (G5);
+       - status header label capitalisation (labels are lowercase in the DOM);
        - `.sf-kb-col-label--unresolved`: muted, italic;
        - `.sf-ws-kbbar` and `--hidden`;
        - phone font sizes under `body.is-mobile`.

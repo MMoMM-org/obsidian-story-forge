@@ -87,8 +87,11 @@ version: "1.0"
   - a drop into it removes `status`;
   - a keyboard move announces the new text (P6).
 - **CON-5 Longform (ADR-0004).** No Longform code exists yet (#3). This spec writes `order`. Every
-  order value the Board writes comes from one function, and is written through one path (ADR-8), so
-  that #3 can redirect it to `longform.scenes`. Our grouped fields are not Longform's.
+  order VALUE the Board writes comes from one function (`placeInColumn`), but there are two WRITE paths
+  (ADR-8): sibling orders through `KanbanDeps.renumber`, and the moved card's own `order` as a
+  `CommitEntry` the strategy returns, flushed by the InteractionHandler through AnvilView's `_writeCard`
+  (`commitMany`). #3 must redirect both write paths, plus the `placeInColumn` computation, to
+  `longform.scenes`. Our grouped fields are not Longform's.
 - **CON-6 No schema change.** `act`, `chapter`, `pov`, `location`, `status` and `order` exist in
   `schema/scene.json`.
 
@@ -345,7 +348,8 @@ export const BOARD_GROUP_BY: readonly BoardGroupBy[] = ["status", "act", "chapte
 export const BOARD_GROUP_LABEL: Readonly<Record<BoardGroupBy, string>>; // "Status", "Act", "Chapter", "POV", "Location"
 export const STATUS_VOCAB: readonly string[]; // the single status list (idea … final); BoardContext.statuses is this list
 /** One declaration per grouping (ADR-1): field, value, order, labels, and optional hooks
- *  keyOf / columnColor / newValue / fieldFor. Nothing outside the table branches on a grouping name. */
+ *  keyOf / columnColor / newValue / fieldFor / labelParts (act only: head + shared beat, or null).
+ *  Nothing outside the table branches on a grouping name. */
 export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>>;
 
 export type ColumnValue =
@@ -355,7 +359,10 @@ export type ColumnValue =
 
 export interface BoardColumn {
   key: string;                 // stable: "status:draft", "act:2", "act:t:II", "chapter:1a", "pov:<name>", "none", "new"
-  label: string;               // header text (columnLabel)
+  label: string;               // header text (columnLabel); the full text, e.g. "Act 1 · The Failing Light"
+  /** Set only for a numeric act whose scenes share one beat. Rendered as `.sf-kb-col-label` text `head`
+   *  plus `<span class="sf-kb-col-beat"> · beat</span>` (mockups G3/G12). `label` stays the full text. */
+  labelParts?: { head: string; beat: string };
   role: "value" | "none" | "new";
   value: ColumnValue | null;   // null for "none" and "new"
   scenes: SceneRow[];          // ordered by order (null last), then title; [] for "new"
@@ -405,6 +412,11 @@ export interface Draggable {
   /** Called once when an armed drag ends (drop or cancel). */
   onDragEnd?(): void;
 }
+// Hook contract (Phase 2 review):
+//  - onDragEnd runs in a `finally` after the drop is handled: a throwing hook cannot lose the drop
+//    or the click swallow.
+//  - a throwing describeKeyMove falls back to the default text and keeps the move.
+//  - destroy() during an armed drag does not call onDragEnd (the board DOM is rebuilt, so no outline survives).
 
 // frontmatterWriter.ts (ADR-3)
 // CommitEntry.value === undefined → `delete fm[key]`; captured as { before: slot, after: ABSENT }.
@@ -415,11 +427,17 @@ export function renderKanban(host: HTMLElement, columns: BoardColumn[], groupBy:
   deps: KanbanDeps, handler: InteractionHandler): void;
 export interface KanbanDeps {
   app: App;
-  renumber?: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>; // the single sibling-order write path
+  /** REQUIRED (decided 2026-12-18): an absent hook could leave tied orders, which ADR-8 forbids. */
+  renumber: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>; // the sibling-order write path
   popoverHost?: HTMLElement;
-  /** "New chapter": prompt, then write via the view (ADR-4). Absent → no New chapter target is bound. */
+  /** "New chapter": prompt, then write via the view (ADR-4). `existing` holds raw chapter values
+   *  ("3", not "Chapter 3"). Absent → a New chapter drop or key move writes nothing. */
   promptNewChapter?: (scene: SceneRow, suggested: string, existing: readonly string[]) => void;
 }
+
+// ChapterNameModal.ts (ADR-4): writes nothing itself; onCreate gets the confirmed name.
+new ChapterNameModal(app: App, sceneTitle: string, suggested: string, existing: readonly string[],
+  onCreate: (name: string) => void)
 
 // AnvilView options (main.ts wiring, like editor.getDock/onDockChange)
 board?: {
@@ -492,7 +510,10 @@ A drop on "pov:Jonas Kell" writes pov: "[[Jonas Kell]]" (toFrontmatter(link) = `
 
 ```
 computeDrop(card S2, target in column C):
+  if target is S2's own card or inside it: return []                          // drop onto itself
   if C.role === "new" and groupBy === "chapter": promptNewChapter(S2, suggested, existing); return []
+     // suggested = max + 1 when every chapter is a whole number, "" otherwise, "1" when there are none
+     // existing  = raw chapter values ("3"), not labels
   field  = groupField(groupBy)
   same   = C.key === key of S2's current column
   place  = placeInColumn(C, S2.path, pathOfCardUnderPointer)   // ADR-8
@@ -607,7 +628,8 @@ versions ignore the unknown key, and the normalizer tolerates its absence. No mi
 
 ### Multi-Component Coordination (if applicable)
 
-None. #3 (Longform) later redirects `placeInColumn` and `renumber` (CON-5). The handover note is on #3.
+None. #3 (Longform) later redirects `placeInColumn`, `renumber` and the moved card's own `order`
+CommitEntry (CON-5, ADR-8). The handover note is on #3.
 
 ## Cross-Cutting Concepts
 
@@ -636,16 +658,26 @@ None. #3 (Longform) later redirects `placeInColumn` and `renumber` (CON-5). The 
   - a "none" column gets `sf-kb-col--neutral`, is always shown, and has the hint
     "Drop here to clear the <field>" when empty.
   - the "new" column is `sf-kb-col--new`: 120 px, dashed, "+ New act" / "+ New chapter", with the
-    hint "drop a scene here".
+    hint "Drop a scene here" (sentence case, required by the obsidianmd lint rule; the mockup's
+    lowercase is a mockup artefact). While an armed drag hovers "+ New act", the hint reads the
+    would-be act label ("Act 3", mockup G9a). It reverts on leave, drop and cancel.
+  - cards in "No status" carry `data-sf-card-status=""`, and their aria status reads "no status".
   - an unresolved link column gets `sf-kb-col-label--unresolved` and the title
     "No note with this name yet".
 - **Drag outline** (P7): `sf-kb-col--over` on the column (or the new target) under the pointer while
   armed. It is cleared in `onDragEnd`.
+  - The class is set on the whole column. The Phase 3 styles outline only the column's card area
+    (`.sf-kb-col--over .sf-kb-col-body`) to match G8a (user decision 2026-12-18). The "new" target is
+    outlined whole.
 - **Keyboard** (G10): ←/→ walk all columns in model order, including "new" and "none".
   - → onto "New chapter" opens the prompt.
   - → onto "New act" writes act max+1.
-  - `describeKeyMove` returns `Moved <title> to <column label>, position <i> of <n>`. On a removal
-    it returns `Moved <title> to No POV`.
+  - A key move appends the card at the end of the target column.
+  - `describeKeyMove` returns `Moved <title> to <column label>, position <i> of <n>`, so "position n of n".
+  - Into "New act" it announces the new act's label ("Moved X to Act 3, position 1 of 1"), not "New act".
+  - On a removal it announces without a position ("Moved X to No POV").
+  - Onto "New chapter" it announces nothing: the dialog opening and taking focus is the feedback
+    (user decision 2026-12-18).
 - **Card** (K7, F5): under pov, `cardPeople(scene, 3, { omitPov: true })` and no POV pill. Under
   location, no 📍 line. `cardAnnouncement` is unchanged.
 - **Phone** (G11): the bar wraps under the tabs through the header's flex-wrap. Font sizes come from
@@ -713,9 +745,13 @@ All confirmed by the user on 2026-12-17.
   - Rationale: a non-numeric act gets its own column (PRD edge case).
   - Trade-off: two string fields on every row.
   - User confirmed: Yes.
-- [x] **ADR-8 One order decision and one sibling write path.** `placeInColumn` decides every order the
-  Board writes, and `KanbanDeps.renumber` writes all sibling orders.
-  - Rationale: CON-5, so #3 redirects two seams to `longform.scenes`.
+- [x] **ADR-8 One order decision, two write paths.** `placeInColumn` decides every order the Board
+  writes. `KanbanDeps.renumber` writes the sibling orders. The moved card's own `order` is a
+  `CommitEntry` the strategy returns, which the InteractionHandler flushes through AnvilView's
+  `_writeCard` (`commitMany`).
+  - Rationale: CON-5, so #3 redirects the value (`placeInColumn`) and both write paths to
+    `longform.scenes`. The earlier "two seams" wording missed the moved card's own entry.
+  - `renumber` is required (2026-12-18): an absent hook could leave tied orders.
   - Trade-off: the drag strategy, the key path and the chapter prompt all call `placeInColumn`, with no
     local order maths.
   - Detail (Phase 1 review): a placement renumbers when a null-order card precedes the slot or when the
