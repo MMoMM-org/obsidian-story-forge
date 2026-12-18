@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Board rendering and interaction"
-status: pending
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -47,7 +47,7 @@ phase: 2
 
 This phase draws any grouping's columns and turns drops and key moves into the right writes.
 
-- [ ] **T2.1 Interaction handler: describeKeyMove, onDragOver, onDragEnd** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.1 Interaction handler: describeKeyMove, onDragOver, onDragEnd** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: ADR-10, ADR-11 and the handler's pointer, keyboard and flush paths.
   2. Test (`interactionHandler` tests):
@@ -66,7 +66,7 @@ This phase draws any grouping's columns and turns drops and key moves into the r
   5. Success: the hooks for P6 and P7 exist without coupling the handler to columns
      `[ref: PRD/F3 AC-7; SDD/ADR-10, ADR-11]`.
 
-- [ ] **T2.2 renderKanban draws BoardColumns (columns, cards, K7)** `[activity: frontend-ui]`
+- [x] **T2.2 renderKanban draws BoardColumns (columns, cards, K7)** `[activity: frontend-ui]`
 
   1. Prime:
      - `mockups.html` G2, G3, G4, G6 and G7;
@@ -96,7 +96,7 @@ This phase draws any grouping's columns and turns drops and key moves into the r
   5. Success: the columns and cards match G2–G7
      `[ref: PRD/F2 AC-1..8; PRD/F4 AC-3; PRD/F5 AC-1..4]`.
 
-- [ ] **T2.3 makeBoardDraggable: drops, keys, New act/chapter, outline** `[activity: frontend-ui]`
+- [x] **T2.3 makeBoardDraggable: drops, keys, New act/chapter, outline** `[activity: frontend-ui]`
 
   1. Prime:
      - the SDD "what a drop writes" example and the Runtime View;
@@ -137,7 +137,7 @@ This phase draws any grouping's columns and turns drops and key moves into the r
   5. Success: every grouping's drops and key moves write correctly and announce clearly
      `[ref: PRD/F3 AC-1..8; PRD/F4 AC-1, AC-2; mockups P6, P7; SDD/ADR-8]`.
 
-- [ ] **T2.4 ChapterNameModal** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T2.4 ChapterNameModal** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `mockups.html` G5a–G5c; ADR-4; the `TagChangeModal` pattern.
   2. Test (`test/workspace/ChapterNameModal.test.ts`):
@@ -153,7 +153,7 @@ This phase draws any grouping's columns and turns drops and key moves into the r
      back on Esc.
   5. Success: a "New chapter" drop asks for the name and writes only on confirm `[ref: PRD/F4 AC-2]`.
 
-- [ ] **T2.5 Phase validation** `[activity: validate]`
+- [x] **T2.5 Phase validation** `[activity: validate]`
 
   - Run all Phase 2 tests, typecheck, typecheck:test and lint.
   - Compare the rendered DOM against G2–G10, and raise any divergence before going on (CON-3).
