@@ -105,7 +105,7 @@ without a plotline appear under "Unassigned" at the end. Click a group heading t
 
 The Board shows your scenes as cards in columns. By default the columns are the scene
 `status`: **idea**, **outline**, **draft**, **revised**, **done** and **final**, then a
-"No status" column for scenes without one.
+"No status" column for scenes with no status, or one not in this list.
 
 **Click a card to open its scene in the editor pane.** A click anywhere on the card does this,
 as does Enter on a focused card. A drag does not count as a click.
@@ -170,12 +170,12 @@ pointer is outlined.
   or "No location" removes that Property from the scene. These columns are always shown, even
   when empty, so you can always clear a field by drag. An empty one says "Drop here to clear
   the …".
-- **+ New act** gives the scene the next act: the highest act on the Board plus one, or 1 when
-  no scene has an act. Hover it while dragging to see which act that will be.
+- **+ New act** gives the scene the next act: the highest numbered act on the Board plus one,
+  or 1 when no scene has a numbered act. Text acts such as `II` are not counted. Hover it while dragging to see which act that will be.
 - **+ New chapter** asks for the chapter's name first. It suggests the next number when every
   chapter is a number. **Create** writes the scene's `chapter` and `order`; **Cancel** or Escape
-  writes nothing. If you type a chapter that already exists, the button reads "Move to
-  chapter …" and the scene joins that chapter, at the end.
+  writes nothing. If you type a chapter that already exists, the button changes to "Move to …" and
+  the scene joins that chapter at the end.
 
 **With the keyboard,** focus a card and press the left or right arrow to move it one column,
 including onto "+ New …" and "No …". The card goes to the end of that column, and a screen

@@ -189,15 +189,17 @@ own `.base` and uses it instead (the shipped `Codex.base` is gone; the built-ins
 hero-card presentation is our own registered Bases view type (issue #12).
 
 ### Kanban — yes
-Columns by `status` (idea → final); cards = scenes; optional grouping by `act`/`pov`.
+Columns by `status` (idea → final) by default; cards = scenes. Spec 019 (#4) added
+**Group by**: Status, Act, Chapter, POV or Location, remembered per scope (see
+[The Anvil](anvil.md#group-by)).
 **Render:** grouping is declarative, but **drag between columns** needs our custom
-DOM. Drag → writes `status` (and optionally `order`).
+DOM. Drag → writes the grouped field and `order`; a drop on "No …" removes the field.
 **Note:** not the "Obsidian Kanban" plugin — it uses its own markdown board format,
 not frontmatter. We stay frontmatter-driven.
 **Configurable columns (required):** the `status` vocabulary must be a setting, not a
 constant. Some writers want three stages, some six, and they will want their own
 names. The mechanic stays identical — only the column set and labels change. Issue
-#15; today `STATUS_VOCAB` is compiled into `src/workspace/WorkspaceView.ts:60`.
+#15; today `STATUS_VOCAB` is compiled into `src/workspace/boardGrouping.ts`.
 
 
 ### Plotgrid — yes
