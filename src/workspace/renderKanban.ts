@@ -300,7 +300,9 @@ export function renderKanban(
 	handler: InteractionHandler,
 ): void {
 	if (deps.popoverHost) closeHiddenNames(deps.popoverHost);
-	if (columns.length === 0) {
+	// No scene in scope: the empty-state line instead of empty columns (007 "never a blank
+	// board"). With one scene, every column draws, the empty ones and "No …" included.
+	if (columns.every((c) => c.scenes.length === 0)) {
 		emptyLine(host, "No scenes in scope.");
 		return;
 	}

@@ -527,6 +527,17 @@ describe("status board parity with M6: drop, columns and No status", () => {
 	});
 });
 
+describe("M6 parity: the empty state (007 requirements, Kanban)", () => {
+	const NO_SCENES = Object.fromEntries(Object.entries(NOTES).filter(([p]) => !SCENES.includes(p)));
+
+	it.each(["status", "pov"] as const)("[M6 empty] grouped by %s, no scenes in scope shows the empty-state message, never a blank board", async (groupBy) => {
+		const a = await openGrouped(groupBy, NO_SCENES);
+		expect(a.select().value).toBe(groupBy);
+		expect(a.view.contentEl.querySelector(".sf-kb-board")).toBeNull();
+		expect(a.view.contentEl.textContent).toContain("No scenes in scope.");
+	});
+});
+
 // ---------------------------------------------------------------------------
 // F4 — new values
 // ---------------------------------------------------------------------------

@@ -245,6 +245,29 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 	});
 
 	// -------------------------------------------------------------------------
+	// Empty scope (007 "never a blank board"; decided 2026-12-18)
+	// -------------------------------------------------------------------------
+
+	describe("empty scope", () => {
+		const everyGrouping: BoardGroupBy[] = ["status", "act", "chapter", "pov", "location"];
+
+		it.each(everyGrouping)("under %s, no scene draws only the empty-state line, no columns", (groupBy) => {
+			draw([], groupBy, { ...CTX, characters: [JONAS, MARA], locations: [CLIFFS] });
+
+			expect(host.querySelector(".sf-kb-board")).toBeNull();
+			expect(host.querySelectorAll(".sf-emptyline")).toHaveLength(1);
+			expect(host.querySelector(".sf-emptyline")?.textContent).toBe("No scenes in scope.");
+		});
+
+		it("one scene draws every column, the empty ones and No … included, and no empty-state line", () => {
+			draw([scene({ title: "A", pov: MARA })], "pov", { ...CTX, characters: [JONAS, MARA] });
+
+			expect(host.querySelector(".sf-emptyline")).toBeNull();
+			expect(cols().map(label)).toEqual(["Jonas Kell", "Mara Stoneway", "No POV"]);
+		});
+	});
+
+	// -------------------------------------------------------------------------
 	// Cards (K7)
 	// -------------------------------------------------------------------------
 
