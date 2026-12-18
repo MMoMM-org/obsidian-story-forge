@@ -3288,6 +3288,7 @@ body.is-mobile .sf-ws-kbkey-select {
 .sf-kb-col--new .sf-kb-col-hint {
 	padding: 2px 0 0;
 	font-size: 10px;
+	font-style: normal;
 }
 
 /* Drag outline (spec 019 P7, G8a): the class sits on the whole column, but only the card

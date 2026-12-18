@@ -95,6 +95,10 @@ describe("Board Group by styles (spec 019 T3.3, mockups G1–G12)", () => {
 		expect(value(`${NEW_OVER} .sf-kb-col-hint`, "color")).toBe("var(--text-normal)");
 	});
 
+	it("draws the new target's hint upright, as in G3/G9", () => {
+		expect(value(`${NEW} .sf-kb-col-hint`, "font-style")).toBe("normal");
+	});
+
 	it("keeps the act beat in normal case, regular weight and faint (G3)", () => {
 		expect(value(".sf-kb-col-beat", "text-transform")).toBe("none");
 		expect(value(".sf-kb-col-beat", "letter-spacing")).toBe("0");
