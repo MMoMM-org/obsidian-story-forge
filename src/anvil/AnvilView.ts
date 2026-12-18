@@ -60,7 +60,7 @@ import {
 } from "workspace/workspaceModel";
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
-import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
+import { renderKanban, renumberTracked, type RenumberWrite } from "workspace/renderKanban";
 import {
 	BOARD_GROUP_BY,
 	BOARD_GROUP_LABEL,
@@ -1434,11 +1434,8 @@ export class AnvilView extends ItemView {
 				return sibling ? [{ file: sibling.file, order }] : [];
 			});
 			const renumbered = writes.length > 0
-				? this._renumber(writes, group).catch((err: unknown) => {
-					console.warn("[StoryForge] Board: renumbering the chapter failed.", err);
-				})
+				? renumberTracked((w, g) => this._renumber(w, g), writes, group)
 				: Promise.resolve();
-			if (group) void group.track(renumbered);
 			const { key, field } = groupField("chapter");
 			const [result] = await Promise.all([
 				this._writeCard(scene.file, [

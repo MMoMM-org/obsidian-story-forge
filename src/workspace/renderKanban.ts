@@ -101,6 +101,22 @@ export interface KanbanDeps {
 	promptNewChapter?: (scene: SceneRow, suggested: string, existing: readonly string[]) => void;
 }
 
+/**
+ * The one sibling-write call (ADR-8, CON-5): the drag strategy and the Anvil's "New chapter"
+ * write both renumber through here. The writes join `group`, which commits only once they settle
+ * (ADR-38). A failure is logged and the returned promise resolves: `track` marks a rejection
+ * handled, so the warning is attached to the promise the group tracks.
+ */
+export function renumberTracked(
+	renumber: KanbanDeps["renumber"],
+	writes: RenumberWrite[],
+	group: JournalGroup | null,
+): Promise<void> {
+	const renumbered = renumber(writes, group).catch(warnRenumberFailed);
+	if (group) void group.track(renumbered);
+	return renumbered;
+}
+
 // ---------------------------------------------------------------------------
 // Board Draggable strategy
 // ---------------------------------------------------------------------------
@@ -176,11 +192,7 @@ export function makeBoardDraggable(
 			const scene = target.scenes.find((s) => s.file.path === p);
 			return scene ? [{ file: scene.file, order }] : [];
 		});
-		// The sibling writes join the drag's undo group, which commits only once they settle
-		// (ADR-38). The failure is logged either way: `track` marks a rejection handled, so the
-		// warning is attached to the promise the group tracks.
-		const renumbered = deps.renumber(writes, ctx.group).catch(warnRenumberFailed);
-		if (ctx.group) void ctx.group.track(renumbered);
+		void renumberTracked(deps.renumber, writes, ctx.group);
 	}
 
 	/** Entries for moving the card into `target` before `beforePath` (null → at the end). */
