@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderKanban, type KanbanDeps } from "workspace/renderKanban";
-import { boardModel, type BoardColumn } from "workspace/boardGrouping";
+import { boardModel, STATUS_VOCAB, type BoardColumn } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { cardAnnouncement, type Link, type SceneRow } from "workspace/workspaceModel";
@@ -26,7 +26,6 @@ import { ANVIL_MARKERS, createMarkerKindOf } from "navigation/markerVocabulary";
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"];
 const UNRESOLVED_TIP = "No note with this name yet";
 
 const link = (name: string, label?: string): Link => ({ name, path: `characters/${name}.md`, label });

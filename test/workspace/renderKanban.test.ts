@@ -17,7 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, TFile, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderKanban, type KanbanDeps } from "workspace/renderKanban";
-import { boardModel, type BoardColumn } from "workspace/boardGrouping";
+import { boardModel, STATUS_VOCAB, type BoardColumn } from "workspace/boardGrouping";
 import { InteractionHandler, type InteractionHandlerOpts } from "workspace/interactionHandler";
 import type { SceneRow } from "workspace/workspaceModel";
 import type { CommitEntry, CommitResult } from "inspector/frontmatterWriter";
@@ -55,9 +55,8 @@ Object.defineProperty(document, "elementFromPoint", {
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"];
 
-const STATUS_FIELD = { name: "status", type: "select" as const, values: STATUS_VOCAB };
+const STATUS_FIELD = { name: "status", type: "select" as const, values: [...STATUS_VOCAB] };
 const ORDER_FIELD  = { name: "order",  type: "number" as const };
 
 function makeSceneRow(
@@ -185,7 +184,7 @@ describe("renderKanban", () => {
 
 		const cols = host.querySelectorAll("[data-sf-status]");
 		const statuses = Array.from(cols).map((c) => c.getAttribute("data-sf-status"));
-		expect(statuses).toEqual(expect.arrayContaining(STATUS_VOCAB));
+		expect(statuses).toEqual(expect.arrayContaining([...STATUS_VOCAB]));
 		// idea must appear before draft
 		const ideaIdx = statuses.indexOf("idea");
 		const draftIdx = statuses.indexOf("draft");

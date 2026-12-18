@@ -272,62 +272,6 @@ export function insertOrder(before: number | null, after: number | null): number
 	return Math.floor((before + after) / 2);
 }
 
-/**
- * Group scenes into Kanban columns, one per supplied status value.
- * Scenes are sorted within each column by `order` ascending (null order sorts
- * last), tiebroken by title. Scenes whose `status` is absent or not in
- * `statuses` are collected in a trailing neutral group (key `"no-status"`,
- * kind `"unassigned"`). No scene is ever dropped. Empty status columns are
- * still emitted (no scenes, just the column header).
- */
-export function kanbanModel(rows: SceneRow[], statuses: string[]): Group[] {
-	// Build a column map keyed by status, preserving input order.
-	const columns = new Map<string, SceneRow[]>();
-	for (const s of statuses) {
-		columns.set(s, []);
-	}
-	const neutral: SceneRow[] = [];
-
-	for (const r of rows) {
-		if (statuses.includes(r.status)) {
-			columns.get(r.status)!.push(r);
-		} else {
-			neutral.push(r);
-		}
-	}
-
-	// Sort within each column by order asc, tiebreak by title.
-	function sortScenes(scenes: SceneRow[]): SceneRow[] {
-		return [...scenes].sort((a, b) => {
-			const ao = a.order ?? INF;
-			const bo = b.order ?? INF;
-			if (ao !== bo) return ao - bo;
-			return a.title.localeCompare(b.title);
-		});
-	}
-
-	const groups: Group[] = [];
-	for (const s of statuses) {
-		groups.push({
-			key: `status:${s}`,
-			label: s,
-			kind: "status",
-			scenes: sortScenes(columns.get(s)!),
-		});
-	}
-
-	if (neutral.length > 0) {
-		groups.push({
-			key: "no-status",
-			label: "No status",
-			kind: "unassigned",
-			scenes: sortScenes(neutral),
-		});
-	}
-
-	return groups;
-}
-
 // ---------------------------------------------------------------------------
 // Kanban card people (spec 018 — T1.2)
 // ---------------------------------------------------------------------------
