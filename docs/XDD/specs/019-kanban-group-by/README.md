@@ -62,6 +62,9 @@
 | 2026-12-18 | Drop outline on the card area, as in G8a | User decision. `sf-kb-col--over` stays on the whole column; the styles (T3.3) outline `.sf-kb-col--over .sf-kb-col-body`. |
 | 2026-12-18 | `KanbanDeps.renumber` is required | User decision: ADR-8 forbids ties, and an absent hook could leave them. |
 | 2026-12-18 | Longform seam has three parts | `placeInColumn` (the value), `renumber` (siblings) and the moved card's own `order` CommitEntry flushed by the handler through `_writeCard`. The issue #3 note is amended; #3 must redirect all three. |
+| 2026-12-18 | T3.3: "No …" columns drawn as in G2, cards at full opacity | Mockup G2/G4 draw the neutral column always dashed and transparent with no opacity. The old spec 007 `opacity: 0.75` on `.sf-kb-col--neutral` is removed, so cards in "No status" no longer show faded. The plan's "dashed when empty" was narrower than the mockup; the mockup wins. |
+| 2026-12-18 | T3.3: unresolved column label is faint italic | The plan said "muted"; mockups.html:90 uses the faint colour, which the signed-off mockup wins. |
+| 2026-12-18 | T3.3: the "Group by" bar label gets class `sf-ws-kbbar-label` | The SDD gives the label span only an id; G1 styles it (11px, muted), so T3.2 adds the class. New-target hover tint uses `hsla(var(--interactive-accent-hsl), 0.1)` instead of the mockup's fixed rgba, so the light theme follows (G12); check in the live run. |
 
 ## Context
 
