@@ -29,6 +29,8 @@ your story: every story fact it writes is a plain property in your own notes.
 
 - **Add a collection to the Codex:** [Importing from your vault](library.md#importing-from-your-vault)
   or [Browsing the repo](library.md#browsing-the-repo).
+- **Group the Board by act, chapter, POV or location:** [Group by](anvil.md#group-by); what a
+  drag writes is under [Moving cards](anvil.md#moving-cards).
 - **Find out what Bases or Dataview would add:** [Optional plugins](optional-plugins.md).
 - **Fix a collection that doesn't draw:** [Troubleshooting](troubleshooting.md#common-issues).
 - **See a complete example:** the example vault `test/StoryForge/` in the
