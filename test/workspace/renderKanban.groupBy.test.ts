@@ -306,15 +306,22 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 			},
 		);
 
-		// Drag for other groupings arrives with makeBoardDraggable (T2.3); until then a key
-		// move there must not write the status field.
-		it.each<BoardGroupBy>(["act", "chapter", "pov", "location"])("under %s, a key move writes nothing yet", async (groupBy) => {
+		// Every grouping binds makeBoardDraggable (T2.3): → writes that grouping's field, never
+		// status. CROWDED is alone, so → lands on "New act" (act 2), on "New chapter" (no prompt
+		// wired here → nothing), or on "none" (removal).
+		it.each<[BoardGroupBy, string[]]>([
+			["act", ["act", "order"]],
+			["chapter", []],
+			["pov", ["pov", "order"]],
+			["location", ["location", "order"]],
+		])("under %s, a key move writes the grouped field, never status", async (groupBy, expected) => {
 			vi.useFakeTimers();
 			try {
 				draw([CROWDED], groupBy);
 				card().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
 				await vi.runAllTimersAsync();
-				expect(onWrite).not.toHaveBeenCalled();
+				const keys = onWrite.mock.calls.flatMap((c) => (c[1] as { key: string }[]).map((e) => e.key));
+				expect(keys).toEqual(expected);
 			} finally {
 				vi.useRealTimers();
 			}
