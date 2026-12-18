@@ -262,4 +262,147 @@ describe("InteractionHandler — optional Draggable hooks", () => {
 			expect(strategy.onDragEnd).not.toHaveBeenCalled();
 		});
 	});
+
+	describe("hook robustness", () => {
+		it("still writes the drop, clears the outline hook and swallows the click when onDragEnd throws", async () => {
+			const errors: unknown[] = [];
+			const onWindowError = (ev: ErrorEvent): void => {
+				errors.push(ev.error);
+				ev.preventDefault();
+			};
+			window.addEventListener("error", onWindowError);
+			const hostClick = vi.fn();
+			host.addEventListener("click", hostClick);
+			const card = makeCard(host);
+			const onDragEnd = vi.fn(() => {
+				throw new Error("outline boom");
+			});
+			handler.bind(card, file, { computeDrop: () => [entry()], computeKey: () => [entry()], onDragEnd });
+
+			pointer("pointerdown", 100, 100, card);
+			pointer("pointermove", 110, 100);
+			pointer("pointerup", 110, 100);
+			card.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+			await vi.runAllTimersAsync();
+			window.removeEventListener("error", onWindowError);
+
+			expect(onDragEnd).toHaveBeenCalledOnce();
+			expect(hostClick).not.toHaveBeenCalled();
+			expect(onWrite).toHaveBeenCalledOnce();
+		});
+
+		it("calls onDragEnd on drop even when computeDrop throws", () => {
+			const errors: unknown[] = [];
+			const onWindowError = (ev: ErrorEvent): void => {
+				errors.push(ev.error);
+				ev.preventDefault();
+			};
+			window.addEventListener("error", onWindowError);
+			const card = makeCard(host);
+			const onDragEnd = vi.fn();
+			handler.bind(card, file, {
+				computeDrop: () => {
+					throw new Error("drop boom");
+				},
+				computeKey: () => [entry()],
+				onDragEnd,
+			});
+
+			pointer("pointerdown", 100, 100, card);
+			pointer("pointermove", 110, 100);
+			pointer("pointerup", 110, 100);
+			window.removeEventListener("error", onWindowError);
+
+			expect(onDragEnd).toHaveBeenCalledOnce();
+		});
+
+		it("keeps a key move and announces the default text when describeKeyMove throws", async () => {
+			const card = makeCard(host);
+			handler.bind(card, file, {
+				computeDrop: () => [entry()],
+				computeKey: () => [entry()],
+				describeKeyMove: () => {
+					throw new Error("text boom");
+				},
+			});
+
+			keyDown(card, "ArrowRight");
+			await vi.runAllTimersAsync();
+
+			expect(onWrite).toHaveBeenCalledOnce();
+			expect(announce).toHaveBeenCalledExactlyOnceWith(`Updated ${file.basename}: status=done`);
+		});
+	});
+
+	describe("describeKeyMove text across coalesced moves", () => {
+		let slow: InteractionHandler;
+
+		beforeEach(() => {
+			slow = new InteractionHandler(new App(), host, {
+				onWrite,
+				onAfter: vi.fn(),
+				announce,
+				debounceMs: 100,
+				dragThreshold: 5,
+			});
+		});
+
+		afterEach(() => {
+			slow.destroy();
+		});
+
+		it("a later key move without text drops the earlier move's text", async () => {
+			const card = makeCard(host);
+			const texts: (string | null)[] = ["A", null];
+			slow.bind(card, file, {
+				computeDrop: () => [entry()],
+				computeKey: () => [entry()],
+				describeKeyMove: () => texts.shift() ?? null,
+			});
+
+			keyDown(card, "ArrowRight");
+			keyDown(card, "ArrowLeft"); // before the 100 ms timer fires
+			await vi.runAllTimersAsync();
+
+			expect(onWrite).toHaveBeenCalledOnce();
+			expect(announce).toHaveBeenCalledExactlyOnceWith(`Updated ${file.basename}: status=done`);
+		});
+
+		it("a pointer drop after a key move with text announces nothing", async () => {
+			const card = makeCard(host);
+			slow.bind(card, file, {
+				computeDrop: () => [entry()],
+				computeKey: () => [entry()],
+				describeKeyMove: () => "A",
+			});
+
+			keyDown(card, "ArrowRight");
+			pointer("pointerdown", 100, 100, card);
+			pointer("pointermove", 110, 100);
+			pointer("pointerup", 110, 100);
+			await vi.runAllTimersAsync();
+
+			expect(onWrite).toHaveBeenCalledOnce();
+			expect(announce).not.toHaveBeenCalled();
+		});
+
+		it("a key move without text after a drop that followed a key move with text announces the default", async () => {
+			const card = makeCard(host);
+			const texts: (string | null)[] = ["A", null];
+			slow.bind(card, file, {
+				computeDrop: () => [entry()],
+				computeKey: () => [entry()],
+				describeKeyMove: () => texts.shift() ?? null,
+			});
+
+			keyDown(card, "ArrowRight");
+			pointer("pointerdown", 100, 100, card);
+			pointer("pointermove", 110, 100);
+			pointer("pointerup", 110, 100);
+			keyDown(card, "ArrowLeft");
+			await vi.runAllTimersAsync();
+
+			expect(announce).toHaveBeenCalledExactlyOnceWith(`Updated ${file.basename}: status=done`);
+		});
+	});
 });

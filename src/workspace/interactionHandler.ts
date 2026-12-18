@@ -415,11 +415,18 @@ export class InteractionHandler {
 
 		if (!drag.armed) return; // threshold not reached — no-op
 
-		drag.strategy.onDragEnd?.();
-
 		this._swallowClick = true;
 		window.setTimeout(() => { this._swallowClick = false; }, 0);
 
+		// onDragEnd runs after the drop is handled, so a throwing hook cannot lose it (ADR-11).
+		try {
+			this._drop(drag, e);
+		} finally {
+			drag.strategy.onDragEnd?.();
+		}
+	}
+
+	private _drop(drag: DragState, e: PointerEvent): void {
 		// Resolve drop target via elementFromPoint (ADR-15).
 		// activeDocument is the cross-popout-window-safe equivalent of document.
 		const dropTarget = activeDocument.elementFromPoint(e.clientX, e.clientY);
@@ -493,10 +500,7 @@ export class InteractionHandler {
 		}
 
 		// Keyboard path — announce on success (F8, AC-11); the text is computed now (ADR-10).
-		const text = this._guarded(binding.file, g, () =>
-			binding.strategy.describeKeyMove?.(card, key) ?? null,
-		);
-		this._apply(binding.file, entries, true, text);
+		this._apply(binding.file, entries, true, keyMoveText(binding.strategy, card, key));
 	}
 
 	// ---------------------------------------------------------------------------
@@ -631,6 +635,16 @@ export class InteractionHandler {
 			}
 			el = el.parentElement;
 		}
+		return null;
+	}
+}
+
+/** The strategy's key-move text; a throwing hook falls back to the default text (null), keeping the move. */
+function keyMoveText(strategy: Draggable, card: HTMLElement, key: string): string | null {
+	try {
+		return strategy.describeKeyMove?.(card, key) ?? null;
+	} catch (err) {
+		console.error("[story-forge] describeKeyMove failed", err);
 		return null;
 	}
 }
