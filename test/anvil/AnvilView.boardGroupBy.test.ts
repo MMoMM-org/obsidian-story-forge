@@ -24,6 +24,7 @@ import {
 import { AnvilView } from "anvil/AnvilView";
 import { ANVIL_TABS } from "anvil/anvilTabs";
 import { BOARD_GROUP_BY, BOARD_GROUP_LABEL, STATUS_VOCAB, type BoardGroupBy } from "workspace/boardGrouping";
+import { GROUP_TIMEOUT_MS } from "undo/undoJournal";
 import { MARA, setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
 
 // ---------------------------------------------------------------------------
@@ -360,7 +361,7 @@ describe("New chapter", () => {
 		const a = await onChapterBoard();
 		drag(a.card(S4), a.col("new"));
 		dialog().button("Create").click();
-		await vi.runAllTimersAsync();
+		await vi.advanceTimersByTimeAsync(1);
 
 		expect(a.h.fm(S4).chapter).toBe("3");
 		expect(a.h.fm(S4).order).toBe(10);
@@ -373,12 +374,23 @@ describe("New chapter", () => {
 		expect(a.h.fm(S4).order).toBe(35);
 	});
 
+	/** Scene 3's order and Scene 4's chapter and order; Scene 2 keeps 10, so it is no change. */
+	const STEP_LABEL = "3 changes in 2 notes";
+
 	it("joining an existing chapter places the scene at its end through placeInColumn and renumber; one ↶ reverts all", async () => {
 		const a = await onChapterBoard();
 		drag(a.card(S4), a.col("new"));
 		dialog().type("2");
 		dialog().button("Move to chapter 2").click();
-		await vi.runAllTimersAsync();
+		// Let the writes land, but stay far below the journal's force-commit timeout: the
+		// step must be committed because the view closed its group, not because time ran out.
+		await vi.advanceTimersByTimeAsync(1);
+		expect(a.h.journal.peek()).toEqual({
+			undo: { id: expect.any(String), label: STEP_LABEL, fieldCount: 3, noteCount: 2 },
+			redo: null,
+		});
+		await vi.advanceTimersByTimeAsync(GROUP_TIMEOUT_MS * 2);
+		expect(a.h.journal.peek().undo?.label).toBe(STEP_LABEL);
 
 		// Scene 3 has no order, so the end of chapter 2 renumbers: Scene 2 10, Scene 3 20, Scene 4 30.
 		expect([a.h.fm(S2).order, a.h.fm(S3).order]).toEqual([10, 20]);
