@@ -112,7 +112,7 @@ describe("the Board probes against renderKanban", () => {
 		const app = new App();
 		handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0, dragThreshold: 5 });
 		const rows = [CROWDED_FACTS, UNRESOLVED_FACTS, BARE_FACTS].map(rowOf);
-		renderKanban(host, statusBoard(rows, STATUSES), "status", { app, popoverHost: host }, handler);
+		renderKanban(host, statusBoard(rows, STATUSES), "status", { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host }, handler);
 	});
 
 	afterEach(() => {

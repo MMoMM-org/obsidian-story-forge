@@ -87,9 +87,10 @@ export interface KanbanDeps {
 	 * The single sibling-order write path (ADR-8, CON-5): when `placeInColumn` renumbers,
 	 * it receives the OTHER cards of the target column with their new orders, in the
 	 * gesture's undo group. The dragged card's field and order go through the handler's
-	 * onWrite instead, so that file is written exactly once.
+	 * onWrite instead, so that file is written exactly once. Required: a drop that cannot
+	 * renumber its siblings could leave tied orders.
 	 */
-	renumber?: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>;
+	renumber: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>;
 	/** Where the +N list is mounted (the Anvil contentEl). Absent → +N has no list (tests, other hosts). */
 	popoverHost?: HTMLElement;
 	/**
@@ -158,7 +159,7 @@ export function makeBoardDraggable(
 	}
 
 	function renumberSiblings(target: BoardColumn, placement: Placement, ctx: GestureContext): void {
-		if (placement.renumber.length === 0 || !deps.renumber) return;
+		if (placement.renumber.length === 0) return;
 		const writes = placement.renumber.flatMap(({ path: p, order }) => {
 			const scene = target.scenes.find((s) => s.file.path === p);
 			return scene ? [{ file: scene.file, order }] : [];

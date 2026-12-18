@@ -5,7 +5,7 @@
  * neutral column, empty-state, drill span, sibling-field untouched.
  *
  * Design clarification 1: renumber is cross-file, handled inside renderKanban
- * itself via a deps.renumber? callback injected in deps.
+ * itself via the deps.renumber callback injected in deps.
  *
  * jsdom: PointerEvent polyfill from interactionHandler tests reused.
  * elementFromPoint is stubbed per-test.
@@ -575,7 +575,7 @@ describe("renderKanban — RENUMBER joins the drag's undo group (spec 009 T3.4)"
 			makeSceneRow({ title: "S2", status: "draft", order: 11 }),
 			makeSceneRow({ title: "Drag", status: "idea", order: 5 }),
 		];
-		renderKanban(host, statusBoard(rows, STATUS_VOCAB), "status", { app, ...(renumber ? { renumber } : {}) }, handler);
+		renderKanban(host, statusBoard(rows, STATUS_VOCAB), "status", { app, renumber }, handler);
 		const s2 = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/S2.md']")!;
 		const dragged = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/Drag.md']") as HTMLElement;
 		armedDrag(dragged, s2); // before=10, after=11 → RENUMBER

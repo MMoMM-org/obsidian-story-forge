@@ -406,6 +406,13 @@ describe("makeBoardDraggable — drops", () => {
 
 		expect(b.writes).toHaveLength(0);
 	});
+
+	it("KanbanDeps requires renumber, so no Board drop can skip the sibling renumber (ADR-8)", () => {
+		// The check is the type: `npm run typecheck:test` fails if renumber becomes optional again.
+		// @ts-expect-error renumber is a required member
+		const deps: KanbanDeps = { app: new App() };
+		expect(Object.keys(deps)).toEqual(["app"]);
+	});
 });
 
 // ---------------------------------------------------------------------------

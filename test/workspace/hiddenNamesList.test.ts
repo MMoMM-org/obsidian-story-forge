@@ -220,7 +220,7 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 		const handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0 });
 		try {
 			const scene = makeScene([link("A"), link("B"), link("C"), link("D")]);
-			renderKanban(host, statusBoard([scene], ["draft"]), "status", { app }, handler);
+			renderKanban(host, statusBoard([scene], ["draft"]), "status", { app, renumber: vi.fn(async (): Promise<void> => {}) }, handler);
 			const plus = host.querySelector(".sf-kb-card-more") as HTMLElement;
 			expect(plus.textContent).toBe("+1");
 			pointer(plus, "pointerenter");
