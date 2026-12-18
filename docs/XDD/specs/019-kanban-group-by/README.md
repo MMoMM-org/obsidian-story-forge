@@ -65,6 +65,12 @@
 | 2026-12-18 | T3.3: "No …" columns drawn as in G2, cards at full opacity | Mockup G2/G4 draw the neutral column always dashed and transparent with no opacity. The old spec 007 `opacity: 0.75` on `.sf-kb-col--neutral` is removed, so cards in "No status" no longer show faded. The plan's "dashed when empty" was narrower than the mockup; the mockup wins. |
 | 2026-12-18 | T3.3: unresolved column label is faint italic | The plan said "muted"; mockups.html:90 uses the faint colour, which the signed-off mockup wins. |
 | 2026-12-18 | T3.3: the "Group by" bar label gets class `sf-ws-kbbar-label` | The SDD gives the label span only an id; G1 styles it (11px, muted), so T3.2 adds the class. New-target hover tint uses `hsla(var(--interactive-accent-hsl), 0.1)` instead of the mockup's fixed rgba, so the light theme follows (G12); check in the live run. |
+| 2026-12-18 | Phase 3 drift check: SDD synced | CON-4 and UX: "No status" drawn as in G2 (fourth visible Status change); New chapter flow (column recomputed at Create, card first); bar label class and per-view id; `getGroupBy` own-key read; `GroupingSpec.needs`; `renumberTracked` in ADR-8, CON-5 and Error Handling; UX styles (faint italic, hover tint, hints); `STATUS_VOCAB` duplicate resolved. |
+| 2026-12-18 | New chapter write: card first, siblings only on success; column recomputed at Create | User decision. A failed card write writes nothing, not even sibling orders. The column comes from the current rows, not the columns captured when the dialog opened. |
+| 2026-12-18 | "+ New …" hint upright, as in G3 | Drift finding; fixed in code. The "No …" hint stays italic. |
+| 2026-12-18 | Entity lists resolved only for the grouping that needs them | T3.2 quality review. `GroupingSpec.needs` names the list; `_renderKanban` passes `[]` for the other. |
+| 2026-12-18 | `renumberTracked`: one sibling-write path and one warning | T3.2 quality review. The drag strategy and `_writeNewChapter` share it. |
+| 2026-12-18 | Bar label id unique per view; `getGroupBy` reads own keys; a no-op chapter confirm writes nothing | Several Anvils must not share a label id; a scope key like "constructor" must not read a prototype member; confirming the chapter a scene already holds at the same slot adds no undo step. |
 
 ## Context
 

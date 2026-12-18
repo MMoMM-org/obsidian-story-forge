@@ -85,13 +85,17 @@ version: "1.0"
   only changes under Status are:
   - an empty "No status" column is shown;
   - a drop into it removes `status`;
-  - a keyboard move announces the new text (P6).
+  - a keyboard move announces the new text (P6);
+  - the "No status" column and its cards are drawn as in G2: always dashed, transparent, no 0.75 fade.
 - **CON-5 Longform (ADR-0004).** No Longform code exists yet (#3). This spec writes `order`. Every
   order VALUE the Board writes comes from one function (`placeInColumn`), but there are two WRITE paths
   (ADR-8): sibling orders through `KanbanDeps.renumber`, and the moved card's own `order` as a
   `CommitEntry` the strategy returns, flushed by the InteractionHandler through AnvilView's `_writeCard`
-  (`commitMany`). #3 must redirect both write paths, plus the `placeInColumn` computation, to
-  `longform.scenes`. Our grouped fields are not Longform's.
+  (`commitMany`). `_writeCard` has two callers: the handler flush (drags and keys) and
+  `_writeNewChapter`; both carry the moved card's own `order`. The sibling path is one function,
+  `renumberTracked` (ADR-8). #3 must redirect both write paths, plus the `placeInColumn`
+  computation, to `longform.scenes`, and `_writeCard` must redirect for both callers. Our grouped
+  fields are not Longform's.
 - **CON-6 No schema change.** `act`, `chapter`, `pov`, `location`, `status` and `order` exist in
   `schema/scene.json`.
 
@@ -284,7 +288,7 @@ graph TD
 | Component | Owns | PRD |
 |---|---|---|
 | `boardGrouping.ts` (`GROUPINGS`, `boardModel`, `columnLabel`, `newColumnValue`) | Which columns exist, their order and labels, and which column a scene is in | F2, F4 (value for New act) |
-| `resolveEntityScope` | Which characters and locations are in scope | F2 (empty entity columns) |
+| `resolveEntityScope` | Which characters or locations are in scope; called only for the list the grouping needs (`GroupingSpec.needs`) | F2 (empty entity columns) |
 | `renderKanban` (+ `makeBoardDraggable`, `bindCard`) | Drawing the columns and cards; turning a drop or key into entries; the column outline | F2 (draw), F3, F5 (draw) |
 | `placeInColumn` | Every order value the Board writes | F3 (order), CON-5 |
 | `ChapterNameModal` | Asking for a new chapter's name | F4 (New chapter) |
@@ -335,6 +339,8 @@ data.json (PluginSettings):
     default: {}                            # absent scope → "status"
     normalize: drop entries whose value is not a BoardGroupBy; drop non-object
     write rule: choosing "status" deletes the scope's entry (the default is not stored)
+    read rule: getGroupBy reads only own keys (Object.prototype.hasOwnProperty.call; Object.hasOwn is
+      outside the ES2020 lib), so a scope key like "constructor" cannot read a prototype member
 ```
 
 No change to notes beyond the fields the user moves. No schema change (CON-6).
@@ -348,7 +354,9 @@ export const BOARD_GROUP_BY: readonly BoardGroupBy[] = ["status", "act", "chapte
 export const BOARD_GROUP_LABEL: Readonly<Record<BoardGroupBy, string>>; // "Status", "Act", "Chapter", "POV", "Location"
 export const STATUS_VOCAB: readonly string[]; // the single status list (idea … final); BoardContext.statuses is this list
 /** One declaration per grouping (ADR-1): field, value, order, labels, and optional hooks
- *  keyOf / columnColor / newValue / fieldFor / labelParts (act only: head + shared beat, or null).
+ *  keyOf / columnColor / newValue / fieldFor / labelParts (act only: head + shared beat, or null),
+ *  and `needs?: "characters" | "locations"` (pov → characters, location → locations): the entity
+ *  list the grouping reads from BoardContext.
  *  Nothing outside the table branches on a grouping name. */
 export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>>;
 
@@ -372,8 +380,8 @@ export interface BoardColumn {
 
 export interface BoardContext {
   statuses: readonly string[];          // STATUS_VOCAB, single source (dedupe the two copies)
-  characters: readonly Link[];          // resolveEntityScope("character")
-  locations: readonly Link[];           // resolveEntityScope("location")
+  characters: readonly Link[];          // resolveEntityScope("character"); [] unless the grouping needs it
+  locations: readonly Link[];           // resolveEntityScope("location"); [] unless the grouping needs it
 }
 
 export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext): BoardColumn[];
@@ -465,7 +473,7 @@ ENTITY: PluginSettings (MODIFIED) — + boardGroupBy: Record<string, BoardGroupB
 ```yaml
 - from: AnvilView._renderKanban
   to: boardModel + renderKanban
-  data: rows, groupBy (per scope), BoardContext (statuses, in-scope characters/locations)
+  data: rows, groupBy (per scope), BoardContext (statuses, plus the in-scope entity list the grouping needs)
 - from: renderKanban (New chapter drop/key)
   to: KanbanDeps.promptNewChapter → AnvilView → ChapterNameModal → _writeCard in a fresh undo group
 - from: AnvilView Board bar
@@ -550,7 +558,8 @@ it("draws today's status board for a scope never grouped", () => {
 
 1. The writer picks "POV" in the Board bar. `AnvilView` calls `board.onGroupByChange(scopeKey, "pov")`,
    which stores it, and re-renders. Nothing is written to a note.
-2. `_renderKanban` builds `BoardContext` (statuses, `resolveEntityScope` for characters and locations),
+2. `_renderKanban` builds `BoardContext` (statuses, plus `resolveEntityScope` only for the entity list
+   `GroupingSpec.needs` names; the other list is `[]`),
    calls `boardModel(rows, "pov", ctx)`, then `renderKanban(..., "pov", ...)`.
 3. Each column is drawn with `data-sf-col-key`. Cards are drawn with `omitPov` (K7a).
 4. The writer drags S2. While armed, `onDragOver` outlines the column under the pointer
@@ -585,11 +594,15 @@ sequenceDiagram
    handler writes nothing and the card snaps back.
 2. `AnvilView` opens `ChapterNameModal`, prefilled with `suggested`: the max numeric chapter + 1 when
    every chapter is a whole number, else "".
-3. On Create, it opens an undo group and calls `_writeCard(scene.file, [chapter, order], group)`. The
-   new chapter's column is empty, so `order` = 10. It closes the group and re-renders. Cancel or Esc
-   does nothing.
+3. On Create, it recomputes the target column from the current rows, not from the columns captured
+   when the dialog opened. `placeInColumn` gives the order (an empty new chapter gets `order` = 10).
+   It opens an undo group and first writes the card's `chapter` and `order` through
+   `_writeCard(scene.file, [chapter, order], group)`. Only if that succeeds does it renumber the
+   siblings through `renumberTracked`, in the same group. It closes the group and re-renders. Cancel
+   or Esc does nothing. (Decided 2026-12-18.)
 4. G5c: if the name matches an existing chapter, the button reads "Move to chapter N". The write is the
-   same, and order is appended at the end of that column through `placeInColumn`.
+   same, and order is appended at the end of that column through `placeInColumn`. Confirming a chapter
+   the scene already holds at the same slot writes nothing and adds no undo step.
 
 ### Error Handling
 
@@ -597,12 +610,15 @@ sequenceDiagram
   `_surfaceWriteError` path. The card returns to its column on re-render. Nothing new is needed.
 - **Validation error** (for example a non-finite act): `commitMany` refuses before writing, through the
   same path.
-- **Sibling renumber fails:** it is logged as today (`warnRenumberFailed`). The group still tracks it.
+- **Sibling renumber fails:** `renumberTracked` logs "[StoryForge] Kanban: renumbering the column
+  failed." once. The group still tracks it.
+- **"New chapter" card write fails:** `_writeCard` is awaited first, so a failure writes nothing, not
+  even sibling orders. The error is surfaced.
 - **Stored grouping invalid or unknown:** the normalizer drops it, and the scope falls back to Status.
 - **The scene changed on disk between render and drop:** the write targets the current file, as today
   (ADR-23 merge), and the re-render shows the truth.
 - **The modal's scene is deleted before Create:** `_writeCard` fails, and the error is surfaced. No
-  partial write.
+  partial write: siblings are renumbered only after the card write succeeds.
 
 ### Complex Logic (if applicable)
 
@@ -649,11 +665,14 @@ CommitEntry (CON-5, ADR-8). The handover note is on #3.
 
 ### User Interface & UX (if applicable)
 
-- **Board bar** (G1, P1/P2): `div.sf-ws-kbbar` with `span` "Group by" (`id`, referenced by the
-  select's `aria-labelledby`) and `select.dropdown.sf-ws-kbkey-select`. It sits after the tab strip,
+- **Board bar** (G1, P1/P2): `div.sf-ws-kbbar` with `span.sf-ws-kbbar-label` "Group by" (its
+  `id` is unique per view, `sf-ws-kbbar-label-N` from a module counter, so several Anvils never share
+  one; the select's `aria-labelledby` references it) and `select.dropdown.sf-ws-kbkey-select`. It sits after the tab strip,
   as a sibling of `sf-ws-tlbar`, and is hidden unless `layout === "kanban"`
   (`sf-ws-kbbar--hidden`).
 - **Columns:**
+  - the "No …" column is always dashed and transparent, and its cards are not faded (G2; the old
+    `opacity: 0.75` is gone).
   - value columns use today's look. Status keeps its dot; the others have none (P4).
   - a "none" column gets `sf-kb-col--neutral`, is always shown, and has the hint
     "Drop here to clear the <field>" when empty.
@@ -663,7 +682,10 @@ CommitEntry (CON-5, ADR-8). The handover note is on #3.
     would-be act label ("Act 3", mockup G9a). It reverts on leave, drop and cancel.
   - cards in "No status" carry `data-sf-card-status=""`, and their aria status reads "no status".
   - an unresolved link column gets `sf-kb-col-label--unresolved` and the title
-    "No note with this name yet".
+    "No note with this name yet". The label is faint italic (the mockup wins over the plan's "muted").
+  - the new target's hover tint is `hsla(var(--interactive-accent-hsl), 0.1)`, so the light theme
+    follows; check it in the light theme in the live run.
+  - the new target's hint is upright (G3); the "No …" column's hint is italic.
 - **Drag outline** (P7): `sf-kb-col--over` on the column (or the new target) under the pointer while
   armed. It is cleared in `onDragEnd`.
   - The class is set on the whole column. The Phase 3 styles outline only the column's card area
@@ -694,7 +716,9 @@ CommitEntry (CON-5, ADR-8). The handover note is on #3.
 - **Error handling:** reuses the handler's `onError` path.
 - **Performance:**
   - `boardModel` is O(rows + entities).
-  - `resolveEntityScope` scans markdown files once per render, as Plotgrid's plotline scope does.
+  - `resolveEntityScope` scans markdown files once per render, as Plotgrid's plotline scope does,
+    and only under POV or Location, for the one list `GroupingSpec.needs` names. Other groupings
+    resolve nothing.
 - **Logging:** `console.warn` only, prefixed `[StoryForge]`.
 
 ### Multi-Component Patterns (if applicable)
@@ -752,6 +776,10 @@ All confirmed by the user on 2026-12-17.
   - Rationale: CON-5, so #3 redirects the value (`placeInColumn`) and both write paths to
     `longform.scenes`. The earlier "two seams" wording missed the moved card's own entry.
   - `renumber` is required (2026-12-18): an absent hook could leave tied orders.
+  - Sibling writes go through one function, `renumberTracked(renumber, writes, group)`, exported from
+    `renderKanban.ts`. The drag strategy and `AnvilView._writeNewChapter` both call it. It joins the
+    writes to the undo group and logs "[StoryForge] Kanban: renumbering the column failed." once.
+    `AnvilView._renumber` is the concrete writer passed in as `renumber`.
   - Trade-off: the drag strategy, the key path and the chapter prompt all call `placeInColumn`, with no
     local order maths.
   - Detail (Phase 1 review): a placement renumbers when a null-order card precedes the slot or when the
@@ -830,8 +858,8 @@ All confirmed by the user on 2026-12-17.
 
 ### Known Technical Issues
 
-- `STATUS_VOCAB` is duplicated in `AnvilView.ts` and `renderKanban.ts`. `BoardContext.statuses` takes
-  one source, so this spec removes the duplicate.
+- Resolved: `STATUS_VOCAB` was duplicated in `AnvilView.ts` and `renderKanban.ts`. It is now defined
+  only in `boardGrouping.ts`, and `kanbanModel` is removed.
 - The swimlane key is still held in memory only (out of scope, PRD Won't). `boardGroupBy` is the
   pattern to reuse later.
 - Today a "No status" drop writes `status: ""`. This spec fixes it through ADR-3, which is a behaviour
