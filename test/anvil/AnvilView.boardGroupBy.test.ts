@@ -11,6 +11,7 @@
  * @ref docs/XDD/specs/019-kanban-group-by/mockups.html — G1, G5
  */
 
+import { implOf } from "../mockImpl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createMockTagCache,
@@ -424,6 +425,51 @@ describe("New chapter", () => {
 		expect("order" in a.h.fm(S3)).toBe(false);
 		expect("chapter" in a.h.fm(S4)).toBe(false);
 		expect(a.h.fm(S4).order).toBe(35);
+	});
+
+	it("a failed card write writes no siblings, and the failure is surfaced", async () => {
+		const a = await onChapterBoard();
+		drag(a.card(S4), a.col("new"));
+		dialog().type("2");
+		// Scene 4's write is refused (e.g. the note went away while the dialog was open).
+		const fm = vi.mocked(a.h.app.fileManager.processFrontMatter);
+		const real = implOf(fm)!;
+		fm.mockImplementation((file: TFile, fn: (fm: Record<string, unknown>) => void, options?: unknown) =>
+			file.path === S4 ? Promise.reject(new Error("gone")) : real(file, fn, options));
+		dialog().button("Move to chapter 2").click();
+		await vi.runAllTimersAsync();
+
+		// Joining chapter 2 would renumber (Scene 3 has no order), but nothing may land.
+		expect(a.h.fm(S2).order).toBe(10);
+		expect("order" in a.h.fm(S3)).toBe(false);
+		expect(Notice._instances).toHaveLength(1);
+		expect(a.h.journal.peek().undo).toBeNull();
+	});
+
+	it("places the scene by the vault at confirm time, not by the board the dialog opened on", async () => {
+		const a = await onChapterBoard();
+		drag(a.card(S4), a.col("new"));
+		dialog().type("2");
+		// While the dialog is open, Scene 3 gets an order: chapter 2 now has room at its end.
+		a.h.outsideEdit(S3, { order: 50 });
+		dialog().button("Move to chapter 2").click();
+		await vi.runAllTimersAsync();
+
+		expect([a.h.fm(S4).chapter, a.h.fm(S4).order]).toEqual(["2", 60]);
+		expect([a.h.fm(S2).order, a.h.fm(S3).order]).toEqual([10, 50]);
+	});
+
+	it("a scene that joined the new chapter while the dialog was open is ordered before the moved one", async () => {
+		const a = await onChapterBoard();
+		drag(a.card(S4), a.col("new"));
+		expect(dialog().input.value).toBe("3");
+		// While the dialog is open, Scene 1 moves into chapter 3 at order 40.
+		a.h.outsideEdit(S1, { chapter: "3", order: 40 });
+		dialog().button("Create").click();
+		await vi.runAllTimersAsync();
+
+		expect([a.h.fm(S4).chapter, a.h.fm(S4).order]).toEqual(["3", 50]);
+		expect(a.h.fm(S1).order).toBe(40);
 	});
 
 	it.each([

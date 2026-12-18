@@ -44,7 +44,13 @@
 
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
-import { resolveWorkspaceScope, resolvePlotlineScope, resolveEntityScope, DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import {
+	resolveWorkspaceScope,
+	resolvePlotlineScope,
+	resolveEntityScope,
+	DEFAULT_FOLDER_SCOPE,
+	type WorkspaceScope,
+} from "scoping/workspaceScope";
 import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
@@ -1108,7 +1114,7 @@ export class AnvilView extends ItemView {
 
 		const f = this.app.workspace.getActiveFile();
 
-		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getFolderScope());
+		const { scope, rows } = this._resolveScope(f);
 		this._scopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 		this._syncToggle();
 
@@ -1143,7 +1149,6 @@ export class AnvilView extends ItemView {
 		const scaledEl = mountZoom(layoutHost);
 		noScopeHint(scaledEl);
 
-		const rows = scenes.map((s) => mapSceneRow(this.app, s));
 		const sourcePath = f?.path ?? "";
 		const resolve: LinkResolver = (t) => this.app.metadataCache.getFirstLinkpathDest(t, sourcePath);
 
@@ -1343,6 +1348,12 @@ export class AnvilView extends ItemView {
 		this._render();
 	}
 
+	/** The Anvil's scope for the active note (or `active`), with its scene rows. */
+	private _resolveScope(active: TFile | null = this.app.workspace.getActiveFile()): { scope: WorkspaceScope; rows: SceneRow[] } {
+		const { scope, scenes } = resolveWorkspaceScope(this.app, active, this.getEntityTags, this.getFolderScope());
+		return { scope, rows: scenes.map((s) => mapSceneRow(this.app, s)) };
+	}
+
 	/** Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. */
 	private _renderTimeline(body: HTMLElement, rows: SceneRow[]): void {
 		if (this._timelineMode === "swimlane") {
@@ -1390,7 +1401,7 @@ export class AnvilView extends ItemView {
 				renumber: (writes, group) => this._renumber(writes, group),
 				promptNewChapter: (scene, suggested, existing): void => {
 					new ChapterNameModal(this.app, scene.title, suggested, existing, (name) => {
-						void this._writeNewChapter(scene, name, columns);
+						void this._writeNewChapter(scene, name);
 					}).open();
 				},
 				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
@@ -1409,46 +1420,46 @@ export class AnvilView extends ItemView {
 
 	/**
 	 * "New chapter" confirmed (ADR-4): `chapter` and `order` for `scene`, in one new undo group
-	 * with any sibling renumber. The order comes from `placeInColumn` on the chapter's column
-	 * (empty for a new chapter, the existing one when the name matches, G5c), and the siblings
-	 * go through `_renumber`, the path the drag uses (CON-5).
+	 * with any sibling renumber.
+	 *
+	 * - The chapter's column is read from the vault now, not from the board the dialog opened
+	 *   on: a scene that moved or joined the chapter meanwhile is placed around. It is empty
+	 *   for a new chapter, the existing one when the name matches (G5c).
+	 * - The order comes from `placeInColumn` only; the card goes through `_writeCard`, and only
+	 *   once it landed do the siblings go through `renumberTracked`, the drag's path (CON-5).
+	 *   A failed card write writes no sibling.
 	 */
-	private async _writeNewChapter(scene: SceneRow, name: string, columns: readonly BoardColumn[]): Promise<void> {
-		const existing = columns.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name);
-		const column: BoardColumn = existing ?? {
-			key: `chapter:${name}`,
-			label: name,
-			role: "value",
-			value: { kind: "text", text: name },
-			scenes: [],
-		};
+	private async _writeNewChapter(scene: SceneRow, name: string): Promise<void> {
 		const path = scene.file.path;
+		const { rows } = this._resolveScope();
+		const current = rows.find((r) => r.file.path === path) ?? scene;
+		const column = boardModel(rows, "chapter", { statuses: STATUS_VOCAB, characters: [], locations: [] })
+			.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name)
+			?? { key: `chapter:${name}`, label: name, role: "value", value: { kind: "text", text: name }, scenes: [] };
 		const placement = placeInColumn(column, path, null);
 		const same = column.scenes.some((s) => s.file.path === path);
-		if (same && placement.order === scene.order && placement.renumber.length === 0) return;
+		if (same && placement.order === current.order && placement.renumber.length === 0) return;
 
 		const group = this._undo?.openGroup() ?? null;
 		try {
+			const { key, field } = groupField("chapter");
+			const result = await this._writeCard(scene.file, [
+				{ key, value: name, field },
+				{ key: "order", value: placement.order, field: ORDER_FIELD },
+			], group);
+			if (!result.ok) {
+				this._surfaceWriteError(scene.file, result);
+				return;
+			}
 			const writes = placement.renumber.flatMap(({ path: p, order }) => {
 				const sibling = column.scenes.find((s) => s.file.path === p);
 				return sibling ? [{ file: sibling.file, order }] : [];
 			});
-			const renumbered = writes.length > 0
-				? renumberTracked((w, g) => this._renumber(w, g), writes, group)
-				: Promise.resolve();
-			const { key, field } = groupField("chapter");
-			const [result] = await Promise.all([
-				this._writeCard(scene.file, [
-					{ key, value: name, field },
-					{ key: "order", value: placement.order, field: ORDER_FIELD },
-				], group),
-				renumbered,
-			]);
-			if (!result.ok) this._surfaceWriteError(scene.file, result);
+			if (writes.length > 0) await renumberTracked((w, g) => this._renumber(w, g), writes, group);
 		} finally {
 			group?.close();
+			this._render();
 		}
-		this._render();
 	}
 
 	/** The Kanban handler's write for one card, in the gesture's group when there is one. */
