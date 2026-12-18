@@ -105,7 +105,9 @@ describe("AnvilView — configured entity tags", () => {
 		const view = makeView(makeFixture());
 		await view.onOpen();
 		view.setLayout("kanban");
-		expect(body(view).querySelector(".sf-kb-board")).not.toBeNull();
+		// No scene in scope: the empty-state line, not empty columns (spec 019, decided 2026-12-18).
+		expect(body(view).querySelector(".sf-kb-board")).toBeNull();
+		expect(body(view).querySelector(".sf-emptyline")?.textContent).toBe("No scenes in scope.");
 		expect(body(view).querySelectorAll(".sf-kb-card")).toHaveLength(0);
 	});
 

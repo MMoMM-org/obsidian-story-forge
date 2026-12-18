@@ -34,7 +34,12 @@ export interface Link {
 export interface SceneRow {
 	file: TFile;
 	title: string;
+	/** Numeric `act`, or null when absent or not a number — drives the Timeline (unchanged). */
 	act: number | null;
+	/** `act` when it is a non-empty string (e.g. "II"), trimmed; "" otherwise (spec 019 ADR-7). */
+	actText: string;
+	/** `chapter` frontmatter: a string trimmed, a finite number as String(n); "" otherwise (spec 019 ADR-7). */
+	chapter: string;
 	order: number | null;
 	storyDay: number | null;
 	when: string;
@@ -267,62 +272,6 @@ export function insertOrder(before: number | null, after: number | null): number
 	return Math.floor((before + after) / 2);
 }
 
-/**
- * Group scenes into Kanban columns, one per supplied status value.
- * Scenes are sorted within each column by `order` ascending (null order sorts
- * last), tiebroken by title. Scenes whose `status` is absent or not in
- * `statuses` are collected in a trailing neutral group (key `"no-status"`,
- * kind `"unassigned"`). No scene is ever dropped. Empty status columns are
- * still emitted (no scenes, just the column header).
- */
-export function kanbanModel(rows: SceneRow[], statuses: string[]): Group[] {
-	// Build a column map keyed by status, preserving input order.
-	const columns = new Map<string, SceneRow[]>();
-	for (const s of statuses) {
-		columns.set(s, []);
-	}
-	const neutral: SceneRow[] = [];
-
-	for (const r of rows) {
-		if (statuses.includes(r.status)) {
-			columns.get(r.status)!.push(r);
-		} else {
-			neutral.push(r);
-		}
-	}
-
-	// Sort within each column by order asc, tiebreak by title.
-	function sortScenes(scenes: SceneRow[]): SceneRow[] {
-		return [...scenes].sort((a, b) => {
-			const ao = a.order ?? INF;
-			const bo = b.order ?? INF;
-			if (ao !== bo) return ao - bo;
-			return a.title.localeCompare(b.title);
-		});
-	}
-
-	const groups: Group[] = [];
-	for (const s of statuses) {
-		groups.push({
-			key: `status:${s}`,
-			label: s,
-			kind: "status",
-			scenes: sortScenes(columns.get(s)!),
-		});
-	}
-
-	if (neutral.length > 0) {
-		groups.push({
-			key: "no-status",
-			label: "No status",
-			kind: "unassigned",
-			scenes: sortScenes(neutral),
-		});
-	}
-
-	return groups;
-}
-
 // ---------------------------------------------------------------------------
 // Kanban card people (spec 018 — T1.2)
 // ---------------------------------------------------------------------------
@@ -346,8 +295,10 @@ export interface CardPeople {
  * Who a card shows. Pure. POV first; other characters in stored order, a character
  * equal to the POV (same note) not repeated, duplicates once; at most `cap` pills,
  * the rest hidden. Resolved links compare by path, unresolved ones by name.
+ * `omitPov` (spec 019 K7a, grouped by POV): no POV in the result and its slot goes to
+ * the others; the POV is still left out of the characters.
  */
-export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
+export function cardPeople(scene: SceneRow, cap = 3, opts: { omitPov?: boolean } = {}): CardPeople {
 	const same = (a: Link, b: Link): boolean =>
 		a.path !== "" || b.path !== "" ? a.path === b.path : a.name === b.name;
 	const pov = scene.pov;
@@ -357,8 +308,9 @@ export function cardPeople(scene: SceneRow, cap = 3): CardPeople {
 		if (others.some((o) => same(o, c))) continue;
 		others.push(c);
 	}
-	const room = Math.max(0, cap - (pov ? 1 : 0));
-	return { pov, shown: others.slice(0, room), hidden: others.slice(room) };
+	const shownPov = opts.omitPov ? null : pov;
+	const room = Math.max(0, cap - (shownPov ? 1 : 0));
+	return { pov: shownPov, shown: others.slice(0, room), hidden: others.slice(room) };
 }
 
 /**

@@ -103,8 +103,9 @@ without a plotline appear under "Unassigned" at the end. Click a group heading t
 
 ## Board
 
-The Board shows scenes in columns by `status`: **idea**, **outline**, **draft**,
-**revised**, **done** and **final**. Scenes without a status go in a "No status" column.
+The Board shows your scenes as cards in columns. By default the columns are the scene
+`status`: **idea**, **outline**, **draft**, **revised**, **done** and **final**, then a
+"No status" column for scenes with no status, or one not in this list.
 
 **Click a card to open its scene in the editor pane.** A click anywhere on the card does this,
 as does Enter on a focused card. A drag does not count as a click.
@@ -128,17 +129,61 @@ with no note yet is muted and dashed, and a click on it does nothing. Pressing o
 starts a drag, and a click never writes to a note. On phones and touch screens names are plain
 text, and a tap on the card opens the scene.
 
-The Board groups by status only. Other groupings are planned in
-[#4](https://github.com/MMoMM-org/obsidian-story-forge/issues/4).
+### Group by
+
+The **Group by** list in the Board's bar, under the tabs, picks what the columns are
+([#4](https://github.com/MMoMM-org/obsidian-story-forge/issues/4)):
+
+| Group by | Columns | Then |
+|---|---|---|
+| **Status** (default) | idea, outline, draft, revised, done, final, even when empty | No status |
+| **Act** | each `act` your scenes use, lowest first ("Act 1"; "Act 1 · Setup" when all its scenes share a beat) | + New act, No act |
+| **Chapter** | each `chapter` your scenes use, in number order ("Chapter 3"); a chapter that does not start with a digit, such as "Prologue", shows as written, after the numbered ones | + New chapter, No chapter |
+| **POV** | every character in your story folders, even one with no scenes yet | No POV |
+| **Location** | every location in your story folders, even one with no scenes yet | No location |
+
+- **Remembered per scope.** Story Forge remembers the grouping for each book, for each
+  plotline, and once for "all scenes in the vault". Open another book and you get the
+  grouping you last used there, or Status if you never changed it. The choice is kept in
+  Story Forge's plugin folder, not in your notes.
+- **Names with no note.** Under POV or Location, a name a scene uses that has no note yet
+  still gets a column. Its header is in faint italics; hover it to read "No note with this
+  name yet".
+- **Act numbers.** An `act` written as text that is a whole number, such as `"2"`, joins
+  Act 2 on the Board. Other text, such as `II`, gets a column of its own.
+- **The card leaves out the grouped field.** Grouped by POV, a card shows no "POV:" pill;
+  grouped by Location, it shows no 📍 line. The column already says it. A screen reader still
+  reads the field.
+
+A column header shows how many cards it holds.
+
+### Moving cards
 
 **The Board writes to your notes.** Drag a scene card to another column, or to another place
-in a column, and Story Forge updates the scene's `status` and `order` Properties. Sometimes
-other cards in the column need new `order` numbers to make room. When that happens, those
-notes are updated too. With the keyboard, focus a card and press the left or right arrow to
-move it one column.
+in a column, and Story Forge updates two Properties of the scene: the field you group by
+(`status`, `act`, `chapter`, `pov` or `location`) gets the column's value, and `order` gets
+the card's new place. Sometimes other cards in the column need new `order` numbers to make
+room. When that happens, those notes are updated too. While you drag, the column under the
+pointer is outlined.
 
-If a write fails, the card is marked and a notice tells you why. You can take back any move
-with [Undo](undo.md).
+- **"No …" clears the field.** Dropping a card on "No status", "No act", "No chapter", "No POV"
+  or "No location" removes that Property from the scene. These columns are always shown, even
+  when empty, so you can always clear a field by drag. An empty one says "Drop here to clear
+  the …".
+- **+ New act** gives the scene the next act: the highest numbered act on the Board plus one,
+  or 1 when no scene has a numbered act. Text acts such as `II` are not counted. Hover it while dragging to see which act that will be.
+- **+ New chapter** asks for the chapter's name first. It suggests the next number when every
+  chapter is a number. **Create** writes the scene's `chapter` and `order`; **Cancel** or Escape
+  writes nothing. If you type a chapter that already exists, the button changes to "Move to …" and
+  the scene joins that chapter at the end.
+
+**With the keyboard,** focus a card and press the left or right arrow to move it one column,
+including onto "+ New …" and "No …". The card goes to the end of that column, and a screen
+reader hears, for example, "Moved Scene 4 to Act 3, position 2 of 2". On "+ New chapter" the
+name dialog opens instead.
+
+If a write fails, the card is marked and a notice tells you why. You can take back any move,
+in any grouping, with one [Undo](undo.md); the renumbered cards come back with it.
 
 ## The editor pane
 

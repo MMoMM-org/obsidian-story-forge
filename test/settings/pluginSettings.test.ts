@@ -36,6 +36,7 @@ import {
 	isSchemaFolder,
 	normalizeSchemaFolder,
 	normalizeSettings,
+	normalizeBoardGroupBy,
 } from "../../src/types/index";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
@@ -564,5 +565,39 @@ describe("normalizeSettings — previousEntityTags (spec 011 T8.4)", () => {
 	it("keeps a stored record cleaned of '#', a default tag included; drops blanks and unknown kinds", () => {
 		const out = normalizeSettings({ previousEntityTags: { character: "#canon/character", scene: " ", unknown: "x" } });
 		expect(out.previousEntityTags).toEqual({ character: "canon/character" });
+	});
+});
+
+describe("normalizeSettings — boardGroupBy (spec 019 T3.1, ADR-5)", () => {
+	it("defaults to no stored grouping: an absent key loads as {}", () => {
+		expect(DEFAULT_SETTINGS.boardGroupBy).toEqual({});
+		expect(normalizeSettings({}).boardGroupBy).toEqual({});
+	});
+
+	it("keeps every valid entry", () => {
+		const stored = { "book:Books/One.md": "act", "plotline:P/Heist.md": "pov", none: "location", "book:B.md": "chapter" };
+		expect(normalizeSettings({ boardGroupBy: stored }).boardGroupBy).toEqual(stored);
+	});
+
+	it("drops entries whose value is not a grouping, keeping the rest", () => {
+		const out = normalizeBoardGroupBy({ "book:A.md": "act", "book:B.md": "scene", "book:C.md": 3, "book:D.md": null, "book:E.md": ["pov"] });
+		expect(out).toEqual({ "book:A.md": "act" });
+	});
+
+	it("drops a non-string (symbol) key", () => {
+		const stored: Record<string | symbol, unknown> = { "book:A.md": "pov" };
+		stored[Symbol("scope")] = "act";
+		const out = normalizeBoardGroupBy(stored);
+		expect(Object.getOwnPropertySymbols(out)).toEqual([]);
+		expect(out).toEqual({ "book:A.md": "pov" });
+	});
+
+	it("falls back to {} for a non-object", () => {
+		for (const v of [null, undefined, "act", 3, true, ["act"]]) expect(normalizeBoardGroupBy(v)).toEqual({});
+	});
+
+	it("returns a fresh object, never the stored one", () => {
+		const stored = { none: "act" };
+		expect(normalizeBoardGroupBy(stored)).not.toBe(stored);
 	});
 });

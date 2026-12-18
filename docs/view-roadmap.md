@@ -88,7 +88,9 @@ catalog; spike verdict recorded → Inspector strategy chosen.
 The confirmed set (see `views-and-integration.md` for layout/features), ordered by
 value once the library + both surfaces exist:
 
-1. **Kanban** — scenes in `status` columns; **drag → write `status`/`order`**.
+1. **Kanban** — scenes in `status` columns; **drag → write `status`/`order`**. Since spec 019
+   (#4) it groups by status, act, chapter, POV or location, and a drag writes the grouped field
+   (a "No …" column removes it) plus `order`.
 2. **Plotgrid** — plotline × scene matrix; toggle cell → write `plotlines`.
 3. **Timeline** — needs the scene time model (`storyDay` + `when`; `storyDate`
    via Calendarium optional/later, two-calendar-aware).

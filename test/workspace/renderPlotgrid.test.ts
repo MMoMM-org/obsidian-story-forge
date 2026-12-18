@@ -48,6 +48,8 @@ function makeSceneRow(
 		beat: "",
 		beatName: "",
 		beatPath: "",
+		chapter: "",
+		actText: "",
 		wordcount: null,
 		subtitle: "",
 	};

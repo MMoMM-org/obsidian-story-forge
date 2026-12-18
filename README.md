@@ -2,7 +2,7 @@
 
 Story Forge shows your story notes back to you inside Obsidian: the **Anvil**, a main-area view
 with your characters, places and lore as cards plus a scene Timeline, Plotgrid, Plotlines and
-status Board, and the **Workbench**, a sidebar that follows the note you have open and shows
+a Board, and the **Workbench**, a sidebar that follows the note you have open and shows
 what it links to, such as a scene's characters and location.
 
 ## Installation
@@ -30,7 +30,11 @@ at the top of the note) and relations as `[[wikilinks]]` in those Properties. It
 story data.
 
 - **Anvil** (main area, **Open Anvil**): Codex cards, Timeline, Plotgrid, Plotlines and a
-  status Board, with an editor pane for the selected entry. See [docs/anvil.md](docs/anvil.md).
+  Board, with an editor pane for the selected entry. See [docs/anvil.md](docs/anvil.md).
+- **Board** (Anvil tab, **Open board**): scene cards in columns, grouped by status, act,
+  chapter, POV or location. Dragging a card writes that field and `order` to the scene;
+  dropping it on "No …" removes the field; every move can be undone. See
+  [docs/anvil.md](docs/anvil.md#group-by).
 - **Workbench** (right sidebar, **Open Workbench**): the active note's story context, a scene
   Navigator and your collection tabs. See [docs/workbench.md](docs/workbench.md).
 - **Relation editing** (both): add and remove `[[wikilink]]` chips in relation fields such as
@@ -152,8 +156,9 @@ New here? Start with [Getting started](docs/getting-started.md). The full docume
   wherever they are. The list stays in memory. Obsidian's community directory flags this as
   "vault enumeration".
 - **Your story notes.** It changes a note's frontmatter (Properties) only when you save an edit
-  in the Anvil editor or the Workbench, or move a card on the Board. Each change is written with
-  Obsidian's own frontmatter API, one field at a time, and nothing is written on a bare click.
+  in the Anvil editor or the Workbench, or move a card on the Board (which sets or removes the
+  grouped field and sets `order`). Each change is written with Obsidian's own frontmatter API,
+  only to the fields it changes, and nothing is written on a bare click.
 - **Set up story files** (Settings → Story Forge) creates FileClasses, templates, schema
   notes and the Codex section views in your vault, only after you confirm in the dialog. It never overwrites a file you
   edited.

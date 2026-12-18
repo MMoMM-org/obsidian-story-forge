@@ -219,7 +219,8 @@ Two changes in a row run one after the other.
 ## Tips
 
 - **Some choices are remembered without a setting.** Story Forge saves the Card you pick for
-  each collection in the Anvil and where you dock the Anvil's editor pane (bottom by default).
+  each collection in the Anvil, where you dock the Anvil's editor pane (bottom by default) and
+  the Board's [Group by](anvil.md#group-by) for each book, plotline and the all-scenes view.
   It also remembers which one-time hints you closed, such as the
   [capability screen](glossary.md#capability-screen) and the two story files hints.
 - **None of this is stored in your notes.** Settings and remembered choices live in Story

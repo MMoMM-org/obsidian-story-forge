@@ -140,7 +140,7 @@ issue, or `—` for gaps with no issue yet.
 |---|---|---|
 | **G1** | Catalog and import flow cover **disjoint engines** | — |
 | **G2** | ~~The `_forge` view set is **hardcoded, not catalog data**~~ — resolved by spec 016 (2026-12-14) | #11 |
-| **G3** | Workspace views are **unconfigurable hardcoded renderers** | partial: #4, #8 |
+| **G3** | Workspace views are **unconfigurable hardcoded renderers** — the Board's grouping key is now configurable (spec 019, 2026-12-18) | partial: #4 (done), #8 |
 | **G4** | ~~Folder settings exist (artifact folders, excluded folders); **no include scope** to a book or folder set~~ — resolved by spec 015 (2026-12-09) | #14 |
 | **G19** | Plugin ships **no custom Bases views** (hero cards) | — |
 | **G20** | **User cannot extend entities** with own fields and see them | — |
@@ -223,6 +223,14 @@ grouping key, the visible columns/lanes and the scope are **compile-time
 constants**, so #4 (Kanban by `act`) has to be shipped as a feature instead of
 being a dropdown. The substitutability requirement of §1.3 lands on the
 **entity/collection** surfaces instead (G19, G20).
+
+*Progress (spec 019, 2026-12-18, #4):* the Board's grouping key is no longer a constant.
+`src/workspace/boardGrouping.ts` holds a grouping table (`GROUPINGS`: status, act, chapter,
+pov, location), each row naming the field, its columns, labels and the "No …"/"+ New …"
+columns, and `boardModel` draws any of them. The choice is a **Group by** dropdown remembered
+per scope in plugin data. Status is one row of the table, so `STATUS_VOCAB` is still compiled
+in; the status vocabulary, the visible columns/lanes of the other tabs, and groupings from
+FileClass Select fields (#15, #124) remain open.
 
 **G4 — ~~Folder settings exist; no scope to a book or folder set~~ → resolved by spec 015
 (2026-12-09).**
@@ -364,7 +372,7 @@ creatures, organizations, cultures, systems through a view they author (G20). #6
 | **G9** | Plotgrid cell toggle reverted to read-only (M6 exit criterion) | #8 |
 | **G10** | Plotlines subway map unbuilt | #5 |
 | **G11** | Story graph / relationship map: **"core graph is the MVP" ships nothing** | — |
-| **G12** | Kanban `act`/`pov` grouping unbuilt | #4 |
+| **G12** | ~~Kanban `act`/`pov` grouping unbuilt~~ — delivered by spec 019 (2026-12-18) | #4 |
 
 **G7 — Locations hierarchical tree.**
 *Promise:* `build-plan.md` M6 bullet 4 and `views-and-integration.md` — nest over
@@ -391,7 +399,15 @@ the user still has to configure it by hand, unguided.
 visual surface at all. Either ship the graph preset (cheap) or accept the port as
 real scope; today it is neither.
 
-**G8 / G9 / G10 / G12** are correctly tracked in #7, #8, #5, #4. Worth noting
+**G12 — ~~Kanban `act`/`pov` grouping unbuilt~~ → delivered by spec 019 (2026-12-18).**
+*Resolution:* the Board groups by Status (default), Act, Chapter, POV or Location, remembered
+per scope. A drop writes the grouped field plus `order`; a drop on "No …" removes the key.
+The grouping part is closed. The `order` writes still go to our own `order` Property; once
+Longform integration lands (#3, ADR-0004) they move to `longform.scenes` through the seam
+described in [views-and-integration.md](views-and-integration.md#the-boards-order-seam-for-3). Spec:
+`docs/XDD/specs/019-kanban-group-by/`.
+
+**G8 / G9 / G10** are correctly tracked in #7, #8, #5 (G12 was #4). Worth noting
 that G8 and G9 were **M6 exit criteria** in `build-plan.md` ("Timeline placement:
 drag a card → write `storyDay`"; "Plotgrid: toggle cell → write the scene's
 `plotlines`"), so M6 shipped against a reduced bar. G9 was a deliberate,
@@ -710,7 +726,7 @@ from this document `gap-analysis`.
 | G4 scope/folder settings (resolved by spec 015) | **#14** |
 | G25 ship the vault artifacts | **#27** |
 | G26 computed-stats seam for Cards (S91's scene count) | **#29** |
-| G3 management tabs **configurable** (revised) | **#15** ← absorbs #4 (Kanban by act) |
+| G3 management tabs **configurable** (revised) | **#15** ← absorbs #4 (Kanban by act; delivered by spec 019) |
 | G24 the Anvil / Workbench / Codex vocabulary | **#26** |
 
 **#16 — Epic: Safe write-back — undo, then finish the interaction tier**
@@ -779,7 +795,7 @@ size. Nothing here is scheduled — this is the argument for an order, not a pla
    add-ons, ship the documentation rather than an integration (G14, §1.4, #19).
 7. **G3 — make the management tabs configurable** (grouping key, visible
    columns/lanes, status vocabulary, scope). A settings job, not a substrate job
-   (§1.3). Absorbs #4.
+   (§1.3). Absorbs #4 — the Board's grouping key is done (spec 019).
 8. **The `③` backlog:** #7 and #8 (both unblocked by step 3), then **#5 — the
    subway map, now wanted in this version**, then G11 and G7.
 9. **G16 — user-defined calendars.** Self-contained; schedule it when the Timeline

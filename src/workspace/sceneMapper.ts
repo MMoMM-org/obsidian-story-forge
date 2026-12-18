@@ -8,7 +8,8 @@
  *
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-11
  * @ref docs/XDD/specs/018-kanban-card-fields/solution.md — ADR-1 (link labels are presentation only)
- * @ref schema/scene.json — act, order, storyDay, when, status, wordcount, subtitle, pov, location, characters, plotlines, beat
+ * @ref docs/XDD/specs/019-kanban-group-by/solution.md — ADR-7 (chapter, actText)
+ * @ref schema/scene.json — act, chapter, order, storyDay, when, status, wordcount, subtitle, pov, location, characters, plotlines, beat
  */
 
 import type { App, FrontmatterLinkCache, TFile } from "obsidian";
@@ -20,6 +21,12 @@ function fmNumber(v: unknown): number | null {
 
 function fmString(v: unknown): string {
 	return typeof v === "string" ? v : "";
+}
+
+/** A free-text field: a string trimmed, a finite number as String(n); "" otherwise. */
+function fmText(v: unknown): string {
+	if (typeof v === "string") return v.trim();
+	return typeof v === "number" && Number.isFinite(v) ? String(v) : "";
 }
 
 /** Strip a leading emoji / punctuation run from a beat title (e.g. "🎬 Foo" → "Foo"). */
@@ -75,6 +82,8 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 		file,
 		title: fmString(fm["title"]) || file.basename,
 		act: fmNumber(fm["act"]),
+		actText: fmString(fm["act"]).trim(),
+		chapter: fmText(fm["chapter"]),
 		order: fmNumber(fm["order"]),
 		storyDay: fmNumber(fm["storyDay"]),
 		when: fmString(fm["when"]),

@@ -189,15 +189,17 @@ own `.base` and uses it instead (the shipped `Codex.base` is gone; the built-ins
 hero-card presentation is our own registered Bases view type (issue #12).
 
 ### Kanban — yes
-Columns by `status` (idea → final); cards = scenes; optional grouping by `act`/`pov`.
+Columns by `status` (idea → final) by default; cards = scenes. Spec 019 (#4) added
+**Group by**: Status, Act, Chapter, POV or Location, remembered per scope (see
+[The Anvil](anvil.md#group-by)).
 **Render:** grouping is declarative, but **drag between columns** needs our custom
-DOM. Drag → writes `status` (and optionally `order`).
+DOM. Drag → writes the grouped field and `order`; a drop on "No …" removes the field.
 **Note:** not the "Obsidian Kanban" plugin — it uses its own markdown board format,
 not frontmatter. We stay frontmatter-driven.
 **Configurable columns (required):** the `status` vocabulary must be a setting, not a
 constant. Some writers want three stages, some six, and they will want their own
 names. The mechanic stays identical — only the column set and labels change. Issue
-#15; today `STATUS_VOCAB` is compiled into `src/workspace/WorkspaceView.ts:60`.
+#15; today `STATUS_VOCAB` is compiled into `src/workspace/boardGrouping.ts`.
 
 
 ### Plotgrid — yes
@@ -308,3 +310,28 @@ end-game, absorbing Longform, is superseded: Longform is maintained again (2.2.0
   renames made outside Obsidian break the index, and no link format fixes that.
 
 **The boundary that stays:** Longform is *not* a full editor, and neither are we.
+
+### The Board's order seam (for #3)
+
+The Board (spec 019, #4) writes `order` today. When the Longform integration lands
+([#3](https://github.com/MMoMM-org/obsidian-story-forge/issues/3),
+[ADR-0004](XDD/adr/0004-longform-integration.md)), every
+Board order write must go to `longform.scenes` instead. They pass through exactly three
+places, so #3 redirects these and nothing else:
+
+1. **The value — `placeInColumn`** (`src/workspace/placeInColumn.ts`). It decides every order
+   the Board writes: drags, ←/→ moves and "New chapter". There is no other order maths on the
+   Board.
+2. **Sibling orders — `renumberTracked`** (`src/workspace/renderKanban.ts`), which calls the
+   concrete writer `AnvilView._renumber` (passed in as `KanbanDeps.renumber`, required). The
+   drag strategy and `AnvilView._writeNewChapter` both use it.
+3. **The moved card's own `order` — `AnvilView._writeCard`** (`commitMany`). It has two
+   callers: the interaction handler's flush (drags and keys) and `_writeNewChapter`. Both
+   carry the card's `order` next to the grouped field, so the redirect must split `order` off
+   for both callers.
+
+The grouped fields themselves (`status`, `act`, `chapter`, `pov`, `location`) are not
+Longform's and need no change. Two things #3 must decide: a position inside a column of a
+board grouped by POV or location is not a manuscript position, and chapters may map to
+Longform's nested scenes. Details: spec 019
+[solution.md](XDD/specs/019-kanban-group-by/solution.md) (CON-5, ADR-8).

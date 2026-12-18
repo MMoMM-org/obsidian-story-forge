@@ -20,8 +20,9 @@ usually edit it in Bases.
 
 ## Board
 
-The Anvil tab that shows scenes in columns by their `status`. Dragging a card writes the new
-`status` (and `order`) to the note. The command that opens it is **Open board** (older versions call it
+The Anvil tab that shows scenes as cards in columns, by `status` unless you pick another
+[grouping](anvil.md#group-by): act, chapter, POV or location. Dragging a card writes the new
+column's value (and `order`) to the note; a drop on a "No …" column removes the field. The command that opens it is **Open board** (older versions call it
 **Open Kanban**).
 
 ## Capability screen

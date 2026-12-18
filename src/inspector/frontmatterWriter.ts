@@ -203,6 +203,8 @@ export interface CommitEntry {
  *    ZERO times — nothing is written to the vault.
  *  - All entries valid → a single processFrontMatter sets all keys atomically.
  *  - Sibling keys not present in `entries` are untouched.
+ *  - `value: undefined` removes the key (spec 019 ADR-3); the change is captured with an
+ *    absent `after`, so undo restores the old value. `null` is written as `null`.
  *  - Out-of-vocab select values are advisory (console.warn), never block.
  *  - If processFrontMatter rejects → {ok:false, reason:"write", keepDirty:true}.
  *  - Empty entries array → short-circuit {ok:true} (nothing to validate or write).
@@ -431,12 +433,21 @@ export function resetWriteRecorderForTests(): void {
 	recorder = null;
 }
 
+/**
+ * Write one entry: `undefined` deletes the key (assigning it would leave a YAML key behind,
+ * spec 019 ADR-3); any other value, `null` included, is assigned.
+ */
+function assign(fm: Record<string, unknown>, entry: CommitEntry): void {
+	if (entry.value === undefined) delete fm[entry.key];
+	else fm[entry.key] = entry.value;
+}
+
 /** Assign every entry and push the changes whose stored form differs (ADR-45). */
 function captureInto(captured: FieldChange[], fm: Record<string, unknown>, entries: readonly CommitEntry[]): void {
 	try {
 		for (const entry of entries) {
 			const before = slotOf(fm, entry.key);
-			fm[entry.key] = entry.value;
+			assign(fm, entry);
 			const after = slotOf(fm, entry.key);
 			if (!slotsEqual(before, after)) captured.push({ key: entry.key, before, after });
 		}
@@ -444,7 +455,7 @@ function captureInto(captured: FieldChange[], fm: Record<string, unknown>, entri
 		// A journal failure never turns a successful write into a reported failure:
 		// finish the assignments and record nothing (a partial step would mislead).
 		captured.length = 0;
-		for (const entry of entries) fm[entry.key] = entry.value;
+		for (const entry of entries) assign(fm, entry);
 		console.warn("[StoryForge] Undo journal: could not capture this write; it was saved but cannot be undone.", err);
 	}
 }

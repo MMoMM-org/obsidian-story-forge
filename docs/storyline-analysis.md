@@ -75,7 +75,7 @@ un-opinionated outcome. Verify during the Bases embedding spike (DESIGN §4).
 | **Plotlines — list** (scenes per plotline, collapsible) | **②** | Group by `plotlines` |
 | **Stats — counts/coverage** (words per status, char coverage) | **②** | Dataview `GROUP BY` / sums |
 | **Locations — hierarchical** (world→area→building tree) | **③** | True nesting over `world` chain; Bases groups only flat |
-| **Board / Kanban** (scenes in status columns) | **③ light** | Query declarative; column layout is custom DOM + drag→write `status` |
+| **Board / Kanban** (scenes in columns, Group by status/act/chapter/POV/location) | **③ light** | Query declarative; column layout is custom DOM + drag→write the grouped field + `order`. Group by built in spec 019 (#4); deviations below |
 | **Timeline — swimlane** (horizontal lanes) | **③** | Horizontal lane positioning + drag |
 | **Plotgrid** (matrix plotline × scene) | **③** | Cell state, sticky headers, zoom/pan; drag→write |
 | **Plotlines — subway map** | **③ + ①** | Track/lane spatial layout; port `StorylineView` (subway) |
@@ -84,6 +84,24 @@ un-opinionated outcome. Verify during the Bases embedding spike (DESIGN §4).
 | **Corkboard** (free cards on canvas) | **③** | Spatial canvas; may drop for our scope |
 | **Stats — analytics** (pacing, setup/payoff, plot-hole, prose/echo) | **③** | Real computation, not a query |
 | **Note-panel Inspector** (active note: facts + sections + portrait) | **② or ③ + ①** | If Bases inline-edit suffices → scoped embed (②); else custom layout from `Inspector.ts` (drop the auto-save/edit ownership) |
+
+### Board Group by — deviations from Storyline (spec 019, #4)
+
+Storyline's Board has a Group by (Act, Chapter, Status, POV, plus the user's own dropdown
+fields). We reproduce it for Status, Act, Chapter, POV and Location, and deviate on purpose
+here. Each row is a decision in the
+[spec 019 decision log](XDD/specs/019-kanban-group-by/README.md#decisions-log).
+
+| Storyline | Story Forge | Why |
+|---|---|---|
+| Default grouping **Act** | Default **Status** | Existing boards stay as they were. |
+| One global `lastBoardGroupBy` | Remembered **per scope** (book, plotline, all scenes) in plugin data | User decision. The choice is operational state, which may live in plugin data (CLAUDE.md invariants); it never touches a note. |
+| "No Status" writes `'no status'`; "No Act" leaves `act` unchanged | A drop on any **"No …" removes the key** | No placeholder values in frontmatter; also fixes our own former `status: ""`. |
+| POV columns from used values only | POV/Location columns show **every in-scope character/location, even empty** | Otherwise a new POV or location could never be given by drag. |
+| Empty "No Act" hidden | **"No …" always visible**, even empty | Otherwise a field could never be cleared by drag. |
+| Card unchanged by grouping | **K7: the card omits the grouped field** (no "POV:" pill under POV, no 📍 under Location); the announcement keeps it | The column header already says it. |
+| Act 0 shown as "Prologue", act 99 as "Epilogue"; empty acts/chapters from the project note's `acts:`/`chapters:` list | **Neither.** Acts stay numbers ("Act 0", "Act 99"). Act columns are the used values plus "+ New act" (max + 1); chapter columns are the used values plus "+ New chapter" (a name prompt) | We have no project-level list; story data stays in scene frontmatter. |
+| Custom dropdown/multi-select fields; Plotline | **Not offered** | FileClass Select groupings belong to #15/#124; Plotline is multi-value. |
 
 ## 6. What to adopt (①) — concrete list
 

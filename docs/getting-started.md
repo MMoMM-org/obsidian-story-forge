@@ -235,7 +235,8 @@ If your story notes have no special tags yet, do this once:
    them to its `characters` Property as well. Story Forge doesn't read relations from the text.
 6. **Scene order.** Add `order`, `act` and `storyDay` numbers and a `status` where you want the
    Timeline, Plotgrid and Board to place the scene. Scenes without them still appear, under
-   "No act" or "No status".
+   "No act" or "No status". On the Board you can also set `status`, `act`, `chapter`, `pov` or
+   `location` by dragging a card; see [Group by](anvil.md#group-by).
 7. **Check the folders.** Notes in `00 Meta` are ignored. If your story notes live there, change
    **Excluded folders** in **Settings → Story Forge → Vault folders**. If you set **Included
    folders**, notes outside those folders are ignored too.

@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Kanban Board: Group by (spec 019, #4)</title>
+<!-- Page and card tokens copied from 018-kanban-card-fields/mockups.html. The header copies the live
+     styles.css rules (.sf-ws-head, .sf-ws-toggle/.sf-ws-mode, .sf-ws-tlbar, .sf-ws-tlkey-select, .sf-ws-headtools);
+     the board copies .sf-kb-col (160–220px), .sf-kb-col-head (label + count), .sf-kb-card. Data: the test vault
+     (Wardens of Moonharbor, scenes 1–6). -->
+<style>
+  :root{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill-bg:#2b2b2b; --pill-text:#b8b8b8;
+    --mk-proposal:#e0a84a;
+    --st-idea:#8a8a8a; --st-outline:#b38cf0; --st-draft:#e0a84a; --st-revised:#6cb0f0; --st-done:#7cd99a; --st-final:#4fc08d;
+    --c-bg:#1e1e1e; --c-bg-alt:#242424; --c-border:#363636; --c-col:#262626;
+    --c-text:#dcddde; --c-muted:#a3a3a3; --c-faint:#6e6e6e; --c-link:#a79cf7;
+  }
+  .light{
+    --c-bg:#ffffff; --c-bg-alt:#f6f6f6; --c-border:#e0e0e0; --c-col:#f2f2f2;
+    --c-text:#222; --c-muted:#5c5c5c; --c-faint:#999; --c-link:#6a54d6;
+    --pill-bg:#ececec; --pill-text:#444; --panel:#fafafa; --border:#ddd; --border-2:#d0d0d0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{text-transform:none;letter-spacing:0;color:var(--faint);font-weight:400}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:100ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:100ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  .rule{font-size:11.5px;color:var(--muted);max-width:100ch;margin:4px 0}
+  .mk-open{border:1px solid var(--mk-proposal);border-radius:6px;padding:10px 14px;max-width:100ch;font-size:12.5px;
+    background:#241e14;margin:0 0 20px}
+  .mk-open ol{margin:6px 0 0 18px;padding:0}
+  .mk-open li{margin:6px 0}
+  .rec{display:block;color:var(--mk-proposal);font-size:11.5px}
+  table.inv{border-collapse:collapse;font-size:12px;max-width:110ch}
+  table.inv td,table.inv th{border:1px solid var(--border);padding:4px 8px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--muted);font-weight:500}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 30px;align-items:flex-start}
+  figure{margin:0;max-width:100%}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;max-width:90ch}
+  figcaption b{color:var(--text);font-weight:600}
+  p.note{font-size:11.5px;color:var(--muted);max-width:90ch;margin:8px 0 0}
+  p.note b{color:var(--text)}
+  .mk-tag{font-size:9.5px;border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:1px}
+  .mk-tag.new{background:var(--accent);color:#fff}
+  .mk-tag.prop{background:var(--mk-proposal);color:#000}
+  .callout{font-size:10.5px;color:var(--mk-proposal);margin-top:4px}
+
+  /* ---- Anvil header (styles.css .sf-ws-head) ---- */
+  .head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;row-gap:6px;padding:8px 14px;
+    border-bottom:1px solid var(--border);background:var(--panel);font-size:13px}
+  .brand{font-weight:700;white-space:nowrap}
+  .toggle{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .mode{padding:3px 12px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .mode.sel{background:var(--accent);color:#fff}
+  .bar{display:flex;align-items:center;gap:8px}
+  .bar-label{font-size:11px;color:var(--muted)}
+  .select{font-size:11px;height:26px;padding:0 22px 0 8px;display:inline-flex;align-items:center;
+    background:var(--panel-2);border:1px solid var(--border-2);border-radius:5px;color:var(--text);position:relative}
+  .select::after{content:"▾";position:absolute;right:7px;color:var(--muted)}
+  .select.focus{outline:2px solid var(--accent);outline-offset:1px}
+  .tools{display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted);font-size:12px}
+  .menu{position:absolute;top:28px;left:0;z-index:3;min-width:120px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.45);padding:3px;font-size:12px}
+  .menu div{padding:2px 8px;border-radius:4px}
+  .menu .on{background:var(--accent);color:#fff}
+  .shell{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--panel);max-width:1180px}
+  .shell .body{padding:12px 14px;overflow:hidden}
+
+  /* ---- Board (styles.css .sf-kb-col) ---- */
+  .board{display:flex;gap:8px;align-items:flex-start}
+  .col{width:180px;flex-shrink:0;background:var(--c-col);border-radius:8px;color:var(--c-text);font-size:12px}
+  .col.w160{width:160px}
+  .col-head{display:flex;align-items:center;gap:6px;padding:6px 8px 4px;border-bottom:1px solid var(--c-border);
+    font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .col-label{flex:1;color:var(--c-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .col-label .beat{text-transform:none;letter-spacing:0;font-weight:400;color:var(--c-faint)}
+  .col-label.unres{font-style:italic;color:var(--c-faint)}
+  .col-count{color:var(--c-faint);font-size:10px;background:var(--c-border);border-radius:4px;padding:0 4px}
+  .col-body{display:flex;flex-direction:column;gap:4px;padding:6px;min-height:44px}
+  .col.neutral .col-head{border-bottom-style:dashed}
+  .col.neutral{background:transparent;border:1px dashed var(--c-border)}
+  .empty{font-size:10.5px;color:var(--c-faint);text-align:center;padding:10px 4px;font-style:italic}
+  /* new: "New act" / "New chapter" drop target */
+  .newcol{width:120px;flex-shrink:0;border:1px dashed var(--c-faint);border-radius:8px;color:var(--c-faint);
+    font-size:11px;display:flex;align-items:center;justify-content:center;min-height:90px;text-align:center;padding:6px}
+  .newcol.over{border-color:var(--accent);color:var(--c-text);background:rgba(124,108,240,.10)}
+  .col.over{outline:2px solid var(--accent);outline-offset:-1px}
+  .slot{height:3px;background:var(--accent);border-radius:2px;margin:-1px 0}
+
+  /* ---- Card (spec 018) ---- */
+  .card{display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:var(--c-bg);
+    border:1px solid var(--c-border);border-radius:4px;min-width:0}
+  .card.drag{opacity:.45}
+  .card.ghost{box-shadow:0 6px 18px rgba(0,0,0,.55);border-color:var(--accent);transform:rotate(-1.5deg)}
+  .card.focus{outline:2px solid var(--accent);outline-offset:1px}
+  .title{font-size:13px;font-weight:500;color:var(--c-link)}
+  .subt{font-size:11px;font-style:italic;color:var(--c-muted);line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pills{display:flex;flex-wrap:wrap;gap:3px;min-width:0}
+  .pill{font-size:10.5px;padding:0 6px;border-radius:10px;background:var(--pill-bg);color:var(--pill-text);
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pill .k{color:var(--c-faint)}
+  .pill.lnk{color:var(--c-link)}
+  .pill.unres{background:transparent;border:1px dashed var(--c-faint);color:var(--c-muted)}
+  .pill.more{background:transparent;color:var(--c-faint);padding:0 3px}
+  .loc{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--c-link)}
+  .loc::before{content:"📍 "}
+  .meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .badge{font-size:10px;padding:0 6px;border-radius:8px;color:#111}
+  .day,.words{font-size:10px;color:var(--c-faint)}
+  .sr{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:4px;padding:6px 8px;max-width:70ch;margin-top:8px;color:var(--text)}
+  .fm{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:4px;padding:6px 8px;white-space:pre;color:var(--text);line-height:1.45}
+  .fm .del{color:#e07b7b;text-decoration:line-through}
+  .fm .add{color:#7cd99a}
+
+  /* ---- Modal (Obsidian .modal) ---- */
+  .modal{width:360px;background:var(--panel-2);border:1px solid var(--border-2);border-radius:10px;padding:16px 18px;
+    box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:13px}
+  .modal h3{margin:0 0 4px;font-size:15px}
+  .modal p{margin:0 0 10px;color:var(--muted);font-size:12px}
+  .input{border:1px solid var(--accent);border-radius:5px;padding:4px 8px;background:var(--bg);font-size:13px}
+  .input .sel{background:rgba(124,108,240,.45)}
+  .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+  .btn{padding:3px 12px;border-radius:5px;background:var(--panel);border:1px solid var(--border-2);font-size:12px}
+  .btn.cta{background:var(--accent);border-color:var(--accent);color:#fff}
+  .err{color:#e07b7b;font-size:11.5px;margin-top:6px}
+
+  /* Phone */
+  .phone{width:340px;border-radius:22px;border:1px solid var(--border-2);background:var(--panel);overflow:hidden}
+  .phone .head{padding:8px 10px}
+  .phone .body{padding:10px;overflow:hidden}
+  .phone .select{font-size:13px;height:32px}
+  .phone .bar-label{font-size:12.5px}
+</style>
+</head>
+<body>
+
+<h1>Kanban Board: Group by (#4)</h1>
+<p class="sub">The Board gets a <b>Group by</b> control with five options: Status, Act, Chapter, POV and Location. The columns
+then stand for that field, and dragging a card to another column writes that field. Spec:
+<code>requirements.md</code> F1–F5, <code>research.md</code> (Storyline's Board). Data: the test vault's six scenes.
+Legend: <span class="mk-tag new">new</span> new in this spec · <span class="mk-tag prop">P</span> open point below.</p>
+
+<div class="banner"><b>Rules shown in these states</b>
+<p class="rule">• The control sits in the Board's own toolbar row, where the Timeline shows Rail|Swimlane. It appears
+only on the Board tab. Choosing an option writes nothing. The choice is remembered per scope and across restarts.
+The default is <b>Status</b>.</p>
+<p class="rule">• Every scene appears in exactly one column. Each header shows a name and a card count; the count exists
+today.</p>
+<p class="rule">• Column order by grouping:
+<b>Status</b>: the six statuses in their fixed order.
+<b>Act</b>: the act numbers in use, in ascending order, then <b>New act</b>.
+<b>Chapter</b>: the chapters in use, in natural order, then <b>New chapter</b>.
+<b>POV</b> / <b>Location</b>: every character or place in scope, sorted by name, including those no scene uses yet.
+Every grouping ends with a <b>No …</b> column.</p>
+<p class="rule">• The <b>No …</b> column is always shown, even when empty, as a drop target. A drop there
+<b>removes</b> the field; it never writes an empty value.</p>
+<p class="rule">• A drop or a ←/→ move writes the grouped field and <code>order</code>, and is undone in one step. A click
+never writes.</p>
+<p class="rule">• Grouped by POV, cards leave out the <code>POV:</code> pill. Grouped by Location, they leave out the 📍 line
+(K7, from spec 018). The announcement keeps both.</p>
+</div>
+
+<div class="mk-open"><b>Open points</b>
+<ol>
+<li><b>P1 · Where the control sits.</b> In a Board bar on the left, where the Timeline's Rail|Swimlane bar sits (as
+drawn), or in the right-hand cluster next to zoom and ↶ ↷?
+<span class="rec">Recommendation: left, in the Board's own bar. Each tab keeps its controls in the same place, and
+the right-hand cluster stays the same on every tab.</span></li>
+<li><b>P2 · Label.</b> A visible “Group by” label before the dropdown (as drawn, Storyline's “Group by: ”), or just
+the dropdown with an accessible name, as the Timeline's swimlane select has?
+<span class="rec">Recommendation: a visible label. The dropdown alone would only read “Status”, and that does not
+say what it does.</span></li>
+<li><b>P3 · “New act” / “New chapter” target.</b> A narrow dashed column after the last act (as drawn, G3), or a
+dashed slot at the end of the last act's column?
+<span class="rec">Recommendation: the narrow column. It is a target of its own, so it cannot be confused with “end of
+Act 2”.</span></li>
+<li><b>P4 · Column look outside Status.</b> Status columns keep their colour dot. Should act, chapter, POV and location
+columns have no dot (as drawn) or a neutral icon (👤, 📍)?
+<span class="rec">Recommendation: no dot and no icon. The dropdown already says what the columns are.</span></li>
+<li><b>P5 · Chapter header.</b> “Chapter 1” for values that start with a digit, and the bare value otherwise
+(“Prologue”), as drawn?
+<span class="rec">Recommendation: yes. Storyline writes “Chapter N”, and a bare “1” reads like a count.</span></li>
+<li><b>P6 · What a keyboard move announces.</b> Today: <i>“Updated Scene 2 - The Salty Gull: status=draft,
+order=20”</i>. Should it become <i>“Moved The Salty Gull to Act 2 · The Gathering Dark, position 1 of 4”</i>
+(G10)?
+<span class="rec">Recommendation: yes, for every grouping, Status included. Key=value pairs are developer text, and
+“No …” removes a key that would show up there as <code>pov=undefined</code>.</span></li>
+<li><b>P7 · Column highlight while dragging.</b> Today only the card under the pointer is highlighted, so a drop into an
+empty column (an empty POV, “No …”, “New act”) has no feedback. Outline the column under the pointer (G8a, G9a)?
+<span class="rec">Recommendation: yes. Empty drop targets are the point of F2, and they need to show that they will take the
+card. The insertion line between cards stays #34.</span></li>
+</ol>
+</div>
+
+<h2>State inventory</h2>
+<table class="inv">
+<tr><th>State</th><th>What it shows</th><th>Requirements</th></tr>
+<tr><td>G1</td><td>The Board header with the Group by control, closed and open</td><td>F1</td></tr>
+<tr><td>G2</td><td>Grouped by Status (the default): today's board, plus an empty “No status” column</td><td>F1, F2</td></tr>
+<tr><td>G3</td><td>Grouped by Act: act columns with beat labels, “New act”, “No act”</td><td>F2, F4</td></tr>
+<tr><td>G4</td><td>Grouped by Chapter: natural order, “New chapter”, “No chapter”</td><td>F2, F4</td></tr>
+<tr><td>G5</td><td>The “New chapter” prompt: numbers, free text, a name that already exists</td><td>F4</td></tr>
+<tr><td>G6</td><td>Grouped by POV: every character in scope, empty columns, K7a cards</td><td>F2, F5</td></tr>
+<tr><td>G7</td><td>Grouped by Location: K7b cards, an unresolved place</td><td>F2, F5</td></tr>
+<tr><td>G8</td><td>A drag onto another column, and what it writes; a drop into “No …”</td><td>F3</td></tr>
+<tr><td>G9</td><td>A drop on “New act”</td><td>F4</td></tr>
+<tr><td>G10</td><td>Keyboard: the control, a ←/→ move, and what is announced</td><td>F1, F3, F5</td></tr>
+<tr><td>G11</td><td>Phone</td><td>F1</td></tr>
+<tr><td>G12</td><td>Light theme</td><td>all</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2>G1 · The control <span class="h2s">— Board tab only</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G1a</b> <span class="mk-tag new">new</span> · Board tab: “Group by” and the dropdown sit where the
+Timeline's Rail|Swimlane bar sits <span class="mk-tag prop">P1</span><span class="mk-tag prop">P2</span>.</figcaption>
+<div class="shell" style="width:760px"><div class="head">
+  <span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode">Codex</span><span class="mode">Timeline</span><span class="mode">Plotgrid</span><span class="mode">Plotlines</span><span class="mode sel">Board</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select">Status</span></div>
+  <div class="tools"><span>− 100% +</span><span>↶ ↷</span></div>
+</div></div>
+</figure>
+<figure>
+<figcaption><b>G1b</b> · the dropdown open: five options, in this order. Choosing one redraws the board and writes
+nothing.</figcaption>
+<div class="shell" style="width:760px;overflow:visible"><div class="head">
+  <span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode">Codex</span><span class="mode">Timeline</span><span class="mode">Plotgrid</span><span class="mode">Plotlines</span><span class="mode sel">Board</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select" style="position:relative">Act
+    <span class="menu"><div>Status</div><div class="on">Act</div><div>Chapter</div><div>POV</div><div>Location</div></span></span></div>
+  <div class="tools"><span>− 100% +</span><span>↶ ↷</span></div>
+</div><div style="height:120px"></div></div>
+</figure>
+<figure>
+<figcaption><b>G1c</b> · Timeline tab: unchanged. The Board's control is hidden, and the Timeline's own bar shows.</figcaption>
+<div class="shell" style="width:760px"><div class="head">
+  <span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode">Codex</span><span class="mode sel">Timeline</span><span class="mode">Plotgrid</span><span class="mode">Plotlines</span><span class="mode">Board</span></div>
+  <div class="bar"><div class="toggle"><span class="mode" style="font-size:11px;padding:3px 10px">Rail</span><span class="mode sel" style="font-size:11px;padding:3px 10px">Swimlane</span></div><span class="select">Plotline</span></div>
+  <div class="tools"><span>− 100% +</span><span>↶ ↷</span></div>
+</div></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G2 · Status <span class="h2s">— the default, as today</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G2</b> · a scope never grouped before opens on Status. Columns, colours, order, cards and counts are as
+today. The only change: <b>No status</b> is shown even when empty <span class="mk-tag new">new</span>, and a drop there
+removes <code>status</code>.</figcaption>
+<div class="shell"><div class="body"><div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-idea)"></span><span class="col-label">Idea</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-outline)"></span><span class="col-label">Outline</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="subt">Mara confronts the shadow trader.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Tobias Ferro</span><span class="pill lnk">Silvan Nightweaver</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">The Signal Tower</span><div class="subt">Tobias lights the old signal against the dark.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Tobias Ferro</span><span class="pill lnk">Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">A Message in Salt</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+  </div></div>
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-draft)"></span><span class="col-label">Draft</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Long Watch</span><div class="subt">The night the town keeps vigil.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Elke Stoneway</span><span class="pill lnk">Mara Stoneway</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+  </div></div>
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-revised)"></span><span class="col-label">Revised</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-done)"></span><span class="col-label">Done</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-dot" style="background:var(--st-final)"></span><span class="col-label">Final</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No status</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the status</div></div></div>
+</div></div></div>
+<p class="note">The page is wider than the panel: the board scrolls sideways, as today.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G3 · Act <span class="h2s">— acts in use, then “New act”, then “No act”</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G3</b> <span class="mk-tag new">new</span> · one column per act a scene has, in ascending order, labelled
+as on the Timeline (<i>Act N · shared beat</i>). Then <b>New act</b> <span class="mk-tag prop">P3</span>, then
+<b>No act</b>. No colour dots <span class="mk-tag prop">P4</span>. The cards show everything, as in spec 018.</figcaption>
+<div class="shell"><div class="body"><div class="board">
+  <div class="col"><div class="col-head"><span class="col-label">Act 1 <span class="beat">· The Failing Light</span></span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Black Cliffs</span><div class="subt">Mara confronts the shadow trader.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Tobias Ferro</span><span class="pill lnk">Silvan Nightweaver</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+  </div></div>
+  <div class="col"><div class="col-head"><span class="col-label">Act 2 <span class="beat">· The Gathering Dark</span></span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span><div class="subt">Tobias lights the old signal against the dark.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Tobias Ferro</span><span class="pill lnk">Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">A Message in Salt</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">The Long Watch</span><div class="subt">The night the town keeps vigil.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Elke Stoneway</span><span class="pill lnk">Mara Stoneway</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+  </div></div>
+  <div class="newcol">+ New act<br><span style="font-size:10px">drop a scene here</span></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No act</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the act</div></div></div>
+</div></div></div>
+<p class="note">An act value that is not a number (<code>act: "II"</code>) gets its own column, after the numbered acts and
+before “New act”. Scenes of one act with different beats show <i>Act N</i> alone, as on the Timeline.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G4 · Chapter <span class="h2s">— natural order</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G4</b> <span class="mk-tag new">new</span> · one column per chapter in use, in natural order (<i>1, 1a,
+2, 10</i>), labelled <i>Chapter N</i> for values that start with a digit, and as written otherwise
+<span class="mk-tag prop">P5</span>. Shown here with an extra scene in “Prologue” and one with no chapter, to
+show both kinds of label. The test vault has chapters 1–6, one scene each.</figcaption>
+<div class="shell"><div class="body"><div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Chapter 1</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Chapter 2</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Salty Gull</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Chapter 3</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Tobias Ferro</span><span class="pill lnk">Silvan Nightweaver</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div></div></div>
+  <div class="col w160" style="opacity:.55"><div class="col-head"><span class="col-label">Chapter 4 … 6</span><span class="col-count">3</span></div><div class="col-body"><div class="empty">(columns 4–6 as above)</div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Prologue</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Lantern Oath</span><div class="meta"><span class="badge" style="background:var(--st-idea)">idea</span></div></div></div></div>
+  <div class="newcol">+ New chapter<br><span style="font-size:10px">drop a scene here</span></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No chapter</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">Interlude</span><div class="meta"><span class="badge" style="background:var(--st-idea)">idea</span></div></div></div></div>
+</div></div></div>
+<p class="note">Text values that do not start with a digit (“Prologue”) sort after the numbered ones, by name.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G5 · The “New chapter” prompt <span class="h2s">— nothing is written before Create</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G5a</b> <span class="mk-tag new">new</span> · after a drop on “New chapter” when the chapters are numbers:
+prefilled with the next number, and the text is selected. <b>Enter</b> or <b>Create</b> writes <code>chapter: "7"</code>.
+<b>Esc</b> or <b>Cancel</b> writes nothing, and the card stays where it was.</figcaption>
+<div class="modal"><h3>New chapter</h3><p>Move “The Salty Gull” to a new chapter.</p>
+<div class="input"><span class="sel">7</span></div>
+<div class="btns"><span class="btn">Cancel</span><span class="btn cta">Create</span></div></div>
+</figure>
+<figure>
+<figcaption><b>G5b</b> · when the chapters are not all numbers, the prompt opens empty. Create stays disabled until a name
+is typed.</figcaption>
+<div class="modal"><h3>New chapter</h3><p>Move “Interlude” to a new chapter.</p>
+<div class="input" style="color:var(--faint)">Chapter name</div>
+<div class="btns"><span class="btn">Cancel</span><span class="btn cta" style="opacity:.45">Create</span></div></div>
+</figure>
+<figure>
+<figcaption><b>G5c</b> · a name that already exists: the scene moves into that chapter. The button says so, and no error
+is shown.</figcaption>
+<div class="modal"><h3>New chapter</h3><p>Move “Interlude” to a new chapter.</p>
+<div class="input">3</div>
+<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Chapter 3 already exists. The scene joins it.</div>
+<div class="btns"><span class="btn">Cancel</span><span class="btn cta">Move to chapter 3</span></div></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G6 · POV <span class="h2s">— every character in scope; cards without the POV pill (K7a)</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G6</b> <span class="mk-tag new">new</span> · one column per character in scope, sorted by name, including
+characters who carry no scene yet (Jonas Kell, Lyra Tidecall, Silvan Nightweaver). This lets you drop onto them. Then
+<b>No POV</b>. The cards leave out the <code>POV:</code> pill, and the other characters use all three pill places.</figcaption>
+<div class="shell"><div class="body"><div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Elke Stoneway</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Long Watch</span><div class="subt">The night the town keeps vigil.</div><div class="pills"><span class="pill lnk">Mara Stoneway</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Jonas Kell</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Lyra Tidecall</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Mara Stoneway</span><span class="col-count">4</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div><div class="pills"><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Black Cliffs</span><div class="subt">Mara confronts the shadow trader.</div><div class="pills"><span class="pill lnk">Tobias Ferro</span><span class="pill lnk">Silvan Nightweaver</span></div><div class="loc">The Black Cliffs</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">A Message in Salt</span><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+  </div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Silvan Nightweaver</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Tobias Ferro</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span><div class="subt">Tobias lights the old signal against the dark.</div><div class="pills"><span class="pill lnk">Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div></div></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No POV</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the POV</div></div></div>
+</div></div></div>
+<p class="note">Sorted by the note's name, the same as the swimlane lanes. An empty column has the normal look, with only
+the count saying <i>0</i>. “The Extinguished Fire” shows no pills: its only character is the POV, and the column
+already names her.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G7 · Location <span class="h2s">— cards without the 📍 line (K7b); an unresolved place</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G7</b> <span class="mk-tag new">new</span> · one column per place in scope, sorted by name, then <b>No
+location</b>. The cards leave out the 📍 line and keep the <code>POV:</code> pill. Shown here with one extra scene whose
+location <i>[[The Salt Market]]</i> has no note: it gets its own column with a muted, italic name, placed by name
+between the others.</figcaption>
+<div class="shell"><div class="body"><div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Moonharbor</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Moonharbor Lighthouse</span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">The Signal Tower</span><div class="subt">Tobias lights the old signal against the dark.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Tobias Ferro</span><span class="pill lnk">Mara Stoneway</span></div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">The Black Cliffs</span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="subt">Mara confronts the shadow trader.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Tobias Ferro</span><span class="pill lnk">Silvan Nightweaver</span></div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div>
+    <div class="card"><span class="title">The Long Watch</span><div class="subt">The night the town keeps vigil.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Elke Stoneway</span><span class="pill lnk">Mara Stoneway</span></div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label unres" title="No note with this name yet">The Salt Market</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Deal</span><div class="pills"><span class="pill lnk">Jonas Kell</span></div><div class="meta"><span class="badge" style="background:var(--st-idea)">idea</span></div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">The Salty Gull</span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div>
+    <div class="card"><span class="title">A Message in Salt</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="meta"><span class="badge" style="background:var(--st-outline)">outline</span></div></div></div></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No location</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the location</div></div></div>
+</div></div></div>
+<p class="note">A drop onto <i>The Salt Market</i> writes <code>location: "[[The Salt Market]]"</code>, the same link
+text the other scene holds. An unresolved POV works the same way under POV.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G8 · A drop writes the grouped field <span class="h2s">— and “No …” removes it</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G8a</b> · grouped by POV, “The Salty Gull” is dragged from Mara's column into Jonas's. The column under
+the pointer is outlined <span class="mk-tag prop">P7</span>, and the card under the pointer is highlighted as today. The exact insertion line is #34 and not
+part of this spec.</figcaption>
+<div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Jonas Kell</span><span class="col-count">0</span></div><div class="col-body" style="outline:2px solid var(--accent);outline-offset:-2px;border-radius:0 0 8px 8px;min-height:90px">
+    <div class="card ghost"><span class="title">The Salty Gull</span><div class="pills"><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Mara Stoneway</span><span class="col-count">4</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="loc">Moonharbor Lighthouse</div></div>
+    <div class="card drag"><span class="title">The Salty Gull</span><div class="pills"><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div></div>
+    <div class="card"><span class="title">The Black Cliffs</span><div class="loc">The Black Cliffs</div></div></div></div>
+</div>
+</figure>
+<figure>
+<figcaption><b>G8b</b> · what the drop writes, in one step that one ↶ undoes. Only <code>pov</code> and <code>order</code>
+change. <code>characters</code> is left alone, even though Jonas is listed there: the board writes only the field its
+columns stand for.</figcaption>
+<div class="fm">pov: <span class="del">"[[Mara Stoneway]]"</span> <span class="add">"[[Jonas Kell]]"</span>
+characters:
+  - "[[Mara Stoneway]]"
+  - "[[Jonas Kell]]"
+  - "[[Elke Stoneway]]"
+order: <span class="del">20</span> <span class="add">10</span></div>
+<p class="note">After the drop, the card in Jonas's column shows Mara and Elke as pills, because Jonas is now the POV and
+the column names him.</p>
+</figure>
+<figure>
+<figcaption><b>G8c</b> · a drop into <b>No location</b> removes the key. It does not leave <code>location: ""</code>
+(today a drop into “No status” leaves <code>status: ""</code>; that changes too).</figcaption>
+<div class="fm">status: outline
+<span class="del">location: "[[The Salty Gull]]"</span>
+order: <span class="del">20</span> <span class="add">10</span></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G9 · A drop on “New act”</h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G9a</b> · the dragged card is over <b>New act</b>, which lights up.</figcaption>
+<div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 2 <span class="beat">· The Gathering Dark</span></span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span></div>
+    <div class="card"><span class="title">A Message in Salt</span></div>
+    <div class="card drag"><span class="title">The Long Watch</span></div></div></div>
+  <div class="newcol over">+ New act<br><span style="font-size:10px">Act 3</span></div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No act</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+</div>
+</figure>
+<figure>
+<figcaption><b>G9b</b> · after the drop: <code>act: 3</code> is written, with no prompt (one more than the highest act),
+and an <i>Act 3</i> column appears with the card.</figcaption>
+<div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 2 <span class="beat">· The Gathering Dark</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span></div>
+    <div class="card"><span class="title">A Message in Salt</span></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 3 <span class="beat">· The Gathering Dark</span></span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Long Watch</span></div></div></div>
+  <div class="newcol">+ New act</div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No act</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+</div>
+<p class="note">Act 3 shows “· The Gathering Dark” because its one scene keeps its <code>beat</code>. The board writes
+only <code>act</code>. The label follows the Timeline's rule.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G10 · Keyboard and screen reader</h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G10a</b> · Tab from the Board tab reaches the control. It is a native dropdown: ↑/↓ choose, and its
+name is <i>Group by</i>.</figcaption>
+<div class="shell" style="width:520px"><div class="head">
+  <div class="toggle"><span class="mode sel">Board</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select focus">Act</span></div>
+</div></div>
+<div class="sr">Announced: “Group by, Act, pop-up button”</div>
+</figure>
+<figure>
+<figcaption><b>G10b</b> · grouped by Act, → on a focused card in Act 2 moves it into the next column. From the last act
+that is <b>New act</b>: it writes <code>act: 3</code>, as a drop would. ← from the first column does nothing.
+<b>No …</b> is reachable by arrow as the last column <span class="mk-tag prop">P6</span>.</figcaption>
+<div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 1</span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span></div>
+    <div class="card"><span class="title">The Black Cliffs</span></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 2</span><span class="col-count">4</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span></div>
+    <div class="card"><span class="title">A Message in Salt</span></div>
+    <div class="card"><span class="title">The Long Watch</span></div>
+    <div class="card focus"><span class="title">The Salty Gull</span><div class="loc">The Salty Gull</div></div></div></div>
+</div>
+<div class="sr">Announced (P6, proposed): “Moved The Salty Gull to Act 2 · The Gathering Dark, position 4 of 4.”<br>
+Today: “Updated Scene 2 - The Salty Gull: act=2, order=40”</div>
+</figure>
+<figure>
+<figcaption><b>G10c</b> · grouped by POV, a focused card still announces its POV, although the card does not show the
+pill (K7a).</figcaption>
+<div class="col w160"><div class="col-head"><span class="col-label">Mara Stoneway</span><span class="col-count">4</span></div><div class="col-body">
+  <div class="card focus"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div><div class="pills"><span class="pill lnk">Jonas Kell</span><span class="pill lnk">Elke Stoneway</span></div><div class="loc">The Salty Gull</div><div class="meta"><span class="badge" style="background:var(--st-draft)">draft</span></div></div></div></div>
+<div class="sr">Announced: “The Salty Gull — draft. POV Mara Stoneway, with Jonas Kell, Elke Stoneway. At The Salty Gull.
+A rumour points to the west cape.”</div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G11 · Phone</h2>
+<div class="gallery">
+<figure>
+<figcaption><b>G11</b> · the header wraps as today. The control sits on its own row under the tabs, with larger text.
+The board scrolls sideways, and drag works as it does today.</figcaption>
+<div class="phone"><div class="head">
+  <div class="toggle"><span class="mode">Codex</span><span class="mode">Timeline</span><span class="mode sel">Board</span><span class="mode">…</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select">POV</span></div>
+  <div class="tools" style="margin-left:auto"><span>↶ ↷</span></div>
+</div><div class="body"><div class="board">
+  <div class="col" style="width:230px"><div class="col-head"><span class="col-label">Elke Stoneway</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title" style="font-size:15px">The Long Watch</span><div class="pills"><span class="pill" style="font-size:12.5px">Mara Stoneway</span></div><div class="loc" style="font-size:13px;color:var(--c-muted)">The Black Cliffs</div></div></div></div>
+  <div class="col" style="width:80px;opacity:.6"><div class="col-head"><span class="col-label">Jonas…</span></div><div class="col-body"></div></div>
+</div></div></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>G12 · Light theme</h2>
+<div class="gallery light">
+<figure>
+<figcaption><b>G12</b> · G1a and G3 in the light theme.</figcaption>
+<div class="shell" style="width:720px;background:#fafafa"><div class="head" style="background:#fafafa;color:#222">
+  <span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode" style="color:#666">Codex</span><span class="mode" style="color:#666">Timeline</span><span class="mode" style="color:#666">Plotgrid</span><span class="mode" style="color:#666">Plotlines</span><span class="mode sel">Board</span></div>
+  <div class="bar"><span class="bar-label" style="color:#666">Group by</span><span class="select" style="background:#fff;color:#222;border-color:#ccc">Act</span></div>
+</div><div class="body" style="background:#fafafa"><div class="board">
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 1 <span class="beat">· The Failing Light</span></span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="pills"><span class="pill lnk"><span class="k">POV: </span>Mara Stoneway</span></div><div class="loc">Moonharbor Lighthouse</div></div>
+    <div class="card"><span class="title">The Salty Gull</span><div class="subt">A rumour points to the west cape.</div></div></div></div>
+  <div class="col w160"><div class="col-head"><span class="col-label">Act 2 <span class="beat">· The Gathering Dark</span></span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Signal Tower</span></div></div></div>
+  <div class="newcol">+ New act</div>
+  <div class="col w160 neutral"><div class="col-head"><span class="col-label">No act</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the act</div></div></div>
+</div></div></div>
+</figure>
+</div>
+
+</body>
+</html>

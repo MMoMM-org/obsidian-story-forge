@@ -1,7 +1,8 @@
 /**
  * workspaceModel.kanban.test.ts — RED tests for T1.1 (M6 Phase 1)
  *
- * Covers kanbanModel (group by status) and insertOrder (sparse-int gap math).
+ * Covers the status board — boardModel(…, "status", …), re-pointed from kanbanModel
+ * by spec 019 T1.2 — and insertOrder (sparse-int gap math).
  * No DOM, no Obsidian runtime beyond a mock TFile.
  *
  * @ref docs/XDD/specs/007-interactive-views/plan/phase-1.md — T1.1
@@ -12,11 +13,11 @@
 import { describe, it, expect } from "vitest";
 import { createMockTFile } from "../__mocks__/obsidian";
 import {
-	kanbanModel,
 	insertOrder,
 	RENUMBER,
 	type SceneRow,
 } from "workspace/workspaceModel";
+import { boardModel, STATUS_VOCAB, type BoardColumn, type BoardContext } from "workspace/boardGrouping";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -39,6 +40,8 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 		beat: o.beat ?? "",
 		beatName: o.beatName ?? "",
 		beatPath: o.beatPath ?? "",
+		chapter: "",
+		actText: "",
 		wordcount: o.wordcount ?? null,
 		subtitle: "",
 	};
@@ -49,18 +52,19 @@ function titles(scenes: SceneRow[]): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// kanbanModel
+// boardModel(…, "status", …) — the status board (re-pointed from kanbanModel, spec 019 ADR-1)
 // ---------------------------------------------------------------------------
 
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"];
+const CTX: BoardContext = { statuses: STATUS_VOCAB, characters: [], locations: [] };
+const statusBoard = (rows: SceneRow[]): BoardColumn[] => boardModel(rows, "status", CTX);
 
-describe("kanbanModel", () => {
-	it("returns one Group per status in the supplied statuses order", () => {
+describe("boardModel — status grouping (kanban parity)", () => {
+	it("returns one column per status in the supplied statuses order", () => {
 		const rows = [
 			row({ title: "S1", status: "draft", order: 1 }),
 			row({ title: "S2", status: "idea", order: 1 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const labels = groups.filter((g) => g.scenes.length > 0).map((g) => g.label);
 		// idea column appears before draft column
 		expect(labels.indexOf("idea")).toBeLessThan(labels.indexOf("draft"));
@@ -68,7 +72,7 @@ describe("kanbanModel", () => {
 
 	it("produces a column for every status in the list, even if empty", () => {
 		const rows = [row({ title: "A", status: "draft", order: 1 })];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		// all 6 vocab statuses should appear as columns
 		const keys = groups.map((g) => g.key);
 		for (const s of STATUS_VOCAB) {
@@ -81,7 +85,7 @@ describe("kanbanModel", () => {
 			row({ title: "Second", status: "draft", order: 20 }),
 			row({ title: "First", status: "draft", order: 10 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const draftGroup = groups.find((g) => g.key === "status:draft")!;
 		expect(titles(draftGroup.scenes)).toEqual(["First", "Second"]);
 	});
@@ -91,7 +95,7 @@ describe("kanbanModel", () => {
 			row({ title: "Zulu", status: "draft", order: 5 }),
 			row({ title: "Alpha", status: "draft", order: 5 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const draftGroup = groups.find((g) => g.key === "status:draft")!;
 		expect(titles(draftGroup.scenes)).toEqual(["Alpha", "Zulu"]);
 	});
@@ -101,7 +105,7 @@ describe("kanbanModel", () => {
 			row({ title: "Unordered", status: "draft", order: null }),
 			row({ title: "Ordered", status: "draft", order: 5 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const draftGroup = groups.find((g) => g.key === "status:draft")!;
 		// Ordered comes first (5 < ∞), Unordered last
 		expect(titles(draftGroup.scenes)[0]).toBe("Ordered");
@@ -113,55 +117,56 @@ describe("kanbanModel", () => {
 			row({ title: "Known", status: "draft", order: 1 }),
 			row({ title: "Unknown", status: "published", order: 2 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const allScenes = groups.flatMap((g) => g.scenes);
 		expect(titles(allScenes)).toContain("Unknown");
 	});
 
-	it("puts out-of-vocab scenes in a trailing neutral group with key 'no-status'", () => {
+	it("puts out-of-vocab scenes in a trailing neutral column with key 'none'", () => {
 		const rows = [
 			row({ title: "Orphan", status: "published", order: 1 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
-		const neutral = groups.find((g) => g.key === "no-status");
+		const groups = statusBoard(rows);
+		const neutral = groups.find((g) => g.key === "none");
 		expect(neutral).toBeDefined();
 		expect(titles(neutral!.scenes)).toContain("Orphan");
-		// neutral group must be last
-		expect(groups[groups.length - 1]!.key).toBe("no-status");
+		expect(neutral!.label).toBe("No status");
+		// neutral column must be last
+		expect(groups[groups.length - 1]!.key).toBe("none");
 	});
 
-	it("puts scenes with empty status in the neutral group", () => {
+	it("puts scenes with empty status in the neutral column", () => {
 		const rows = [row({ title: "NoStatus", status: "", order: 1 })];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
-		const neutral = groups.find((g) => g.key === "no-status");
+		const groups = statusBoard(rows);
+		const neutral = groups.find((g) => g.key === "none");
 		expect(neutral).toBeDefined();
 		expect(titles(neutral!.scenes)).toContain("NoStatus");
 	});
 
-	it("omits the neutral group when all scenes have a valid status", () => {
+	it("keeps the neutral column, empty, when all scenes have a valid status (spec 019: always present)", () => {
 		const rows = [
 			row({ title: "A", status: "idea", order: 1 }),
 			row({ title: "B", status: "draft", order: 1 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
-		expect(groups.find((g) => g.key === "no-status")).toBeUndefined();
+		const groups = statusBoard(rows);
+		expect(groups.find((g) => g.key === "none")?.scenes).toEqual([]);
 	});
 
-	it("returns empty columns + no neutral group for an empty rows array", () => {
-		const groups = kanbanModel([], STATUS_VOCAB);
-		// All vocab columns present, no neutral
-		expect(groups.length).toBe(STATUS_VOCAB.length);
+	it("returns empty columns + an empty neutral column for an empty rows array", () => {
+		const groups = statusBoard([]);
+		// All vocab columns present, then the neutral column
+		expect(groups.length).toBe(STATUS_VOCAB.length + 1);
 		expect(groups.every((g) => g.scenes.length === 0)).toBe(true);
-		expect(groups.find((g) => g.key === "no-status")).toBeUndefined();
+		expect(groups[groups.length - 1]!.key).toBe("none");
 	});
 
-	it("columns have kind 'status' and neutral has kind 'unassigned'", () => {
+	it("status columns have role 'value' and the neutral column has role 'none'", () => {
 		const rows = [row({ title: "X", status: "weird", order: 1 })];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows);
 		const statusCols = groups.filter((g) => g.key.startsWith("status:"));
-		expect(statusCols.every((g) => g.kind === "status")).toBe(true);
-		const neutral = groups.find((g) => g.key === "no-status")!;
-		expect(neutral.kind).toBe("unassigned");
+		expect(statusCols.every((g) => g.role === "value")).toBe(true);
+		const neutral = groups.find((g) => g.key === "none")!;
+		expect(neutral.role).toBe("none");
 	});
 });
 

@@ -243,3 +243,72 @@ describe("mapSceneRow — spec 018 card fields", () => {
 		expect(mapSceneRow(app, scene).pov).toEqual({ name: "Ghost Narrator", path: "" });
 	});
 });
+
+describe("mapSceneRow — spec 019 chapter and actText (ADR-7)", () => {
+	let app: App;
+	const scene = createMockTFile({ basename: "S", path: "S.md" });
+
+	function withScene(frontmatter: Record<string, unknown>): void {
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f): CachedMetadata | null =>
+			f === scene ? createMockCachedMetadata({ frontmatter }) : null,
+		);
+	}
+
+	beforeEach(() => {
+		app = new App();
+		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(null);
+		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockReturnValue(null);
+	});
+
+	it("chapter is read from a string, trimmed", () => {
+		withScene({ chapter: "  Chapter 3  " });
+		expect(mapSceneRow(app, scene).chapter).toBe("Chapter 3");
+	});
+
+	it("chapter is read from a finite number as String(n)", () => {
+		withScene({ chapter: 3 });
+		expect(mapSceneRow(app, scene).chapter).toBe("3");
+		withScene({ chapter: 0 });
+		expect(mapSceneRow(app, scene).chapter).toBe("0");
+		withScene({ chapter: 2.5 });
+		expect(mapSceneRow(app, scene).chapter).toBe("2.5");
+	});
+
+	it("chapter is \"\" when absent, non-finite, or not a string/number", () => {
+		withScene({});
+		expect(mapSceneRow(app, scene).chapter).toBe("");
+		withScene({ chapter: Number.NaN });
+		expect(mapSceneRow(app, scene).chapter).toBe("");
+		withScene({ chapter: Number.POSITIVE_INFINITY });
+		expect(mapSceneRow(app, scene).chapter).toBe("");
+		withScene({ chapter: ["1", "2"] });
+		expect(mapSceneRow(app, scene).chapter).toBe("");
+		withScene({ chapter: "   " });
+		expect(mapSceneRow(app, scene).chapter).toBe("");
+	});
+
+	it("actText carries a non-numeric string act; act stays null", () => {
+		withScene({ act: "II" });
+		const rowResult = mapSceneRow(app, scene);
+		expect(rowResult.actText).toBe("II");
+		expect(rowResult.act).toBeNull();
+	});
+
+	it("actText is \"\" for a number act; act is unchanged (Timeline)", () => {
+		withScene({ act: 2 });
+		const two = mapSceneRow(app, scene);
+		expect(two.actText).toBe("");
+		expect(two.act).toBe(2);
+		withScene({ act: 0 });
+		const zero = mapSceneRow(app, scene);
+		expect(zero.actText).toBe("");
+		expect(zero.act).toBe(0);
+	});
+
+	it("actText is \"\" when the act is absent or whitespace only", () => {
+		withScene({});
+		expect(mapSceneRow(app, scene).actText).toBe("");
+		withScene({ act: "   " });
+		expect(mapSceneRow(app, scene).actText).toBe("");
+	});
+});

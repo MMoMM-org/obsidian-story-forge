@@ -137,7 +137,8 @@ by spec 016); the plugin ships no vault artifacts to a real user (G25, since res
 010). See the gap register.
 
 **Later — Storyline feature parity.** Partly shipped: Timeline (rail + swimlanes + zoom),
-Plotlines (list), Board/Kanban (drag → `status`/`order`), Plotgrid (read-only). Outstanding:
+Plotlines (list), Board/Kanban (Group by status/act/chapter/POV/location, drag → the grouped
+field + `order`, spec 019, #4), Plotgrid (read-only). Outstanding:
 the Codex card grid + editor pane, the Locations tree, the Plotlines subway map (now wanted
 in this version), richer Plotgrid cells, and the relationship-map/story-graph ports.
 Corkboard and Stats stay dropped.

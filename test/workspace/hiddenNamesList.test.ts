@@ -13,8 +13,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachHiddenNames, closeHiddenNames } from "workspace/hiddenNamesList";
-import { kanbanModel, type Link, type SceneRow } from "workspace/workspaceModel";
+import type { Link, SceneRow } from "workspace/workspaceModel";
 import { renderKanban } from "workspace/renderKanban";
+import { boardModel, type BoardColumn } from "workspace/boardGrouping";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { App, createMockTFile } from "../__mocks__/obsidian";
 
@@ -31,13 +32,18 @@ function makeScene(characters: Link[]): SceneRow {
 		file: createMockTFile({ path: "scenes/The Gathering.md", basename: "The Gathering" }),
 		title: "The Gathering", act: null, order: 10, storyDay: null, when: "", status: "draft",
 		pov: null, location: null, characters, plotline: null, plotlines: [],
-		beat: "", beatName: "", beatPath: "", wordcount: null, subtitle: "",
+		beat: "", beatName: "", beatPath: "", chapter: "", actText: "", wordcount: null, subtitle: "",
 	};
 }
 
 function pointer(el: Element, type: string, pointerType = "mouse"): void {
 	el.dispatchEvent(new PointerEvent(type, { pointerType, bubbles: type !== "pointerenter" && type !== "pointerleave" }));
 }
+
+
+/** The status Board's columns (spec 019): what AnvilView draws by default. */
+const statusBoard = (rows: SceneRow[], statuses: readonly string[]): BoardColumn[] =>
+	boardModel(rows, "status", { statuses, characters: [], locations: [] });
 
 describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 	let host: HTMLElement;
@@ -214,7 +220,7 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 		const handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0 });
 		try {
 			const scene = makeScene([link("A"), link("B"), link("C"), link("D")]);
-			renderKanban(host, kanbanModel([scene], ["draft"]), { app }, handler);
+			renderKanban(host, statusBoard([scene], ["draft"]), "status", { app, renumber: vi.fn(async (): Promise<void> => {}) }, handler);
 			const plus = host.querySelector(".sf-kb-card-more") as HTMLElement;
 			expect(plus.textContent).toBe("+1");
 			pointer(plus, "pointerenter");

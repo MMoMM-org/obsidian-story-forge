@@ -44,23 +44,40 @@
 
 import { Component, ItemView, Menu, Notice, TFile, debounce, type WorkspaceLeaf } from "obsidian";
 import { DEBOUNCE_MS, ICON, WORKSPACE_VIEW_TYPE } from "pluginConstants";
-import { resolveWorkspaceScope, resolvePlotlineScope, DEFAULT_FOLDER_SCOPE } from "scoping/workspaceScope";
+import {
+	resolveWorkspaceScope,
+	resolvePlotlineScope,
+	resolveEntityScope,
+	DEFAULT_FOLDER_SCOPE,
+	type WorkspaceScope,
+} from "scoping/workspaceScope";
 import type { FolderScope } from "scoping/folderScope";
 import { DEFAULT_ENTITY_TAGS, sameEntityTags, type EntityTags } from "tags/entityTags";
 import { mapSceneRow } from "workspace/sceneMapper";
 import {
 	timelineModel,
 	plotlineModel,
-	kanbanModel,
 	plotgridModelFromScope,
 	swimlaneGrid,
+	type Link,
 	type LinkResolver,
 	type SwimlaneKey,
 	type SceneRow,
 } from "workspace/workspaceModel";
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
-import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
+import { renderKanban, renumberTracked, type RenumberWrite } from "workspace/renderKanban";
+import {
+	BOARD_GROUP_BY,
+	BOARD_GROUP_LABEL,
+	GROUPINGS,
+	STATUS_VOCAB,
+	boardModel,
+	groupField,
+	type BoardGroupBy,
+} from "workspace/boardGrouping";
+import { placeInColumn } from "workspace/placeInColumn";
+import { ChapterNameModal } from "workspace/ChapterNameModal";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
 import { createTimelineZoom } from "workspace/timelineZoom";
@@ -140,9 +157,6 @@ export type AnvilLayout = "codex" | "timeline" | "plotlines" | "kanban" | "plotg
 
 /** The Timeline sub-mode toggle (ADR-16 / mockup S62 vs S76). */
 type TimelineMode = "rail" | "swimlane";
-
-/** The status vocabulary that seeds the Kanban columns (mirrors schema/scene.json). */
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"];
 
 /** The `order` field spec used by the Kanban renumber path. */
 const ORDER_FIELD = { name: "order", type: "number" as const };
@@ -284,6 +298,17 @@ export interface AnvilViewOpts {
 		onDockChange?: (dock: EditorDock) => void;
 	};
 
+	/** The Board's grouping per scope (spec 019, ADR-5), persisted in `PluginSettings.boardGroupBy`. */
+	board?: {
+		/** Reads the live grouping of a scope (the `_scopeKey`). Defaults to `"status"`. */
+		getGroupBy: (scopeKey: string) => BoardGroupBy;
+		/**
+		 * Persist a grouping choice for a scope — write-through to settings only, never to a
+		 * note's frontmatter (CON-2). Status deletes the scope's entry. Defaults to a no-op.
+		 */
+		onGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
+	};
+
 	/** Bases capability + hint dismissal (T4.6, ADR-36). */
 	bases?: {
 		/**
@@ -310,6 +335,13 @@ function groupOption(group: JournalGroup | null): CommitOptions | undefined {
 function isSwimlaneKey(v: unknown): v is SwimlaneKey {
 	return v === "pov" || v === "location" || v === "plotline";
 }
+
+function isBoardGroupBy(v: unknown): v is BoardGroupBy {
+	return (BOARD_GROUP_BY as readonly unknown[]).includes(v);
+}
+
+/** Makes the Board bar's label id unique per Anvil, so two open Anvils never share it. */
+let boardBarSeq = 0;
 
 export class AnvilView extends ItemView {
 	private _layout: AnvilLayout = "timeline";
@@ -371,6 +403,8 @@ export class AnvilView extends ItemView {
 	private _toggleEl: HTMLElement | null = null;
 	private _timelineBarEl: HTMLElement | null = null;
 	private _keySelectEl: HTMLSelectElement | null = null;
+	private _boardBarEl: HTMLElement | null = null;
+	private _groupBySelectEl: HTMLSelectElement | null = null;
 	private _zoomSlotEl: HTMLElement | null = null;
 	private _liveEl: HTMLElement | null = null;
 	/** The ↶ ↷ group in the header; null without a journal (T5.2). */
@@ -412,6 +446,8 @@ export class AnvilView extends ItemView {
 	private _shownCollectionId: string | null = null;
 	private readonly getEditorDock: () => EditorDock;
 	private readonly onEditorDockChange: (dock: EditorDock) => void;
+	private readonly getBoardGroupBy: (scopeKey: string) => BoardGroupBy;
+	private readonly onBoardGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
 	private readonly _debouncedRender: ReturnType<typeof debounce<[], void>>;
 	/** T7.4 S1: the host's "a view opened" call (the capability screen's first-run trigger). */
 	private readonly _onOpened: (() => void) | undefined;
@@ -457,6 +493,8 @@ export class AnvilView extends ItemView {
 		this.getEditorDock = opts?.editor?.getDock ?? ((): EditorDock => "bottom");
 		this.fileClasses = opts?.editor?.fileClasses;
 		this.onEditorDockChange = opts?.editor?.onDockChange ?? ((): void => {});
+		this.getBoardGroupBy = opts?.board?.getGroupBy ?? ((): BoardGroupBy => "status");
+		this.onBoardGroupByChange = opts?.board?.onGroupByChange ?? ((): void => {});
 		this._debouncedRender = debounce((): void => { this._reconcile(); }, DEBOUNCE_MS, true);
 	}
 
@@ -514,6 +552,24 @@ export class AnvilView extends ItemView {
 		this._keySelectEl = keySelect;
 
 		this._timelineBarEl = tlBar;
+
+		// Board sub-controls (mockup G1, ADR-12): "Group by" and its dropdown, a sibling of
+		// the Timeline bar, shown only on the Board (visibility synced in _syncToggle).
+		const kbBar = head.createDiv({ cls: "sf-ws-kbbar" });
+		const labelId = `sf-ws-kbbar-label-${++boardBarSeq}`;
+		kbBar.createSpan({ cls: "sf-ws-kbbar-label", text: "Group by", attr: { id: labelId } });
+		const groupSelect = kbBar.createEl("select", { cls: "dropdown sf-ws-kbkey-select" });
+		groupSelect.setAttribute("aria-labelledby", labelId);
+		for (const g of BOARD_GROUP_BY) groupSelect.createEl("option", { text: BOARD_GROUP_LABEL[g], value: g });
+		// A grouping change is a view setting (ADR-5): it persists and re-renders, and writes no note.
+		this.registerDomEvent(groupSelect, "change", () => {
+			const g = groupSelect.value;
+			if (!isBoardGroupBy(g)) return;
+			this.onBoardGroupByChange(this._scopeKey, g);
+			this._render();
+		});
+		this._groupBySelectEl = groupSelect;
+		this._boardBarEl = kbBar;
 
 		// The right-hand cluster (mockup U3): zoom, then ↶ ↷, kept together so a narrow
 		// header wraps them to a new row as one, and the undo controls stay last.
@@ -740,6 +796,9 @@ export class AnvilView extends ItemView {
 		});
 		// Timeline sub-controls are only relevant for the Timeline layout.
 		this._timelineBarEl?.classList.toggle("sf-ws-tlbar--hidden", this._layout !== "timeline");
+		// The Board bar is only relevant for the Board, and shows the scope's grouping.
+		this._boardBarEl?.classList.toggle("sf-ws-kbbar--hidden", this._layout !== "kanban");
+		if (this._groupBySelectEl) this._groupBySelectEl.value = this.getBoardGroupBy(this._scopeKey);
 		const tlModes = this._timelineBarEl?.querySelectorAll<HTMLElement>("[data-ws-tlmode]") ?? [];
 		tlModes.forEach((m) => {
 			m.classList.toggle("sf-ws-tlmode-opt--sel", m.getAttribute("data-ws-tlmode") === this._timelineMode);
@@ -1054,7 +1113,7 @@ export class AnvilView extends ItemView {
 
 		const f = this.app.workspace.getActiveFile();
 
-		const { scope, scenes } = resolveWorkspaceScope(this.app, f, this.getEntityTags, this.getFolderScope());
+		const { scope, rows } = this._resolveScope(f);
 		this._scopeKey = scope.kind === "none" ? "none" : `${scope.kind}:${scope.ref.path}`;
 		this._syncToggle();
 
@@ -1089,7 +1148,6 @@ export class AnvilView extends ItemView {
 		const scaledEl = mountZoom(layoutHost);
 		noScopeHint(scaledEl);
 
-		const rows = scenes.map((s) => mapSceneRow(this.app, s));
 		const sourcePath = f?.path ?? "";
 		const resolve: LinkResolver = (t) => this.app.metadataCache.getFirstLinkpathDest(t, sourcePath);
 
@@ -1289,6 +1347,12 @@ export class AnvilView extends ItemView {
 		this._render();
 	}
 
+	/** The Anvil's scope for the active note (or `active`), with its scene rows. */
+	private _resolveScope(active: TFile | null = this.app.workspace.getActiveFile()): { scope: WorkspaceScope; rows: SceneRow[] } {
+		const { scope, scenes } = resolveWorkspaceScope(this.app, active, this.getEntityTags, this.getFolderScope());
+		return { scope, rows: scenes.map((s) => mapSceneRow(this.app, s)) };
+	}
+
 	/** Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. */
 	private _renderTimeline(body: HTMLElement, rows: SceneRow[]): void {
 		if (this._timelineMode === "swimlane") {
@@ -1314,24 +1378,87 @@ export class AnvilView extends ItemView {
 		);
 	}
 
-	/** Kanban layout: status columns with drag→status+order write-back (F1). */
+	/** Board layout: columns of the scope's grouping, drag → grouped field + order (spec 019). */
 	private _renderKanban(body: HTMLElement, rows: SceneRow[]): void {
 		if (!this._handler) return;
+		const groupBy = this.getBoardGroupBy(this._scopeKey);
+		// Each list costs a vault scan: resolve only the one the grouping's columns read.
+		const needs = GROUPINGS[groupBy].needs;
+		const entities = (list: "characters" | "locations", kind: "character" | "location"): Link[] =>
+			needs === list ? resolveEntityScope(this.app, this.getEntityTags, this.getFolderScope(), kind) : [];
+		const columns = boardModel(rows, groupBy, {
+			statuses: STATUS_VOCAB,
+			characters: entities("characters", "character"),
+			locations: entities("locations", "location"),
+		});
 		renderKanban(
 			body,
-			kanbanModel(rows, STATUS_VOCAB),
+			columns,
+			groupBy,
 			{
 				app: this.app,
-				renumber: async (writes: RenumberWrite[], group: JournalGroup | null): Promise<void> => {
-					for (const w of writes) {
-						await commit(this.app, w.file, "order", w.order, ORDER_FIELD, groupOption(group));
-					}
+				renumber: (writes, group) => this._renumber(writes, group),
+				promptNewChapter: (scene, suggested, existing): void => {
+					new ChapterNameModal(this.app, scene.title, suggested, existing, (name) => {
+						void this._writeNewChapter(scene, name);
+					}).open();
 				},
 				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
 				popoverHost: this.contentEl,
 			},
 			this._handler,
 		);
+	}
+
+	/** The Board's one sibling-order write path (ADR-8, CON-5): each card's `order`, in `group`. */
+	private async _renumber(writes: RenumberWrite[], group: JournalGroup | null): Promise<void> {
+		for (const w of writes) {
+			await commit(this.app, w.file, "order", w.order, ORDER_FIELD, groupOption(group));
+		}
+	}
+
+	/**
+	 * "New chapter" confirmed (ADR-4): `chapter` and `order` for `scene`, in one new undo group
+	 * with any sibling renumber.
+	 *
+	 * - The chapter's column is read from the vault now, not from the board the dialog opened
+	 *   on: a scene that moved or joined the chapter meanwhile is placed around. It is empty
+	 *   for a new chapter, the existing one when the name matches (G5c).
+	 * - The order comes from `placeInColumn` only; the card goes through `_writeCard`, and only
+	 *   once it landed do the siblings go through `renumberTracked`, the drag's path (CON-5).
+	 *   A failed card write writes no sibling.
+	 */
+	private async _writeNewChapter(scene: SceneRow, name: string): Promise<void> {
+		const path = scene.file.path;
+		const { rows } = this._resolveScope();
+		const current = rows.find((r) => r.file.path === path) ?? scene;
+		const column = boardModel(rows, "chapter", { statuses: STATUS_VOCAB, characters: [], locations: [] })
+			.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name)
+			?? { key: `chapter:${name}`, label: name, role: "value", value: { kind: "text", text: name }, scenes: [] };
+		const placement = placeInColumn(column, path, null);
+		const same = column.scenes.some((s) => s.file.path === path);
+		if (same && placement.order === current.order && placement.renumber.length === 0) return;
+
+		const group = this._undo?.openGroup() ?? null;
+		try {
+			const { key, field } = groupField("chapter");
+			const result = await this._writeCard(scene.file, [
+				{ key, value: name, field },
+				{ key: "order", value: placement.order, field: ORDER_FIELD },
+			], group);
+			if (!result.ok) {
+				this._surfaceWriteError(scene.file, result);
+				return;
+			}
+			const writes = placement.renumber.flatMap(({ path: p, order }) => {
+				const sibling = column.scenes.find((s) => s.file.path === p);
+				return sibling ? [{ file: sibling.file, order }] : [];
+			});
+			if (writes.length > 0) await renumberTracked((w, g) => this._renumber(w, g), writes, group);
+		} finally {
+			group?.close();
+			this._render();
+		}
 	}
 
 	/** The Kanban handler's write for one card, in the gesture's group when there is one. */

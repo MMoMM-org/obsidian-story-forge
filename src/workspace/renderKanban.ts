@@ -1,37 +1,41 @@
 /**
- * renderKanban — F1: Kanban board (drag→status+order write-back).
+ * renderKanban — the Board: columns of scene cards, drag → grouped field + order.
  *
- * Renders status columns of draggable scene cards. Each card is bound to the
- * shared InteractionHandler with a Draggable strategy that computes status+order
- * entries on drop (or keyboard move). The renumber path (when insertOrder returns
- * RENUMBER) is handled here via an injected deps.renumber callback so it can
- * write to multiple files (cross-file batch — Design Clarification 1).
+ * Draws the Board's columns (`BoardColumn[]` from `boardModel`, spec 019) for any
+ * grouping, with draggable scene cards.
  *
- * Write path:
- *   NORMAL DROP: computeDrop returns [status, order] → handler → onWrite →
- *     commitMany(app, file, entries) — single-file, atomic.
- *   RENUMBER: insertOrder(before, after) === null → renderKanban calls
- *     deps.renumber([{file, order},...]) for the OTHER cards in the target column
- *     (excluding dragged card) and returns BOTH status+order entries for the
- *     dragged card via the handler's onWrite so the dragged file is written
- *     atomically once (AC-1, ADR-14).
+ * Every card is bound to the shared InteractionHandler with `makeBoardDraggable`, which
+ * turns a drop (or a ←/→ key move) into the grouped field plus `order`:
+ *   - the target column is resolved by its `data-sf-col-key`, never by its label (ADR-2);
+ *   - "none" removes the field (`value: undefined`, ADR-3); "New act" writes max+1;
+ *     "New chapter" writes nothing and calls `deps.promptNewChapter` (ADR-4);
+ *   - `order` comes from `placeInColumn` only, and its sibling renumbers go through
+ *     `deps.renumber` inside the gesture's undo group (ADR-8, CON-5). The dragged file
+ *     is written once, by the handler's onWrite, through one commitMany.
+ * Key moves announce "Moved <title> to <column>, position i of n" (`describeKeyMove`,
+ * ADR-10); while a drag is armed the column under the pointer carries `sf-kb-col--over`
+ * (ADR-11), and a hovered "New act" hint names the act the drop would create (G9a).
  *
  * Card DOM:
- *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-body]
+ *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-col][data-sf-card-body]
  *     — a click on the body inspects the scene (spec 008 F2 "cardBody", #32);
  *       the click ending a drag does not (InteractionHandler)
  *     .sf-kb-card-title  [data-sf-link] — drill span (NOT drag surface)
  *     .sf-kb-card-subtitle — italic, 2-line clamp (spec 018), absent when empty
  *     .sf-kb-card-pills  — .sf-kb-pill per shown person (POV first), then .sf-kb-card-more "+N"
- *                          (hover → .sf-kb-more-list in deps.popoverHost, hiddenNamesList)
- *     .sf-kb-card-loc    — location, a [data-sf-link] when resolved
+ *                          (hover → .sf-kb-more-list in deps.popoverHost, hiddenNamesList);
+ *                          under pov no POV pill (K7a)
+ *     .sf-kb-card-loc    — location, a [data-sf-link] when resolved; absent under location (K7b)
  *     .sf-kb-card-meta   — status badge etc.
  *
- * Column DOM:
- *   .sf-kb-col[data-sf-status]
- *     .sf-kb-col-head — column header (label + count)
- *     .sf-kb-col-body — card drop zone
+ * Column DOM (ADR-2):
+ *   .sf-kb-col[data-sf-col-key][data-sf-status — status grouping only]
+ *     .sf-kb-col-head — dot (status only, P4), .sf-kb-col-label (--unresolved; an act's
+ *                       shared beat as .sf-kb-col-beat inside it), count
+ *     .sf-kb-col-body — card drop zone; an empty "none" column holds .sf-kb-col-hint
+ *   .sf-kb-col.sf-kb-col--new[data-sf-col-key="new"] — "+ New act/chapter" label and hint
  *
+ * @ref docs/XDD/specs/019-kanban-group-by/solution.md — ADR-2..4, ADR-8..11, User Interface & UX
  * @ref docs/XDD/specs/007-interactive-views/plan/phase-5.md — T5.1
  * @ref docs/XDD/specs/007-interactive-views/solution.md — ADR-14, ADR-15, ADR-17
  */
@@ -40,32 +44,25 @@ import type { App, TFile } from "obsidian";
 import { CARD_BODY_ATTR } from "../codex/cardWrapper";
 import { emptyLine } from "../panel/components";
 import type { CommitEntry } from "../inspector/frontmatterWriter";
-import {
-	type Group,
-	type Link,
-	type SceneRow,
-	cardAnnouncement,
-	cardPeople,
-	insertOrder,
-	linkText,
-	RENUMBER,
-} from "./workspaceModel";
+import { type Link, type SceneRow, cardAnnouncement, cardPeople, linkText } from "./workspaceModel";
 import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
-import { appendDot, appendStatusBadge, fieldLink, statusColumnColor, UNRESOLVED_NAME_TITLE } from "./renderShared";
+import { appendDot, appendStatusBadge, fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
+import {
+	GROUPINGS,
+	STATUS_VOCAB,
+	groupField,
+	newColumnValue,
+	toFrontmatter,
+	type BoardColumn,
+	type BoardGroupBy,
+} from "./boardGrouping";
+import { placeInColumn, type Placement } from "./placeInColumn";
 import type { Draggable, GestureContext, InteractionHandler } from "./interactionHandler";
 import type { JournalGroup } from "../undo/journalTypes";
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"] as const;
-
-const STATUS_FIELD = {
-	name: "status",
-	type: "select" as const,
-	values: [...STATUS_VOCAB],
-};
 
 const ORDER_FIELD = {
 	name: "order",
@@ -87,191 +84,188 @@ export interface KanbanDeps {
 	/** Obsidian App — used to call commitMany for the normal single-file path. */
 	app: App;
 	/**
-	 * Renumber callback: called when insertOrder returns RENUMBER.
-	 * Receives the full post-drop column in its new visual order with fresh
-	 * sparse-integer orders (10, 20, 30, …). The caller is responsible for
-	 * writing `order` to each affected file (cross-file batch — Design
-	 * Clarification 1). renderKanban writes the dragged card's `status` change
-	 * separately via the handler's onWrite.
+	 * The single sibling-order write path (ADR-8, CON-5): when `placeInColumn` renumbers,
+	 * it receives the OTHER cards of the target column with their new orders, in the
+	 * gesture's undo group. The dragged card's field and order go through the handler's
+	 * onWrite instead, so that file is written exactly once. Required: a drop that cannot
+	 * renumber its siblings could leave tied orders.
 	 */
-	renumber?: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>;
+	renumber: (writes: RenumberWrite[], group: JournalGroup | null) => Promise<void>;
 	/** Where the +N list is mounted (the Anvil contentEl). Absent → +N has no list (tests, other hosts). */
 	popoverHost?: HTMLElement;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Extract the order value from a card element. */
-function getCardOrder(card: HTMLElement): number | null {
-	const raw = card.getAttribute("data-sf-order");
-	if (raw === null || raw === "") return null;
-	const n = Number(raw);
-	return Number.isFinite(n) ? n : null;
+	/**
+	 * "New chapter": prompt for the name, then write through the view (ADR-4). Called with
+	 * the scene, the suggested name and the existing chapters. Absent → a drop or key move
+	 * onto "New chapter" does nothing.
+	 */
+	promptNewChapter?: (scene: SceneRow, suggested: string, existing: readonly string[]) => void;
 }
 
 /**
- * Compute neighbour orders for a drop target within a column body.
- * `dropTarget` is either a card element or the column body itself.
- *
- * Returns { before: number|null, after: number|null } where before/after are
- * the orders of the card immediately preceding and following the drop slot.
+ * The one sibling-write call (ADR-8, CON-5): the drag strategy and the Anvil's "New chapter"
+ * write both renumber through here. The writes join `group`, which commits only once they settle
+ * (ADR-38). A failure is logged and the returned promise resolves: `track` marks a rejection
+ * handled, so the warning is attached to the promise the group tracks.
  */
-function neighbourOrders(
-	colBody: HTMLElement,
-	dropTarget: Element,
-): { before: number | null; after: number | null } {
-	const cards = Array.from(colBody.querySelectorAll<HTMLElement>(".sf-kb-card"));
+export function renumberTracked(
+	renumber: KanbanDeps["renumber"],
+	writes: RenumberWrite[],
+	group: JournalGroup | null,
+): Promise<void> {
+	const renumbered = renumber(writes, group).catch(warnRenumberFailed);
+	if (group) void group.track(renumbered);
+	return renumbered;
+}
 
-	// Find the card being hovered
-	const hoveredCard = dropTarget.closest<HTMLElement>(".sf-kb-card");
+// ---------------------------------------------------------------------------
+// Board Draggable strategy
+// ---------------------------------------------------------------------------
 
-	if (!hoveredCard || !colBody.contains(hoveredCard)) {
-		// Drop below all cards (open end)
-		const lastCard = cards[cards.length - 1];
-		return {
-			before: lastCard ? getCardOrder(lastCard) : null,
-			after: null,
-		};
+/** The class on the column (or "new" target) under the pointer while a drag is armed (P7). */
+const OVER_CLASS = "sf-kb-col--over";
+
+/** The "new" target's resting hint; while a card hovers "New act" it names the act instead (G9a). */
+const NEW_HINT = "Drop a scene here";
+
+const WHOLE_NUMBER = /^\d+$/;
+
+/**
+ * The Draggable for one card of the Board (spec 019): a drop or a ←/→ key move writes the
+ * grouped field and `order`, as "what a drop writes" in the SDD describes.
+ *
+ * Targets resolve by column key against `columns`, the model the board was drawn from.
+ * The outline state lives in this strategy: the handler calls `onDragOver`/`onDragEnd` on
+ * the strategy of the card being dragged. When the handler is destroyed mid-drag it does
+ * not call `onDragEnd`, but destroying it goes with rebuilding (or closing) the board, so
+ * the outlined column is a detached element by then and the outline (or a "New act" hint)
+ * cannot outlive it.
+ */
+export function makeBoardDraggable(
+	row: SceneRow,
+	columns: BoardColumn[],
+	groupBy: BoardGroupBy,
+	deps: KanbanDeps,
+): Draggable {
+	const path = row.file.path;
+	const ownIdx = columns.findIndex((c) => c.scenes.some((s) => s.file.path === path));
+	const own = columns[ownIdx];
+	let outlined: Element | null = null;
+
+	function outline(el: Element | null): void {
+		if (el === outlined) return;
+		if (outlined) {
+			outlined.classList.remove(OVER_CLASS);
+			setNewHint(outlined, NEW_HINT);
+		}
+		if (el) {
+			el.classList.add(OVER_CLASS);
+			const target = columns.find((c) => c.key === el.getAttribute("data-sf-col-key"));
+			const label = target?.role === "new" ? moveLabel(target) : null;
+			if (label !== null) setNewHint(el, label);
+		}
+		outlined = el;
 	}
 
-	// Drop before the hovered card
-	const idx = cards.indexOf(hoveredCard);
-	const beforeCard = idx > 0 ? cards[idx - 1] ?? null : null;
+	/** The model column ←/→ lands on, in model order ("new" and "none" included). */
+	function neighbour(key: string): BoardColumn | undefined {
+		if (own === undefined) return undefined;
+		if (key === "ArrowRight") return columns[ownIdx + 1];
+		if (key === "ArrowLeft") return ownIdx > 0 ? columns[ownIdx - 1] : undefined;
+		return undefined;
+	}
+
+	/** The grouped field's entry for a move into `target` from another column; null → no write. */
+	function fieldEntry(target: BoardColumn): CommitEntry | null {
+		if (target.role === "none") {
+			const { key, field } = groupField(groupBy);
+			return { key, value: undefined, field };
+		}
+		const value = target.role === "new" ? newColumnValue(columns, groupBy) : target.value;
+		if (value === null) return null;
+		const { key, field } = groupField(groupBy, value);
+		return { key, value: toFrontmatter(value), field };
+	}
+
+	function renumberSiblings(target: BoardColumn, placement: Placement, ctx: GestureContext): void {
+		if (placement.renumber.length === 0) return;
+		const writes = placement.renumber.flatMap(({ path: p, order }) => {
+			const scene = target.scenes.find((s) => s.file.path === p);
+			return scene ? [{ file: scene.file, order }] : [];
+		});
+		void renumberTracked(deps.renumber, writes, ctx.group);
+	}
+
+	/** Entries for moving the card into `target` before `beforePath` (null → at the end). */
+	function moveTo(target: BoardColumn, beforePath: string | null, ctx: GestureContext): CommitEntry[] {
+		if (target.role === "new" && groupBy === "chapter") {
+			promptChapter();
+			return [];
+		}
+		const same = target === own;
+		const entry = same ? null : fieldEntry(target);
+		if (!same && entry === null) return [];
+
+		const placement = placeInColumn(target, path, beforePath);
+		if (same && placement.order === row.order && placement.renumber.length === 0) return [];
+
+		renumberSiblings(target, placement, ctx);
+		const entries: CommitEntry[] = entry ? [entry] : [];
+		entries.push({ key: "order", value: placement.order, field: ORDER_FIELD });
+		return entries;
+	}
+
+	/** ADR-4: suggest max + 1 when every chapter is a whole number, else "". */
+	function promptChapter(): void {
+		if (!deps.promptNewChapter) return;
+		const existing = columns.flatMap((c) => (c.role === "value" && c.value?.kind === "text" ? [c.value.text] : []));
+		const numeric = existing.every((c) => WHOLE_NUMBER.test(c));
+		const suggested = numeric ? String(Math.max(0, ...existing.map(Number)) + 1) : "";
+		deps.promptNewChapter(row, suggested, existing);
+	}
+
+	/** The header a key move names: the column label, or for "New act" the new act's label. */
+	function moveLabel(target: BoardColumn): string | null {
+		if (target.role !== "new") return target.label;
+		const value = newColumnValue(columns, groupBy);
+		return value === null ? null : GROUPINGS[groupBy].label(value, []);
+	}
 
 	return {
-		before: beforeCard ? getCardOrder(beforeCard) : null,
-		after: getCardOrder(hoveredCard),
-	};
-}
-
-// ---------------------------------------------------------------------------
-// Kanban Draggable strategy factory
-// ---------------------------------------------------------------------------
-
-/**
- * Build a Draggable strategy for a single card.
- *
- * @param row                        The SceneRow the card represents
- * @param allGroups                  All kanban groups (to know adjacent columns for keyboard)
- * @param onRenumberAndStatusWrite   Called when insertOrder returns RENUMBER; returns
- *                                   entries for BOTH status+order of the dragged card
- *                                   so the handler writes them atomically via commitMany.
- */
-function makeKanbanDraggable(
-	row: SceneRow,
-	allGroups: Group[],
-	onRenumberAndStatusWrite: (
-		targetStatus: string,
-		colBody: HTMLElement,
-		draggedCard: HTMLElement,
-		dropTarget: Element,
-		ctx: GestureContext,
-	) => CommitEntry[],
-): Draggable {
-	const statuses = allGroups
-		.filter((g) => g.kind === "status")
-		.map((g) => g.label);
-
-	return {
-		computeDrop(dragCard: HTMLElement, dropTarget: Element | null, ctx: GestureContext): CommitEntry[] {
+		computeDrop(card: HTMLElement, dropTarget: Element | null, ctx: GestureContext): CommitEntry[] {
 			if (!dropTarget) return [];
-
-			// Resolve the target column
-			const targetColEl = dropTarget.closest("[data-sf-status]");
-			if (!targetColEl) return [];
-
-			const targetStatus = targetColEl.getAttribute("data-sf-status");
-			if (targetStatus === null) return [];
-
-			const currentStatus = dragCard.getAttribute("data-sf-card-status") ?? "";
-
-			// If the drop target is the dragged card itself → same-slot no-op
-			if (dropTarget === dragCard || dragCard.contains(dropTarget)) {
-				return [];
-			}
-
-			// Find the column body
-			const colBody = targetColEl.querySelector<HTMLElement>(".sf-kb-col-body");
-			if (!colBody) return [];
-
-			// Compute neighbours in the target column.
-			// When dropping onto the column body itself (not onto a specific card),
-			// treat as appending at the end.
-			const { before, after } = neighbourOrders(colBody, dropTarget);
-			const orderResult = insertOrder(before, after);
-
-			if (orderResult === RENUMBER) {
-				// Renumber path: delegate to renderKanban via callback.
-				// Pass dropTarget so the callback can determine insertion position.
-				return onRenumberAndStatusWrite(targetStatus, colBody, dragCard, dropTarget, ctx);
-			}
-
-			// Same-column no-op: status is the same and the computed order equals
-			// the card's current order (would not move it).
-			if (targetStatus === currentStatus && orderResult === (row.order ?? null)) {
-				return [];
-			}
-
-			// Status unchanged but moved within column — still write order
-			const entries: CommitEntry[] = [];
-
-			if (targetStatus !== currentStatus) {
-				entries.push({ key: "status", value: targetStatus, field: STATUS_FIELD });
-			}
-
-			entries.push({ key: "order", value: orderResult, field: ORDER_FIELD });
-
-			return entries;
+			// Dropped onto itself: no move (kept ahead of placeInColumn).
+			if (dropTarget === card || card.contains(dropTarget)) return [];
+			const colEl = dropTarget.closest("[data-sf-col-key]");
+			if (!colEl) return [];
+			const target = columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
+			if (!target) return [];
+			const hovered = dropTarget.closest(".sf-kb-card");
+			const beforePath = hovered && colEl.contains(hovered) ? hovered.getAttribute("data-sf-card-path") : null;
+			return moveTo(target, beforePath, ctx);
 		},
 
-		computeKey(dragCard: HTMLElement, key: string, _ctx: GestureContext): CommitEntry[] {
-			const currentStatus = dragCard.getAttribute("data-sf-card-status") ?? "";
-			const currentIdx = statuses.indexOf(currentStatus);
+		computeKey(_card: HTMLElement, key: string, ctx: GestureContext): CommitEntry[] {
+			const target = neighbour(key);
+			return target ? moveTo(target, null, ctx) : [];
+		},
 
-			let targetStatus: string | undefined;
+		describeKeyMove(_card: HTMLElement, key: string): string | null {
+			const target = neighbour(key);
+			if (!target) return null;
+			if (target.role === "none") return `Moved ${row.title} to ${target.label}`;
+			const label = moveLabel(target);
+			if (label === null) return null;
+			// A key move appends, so the card is the last of the target column.
+			const n = target.scenes.filter((s) => s.file.path !== path).length + 1;
+			return `Moved ${row.title} to ${label}, position ${n} of ${n}`;
+		},
 
-			if (key === "ArrowRight" && currentIdx < statuses.length - 1) {
-				targetStatus = statuses[currentIdx + 1];
-			} else if (key === "ArrowLeft" && currentIdx > 0) {
-				targetStatus = statuses[currentIdx - 1];
-			}
+		onDragOver(target: Element | null): void {
+			outline(target?.closest("[data-sf-col-key]") ?? null);
+		},
 
-			if (!targetStatus) return [];
-
-			// Find the target column body by walking sibling column elements.
-			// We walk up from the dragged card to the board, then find the matching col.
-			const board = dragCard.closest(".sf-kb-board");
-			let targetColEl: Element | null = null;
-			if (board) {
-				const allCols = Array.from(board.querySelectorAll("[data-sf-status]"));
-				targetColEl = allCols.find(
-					(c) => c.getAttribute("data-sf-status") === targetStatus,
-				) ?? null;
-			}
-
-			const colBody = targetColEl?.querySelector(".sf-kb-col-body") as HTMLElement | null;
-			const cards = colBody
-				? Array.from(colBody.querySelectorAll<HTMLElement>(".sf-kb-card"))
-				: [];
-			const lastCard = cards[cards.length - 1];
-			const orderResult = insertOrder(lastCard ? getCardOrder(lastCard) : null, null);
-
-			if (orderResult === RENUMBER) {
-				// Fall back to open-end append
-				const lastOrder = lastCard ? getCardOrder(lastCard) : null;
-				const safeOrder = lastOrder !== null ? lastOrder + 10 : 10;
-				return [
-					{ key: "status", value: targetStatus, field: STATUS_FIELD },
-					{ key: "order", value: safeOrder, field: ORDER_FIELD },
-				];
-			}
-
-			return [
-				{ key: "status", value: targetStatus, field: STATUS_FIELD },
-				{ key: "order", value: orderResult, field: ORDER_FIELD },
-			];
+		onDragEnd(): void {
+			outline(null);
 		},
 	};
 }
@@ -280,66 +274,104 @@ function makeKanbanDraggable(
 // Main render
 // ---------------------------------------------------------------------------
 
+/** The field a "none" column's hint names ("Drop here to clear the <field>"). */
+const CLEAR_HINT_FIELD: Readonly<Record<BoardGroupBy, string>> = {
+	status: "status",
+	act: "act",
+	chapter: "chapter",
+	pov: "POV",
+	location: "location",
+};
+
 /**
- * Render a Kanban board into `host`.
+ * Render the Board into `host` (spec 019).
  *
  * @param host    Host element to render into (will be partially populated)
- * @param groups  Output of kanbanModel() — one Group per status
- * @param deps    App + optional renumber callback
+ * @param columns Output of boardModel() for `groupBy`
+ * @param groupBy The grouping the columns come from (column attributes, K7 cards)
+ * @param deps    App, renumber and promptNewChapter callbacks, popover host
  * @param handler InteractionHandler to bind draggable cards to
  */
 export function renderKanban(
 	host: HTMLElement,
-	groups: Group[],
+	columns: BoardColumn[],
+	groupBy: BoardGroupBy,
 	deps: KanbanDeps,
 	handler: InteractionHandler,
 ): void {
 	if (deps.popoverHost) closeHiddenNames(deps.popoverHost);
-	if (groups.length === 0) {
+	// No scene in scope: the empty-state line instead of empty columns (007 "never a blank
+	// board"). With one scene, every column draws, the empty ones and "No …" included.
+	if (columns.every((c) => c.scenes.length === 0)) {
 		emptyLine(host, "No scenes in scope.");
 		return;
 	}
 
 	const boardEl = host.createDiv({ cls: "sf-kb-board" });
 
-	for (const group of groups) {
-		const isNeutral = group.kind === "unassigned";
-		const colStatus = isNeutral ? "" : group.label;
-		const colCls = isNeutral
-			? "sf-kb-col sf-kb-col--neutral"
-			: "sf-kb-col";
+	for (const column of columns) {
+		if (column.role === "new") {
+			renderNewColumn(boardEl, column);
+			continue;
+		}
+		const colEl = boardEl.createDiv({ cls: column.role === "none" ? "sf-kb-col sf-kb-col--neutral" : "sf-kb-col" });
+		colEl.setAttribute("data-sf-col-key", column.key);
+		// Status columns keep data-sf-status for CSS and the live helpers (ADR-2).
+		if (groupBy === "status") colEl.setAttribute("data-sf-status", column.value?.kind === "text" ? column.value.text : "");
 
-		const colEl = boardEl.createDiv({ cls: colCls });
-		colEl.setAttribute("data-sf-status", colStatus);
-
-		// Column header
 		const headEl = colEl.createDiv({ cls: "sf-kb-col-head" });
-		const color = isNeutral ? "var(--text-faint)" : statusColumnColor(group.label);
-		appendDot(headEl, "sf-kb-col-dot", color);
-		headEl.createSpan({ cls: "sf-kb-col-label", text: group.label || "No status" });
-		headEl.createSpan({ cls: "sf-kb-col-count", text: String(group.scenes.length) });
+		if (column.color !== undefined) appendDot(headEl, "sf-kb-col-dot", column.color);
+		const labelEl = headEl.createSpan({
+			cls: column.unresolved ? "sf-kb-col-label sf-kb-col-label--unresolved" : "sf-kb-col-label",
+		});
+		if (column.labelParts) {
+			// The beat is styled apart from the uppercase head (mockup G3).
+			labelEl.appendText(column.labelParts.head);
+			labelEl.createSpan({ cls: "sf-kb-col-beat", text: ` · ${column.labelParts.beat}` });
+		} else {
+			labelEl.setText(column.label);
+		}
+		if (column.unresolved) labelEl.setAttribute("title", UNRESOLVED_NAME_TITLE);
+		headEl.createSpan({ cls: "sf-kb-col-count", text: String(column.scenes.length) });
 
 		// Column body — the drop zone
 		const bodyEl = colEl.createDiv({ cls: "sf-kb-col-body" });
+		if (column.role === "none" && column.scenes.length === 0) {
+			bodyEl.createDiv({ cls: "sf-kb-col-hint", text: `Drop here to clear the ${CLEAR_HINT_FIELD[groupBy]}` });
+		}
 
-		// Render cards
-		for (const scene of group.scenes) {
-			const cardEl = renderCard(bodyEl, scene, group.label, deps.popoverHost);
-			bindCard(cardEl, scene, groups, deps, handler);
+		for (const scene of column.scenes) {
+			const cardEl = renderCard(bodyEl, scene, column.key, groupBy, deps.popoverHost);
+			handler.bind(cardEl, scene.file, makeBoardDraggable(scene, columns, groupBy, deps));
 		}
 	}
+}
+
+/** The narrow "+ New act" / "+ New chapter" target (mockup G3, G4, P3): no count, no cards. */
+function renderNewColumn(boardEl: HTMLElement, column: BoardColumn): void {
+	const colEl = boardEl.createDiv({ cls: "sf-kb-col sf-kb-col--new" });
+	colEl.setAttribute("data-sf-col-key", column.key);
+	colEl.createSpan({ cls: "sf-kb-col-label", text: `+ ${column.label}` });
+	colEl.createDiv({ cls: "sf-kb-col-hint", text: NEW_HINT });
 }
 
 // ---------------------------------------------------------------------------
 // Card rendering
 // ---------------------------------------------------------------------------
 
+/** The status a card reports: its own when in the vocabulary, else "" ("no status"). */
+function cardStatus(scene: SceneRow): string {
+	return STATUS_VOCAB.includes(scene.status) ? scene.status : "";
+}
+
 function renderCard(
 	parent: HTMLElement,
 	scene: SceneRow,
-	currentStatus: string,
+	columnKey: string,
+	groupBy: BoardGroupBy,
 	popoverHost: HTMLElement | undefined,
 ): HTMLElement {
+	const currentStatus = cardStatus(scene);
 	const cardEl = parent.createDiv({
 		cls: "sf-kb-card",
 	});
@@ -348,6 +380,8 @@ function renderCard(
 	cardEl.setAttribute(CARD_BODY_ATTR, scene.file.path);
 	// data-sf-card-status is on the CARD (not data-sf-status which is reserved for column elements)
 	cardEl.setAttribute("data-sf-card-status", currentStatus);
+	// The key of the column the card sits in (spec 019 ADR-2).
+	cardEl.setAttribute("data-sf-card-col", columnKey);
 	cardEl.setAttribute("data-sf-order", scene.order !== null ? String(scene.order) : "");
 	cardEl.setAttribute("role", "button");
 	cardEl.setAttribute("tabindex", "0");
@@ -359,7 +393,7 @@ function renderCard(
 	titleEl.setAttribute("role", "link");
 	titleEl.setAttribute("tabindex", "0");
 
-	renderCardFields(cardEl, scene, popoverHost);
+	renderCardFields(cardEl, scene, groupBy, popoverHost);
 
 	// Meta row
 	const metaEl = cardEl.createDiv({ cls: "sf-kb-card-meta" });
@@ -380,14 +414,21 @@ function renderCard(
  * (spec 018 P1). An empty part draws no element. Names are links but not Tab
  * stops (F4 AC-5); `+N` carries no marker, so its click falls to the card body (P5).
  * Hovering `+N` lists the hidden people when there is a popover host (K4d, ADR-5).
+ * The column already names the field it groups by (K7, spec 019 ADR-9): under pov the
+ * POV pill goes and frees its place; under location the location line goes.
  */
-function renderCardFields(cardEl: HTMLElement, scene: SceneRow, popoverHost: HTMLElement | undefined): void {
+function renderCardFields(
+	cardEl: HTMLElement,
+	scene: SceneRow,
+	groupBy: BoardGroupBy,
+	popoverHost: HTMLElement | undefined,
+): void {
 	if (scene.subtitle) {
 		const subEl = cardEl.createDiv({ cls: "sf-kb-card-subtitle", text: scene.subtitle });
 		subEl.setAttribute("title", scene.subtitle);
 	}
 
-	const { pov, shown, hidden } = cardPeople(scene);
+	const { pov, shown, hidden } = cardPeople(scene, undefined, { omitPov: groupBy === "pov" });
 	if (pov || shown.length > 0) {
 		const pillsEl = cardEl.createDiv({ cls: "sf-kb-card-pills" });
 		if (pov) appendPill(pillsEl, pov, true);
@@ -398,7 +439,7 @@ function renderCardFields(cardEl: HTMLElement, scene: SceneRow, popoverHost: HTM
 		}
 	}
 
-	if (scene.location) {
+	if (scene.location && groupBy !== "location") {
 		const text = linkText(scene.location);
 		const locEl = fieldLink(cardEl, "sf-kb-card-loc", text, scene.location.path, {
 			tabStop: false,
@@ -419,127 +460,16 @@ function appendPill(parent: HTMLElement, person: Link, isPov: boolean): void {
 }
 
 // ---------------------------------------------------------------------------
-// Card binding
-// ---------------------------------------------------------------------------
-
-function bindCard(
-	cardEl: HTMLElement,
-	scene: SceneRow,
-	allGroups: Group[],
-	deps: KanbanDeps,
-	handler: InteractionHandler,
-): void {
-	/**
-	 * Renumber-and-status-write callback. Called by computeDrop when insertOrder
-	 * returns RENUMBER.
-	 *
-	 * Determines the correct insertion position for the dragged card in the target
-	 * column using the same hovered-card logic as neighbourOrders, then assigns
-	 * fresh sparse orders (10, 20, 30, …) across the whole post-drop sequence.
-	 *
-	 * The dragged card's new order and (if changed) status are returned as
-	 * CommitEntry[] so the handler writes them atomically via a single commitMany
-	 * call (AC-1, ADR-14). deps.renumber receives only the OTHER cards' writes —
-	 * the dragged file is excluded so it is written exactly once (no race).
-	 */
-	function onRenumberAndStatusWrite(
-		targetStatus: string,
-		colBody: HTMLElement,
-		draggedCard: HTMLElement,
-		dropTarget: Element,
-		ctx: GestureContext,
-	): CommitEntry[] {
-		// All cards currently in the target column, excluding the dragged card.
-		const existingCards = Array.from(
-			colBody.querySelectorAll<HTMLElement>(".sf-kb-card"),
-		).filter((c) => c !== draggedCard);
-
-		// Determine insertion index: find the hovered card in existingCards.
-		// If dropping onto a specific card → insert before it (same slot logic as
-		// neighbourOrders). If no hovered card in this column → append at end.
-		const hoveredCard = dropTarget.closest<HTMLElement>(".sf-kb-card");
-		const insertBeforeIdx =
-			hoveredCard && colBody.contains(hoveredCard) && hoveredCard !== draggedCard
-				? existingCards.indexOf(hoveredCard)
-				: -1; // -1 → append at end
-
-		// Build the post-drop sequence with dragged card spliced at the right position.
-		const newColumnOrder: HTMLElement[] = insertBeforeIdx >= 0
-			? [
-				...existingCards.slice(0, insertBeforeIdx),
-				draggedCard,
-				...existingCards.slice(insertBeforeIdx),
-			]
-			: [...existingCards, draggedCard];
-
-		// Assign fresh sparse orders 10, 20, 30, … across the full sequence.
-		const draggedNewOrder = (newColumnOrder.indexOf(draggedCard) + 1) * 10;
-
-		if (!deps.renumber) {
-			// No renumber fn provided — fall back to sparse-order for dragged card only.
-			const entries: CommitEntry[] = [
-				{ key: "order", value: draggedNewOrder, field: ORDER_FIELD },
-			];
-			const currentStatus = draggedCard.getAttribute("data-sf-card-status") ?? "";
-			if (targetStatus !== currentStatus) {
-				entries.unshift({ key: "status", value: targetStatus, field: STATUS_FIELD });
-			}
-			return entries;
-		}
-
-		// Build renumber writes for the OTHER cards only (exclude dragged file so
-		// the dragged file is written exactly once via the handler's onWrite).
-		const otherWrites: RenumberWrite[] = newColumnOrder
-			.filter((card) => card !== draggedCard)
-			.map((card, _idx) => {
-				const cardPath = card.getAttribute("data-sf-card-path") ?? "";
-				const matchingScene = findSceneByPath(allGroups, cardPath);
-				if (!matchingScene) return null;
-				// Position in the full newColumnOrder sequence determines the order.
-				const posInFull = newColumnOrder.indexOf(card);
-				return { file: matchingScene.file, order: (posInFull + 1) * 10 };
-			})
-			.filter((w): w is RenumberWrite => w !== null);
-
-		// The sibling writes join the drag's undo group, which commits only once they settle
-		// (ADR-38). The failure is logged either way: `track` marks a rejection handled, so the
-		// warning is attached to the promise the group tracks.
-		const renumbered = deps.renumber(otherWrites, ctx.group).catch(warnRenumberFailed);
-		if (ctx.group) void ctx.group.track(renumbered);
-
-		// Return BOTH status + order for the dragged card so the handler writes
-		// them atomically in one commitMany call (AC-1, ADR-14).
-		const currentStatus = draggedCard.getAttribute("data-sf-card-status") ?? "";
-		const entries: CommitEntry[] = [
-			{ key: "order", value: draggedNewOrder, field: ORDER_FIELD },
-		];
-		if (targetStatus !== currentStatus) {
-			entries.unshift({ key: "status", value: targetStatus, field: STATUS_FIELD });
-		}
-		return entries;
-	}
-
-	const strategy = makeKanbanDraggable(
-		scene,
-		allGroups,
-		onRenumberAndStatusWrite,
-	);
-
-	handler.bind(cardEl, scene.file, strategy);
-}
-
-// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function warnRenumberFailed(err: unknown): void {
-	console.warn("[StoryForge] Kanban: renumbering the column failed.", err);
+/** Set the hint of a "new" target; any other column is left alone. */
+function setNewHint(colEl: Element, text: string): void {
+	if (colEl.getAttribute("data-sf-col-key") !== "new") return;
+	const hintEl = colEl.querySelector(".sf-kb-col-hint");
+	if (hintEl) hintEl.textContent = text;
 }
 
-function findSceneByPath(groups: Group[], path: string): SceneRow | undefined {
-	for (const g of groups) {
-		const found = g.scenes.find((s) => s.file.path === path);
-		if (found) return found;
-	}
-	return undefined;
+function warnRenumberFailed(err: unknown): void {
+	console.warn("[StoryForge] Kanban: renumbering the column failed.", err);
 }
