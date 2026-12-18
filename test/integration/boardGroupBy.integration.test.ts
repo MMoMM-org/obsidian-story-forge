@@ -127,7 +127,7 @@ const WIKILINK = /^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/;
 
 /**
  * Point the metadata cache at the vault's own frontmatter store, so a write reads back as in
- * Obsidian: tags by kind, and `pov` / `location` wikilinks as frontmatter links.
+ * Obsidian: tags by kind, and `pov` / `location` / `characters` wikilinks as frontmatter links.
  */
 function wireMetadata(app: App, files: readonly TFile[]): { book: TFile } {
 	const book = files.find((f) => f.path === BOOK)!;
@@ -141,11 +141,20 @@ function wireMetadata(app: App, files: readonly TFile[]): { book: TFile } {
 			const m = typeof frontmatter[key] === "string" ? WIKILINK.exec(frontmatter[key]) : null;
 			if (m) links.push(createMockFrontmatterLink(key, m[1]!));
 		}
+		const people: unknown = frontmatter["characters"];
+		if (Array.isArray(people)) {
+			people.forEach((v: unknown, i) => {
+				const m = typeof v === "string" ? WIKILINK.exec(v) : null;
+				if (m) links.push(createMockFrontmatterLink(`characters.${i}`, m[1]!));
+			});
+		}
 		return createMockCachedMetadata({ tags: [createMockTagCache("#manuscript/scene")], frontmatter, frontmatterLinks: links });
 	});
 	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l: string) => files.find((f) => f.basename === l) ?? null);
 	vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([...files]);
-	app.metadataCache.resolvedLinks = Object.fromEntries(SCENES.map((p) => [p, { [BOOK]: 1 }]));
+	app.metadataCache.resolvedLinks = Object.fromEntries(
+		files.filter((f) => f.path.startsWith("30 Scenes/")).map((f) => [f.path, { [BOOK]: 1 }]),
+	);
 	app.workspace.getActiveFile = vi.fn(() => book);
 	return { book };
 }
@@ -175,9 +184,10 @@ function query<T extends HTMLElement>(root: HTMLElement, sel: string, pred: (el:
 	return el;
 }
 
-async function openAnvil(): Promise<Anvil> {
-	const h = setup(NOTES);
-	wireMetadata(h.app, Object.keys(NOTES).map((p) => h.app.vault.getFileByPath(p)!));
+/** `notes` replaces the fixture for a variant (the default is NOTES). */
+async function openAnvil(notes: Record<string, Record<string, unknown>> = NOTES): Promise<Anvil> {
+	const h = setup(notes);
+	wireMetadata(h.app, Object.keys(notes).map((p) => h.app.vault.getFileByPath(p)!));
 	const stored = new Map<string, BoardGroupBy>();
 	const leaf = new WorkspaceLeaf();
 	(leaf as unknown as { app: App }).app = h.app;
@@ -213,8 +223,8 @@ async function openAnvil(): Promise<Anvil> {
 	};
 }
 
-async function openGrouped(groupBy: BoardGroupBy): Promise<Anvil> {
-	const a = await openAnvil();
+async function openGrouped(groupBy: BoardGroupBy, notes: Record<string, Record<string, unknown>> = NOTES): Promise<Anvil> {
+	const a = await openAnvil(notes);
 	a.pick(groupBy);
 	return a;
 }
@@ -343,6 +353,16 @@ describe("F2: columns", () => {
 		const a = await openGrouped("status");
 		expect(a.colKeys()).toEqual([...STATUS_VOCAB.map((s) => `status:${s}`), "none"]);
 		expect(a.cardsIn("none")).toEqual([S5]);
+	});
+
+	it("[F2 status] No status is drawn even when every scene has a valid status: count 0 and its hint", async () => {
+		const a = await openGrouped("status", { ...NOTES, [S5]: scene(5, { status: "idea", order: 5 }) });
+		expect(a.colKeys()).toEqual([...STATUS_VOCAB.map((s) => `status:${s}`), "none"]);
+		const none = a.col("none");
+		expect(none.querySelector(".sf-kb-col-label")!.textContent).toBe("No status");
+		expect(none.querySelector(".sf-kb-col-count")!.textContent).toBe("0");
+		expect(none.querySelector(".sf-kb-col-hint")!.textContent).toBe("Drop here to clear the status");
+		expect(a.cardsIn("none")).toEqual([]);
 	});
 
 	it("[F2 act] numeric acts ascending with their label, then text acts, then New act, then No act", async () => {
@@ -474,7 +494,7 @@ describe.each(CASES)("F3: moving a card grouped by $groupBy", (c) => {
 // Status board parity with M6 (CON-4: only the count and the No status removal are new)
 // ---------------------------------------------------------------------------
 
-describe("status board parity with M6", () => {
+describe("status board parity with M6: drop, columns and No status", () => {
 	it("[M6 T8.4] a drop at a column's end is ONE processFrontMatter call setting status and order", async () => {
 		const a = await openAnvil();
 		const before = snapshot(a.h);
@@ -522,6 +542,24 @@ describe("F4: New act / New chapter", () => {
 		expect(a.colKeys()).toEqual(["act:1", "act:2", "act:3", "act:t:II", "new", "none"]);
 		expect((await a.h.journal.undo()).kind).toBe("applied");
 		expect(snapshot(a.h)).toEqual(before);
+	});
+
+	it("[F4 new act] with no numeric act (only the text act II), a drop on New act writes act: 1", async () => {
+		const noNumeric = Object.fromEntries(Object.entries(NOTES).map(([p, fm]) => {
+			if (!SCENES.includes(p) || p === S2) return [p, fm];
+			const { act: _act, ...rest } = fm;
+			return [p, rest];
+		}));
+		const a = await openGrouped("act", noNumeric);
+		expect(a.colKeys()).toEqual(["act:t:II", "new", "none"]);
+		const before = snapshot(a.h);
+		drag(a.card(S1), a.col("new"));
+		await vi.runAllTimersAsync();
+
+		// S1 was at order 10; the new column is empty, so its order stays 10.
+		expect(changes(a.h, before)).toEqual({ [S1]: { act: 1 } });
+		expect(a.h.fm(S1).order).toBe(10);
+		expect(a.colKeys()).toEqual(["act:1", "act:t:II", "new", "none"]);
 	});
 
 	it("[F4 new act] → onto New act announces the new act's label", async () => {
@@ -584,6 +622,27 @@ describe("F5: the card", () => {
 		const a = await openGrouped("pov");
 		expect(povPill(a)).toBe(false);
 		expect(locLine(a)).toBe(true);
+	});
+
+	it("[F5 pov] grouped by pov, the POV's slot goes to the other characters, with no POV: key", async () => {
+		// Mara is the POV; three others. The card shows three people at most (spec 018).
+		const withPeople = {
+			...NOTES,
+			[S1]: { ...NOTES[S1], characters: ["[[Mara Stoneway]]", "[[Jonas Kell]]", "[[Ilse Varga]]", "[[Tomas Brand]]"] },
+		};
+		const pills = (a: Anvil): string[] =>
+			[...a.card(S1).querySelectorAll(".sf-kb-pill")].map((el) => el.textContent ?? "");
+		const more = (a: Anvil): string | null => a.card(S1).querySelector(".sf-kb-card-more")?.textContent ?? null;
+
+		const a = await openGrouped("status", withPeople);
+		expect(pills(a)).toEqual(["POV: Mara Stoneway", "Jonas Kell", "Ilse Varga"]);
+		expect(more(a)).toBe("+1");
+
+		a.pick("pov");
+		expect(pills(a)).toEqual(["Jonas Kell", "Ilse Varga", "Tomas Brand"]);
+		expect(more(a)).toBeNull();
+		expect(a.card(S1).querySelector(".sf-kb-pill-key")).toBeNull();
+		expect(a.card(S1).textContent).not.toContain("POV:");
 	});
 
 	it("[F5 location] grouped by location, the card has no location line", async () => {
@@ -680,6 +739,36 @@ describe("F1 remembered: the per-scope grouping survives a re-created view and a
 		reloaded._runCleanup();
 
 		// Nothing in the vault was written by choosing a grouping.
+		expect(app.fileManager.processFrontMatter).not.toHaveBeenCalled();
+	});
+
+	it("[F1 choose] choosing Status deletes the scope's entry from data.json, and a reload shows Status", async () => {
+		const app = vaultApp();
+		const blob = { data: {} as StoryForgeData };
+		const plugin = await loadPlugin(app, blob);
+		const view = await openFromFactory(plugin);
+		const pick = (g: BoardGroupBy): void => {
+			const s = selectOf(view);
+			s.value = g;
+			s.dispatchEvent(new Event("change", { bubbles: true }));
+		};
+		pick("pov");
+		await vi.runAllTimersAsync();
+		expect(blob.data.settings?.boardGroupBy).toEqual({ [SCOPE]: "pov" });
+
+		pick("status");
+		await vi.runAllTimersAsync();
+		expect(blob.data.settings?.boardGroupBy).toEqual({});
+		expect(keysOf(view)).toEqual([...STATUS_VOCAB.map((st) => `status:${st}`), "none"]);
+		await view.onClose();
+		plugin._runCleanup();
+
+		const reloaded = await loadPlugin(app, blob);
+		const again = await openFromFactory(reloaded);
+		expect(selectOf(again).value).toBe("status");
+		expect(keysOf(again)).toEqual([...STATUS_VOCAB.map((st) => `status:${st}`), "none"]);
+		await again.onClose();
+		reloaded._runCleanup();
 		expect(app.fileManager.processFrontMatter).not.toHaveBeenCalled();
 	});
 
