@@ -3077,6 +3077,53 @@ body {
 	cursor: not-allowed;
 }
 
+/* ---- Board bar (spec 019 G1, ADR-12): "Group by" label + select, Board tab only ---- */
+.sf-ws-kbbar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.sf-ws-kbbar--hidden {
+	display: none;
+}
+
+.sf-ws-kbbar-label {
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.sf-ws-kbkey-select {
+	font-size: 11px;
+	height: 26px;
+	padding: 0 22px 0 8px;
+}
+
+/* Phone (G11): the bar wraps under the tabs through the header's flex-wrap, larger text. */
+body.is-mobile .sf-ws-kbbar-label {
+	font-size: 12.5px;
+}
+
+body.is-mobile .sf-ws-kbkey-select {
+	font-size: 13px;
+	height: 32px;
+}
+
+/* ---- "New chapter" dialog (spec 019 G5) ---- */
+.sf-chapter-modal {
+	--dialog-width: 360px;
+}
+
+.sf-chapter-input {
+	width: 100%;
+}
+
+.sf-chapter-hint {
+	margin-top: 6px;
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
 /* Right-hand cluster: zoom, then the undo group (spec 009 mockup U3). Pushed to the far
    right, and kept together so a narrow header drops it to a new row as a whole. */
 .sf-ws-headtools {
@@ -3137,8 +3184,14 @@ body {
 	padding: 0;
 }
 
+/* The "No …" column (spec 019, G2–G7): always shown, dashed and transparent. */
 .sf-kb-col--neutral {
-	opacity: 0.75;
+	background: transparent;
+	border: 1px dashed var(--background-modifier-border);
+}
+
+.sf-kb-col--neutral .sf-kb-col-head {
+	border-bottom-style: dashed;
 }
 
 .sf-kb-col-head {
@@ -3184,6 +3237,76 @@ body {
 	padding: 6px;
 	flex: 1;
 	min-height: 40px;
+}
+
+/* An act's shared beat inside the header label (spec 019 G3): not shouted like the label. */
+.sf-kb-col-beat {
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: var(--font-normal);
+	color: var(--text-faint);
+}
+
+/* A column whose link has no note yet (spec 019 G7). */
+.sf-kb-col-label--unresolved {
+	font-style: italic;
+	color: var(--text-faint);
+}
+
+/* Hint in an empty "No …" column and in the "+ New …" target (spec 019 G2, G3, G9a). */
+.sf-kb-col-hint {
+	padding: 10px 4px;
+	font-size: 10.5px;
+	font-style: italic;
+	text-align: center;
+	color: var(--text-faint);
+}
+
+/* The "+ New act" / "+ New chapter" drop target (spec 019 G3, P3): a narrow dashed column. */
+.sf-kb-col--new {
+	flex: 0 0 120px;
+	min-width: 120px;
+	max-width: 120px;
+	align-self: flex-start;
+	align-items: center;
+	justify-content: center;
+	min-height: 90px;
+	padding: 6px;
+	background: transparent;
+	border: 1px dashed var(--text-faint);
+	color: var(--text-faint);
+	font-size: 11px;
+	text-align: center;
+}
+
+.sf-kb-col--new .sf-kb-col-label {
+	flex: 0 0 auto;
+	color: inherit;
+	white-space: normal;
+}
+
+.sf-kb-col--new .sf-kb-col-hint {
+	padding: 2px 0 0;
+	font-size: 10px;
+}
+
+/* Drag outline (spec 019 P7, G8a): the class sits on the whole column, but only the card
+ * area is outlined; the "+ New …" target lights up whole (G9a). */
+.sf-kb-col--over .sf-kb-col-body {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+	border-radius: 0 0 var(--radius-m) var(--radius-m);
+}
+
+.sf-kb-col--new.sf-kb-col--over {
+	border-color: var(--interactive-accent);
+	outline: 1px solid var(--interactive-accent);
+	background: hsla(var(--interactive-accent-hsl), 0.1);
+	color: var(--text-normal);
+}
+
+.sf-kb-col--new.sf-kb-col--over .sf-kb-col-hint {
+	color: var(--text-normal);
 }
 
 /* Cards */
