@@ -87,6 +87,8 @@ version: "1.0"
   - a drop into it removes `status`;
   - a keyboard move announces the new text (P6);
   - the "No status" column and its cards are drawn as in G2: always dashed, transparent, no 0.75 fade.
+
+  One exception to "every column is drawn": when no scene is in scope at all, only the empty-state message "No scenes in scope." is drawn (README decision log, 2026-12-18).
 - **CON-5 Longform (ADR-0004).** No Longform code exists yet (#3). This spec writes `order`. Every
   order VALUE the Board writes comes from one function (`placeInColumn`), but there are two WRITE paths
   (ADR-8): sibling orders through `KanbanDeps.renumber`, and the moved card's own `order` as a
@@ -287,13 +289,13 @@ graph TD
 
 | Component | Owns | PRD |
 |---|---|---|
-| `boardGrouping.ts` (`GROUPINGS`, `boardModel`, `columnLabel`, `newColumnValue`) | Which columns exist, their order and labels, and which column a scene is in | F2, F4 (value for New act) |
+| `boardGrouping.ts` (`GROUPINGS`, `boardModel`, `newColumnValue`) | Which columns exist, their order and labels, and which column a scene is in | F2, F4 (value for New act) |
 | `resolveEntityScope` | Which characters or locations are in scope; called only for the list the grouping needs (`GroupingSpec.needs`) | F2 (empty entity columns) |
-| `renderKanban` (+ `makeBoardDraggable`, `bindCard`) | Drawing the columns and cards; turning a drop or key into entries; the column outline | F2 (draw), F3, F5 (draw) |
+| `renderKanban` (+ `makeBoardDraggable`) | Drawing the columns and cards; turning a drop or key into entries; the column outline | F2 (draw), F3, F5 (draw) |
 | `placeInColumn` | Every order value the Board writes | F3 (order), CON-5 |
 | `ChapterNameModal` | Asking for a new chapter's name | F4 (New chapter) |
 | `commitMany` / `commit` | Setting or removing a key atomically, with undo capture | F3 (No …) |
-| `AnvilView` (Board bar, `_boardGroupBy`) | The control, its visibility, and the per-scope choice | F1 |
+| `AnvilView` (Board bar and `_groupBySelectEl`, `getBoardGroupBy` / `onBoardGroupByChange`) | The control, its visibility, and the per-scope choice | F1 |
 | `PluginSettings.boardGroupBy` + `main.ts` wiring | Storing the choice | F1 (remembered) |
 | `mapSceneRow` | `chapter`, `actText` on `SceneRow` | F2 (chapter, non-numeric act) |
 | `cardPeople({ omitPov })` | The pill set when the POV is left out | F5 |
@@ -304,7 +306,7 @@ graph TD
 ```
 src/
 ├── workspace/
-│   ├── boardGrouping.ts            NEW  BoardGroupBy, BoardColumn, GROUPINGS, boardModel, columnLabel, newColumnValue
+│   ├── boardGrouping.ts            NEW  BoardGroupBy, BoardColumn, GROUPINGS, boardModel, newColumnValue
 │   ├── placeInColumn.ts            NEW  the single order decision (ADR-8)
 │   ├── ChapterNameModal.ts         NEW  "New chapter" prompt (G5)
 │   ├── workspaceModel.ts           MOD  SceneRow +chapter +actText; kanbanModel removed; cardPeople({omitPov})
@@ -367,7 +369,7 @@ export type ColumnValue =
 
 export interface BoardColumn {
   key: string;                 // stable: "status:draft", "act:2", "act:t:II", "chapter:1a", "pov:<name>", "none", "new"
-  label: string;               // header text (columnLabel); the full text, e.g. "Act 1 · The Failing Light"
+  label: string;               // header text (`GROUPINGS[groupBy].label`); the full text, e.g. "Act 1 · The Failing Light"
   /** Set only for a numeric act whose scenes share one beat. Rendered as `.sf-kb-col-label` text `head`
    *  plus `<span class="sf-kb-col-beat"> · beat</span>` (mockups G3/G12). `label` stays the full text. */
   labelParts?: { head: string; beat: string };
@@ -633,6 +635,8 @@ Column order per grouping:
 | act | numeric ascending; then text values (`actText`), natural order | new, none |
 | chapter | natural order (`localeCompare` with `{numeric: true}`); values starting with a digit first, then the others by name | new, none |
 | pov / location | `ctx` entities ∪ values found, by `Link.name` (`localeCompare`) | none |
+
+Status row and all others: when no scene is in scope at all, only the empty-state message "No scenes in scope." is drawn, in place of the columns above.
 
 Natural order: `["10","2","1a","1","Prologue"]` → `1, 1a, 2, 10, Prologue`.
 

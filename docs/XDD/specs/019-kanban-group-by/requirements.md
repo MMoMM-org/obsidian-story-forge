@@ -151,7 +151,7 @@ pane and a typed value; it can never be done by a drag.
   - [ ] Given a POV or location link that does not resolve to a note, When the board is drawn, Then
         it gets its own column with a muted name, And its scenes are not lost
   - [ ] Given a "No …" column with no cards, When the board is drawn, Then the column is still shown as
-        a drop target (a recorded deviation: Storyline hides an empty "No Act")
+        a drop target (a recorded deviation: Storyline hides an empty "No Act"); when no scene is in scope at all, only the empty-state message "No scenes in scope." is drawn
   - [ ] Given cards in one column, When the board is drawn, Then they are ordered by `order`, then by
         title (as today)
 

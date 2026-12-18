@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Docs, integration and live validation"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -80,7 +80,7 @@ This phase proves the feature end to end in tests and in real Obsidian, and docu
   5. Success: the feature is documented, and every deviation is recorded `[ref: CLAUDE.md Storyline rule;
      README decisions]`.
 
-- [ ] **T4.3 Live journey: Group by in real Obsidian** `[activity: validate]`
+- [x] **T4.3 Live journey: Group by in real Obsidian** `[activity: validate]`
 
   1. Prime: `docs/live-testing.md`; `test/live/kanban.ts` helpers; spec 018's live test.
   2. Test (`test/live/boardGroupBy.test.ts`):
@@ -104,7 +104,7 @@ This phase proves the feature end to end in tests and in real Obsidian, and docu
      (`git status test/StoryForge`).
   5. Success: G1–G12 behave in real Obsidian `[ref: mockups G1–G12; PRD/F1–F5]`.
 
-- [ ] **T4.4 Final gate** `[activity: validate]`
+- [x] **T4.4 Final gate** `[activity: validate]`
 
   - Run `npm run build`, `npm test`, `typecheck`, `typecheck:test`, `lint` and `schema:check`.
   - Run a spec drift check (tcs-workflow:validate) against requirements, solution and mockups.
