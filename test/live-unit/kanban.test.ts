@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { renderKanban } from "workspace/renderKanban";
+import { boardModel, type BoardColumn } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
-import { kanbanModel, type Link, type SceneRow } from "workspace/workspaceModel";
+import type { Link, SceneRow } from "workspace/workspaceModel";
 import {
 	BARE_SCENE, CROWDED_SCENE, kanbanCardFiles, LONG_SUBTITLE, NO_NOTE_CHARACTER, NO_NOTE_LOCATION, replaceOnce, UNRESOLVED_SCENE,
 } from "../live/fixtures";
@@ -91,6 +92,11 @@ function rowOf(facts: SceneFacts): SceneRow {
 	};
 }
 
+
+/** The status Board's columns (spec 019): what AnvilView draws by default. */
+const statusBoard = (rows: SceneRow[], statuses: readonly string[]): BoardColumn[] =>
+	boardModel(rows, "status", { statuses, characters: [], locations: [] });
+
 describe("the Board probes against renderKanban", () => {
 	let host: HTMLElement;
 	let handler: InteractionHandler;
@@ -106,7 +112,7 @@ describe("the Board probes against renderKanban", () => {
 		const app = new App();
 		handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0, dragThreshold: 5 });
 		const rows = [CROWDED_FACTS, UNRESOLVED_FACTS, BARE_FACTS].map(rowOf);
-		renderKanban(host, kanbanModel(rows, STATUSES), { app, popoverHost: host }, handler);
+		renderKanban(host, statusBoard(rows, STATUSES), "status", { app, popoverHost: host }, handler);
 	});
 
 	afterEach(() => {

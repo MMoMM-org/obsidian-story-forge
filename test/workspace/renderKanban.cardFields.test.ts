@@ -13,9 +13,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderKanban, type KanbanDeps } from "workspace/renderKanban";
+import { boardModel, type BoardColumn } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { InteractionHandler } from "workspace/interactionHandler";
-import { cardAnnouncement, kanbanModel, type Link, type SceneRow } from "workspace/workspaceModel";
+import { cardAnnouncement, type Link, type SceneRow } from "workspace/workspaceModel";
 import type { CommitResult } from "inspector/frontmatterWriter";
 import { CARD_BODY_ATTR } from "codex/cardWrapper";
 import { walkTargetMarkers } from "navigation/domTargetWalk";
@@ -65,13 +66,21 @@ const FULL: Partial<SceneRow> = {
 	wordcount: 1200,
 };
 
-/** Today's card for `Interlude` (idea, Day 5, 860w), as rendered before spec 018 (bfde03a). */
+/**
+ * Today's card for `Interlude` (idea, Day 5, 860w), as rendered before spec 018 (bfde03a),
+ * plus spec 019's `data-sf-card-col` (ADR-2).
+ */
 const TODAY_CARD =
 	'<div class="sf-kb-card" data-sf-card-path="scenes/Interlude.md" data-sf-card-body="scenes/Interlude.md" ' +
-	'data-sf-card-status="idea" data-sf-order="10" role="button" tabindex="0" aria-label="Interlude — idea">' +
+	'data-sf-card-status="idea" data-sf-card-col="status:idea" data-sf-order="10" role="button" tabindex="0" aria-label="Interlude — idea">' +
 	'<span class="sf-kb-card-title" data-sf-link="scenes/Interlude.md" role="link" tabindex="0">Interlude</span>' +
 	'<div class="sf-kb-card-meta"><span class="sf-tl-st sf-tl-st--idea">idea</span>' +
 	'<span class="sf-kb-card-day">Day 5</span><span class="sf-kb-card-words">860w</span></div></div>';
+
+
+/** The status Board's columns (spec 019): what AnvilView draws by default. */
+const statusBoard = (rows: SceneRow[], statuses: readonly string[]): BoardColumn[] =>
+	boardModel(rows, "status", { statuses, characters: [], locations: [] });
 
 describe("renderKanban — card fields (spec 018 T2.2)", () => {
 	let app: App;
@@ -100,7 +109,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 	function drawCard(scene: SceneRow): HTMLElement {
 		host.replaceChildren();
 		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}) };
-		renderKanban(host, kanbanModel([scene], STATUS_VOCAB), deps, handler);
+		renderKanban(host, statusBoard([scene], STATUS_VOCAB), "status", deps, handler);
 		return host.querySelector(".sf-kb-card") as HTMLElement;
 	}
 
@@ -325,7 +334,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 				pov: link("Mara Stoneway"),
 				characters: [link("Jonas Kell"), link("Elke Stoneway"), link("Tomas Reed"), unresolved("Captain Vell")],
 			});
-			renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+			renderKanban(host, statusBoard([gathering], STATUS_VOCAB), "status", deps, handler);
 			const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
 			more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
 			const list = popoverHost.querySelector(".sf-kb-more-list") as HTMLElement;
@@ -344,14 +353,14 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 			characters: [link("A"), link("B"), link("C"), link("D")],
 		});
 		const deps: KanbanDeps = { app, popoverHost: host };
-		renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+		renderKanban(host, statusBoard([gathering], STATUS_VOCAB), "status", deps, handler);
 		const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
 		more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
 		expect(host.querySelectorAll(".sf-kb-more-list")).toHaveLength(1);
 
 		// The Anvil empties only its body, not contentEl: the list survives unless the render closes it.
 		host.querySelector(".sf-kb-board")?.remove();
-		renderKanban(host, kanbanModel([gathering], STATUS_VOCAB), deps, handler);
+		renderKanban(host, statusBoard([gathering], STATUS_VOCAB), "status", deps, handler);
 		expect(host.querySelectorAll(".sf-kb-more-list")).toHaveLength(0);
 	});
 });

@@ -17,10 +17,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { App, TFile, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderKanban, type KanbanDeps } from "workspace/renderKanban";
+import { boardModel, type BoardColumn } from "workspace/boardGrouping";
 import { InteractionHandler, type InteractionHandlerOpts } from "workspace/interactionHandler";
-import type { SceneRow, Group } from "workspace/workspaceModel";
+import type { SceneRow } from "workspace/workspaceModel";
 import type { CommitEntry, CommitResult } from "inspector/frontmatterWriter";
-import { kanbanModel } from "workspace/workspaceModel";
 import type { JournalGroup } from "undo/journalTypes";
 
 // ---------------------------------------------------------------------------
@@ -143,6 +143,11 @@ function armedDrag(card: HTMLElement, dropTarget: Element): void {
 // Tests
 // ---------------------------------------------------------------------------
 
+
+/** The status Board's columns (spec 019): what AnvilView draws by default. */
+const statusBoard = (rows: SceneRow[], statuses: readonly string[]): BoardColumn[] =>
+	boardModel(rows, "status", { statuses, characters: [], locations: [] });
+
 describe("renderKanban", () => {
 	let app: App;
 	let host: HTMLElement;
@@ -174,9 +179,9 @@ describe("renderKanban", () => {
 			makeSceneRow({ title: "A", status: "draft", order: 10 }),
 			makeSceneRow({ title: "B", status: "idea", order: 10 }),
 		];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows, STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const cols = host.querySelectorAll("[data-sf-status]");
 		const statuses = Array.from(cols).map((c) => c.getAttribute("data-sf-status"));
@@ -189,8 +194,8 @@ describe("renderKanban", () => {
 
 	it("colours each column dot through a CSS custom property (#49)", () => {
 		const rows = [makeSceneRow({ title: "A", status: "draft", order: 10 })];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
-		renderKanban(host, groups, { app, renumber }, handler);
+		const groups = statusBoard(rows, STATUS_VOCAB);
+		renderKanban(host, groups, "status", { app, renumber }, handler);
 
 		const dot = host.querySelector("[data-sf-status='draft'] .sf-kb-col-dot") as HTMLElement;
 		expect(dot.style.getPropertyValue("--sf-dot-color")).not.toBe("");
@@ -198,8 +203,8 @@ describe("renderKanban", () => {
 	});
 
 	it("colours the neutral column dot with a theme variable (#49)", () => {
-		const groups = kanbanModel([makeSceneRow({ title: "Orphan", status: "published", order: 10 })], STATUS_VOCAB);
-		renderKanban(host, groups, { app, renumber }, handler);
+		const groups = statusBoard([makeSceneRow({ title: "Orphan", status: "published", order: 10 })], STATUS_VOCAB);
+		renderKanban(host, groups, "status", { app, renumber }, handler);
 
 		const dot = host.querySelector("[data-sf-status=''] .sf-kb-col-dot") as HTMLElement;
 		expect(dot.style.getPropertyValue("--sf-dot-color")).toBe("var(--text-faint)");
@@ -210,9 +215,9 @@ describe("renderKanban", () => {
 	// -------------------------------------------------------------------------
 	it("card title is a [data-sf-link] drill span", () => {
 		const row = makeSceneRow({ title: "MyScene", status: "draft", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const drillSpan = host.querySelector("[data-sf-link]");
 		expect(drillSpan).not.toBeNull();
@@ -227,9 +232,9 @@ describe("renderKanban", () => {
 
 		// Scene in "idea" column, order 10; drop target = "draft" column
 		const row = makeSceneRow({ title: "S1", status: "idea", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		// Find the draft column element to drop onto
 		const draftCol = host.querySelector("[data-sf-status='draft']") as HTMLElement;
@@ -264,9 +269,9 @@ describe("renderKanban", () => {
 		vi.useFakeTimers();
 
 		const row = makeSceneRow({ title: "S1", status: "draft", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
 		// Drop the card onto itself — classic no-op (AC-F1.6)
@@ -296,9 +301,9 @@ describe("renderKanban", () => {
 		app.fileManager._setFrontmatter("scenes/Drag.md", { status: "idea", order: 5, storyDay: 1 });
 
 		const allRows = [s1, s2, dragged];
-		const groups = kanbanModel(allRows, STATUS_VOCAB);
+		const groups = statusBoard(allRows, STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		// S2 comes after S1 in the draft column. Dropping onto S2 means
 		// "insert before S2" → before=10 (S1's order), after=11 (S2's order) → RENUMBER
@@ -355,9 +360,9 @@ describe("renderKanban", () => {
 	// T5.1-6: Empty scope → empty-state
 	// -------------------------------------------------------------------------
 	it("empty groups → renders empty-state message", () => {
-		const groups: Group[] = [];
+		const groups: BoardColumn[] = [];
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const emptyLine = host.querySelector(".sf-emptyline");
 		expect(emptyLine).not.toBeNull();
@@ -368,9 +373,9 @@ describe("renderKanban", () => {
 	// -------------------------------------------------------------------------
 	it("neutral column rendered for out-of-vocab status", () => {
 		const row = makeSceneRow({ title: "Orphan", status: "published", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		// There should be a neutral column (no-status key)
 		const neutralCol = host.querySelector("[data-sf-status='']") ??
@@ -393,9 +398,9 @@ describe("renderKanban", () => {
 
 		const row = makeSceneRow({ title: "KbScene", status: "draft", order: 10 });
 		app.fileManager._setFrontmatter("scenes/KbScene.md", { status: "draft", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
 		card.focus();
@@ -426,9 +431,9 @@ describe("renderKanban", () => {
 
 		const row = makeSceneRow({ title: "KbScene2", status: "draft", order: 10 });
 		app.fileManager._setFrontmatter("scenes/KbScene2.md", { status: "draft", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
 		card.focus();
@@ -465,9 +470,9 @@ describe("renderKanban", () => {
 			pov: "[[Hero]]",
 		});
 
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
 		const draftCol = host.querySelector("[data-sf-status='draft']") as HTMLElement;
@@ -489,9 +494,9 @@ describe("renderKanban", () => {
 		vi.useFakeTimers();
 
 		const row = makeSceneRow({ title: "DrillTest", status: "idea", order: 10 });
-		const groups = kanbanModel([row], STATUS_VOCAB);
+		const groups = statusBoard([row], STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		// Find the drill span (title link)
 		const drillSpan = host.querySelector("[data-sf-link='scenes/DrillTest.md']") as HTMLElement;
@@ -516,9 +521,9 @@ describe("renderKanban", () => {
 	// -------------------------------------------------------------------------
 	it("columns carry data-sf-status attribute matching the status value", () => {
 		const rows = [makeSceneRow({ title: "A", status: "done", order: 10 })];
-		const groups = kanbanModel(rows, STATUS_VOCAB);
+		const groups = statusBoard(rows, STATUS_VOCAB);
 		const deps: KanbanDeps = { app, renumber };
-		renderKanban(host, groups, deps, handler);
+		renderKanban(host, groups, "status", deps, handler);
 
 		const doneCol = host.querySelector("[data-sf-status='done']");
 		expect(doneCol).not.toBeNull();
@@ -570,7 +575,7 @@ describe("renderKanban — RENUMBER joins the drag's undo group (spec 009 T3.4)"
 			makeSceneRow({ title: "S2", status: "draft", order: 11 }),
 			makeSceneRow({ title: "Drag", status: "idea", order: 5 }),
 		];
-		renderKanban(host, kanbanModel(rows, STATUS_VOCAB), { app, ...(renumber ? { renumber } : {}) }, handler);
+		renderKanban(host, statusBoard(rows, STATUS_VOCAB), "status", { app, ...(renumber ? { renumber } : {}) }, handler);
 		const s2 = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/S2.md']")!;
 		const dragged = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/Drag.md']") as HTMLElement;
 		armedDrag(dragged, s2); // before=10, after=11 → RENUMBER

@@ -51,7 +51,6 @@ import { mapSceneRow } from "workspace/sceneMapper";
 import {
 	timelineModel,
 	plotlineModel,
-	kanbanModel,
 	plotgridModelFromScope,
 	swimlaneGrid,
 	type LinkResolver,
@@ -61,6 +60,7 @@ import {
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
 import { renderKanban, type RenumberWrite } from "workspace/renderKanban";
+import { boardModel, STATUS_VOCAB } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
 import { createTimelineZoom } from "workspace/timelineZoom";
@@ -140,9 +140,6 @@ export type AnvilLayout = "codex" | "timeline" | "plotlines" | "kanban" | "plotg
 
 /** The Timeline sub-mode toggle (ADR-16 / mockup S62 vs S76). */
 type TimelineMode = "rail" | "swimlane";
-
-/** The status vocabulary that seeds the Kanban columns (mirrors schema/scene.json). */
-const STATUS_VOCAB = ["idea", "outline", "draft", "revised", "done", "final"];
 
 /** The `order` field spec used by the Kanban renumber path. */
 const ORDER_FIELD = { name: "order", type: "number" as const };
@@ -1319,7 +1316,8 @@ export class AnvilView extends ItemView {
 		if (!this._handler) return;
 		renderKanban(
 			body,
-			kanbanModel(rows, STATUS_VOCAB),
+			boardModel(rows, "status", { statuses: STATUS_VOCAB, characters: [], locations: [] }),
+			"status",
 			{
 				app: this.app,
 				renumber: async (writes: RenumberWrite[], group: JournalGroup | null): Promise<void> => {
