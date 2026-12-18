@@ -106,7 +106,7 @@ let board: Board | null = null;
 function render(
 	rows: SceneRow[],
 	groupBy: BoardGroupBy,
-	opts: { characters?: Link[]; prompt?: boolean } = {},
+	opts: { characters?: Link[]; prompt?: boolean; renumber?: () => Promise<void>; group?: boolean } = {},
 ): Board {
 	const app = new App();
 	for (const r of rows) {
@@ -128,14 +128,16 @@ function render(
 			return commitMany(app, file, entries);
 		},
 		onAfter: () => {},
-		openGroup: () => group,
+		...(opts.group === false ? {} : { openGroup: () => group }),
 		announce,
 		debounceMs: 0,
 		dragThreshold: 5,
 	});
 	const renumber = vi.fn(async (): Promise<void> => {});
 	const promptNewChapter = vi.fn();
-	const deps: KanbanDeps = { app, renumber, ...(opts.prompt === false ? {} : { promptNewChapter }) };
+	// A given renumber is passed unwrapped: vi.fn handles the promises it returns, which would
+	// hide an unhandled rejection.
+	const deps: KanbanDeps = { app, renumber: opts.renumber ?? renumber, ...(opts.prompt === false ? {} : { promptNewChapter }) };
 	const columns = boardModel(rows, groupBy, { statuses: STATUS_VOCAB, characters: opts.characters ?? [], locations: [] });
 	renderKanban(host, columns, groupBy, deps, handler);
 	board = { app, host, handler, writes, renumber, announce, group, promptNewChapter };
@@ -342,6 +344,44 @@ describe("makeBoardDraggable — drops", () => {
 			{ key: "act", value: 2 },
 			{ key: "order", value: 20 },
 		]);
+	});
+
+	// Without a gesture group nothing else handles the rejection, so only the strategy's catch
+	// keeps it from going unhandled.
+	it("a rejected renumber is warned about and the dragged card's own write still happens", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const unhandled: unknown[] = [];
+		let calls = 0;
+		const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+		process.on("unhandledRejection", onUnhandled);
+		try {
+			const b = render([
+				scene({ title: "A", act: 2, order: 10 }),
+				scene({ title: "B", act: 2, order: 11 }),
+				scene({ title: "Moved", act: 1, order: 10 }),
+			], "act", {
+				renumber: (): Promise<void> => {
+					calls++;
+					return Promise.reject(new Error("x"));
+				},
+				group: false,
+			});
+			await drop(card(b, "Moved"), card(b, "B"));
+			// Let a would-be unhandled rejection surface (it is reported after a macrotask).
+			vi.useRealTimers();
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(calls).toBe(1);
+			expect(warn).toHaveBeenCalledWith("[StoryForge] Kanban: renumbering the column failed.", expect.any(Error));
+			expect(shape(b.writes[0]!.entries)).toEqual([
+				{ key: "act", value: 2 },
+				{ key: "order", value: 20 },
+			]);
+			expect(fm(b, "Moved")["order"]).toBe(20);
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off("unhandledRejection", onUnhandled);
+		}
 	});
 
 	it("a click on a card, or a press and release on a header without arming, writes nothing", async () => {
