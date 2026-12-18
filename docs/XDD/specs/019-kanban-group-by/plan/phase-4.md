@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Docs, integration and live validation"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 4
 ---
@@ -32,7 +32,7 @@ phase: 4
 
 This phase proves the feature end to end in tests and in real Obsidian, and documents it.
 
-- [ ] **T4.1 Integration tests: every grouping end to end** `[activity: validate]` `[parallel: true]`
+- [x] **T4.1 Integration tests: every grouping end to end** `[activity: validate]` `[parallel: true]`
 
   1. Prime: the SDD Acceptance Criteria; `test/integration/anvilKanbanDrag.test.ts`;
      `test/undo/endToEnd.test.ts`.
@@ -54,7 +54,7 @@ This phase proves the feature end to end in tests and in real Obsidian, and docu
   5. Success: every SDD system criterion is covered by an integration test
      `[ref: SDD/Acceptance Criteria; PRD/F1–F4]`.
 
-- [ ] **T4.2 Docs** `[activity: documentation]` `[parallel: true]`
+- [x] **T4.2 Docs** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: README.md and `docs/README.md` (the Board's sections); `docs/getting-started.md`;
      `docs/undo.md`; `docs/storyline-analysis.md` (the Kanban row); `docs/gap-analysis.md` (G3, G12);
