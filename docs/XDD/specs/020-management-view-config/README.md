@@ -1,0 +1,52 @@
+# Specification: 020-management-view-config
+
+## Status
+
+| Field | Value |
+|-------|-------|
+| **Created** | 2026-12-21 |
+| **Current Phase** | PRD |
+| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
+| **Model tier** | {{MODEL_TIER}} |
+| **Last Updated** | 2026-12-21 |
+
+## Documents
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| requirements.md | in_progress | Draft for review: 6 features, 25 acceptance criteria |
+| solution.md | pending | |
+| plan/ | pending | |
+
+**Status values**: `pending` | `in_progress` | `completed` | `skipped`
+
+**Decomposition tier**: `Direct` (no plan) | `Incremental` (phase plan). Set by the classifier at the decomposition step and confirmed by the user; leave the placeholder until then. Read back by `spec.py --read`, which treats anything it does not recognise as absent.
+
+**Model tier**: `routine` | `hard` | `frontier`. The classifier recommends it at the decomposition step and the user confirms it; leave the placeholder until then. `spec.py --read` treats anything it does not recognise as absent.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-21 | Spec scaffolded for #15 | Remaining G3 scope after spec 019 (#4) delivered Kanban Group by: status vocabulary, visible columns/lanes, scope per management view |
+| 2026-12-21 | Research: Agent Team mode, four perspectives (requirements, technical, integration, UX) | Findings in `research.md`; security/performance skipped (plugin-internal configuration) |
+| 2026-12-21 | Spec 020 = status vocabulary end-to-end; visible columns/lanes and bars for Plotgrid/Plotlines go to a follow-up spec under #15 | Keeps one coherent change; the vocabulary is the prerequisite the column work builds on |
+| 2026-12-21 | Vocabulary source = scene FileClass `status` valuesList at runtime, fallback `STATUS_VOCAB` | One source: editor already reads the FileClass; a settings copy would drift (one fact, one place) |
+| 2026-12-21 | Vocabulary maintained in the FileClass only; the plugin reads, never writes it | No new write path; Metadata Menu or text edits are honoured |
+| 2026-12-21 | "Scope" = view settings remembered per scope key (book/plotline/vault) like `boardGroupBy`; folder scope (015) stays the outer bound; no scope pinning | Pinning collides with ADR-0004's open "active version" question (#3) |
+| 2026-12-21 | Unknown status values get their own marked column per value, after the vocabulary columns | Prevents silent value loss on drag (019 ADR-3 deletes the key on "No …"); deviation from Storyline to be recorded |
+| 2026-12-21 | Renaming/removing a used status writes nothing | Frontmatter is truth; old values surface as unknown columns and move by drag |
+| 2026-12-21 | One colour system (theme variables), known `_forge` names keep their colour, custom names neutral; "counts as written" = setting "from status X on" (default `revised`) | Removes the dot/badge mismatch and the stray `written`; order comes from the FileClass |
+| 2026-12-21 | All vocabulary columns drawn even when empty; unknown-value columns only when occupied | Keeps drop targets (today's behaviour); deviation from Storyline (hides unused) to be recorded |
+
+## Context
+
+Issue #15 (gap G3, `docs/gap-analysis.md` §2.A): the `status` vocabulary, grouping key,
+visible columns/lanes and scope of the management views (Timeline, Kanban, Plotgrid,
+Plotlines, Navigator) are compile-time constants. Spec 019 made the Kanban grouping
+key configurable (#4). This spec covers what is left. Management views stay
+opinionated surfaces (extensibility contract); configuration, not user-authored views.
+Weigh Longform (ADR-0004) on any order/structure change.
+
+---
+*This file is managed by the xdd-meta skill.*
