@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Forge — Scene stages from the FileClass (spec 020, #15)</title>
+<!-- Page, header, board and card tokens copied from 019-kanban-group-by/mockups.html. Stage colours use
+     Obsidian's default palette variables (--color-cyan, --color-orange, --color-blue, --color-green,
+     --color-purple, --text-muted), with their default dark/light values written out. Data: the test vault
+     (Wardens of Moonharbor, scenes 1–6: S1, S2, S6 draft; S3, S4, S5 outline). -->
+<style>
+  :root{
+    --bg:#1a1a1a; --panel:#202020; --panel-2:#262626; --header:#1c1c1c;
+    --border:#333; --border-2:#3a3a3a; --hover:#2c2c2c;
+    --text:#dcddde; --muted:#9a9a9a; --faint:#6b6b6b;
+    --accent:#7c6cf0; --link:#8b8bf0;
+    --pill-bg:#2b2b2b; --pill-text:#b8b8b8;
+    --mk-proposal:#e0a84a;
+    --c-bg:#1e1e1e; --c-bg-alt:#242424; --c-border:#363636; --c-col:#262626;
+    --c-text:#dcddde; --c-muted:#b3b3b3; --c-faint:#666666; --c-link:#a79cf7;
+    /* Obsidian default dark palette */
+    --o-cyan:#53dfdd; --o-orange:#e9973f; --o-blue:#027aff; --o-green:#44cf6e; --o-purple:#a882ff;
+    /* today's hard-coded column dots (renderShared.ts STATUS_COLUMN_COLORS) */
+    --old-idea:#8a8a8a; --old-outline:#4bb6ab; --old-draft:#d9a441; --old-revised:#5b8bd0; --old-done:#6ac47a; --old-final:#8a7cf0;
+    /* today's badge text (styles.css .sf-tl-st--*) */
+    --old-b-warning:#e9973f; --old-b-accent:#a882ff; --old-b-success:#44cf6e;
+  }
+  .light{
+    --c-bg:#ffffff; --c-bg-alt:#f6f6f6; --c-border:#e0e0e0; --c-col:#f2f2f2;
+    --c-text:#222; --c-muted:#5c5c5c; --c-faint:#ababab; --c-link:#6a54d6;
+    --pill-bg:#ececec; --pill-text:#444; --panel:#fafafa; --panel-2:#f0f0f0; --border:#ddd; --border-2:#d0d0d0;
+    --text:#222; --muted:#5c5c5c;
+    --o-cyan:#00bfbc; --o-orange:#ec7500; --o-blue:#086ddd; --o-green:#08b94e; --o-purple:#7852ee;
+    --old-b-warning:#ec7500; --old-b-accent:#7852ee; --old-b-success:#08b94e;
+  }
+  /* ---- the proposed stage colour system: one property per stage class ---- */
+  .st--idea{--st:var(--c-muted)} .st--outline{--st:var(--o-cyan)} .st--draft{--st:var(--o-orange)}
+  .st--revised{--st:var(--o-blue)} .st--done{--st:var(--o-green)} .st--final{--st:var(--o-purple)}
+  .st--neutral{--st:var(--c-muted)}
+
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+  h1{font-size:20px;font-weight:600;margin:0 0 4px}
+  h2{font-size:14px;margin:34px 0 14px;border-bottom:1px solid var(--border);padding-bottom:6px;
+    text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  h2 .h2s{text-transform:none;letter-spacing:0;color:var(--faint);font-weight:400}
+  .sub{color:var(--muted);margin:0 0 8px;font-size:13px;max-width:100ch}
+  code{background:var(--panel-2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .banner{border:1px solid var(--border-2);border-left:3px solid var(--accent);background:var(--panel);
+    border-radius:6px;padding:10px 14px;margin:0 0 20px;max-width:100ch;font-size:12.5px;color:var(--muted)}
+  .banner b{color:var(--text)}
+  .rule{font-size:11.5px;color:var(--muted);max-width:100ch;margin:4px 0}
+  .mk-open{border:1px solid var(--mk-proposal);border-radius:6px;padding:10px 14px;max-width:100ch;font-size:12.5px;
+    background:#241e14;margin:0 0 20px}
+  .mk-open ol{margin:6px 0 0 18px;padding:0}
+  .mk-open li{margin:6px 0}
+  .rec{display:block;color:var(--mk-proposal);font-size:11.5px}
+  table.inv{border-collapse:collapse;font-size:12px;max-width:110ch}
+  table.inv td,table.inv th{border:1px solid var(--border);padding:4px 8px;text-align:left;vertical-align:top}
+  table.inv th{color:var(--muted);font-weight:500}
+  .gallery{display:flex;flex-wrap:wrap;gap:30px 30px;align-items:flex-start}
+  figure{margin:0;max-width:100%}
+  figcaption{font-size:12px;color:var(--muted);margin-bottom:8px;max-width:90ch}
+  figcaption b{color:var(--text);font-weight:600}
+  p.note{font-size:11.5px;color:var(--muted);max-width:90ch;margin:8px 0 0}
+  p.note b{color:var(--text)}
+  .mk-tag{font-size:9.5px;border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:1px}
+  .mk-tag.new{background:var(--accent);color:#fff}
+  .mk-tag.prop{background:var(--mk-proposal);color:#000}
+  .callout{font-size:10.5px;color:var(--mk-proposal);margin-top:4px}
+
+  /* ---- Anvil header ---- */
+  .head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;row-gap:6px;padding:8px 14px;
+    border-bottom:1px solid var(--border);background:var(--panel);font-size:13px}
+  .brand{font-weight:700;white-space:nowrap}
+  .toggle{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .mode{padding:3px 12px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .mode.sel{background:var(--accent);color:#fff}
+  .bar{display:flex;align-items:center;gap:8px}
+  .bar-label{font-size:11px;color:var(--muted)}
+  .select{font-size:11px;height:26px;padding:0 22px 0 8px;display:inline-flex;align-items:center;
+    background:var(--panel-2);border:1px solid var(--border-2);border-radius:5px;color:var(--text);position:relative}
+  .select::after{content:"▾";position:absolute;right:7px;color:var(--muted)}
+  .tools{display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted);font-size:12px}
+  .menu{position:absolute;top:28px;right:0;z-index:3;min-width:130px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.45);padding:3px;font-size:12px}
+  .menu div{padding:2px 8px;border-radius:4px}
+  .menu .on{background:var(--accent);color:#fff}
+  .shell{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--panel);max-width:1180px}
+  .shell .body{padding:12px 14px;overflow:hidden}
+
+  /* ---- Board ---- */
+  .board{display:flex;gap:8px;align-items:flex-start}
+  .col{width:170px;flex-shrink:0;background:var(--c-col);border-radius:8px;color:var(--c-text);font-size:12px}
+  .col-head{display:flex;align-items:center;gap:6px;padding:6px 8px 4px;border-bottom:1px solid var(--c-border);
+    font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--st)}
+  .col-dot.old{background:var(--old)}
+  .col-dot.ring{background:transparent;border:1.5px solid var(--c-muted)}
+  .col-dot.dash{background:transparent;border:1.5px dashed var(--c-muted)}
+  .col-label{flex:1;color:var(--c-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .col-label .nil{text-transform:none;letter-spacing:0;font-weight:400;font-style:italic;color:var(--c-muted)}
+  .col-count{color:var(--c-faint);font-size:10px;background:var(--c-border);border-radius:4px;padding:0 4px}
+  .col-body{display:flex;flex-direction:column;gap:4px;padding:6px;min-height:44px}
+  .col.neutral{background:transparent;border:1px dashed var(--c-border)}
+  .col.neutral .col-head{border-bottom-style:dashed}
+  .col.unknown{background:transparent;border:1px dashed var(--c-faint)}
+  .col.unknown .col-head{border-bottom-style:dashed}
+  .col.over{outline:2px solid var(--accent);outline-offset:-1px}
+  .col.refuse{cursor:not-allowed}
+  .empty{font-size:10.5px;color:var(--c-faint);text-align:center;padding:10px 4px;font-style:italic}
+
+  /* ---- Card ---- */
+  .card{display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:var(--c-bg);
+    border:1px solid var(--c-border);border-radius:4px;min-width:0}
+  .card.drag{opacity:.45}
+  .card.ghost{box-shadow:0 6px 18px rgba(0,0,0,.55);border-color:var(--accent);transform:rotate(-1.5deg)}
+  .card.focus{outline:2px solid var(--accent);outline-offset:1px}
+  .title{font-size:13px;font-weight:500;color:var(--c-link)}
+  .pills{display:flex;flex-wrap:wrap;gap:3px;min-width:0}
+  .pill{font-size:10.5px;padding:0 6px;border-radius:10px;background:var(--pill-bg);color:var(--c-link);
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pill .k{color:var(--c-faint)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .day,.words{font-size:10px;color:var(--c-faint)}
+
+  /* ---- Badges: today (coloured text) and proposal A/B ---- */
+  .b-old{font-size:10.5px;font-weight:600;color:var(--c-muted)}
+  .b-old.warn{color:var(--old-b-warning)} .b-old.acc{color:var(--old-b-accent)} .b-old.ok{color:var(--old-b-success)}
+  .bA{font-size:10.5px;font-weight:600;color:var(--st)}
+  .bB{font-size:10.5px;font-weight:600;color:var(--c-muted);display:inline-flex;align-items:center;gap:4px}
+  .bB::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--st)}
+  .bB.custom::before{background:transparent;border:1.5px solid var(--c-muted);width:5px;height:5px}
+  .bB.unk::before{background:transparent;border:1.5px dashed var(--c-muted);width:5px;height:5px}
+  .bB.unk .q{font-weight:400;font-style:italic}
+
+  /* ---- Timeline rail item / Plotgrid cell ---- */
+  .tl{width:320px;background:var(--c-bg);border:1px solid var(--c-border);border-radius:6px;padding:6px 10px;color:var(--c-text);font-size:12px}
+  .tl-row{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--c-border)}
+  .tl-row:last-child{border-bottom:0}
+  .tl-dot{width:8px;height:8px;border-radius:50%;background:#8b8bf0}
+  .tl-title{flex:1;color:var(--c-link)}
+  .tl-when{font-size:10.5px;color:var(--c-faint)}
+  .pg{display:grid;grid-template-columns:120px 120px 120px;gap:4px;font-size:11px}
+  .pg-h{color:var(--c-muted);font-weight:600;font-size:10.5px;padding:2px 4px;border-left:3px solid var(--pc)}
+  .pg-c{background:var(--c-bg);border:1px solid var(--c-border);border-left:3px solid var(--pc);border-radius:3px;padding:3px 5px;min-height:34px}
+  .pg-c .s{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .pg-c .w{font-size:9px;color:var(--c-muted)}
+  .pg-c.empty-c{background:transparent;border-style:dashed}
+
+  /* ---- Navigator ---- */
+  .side{width:300px;background:var(--c-bg);border:1px solid var(--c-border);border-radius:6px;padding:8px 10px;color:var(--c-text);font-size:12px}
+  .sec{color:var(--c-muted);font-size:11px;font-weight:600;margin:6px 0 2px}
+  .nrow{display:flex;gap:6px;align-items:center;padding:1px 0}
+  .ndot{width:7px;height:7px;border-radius:50%;background:#8b8bf0}
+  .prog{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--c-border)}
+  .prog-bar{flex:1;height:6px;border-radius:3px;background:var(--c-bg-alt);overflow:hidden;border:1px solid var(--c-border)}
+  .prog-bar i{display:block;height:100%;background:var(--accent)}
+  .prog-label{font-size:10.5px;color:var(--c-muted);white-space:nowrap}
+
+  /* ---- Settings ---- */
+  .set{width:720px;background:var(--c-bg);border:1px solid var(--c-border);border-radius:8px;padding:6px 18px;color:var(--c-text);font-size:13px}
+  .set h4{font-size:13px;margin:12px 0 4px;color:var(--c-text)}
+  .srow{display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--c-border)}
+  .srow:first-of-type{border-top:0}
+  .sinfo{flex:1}
+  .sname{font-weight:500}
+  .sdesc{font-size:12px;color:var(--c-muted);margin-top:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .src{font-size:12px;color:var(--c-muted);margin-top:6px}
+  .src b{color:var(--c-text);font-weight:500}
+  .warnline{font-size:12px;color:var(--o-orange);margin-top:6px}
+  .btn{padding:3px 12px;border-radius:5px;background:var(--panel-2);border:1px solid var(--border-2);font-size:12px;color:var(--c-text);white-space:nowrap}
+  .dd{position:relative}
+  .sr{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:4px;padding:6px 8px;max-width:76ch;margin-top:8px;color:var(--text)}
+  .fm{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:var(--panel-2);border:1px solid var(--border-2);
+    border-radius:4px;padding:6px 8px;white-space:pre;color:var(--text);line-height:1.45}
+  .fm .del{color:#e07b7b;text-decoration:line-through}
+  .fm .add{color:#7cd99a}
+  .nowrite{font-size:11px;color:var(--c-muted);font-style:italic}
+
+  /* Phone */
+  .phone{width:340px;border-radius:22px;border:1px solid var(--border-2);background:var(--panel);overflow:hidden}
+  .phone .head{padding:8px 10px}
+  .phone .body{padding:10px;overflow:hidden}
+  .phone .select{font-size:13px;height:32px}
+  .phone .bar-label{font-size:12.5px}
+  .phone .set{width:100%;border:0;border-radius:0;padding:4px 12px}
+  .phone .srow{flex-direction:column;align-items:stretch;gap:8px}
+</style>
+</head>
+<body>
+
+<h1>Scene stages from the FileClass (#15, part 1)</h1>
+<p class="sub">The management views stop using a built-in status list. They read the stages from the <code>status</code>
+field of the scene FileClass, the same list the editor already offers. Spec: <code>requirements.md</code> F1–F6,
+<code>solution.md</code> ADR-1–8. Data: the test vault's six scenes. Legend: <span class="mk-tag new">new</span> new in
+this spec · <span class="mk-tag prop">P</span> open point below.</p>
+
+<div class="banner"><b>Rules shown in these states</b>
+<p class="rule">• <b>One list.</b> The stages come from the FileClass that claims the scene tag, in its order. Without one,
+the six <code>_forge</code> stages apply and every view looks as today. Nothing is copied into the plugin's data, and
+changing the list writes no note.</p>
+<p class="rule">• <b>Board under Status.</b> One column per stage, empty ones included; then one column per value no list
+has (<b>not in the list</b>), by name, only while a scene holds it; then <b>No status</b>.</p>
+<p class="rule">• <b>Not in the list = visible and safe.</b> A card can be reordered inside its own such column and moved out of it.
+Nothing can be dropped into one from elsewhere, and ←/→ skip it. A drop on <b>No status</b> still removes
+<code>status</code>, deliberately and undoably.</p>
+<p class="rule">• <b>One colour per stage</b> on the column dot, the card and Timeline badges, and the Plotgrid cell. The six
+<code>_forge</code> names keep a colour; every other name is neutral. A value not in the list is always neutral and says so in text.</p>
+<p class="rule">• <b>Counts as written from</b> (settings): that stage and every later one fill the Navigator's progress bar.</p>
+</div>
+
+<div class="mk-open"><b>Open points</b>
+<ol>
+<li><b>P1 · Badge style (contrast).</b> Today badges are coloured text (A). With Obsidian's default palette in the
+light theme, that text measures 2.3:1 (cyan), 2.6:1 (green) and 2.95:1 (orange) against white, below the 4.5:1 that
+SDD Quality Requirements asks for. Option B puts the colour in a dot and the text in the muted colour (6.7:1 light, 8.0:1 dark).
+<span class="rec">Recommendation: B on cards, Timeline and Plotgrid. The stage name carries the meaning, and the dot
+carries the colour. Today's <code>draft</code> badge already fails in the light theme.</span></li>
+<li><b>P2 · Marking a value not in the list.</b> A dashed column with “· not in the list” after the name, and a dashed
+ring with an italic “?” on badges (as drawn), or a warning icon?
+<span class="rec">Recommendation: as drawn. Text says it, dashes repeat it, and no warning colour suggests an error the
+writer must fix now.</span></li>
+<li><b>P3 · Plotgrid cell colour.</b> Today the cell's status text takes the <i>plotline</i> column's colour. F3 asks for
+the stage colour there too (M5c).
+<span class="rec">Recommendation: stage colour, in the same dot + text style (P1). The plotline colour stays on the
+column's left border, so the cell still reads as that plotline.</span></li>
+<li><b>P4 · <code>idea</code> and custom stages.</b> <code>idea</code> keeps a filled grey dot, and custom names get a
+hollow grey ring, so the two differ by shape (as drawn).
+<span class="rec">Recommendation: as drawn. <code>idea</code> is the “nothing written yet” stage, so grey fits, and the ring
+keeps custom stages from looking like <code>idea</code>.</span></li>
+<li><b>P5 · Drag over a column not in the list.</b> No outline and a not-allowed cursor (M3b), or the outline in a
+muted colour?
+<span class="rec">Recommendation: no outline and a not-allowed cursor. An outline promises a drop.</span></li>
+<li><b>P6 · Where the setting lives.</b> Its own group “Scene stages” after Vault folders (as drawn), or inside Story
+files?
+<span class="rec">Recommendation: its own group. It is about the views, not about files Story Forge writes.</span></li>
+</ol>
+</div>
+
+<h2>State inventory</h2>
+<table class="inv">
+<tr><th>State</th><th>What it shows</th><th>Requirements</th></tr>
+<tr><td>M1</td><td>The default list: today's board, and the colour fix (before / after)</td><td>F1 fallback, F3</td></tr>
+<tr><td>M2</td><td>Three custom stages: list columns, two columns not in the list, No status</td><td>F1, F2</td></tr>
+<tr><td>M3</td><td>Dragging: into a list column (and what it writes); over a column not in the list (refused)</td><td>F2</td></tr>
+<tr><td>M4</td><td>Keyboard: ←/→ skip columns not in the list; what is announced</td><td>F1, F2</td></tr>
+<tr><td>M5</td><td>Badges on card, Timeline and Plotgrid: forge stage, custom stage, not in the list</td><td>F2, F3</td></tr>
+<tr><td>M6</td><td>Navigator progress with the threshold; a value not in the list in the tally</td><td>F2, F4</td></tr>
+<tr><td>M7</td><td>Settings › Scene stages: from a FileClass, built-in, stored stage gone</td><td>F4, F6</td></tr>
+<tr><td>M8</td><td>Timeline swimlane choice, remembered</td><td>F5</td></tr>
+<tr><td>M9</td><td>Phone: Board and settings</td><td>F1, F4</td></tr>
+<tr><td>M10</td><td>Light theme, with the contrast table</td><td>F3</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2>M1 · Default list <span class="h2s">— shipped fc-scene.md, or no scene FileClass</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M1a · today.</b> The column dots come from a hex table, the badges from separate CSS: <code>done</code> is a
+green dot but a grey badge, <code>outline</code> a teal dot but a purple badge, <code>revised</code> blue vs green.</figcaption>
+<div class="shell" style="width:1100px"><div class="body"><div class="board">
+  <div class="col" style="width:140px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-idea)"></span><span class="col-label">idea</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col" style="width:170px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-outline)"></span><span class="col-label">outline</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="meta"><span class="b-old acc">outline</span><span class="day">Day 2</span></div></div></div></div>
+  <div class="col" style="width:170px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-draft)"></span><span class="col-label">draft</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="b-old warn">draft</span><span class="day">Day 1</span></div></div></div></div>
+  <div class="col" style="width:140px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-revised)"></span><span class="col-label">revised</span><span class="col-count">0</span></div><div class="col-body"><div class="card"><div class="meta"><span class="b-old ok">revised</span></div></div></div></div>
+  <div class="col" style="width:140px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-done)"></span><span class="col-label">done</span><span class="col-count">0</span></div><div class="col-body"><div class="card"><div class="meta"><span class="b-old">done</span></div></div></div></div>
+  <div class="col" style="width:140px"><div class="col-head"><span class="col-dot old" style="--old:var(--old-final)"></span><span class="col-label">final</span><span class="col-count">0</span></div><div class="col-body"><div class="card"><div class="meta"><span class="b-old ok">final</span></div></div></div></div>
+</div></div></div>
+<p class="note">Sample badges in empty columns are shown only to compare colours; the real columns are empty.</p>
+</figure>
+
+<figure>
+<figcaption><b>M1b · proposed</b> <span class="mk-tag new">new</span> <span class="mk-tag prop">P1</span> · one class per stage, one colour
+on dot and badge. Same columns, same order, same cards as today; only the colours line up.</figcaption>
+<div class="shell" style="width:1100px"><div class="body"><div class="board">
+  <div class="col st--idea" style="width:140px"><div class="col-head"><span class="col-dot"></span><span class="col-label">idea</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col st--outline" style="width:170px"><div class="col-head"><span class="col-dot"></span><span class="col-label">outline</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="meta"><span class="bB">outline</span><span class="day">Day 2</span></div></div>
+    <div class="card"><span class="title">The Signal Tower</span><div class="meta"><span class="bB">outline</span><span class="day">Day 3</span></div></div>
+    <div class="card"><span class="title">A Message in Salt</span><div class="meta"><span class="bB">outline</span></div></div></div></div>
+  <div class="col st--draft" style="width:170px"><div class="col-head"><span class="col-dot"></span><span class="col-label">draft</span><span class="col-count">3</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="bB">draft</span><span class="day">Day 1</span></div></div>
+    <div class="card"><span class="title">The Salty Gull</span><div class="meta"><span class="bB">draft</span><span class="day">Day 1</span></div></div>
+    <div class="card"><span class="title">The Long Watch</span><div class="meta"><span class="bB">draft</span><span class="day">Day 4</span></div></div></div></div>
+  <div class="col st--revised" style="width:140px"><div class="col-head"><span class="col-dot"></span><span class="col-label">revised</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col st--done" style="width:140px"><div class="col-head"><span class="col-dot"></span><span class="col-label">done</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col st--final" style="width:140px"><div class="col-head"><span class="col-dot"></span><span class="col-label">final</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col neutral" style="width:120px"><div class="col-head"><span class="col-label">No status</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the status</div></div></div>
+</div></div></div>
+<p class="note">Colours: idea <code>--text-muted</code>, outline <code>--color-cyan</code>, draft <code>--color-orange</code>,
+revised <code>--color-blue</code>, done <code>--color-green</code>, final <code>--color-purple</code>. All six are theme variables,
+so a theme can restyle them. Empty list columns stay as drop targets (deviation from Storyline, recorded).</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M2 · Three custom stages <span class="h2s">— fc-scene status: todo, writing, done</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M2</b> <span class="mk-tag new">new</span> <span class="mk-tag prop">P2</span> <span class="mk-tag prop">P4</span> · the writer replaced
+the six stages with three and has moved two scenes already. <code>todo</code> and <code>writing</code> are custom names
+(neutral ring), and <code>done</code> keeps its forge colour. The old values <code>draft</code> and <code>outline</code> get
+their own columns, marked, after the list and before No status.</figcaption>
+<div class="shell" style="width:1040px">
+<div class="head"><span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode">Codex</span><span class="mode">Timeline</span><span class="mode">Plotgrid</span><span class="mode">Plotlines</span><span class="mode sel">Board</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select">Status</span></div>
+  <div class="tools"><span>− 100% +</span><span>↶ ↷</span></div></div>
+<div class="body"><div class="board">
+  <div class="col st--neutral" style="width:160px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">todo</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">A Message in Salt</span><div class="meta"><span class="bB custom st--neutral">todo</span></div></div></div></div>
+  <div class="col st--neutral" style="width:160px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">writing</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="bB custom st--neutral">writing</span><span class="day">Day 1</span></div></div></div></div>
+  <div class="col st--done" style="width:140px"><div class="col-head"><span class="col-dot"></span><span class="col-label">done</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col unknown" style="width:190px"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">draft <span class="nil">· not in the list</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Salty Gull</span><div class="meta"><span class="bB unk">draft <span class="q">?</span></span><span class="day">Day 1</span></div></div>
+    <div class="card"><span class="title">The Long Watch</span><div class="meta"><span class="bB unk">draft <span class="q">?</span></span><span class="day">Day 4</span></div></div></div></div>
+  <div class="col unknown" style="width:190px"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">outline <span class="nil">· not in the list</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span><div class="meta"><span class="bB unk">outline <span class="q">?</span></span><span class="day">Day 2</span></div></div>
+    <div class="card"><span class="title">The Signal Tower</span><div class="meta"><span class="bB unk">outline <span class="q">?</span></span><span class="day">Day 3</span></div></div></div></div>
+  <div class="col neutral" style="width:120px"><div class="col-head"><span class="col-label">No status</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the status</div></div></div>
+</div></div></div>
+<p class="note">A column not in the list has no drop hint, because it is not a target. When its last card leaves, it is
+gone on the next render. Hovering the badge shows <i>“Not in the stage list”</i>. <code>draft</code> is neutral here,
+not orange: once a value is not in the list, it is neutral even if it has a forge name.</p>
+<div class="sr">Card S2 (screen reader): “The Salty Gull — draft, not in the stage list. POV Mara Stoneway”<br>
+Column header: “draft, not in the list, 2 scenes”</div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M3 · Dragging <span class="h2s">— into a list column, over a column not in the list</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M3a</b> · The Salty Gull from <code>draft</code> (not in the list) onto <code>writing</code>. The column is
+outlined, as spec 019 does. One write, one undo step; the old value is replaced only by this deliberate drop.</figcaption>
+<div class="shell" style="width:560px"><div class="body"><div class="board">
+  <div class="col st--neutral over" style="width:170px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">writing</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="bB custom">writing</span></div></div>
+    <div class="card ghost"><span class="title">The Salty Gull</span><div class="meta"><span class="bB unk">draft <span class="q">?</span></span></div></div></div></div>
+  <div class="col unknown" style="width:190px"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">draft <span class="nil">· not in the list</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card drag"><span class="title">The Salty Gull</span></div>
+    <div class="card"><span class="title">The Long Watch</span></div></div></div>
+</div></div></div>
+<div class="fm" style="margin-top:8px">Scene 2 - The Salty Gull.md
+<span class="del">status: draft</span>
+<span class="add">status: writing</span>
+<span class="del">order: 2</span>
+<span class="add">order: 20</span></div>
+</figure>
+
+<figure>
+<figcaption><b>M3b</b> <span class="mk-tag prop">P5</span> · The Extinguished Fire from <code>writing</code> over
+<code>outline</code> (not in the list): no outline, a not-allowed cursor. Released there, the card snaps back and nothing is
+written.</figcaption>
+<div class="shell" style="width:560px"><div class="body"><div class="board">
+  <div class="col st--neutral" style="width:170px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">writing</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card drag"><span class="title">The Extinguished Fire</span></div></div></div>
+  <div class="col unknown refuse" style="width:190px"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">outline <span class="nil">· not in the list</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Black Cliffs</span></div>
+    <div class="card ghost" style="cursor:not-allowed"><span class="title">The Extinguished Fire 🚫</span></div>
+    <div class="card"><span class="title">The Signal Tower</span></div></div></div>
+</div></div></div>
+<p class="note"><span class="nowrite">No write, no undo step.</span> Reordering <b>inside</b> a column not in the list is
+allowed: it writes only <code>order</code> and keeps <code>status: outline</code>.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M4 · Keyboard</h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M4</b> · → on a focused card in <code>done</code> skips <code>draft</code> and <code>outline</code> (not in the
+list) and lands in No status. From a column not in the list, ← and → leave it for the nearest list column or No status, and never
+enter another column not in the list.</figcaption>
+<div class="shell" style="width:900px"><div class="body"><div class="board">
+  <div class="col st--neutral" style="width:120px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">writing</span></div><div class="col-body"></div></div>
+  <div class="col st--done" style="width:150px"><div class="col-head"><span class="col-dot"></span><span class="col-label">done</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card focus"><span class="title">The Black Cliffs</span><div class="meta"><span class="bB">done</span></div></div></div></div>
+  <div class="col unknown" style="width:150px;opacity:.55"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">draft <span class="nil">· not in…</span></span></div><div class="col-body"></div></div>
+  <div class="col unknown" style="width:150px;opacity:.55"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">outline <span class="nil">· not in…</span></span></div><div class="col-body"></div></div>
+  <div class="col neutral over" style="width:130px"><div class="col-head"><span class="col-label">No status</span></div><div class="col-body"><div class="empty">Drop here to clear the status</div></div></div>
+</div></div></div>
+<div class="sr">→ : “Moved The Black Cliffs to No status”<br>
+← (from No status) : “Moved The Black Cliffs to done, position 1 of 1”<br>
+→ from <code>draft</code> (not in the list), The Long Watch : “Moved The Long Watch to No status”</div>
+<p class="note">The faded columns are skipped; they are drawn normally in the real Board. Announcements are spec 019's (P6).</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M5 · Badges on the other surfaces <span class="h2s">— option B (P1)</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M5a · card</b> · forge stage, custom stage, not in the list.</figcaption>
+<div style="display:flex;flex-direction:column;gap:6px;width:200px">
+  <div class="card"><span class="title">The Signal Tower</span><div class="meta"><span class="bB st--done">done</span><span class="day">Day 3</span></div></div>
+  <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="bB custom">writing</span><span class="day">Day 1</span></div></div>
+  <div class="card"><span class="title">The Salty Gull</span><div class="meta"><span class="bB unk">draft <span class="q">?</span></span><span class="day">Day 1</span></div></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M5b · Timeline rail</b> · the same badge after the title (rail and swimlane cards alike).</figcaption>
+<div class="tl">
+  <div class="tl-row"><span class="tl-dot"></span><span class="tl-title">The Extinguished Fire</span><span class="bB custom">writing</span><span class="tl-when">Night 1</span></div>
+  <div class="tl-row"><span class="tl-dot"></span><span class="tl-title">The Salty Gull</span><span class="bB unk">draft <span class="q">?</span></span><span class="tl-when">Night 1</span></div>
+  <div class="tl-row"><span class="tl-dot"></span><span class="tl-title">The Signal Tower</span><span class="bB st--done">done</span><span class="tl-when">Night 3</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M5c · Plotgrid cell</b> <span class="mk-tag prop">P3</span> · the plotline colour stays on the left border; the
+stage gets its dot. Today the stage text takes the plotline colour.</figcaption>
+<div class="pg">
+  <div class="pg-h" style="--pc:#e0a84a">The Lighthouse</div><div class="pg-h" style="--pc:#6cb0f0">The Smugglers</div><div class="pg-h" style="--pc:#b38cf0">Elke's Debt</div>
+  <div class="pg-c" style="--pc:#e0a84a"><div class="s"><span class="bB custom" style="font-size:9px">WRITING</span></div><div class="w">Night 1</div></div>
+  <div class="pg-c" style="--pc:#6cb0f0"><div class="s"><span class="bB unk" style="font-size:9px">DRAFT <span class="q">?</span></span></div><div class="w">Night 1</div></div>
+  <div class="pg-c empty-c" style="--pc:#b38cf0"></div>
+  <div class="pg-c" style="--pc:#e0a84a"><div class="s"><span class="bB st--done" style="font-size:9px">DONE</span></div><div class="w">Night 3</div></div>
+  <div class="pg-c empty-c" style="--pc:#6cb0f0"></div>
+  <div class="pg-c" style="--pc:#b38cf0"><div class="s"><span class="bB st--done" style="font-size:9px">DONE</span></div><div class="w">Night 3</div></div>
+</div>
+<p class="note">Plotgrid keeps its uppercase cell text. The cell's aria label reads “writing · Night 1” or “draft, not in the stage list · Night 1”.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M6 · Navigator progress <span class="h2s">— Workbench sidebar</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M6a · default list, nothing chosen</b> · revised, done and final count as written (today's rule without
+the stray <code>written</code>). Test vault: 0 of 6.</figcaption>
+<div class="side">
+  <div class="sec">▾ Act 1 · 3</div>
+  <div class="nrow"><span class="ndot"></span>1 The Extinguished Fire</div>
+  <div class="prog"><div class="prog-bar"><i style="width:0%"></i></div><span class="prog-label">outline 3 · draft 3</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M6b · three stages, “Counts as written from: done”</b> · after the moves in M2, plus The Signal Tower set to
+done. 1 of 6 written (17%). The tally lists <code>draft</code> and <code>outline</code>, which are not in the list, but does not
+count them as written.</figcaption>
+<div class="side">
+  <div class="sec">▾ Act 2 · 3</div>
+  <div class="nrow"><span class="ndot"></span>4 The Signal Tower</div>
+  <div class="prog"><div class="prog-bar"><i style="width:17%"></i></div><span class="prog-label">todo 1 · writing 1 · done 1 · draft 2 · outline 1</span></div>
+</div>
+<p class="note">Tally order: list stages in list order, then values not in the list by name. Today the order follows the order
+the scenes were read in <span class="mk-tag new">new</span>. The bar and its colour are unchanged.</p>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M7 · Settings › Story Forge › Scene stages <span class="h2s">— P6</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M7a · from a FileClass</b> <span class="mk-tag new">new</span> · after the Vault folders group. The list is
+read-only here; “Open FileClass” opens the file that supplied the <code>status</code> field.</figcaption>
+<div class="set">
+  <h4>Scene stages</h4>
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="sdesc">The stages of a scene's status, used by the Board, Timeline, Plotgrid and Navigator. Change them in the scene FileClass.</div>
+    <div class="chips"><span class="bB custom">todo</span><span class="bB custom">writing</span><span class="bB st--done">done</span></div>
+    <div class="src">From <b>fc-scene</b> · 00 Meta/FileClasses/fc-scene.md</div></div>
+    <span class="btn">Open FileClass</span></div>
+  <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div>
+    <div class="sdesc">Scenes at this stage or a later one count as written in the Navigator's progress.</div></div>
+    <span class="dd"><span class="select" style="font-size:12px">done</span></span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M7b · dropdown open</b> · the stages in list order.</figcaption>
+<div class="set" style="width:360px;padding-bottom:110px">
+  <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div></div>
+    <span class="dd" style="position:relative"><span class="select" style="font-size:12px">done</span>
+    <div class="menu"><div>todo</div><div>writing</div><div class="on">done</div></div></span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M7c · built-in</b> · no FileClass claims the scene tag (or its <code>status</code> has no values). No Open
+button.</figcaption>
+<div class="set">
+  <h4>Scene stages</h4>
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="sdesc">The stages of a scene's status, used by the Board, Timeline, Plotgrid and Navigator. Change them in the scene FileClass.</div>
+    <div class="chips"><span class="bB st--idea">idea</span><span class="bB st--outline">outline</span><span class="bB st--draft">draft</span><span class="bB st--revised">revised</span><span class="bB st--done">done</span><span class="bB st--final">final</span></div>
+    <div class="src">Built-in <code>_forge</code> stages: no FileClass with the tag <b>manuscript/scene</b> was found.</div></div></div>
+  <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div>
+    <div class="sdesc">Scenes at this stage or a later one count as written in the Navigator's progress.</div></div>
+    <span class="select" style="font-size:12px">revised</span></div>
+</div>
+<p class="note">Second reason text: “Built-in <code>_forge</code> stages: the <code>status</code> field of fc-scene has no values.”</p>
+</figure>
+
+<figure>
+<figcaption><b>M7d · stored stage gone</b> · the writer chose <code>revised</code>, then switched to three stages. The setting
+shows the fallback and says why. Nothing is rewritten until they choose.</figcaption>
+<div class="set">
+  <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div>
+    <div class="sdesc">Scenes at this stage or a later one count as written in the Navigator's progress.</div>
+    <div class="warnline">“revised” is no longer a stage, so the last stage, done, is used.</div></div>
+    <span class="select" style="font-size:12px">done</span></div>
+</div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M8 · Timeline swimlanes, remembered <span class="h2s">— no visual change</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M8</b> · the existing bar. The choice is now kept per scope (book, plotline or vault) and across restarts.
+A scope never chosen shows <b>Plotline</b>, as today.</figcaption>
+<div class="shell" style="width:620px"><div class="head"><span class="brand">Story Forge</span>
+  <div class="toggle"><span class="mode">Codex</span><span class="mode sel">Timeline</span><span class="mode">Plotgrid</span><span class="mode">Plotlines</span><span class="mode">Board</span></div>
+  <div class="bar"><div class="toggle"><span class="mode">Rail</span><span class="mode sel">Swimlane</span></div><span class="select">Location</span></div></div></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M9 · Phone</h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M9a</b> · the Board scrolls sideways as today; a column not in the list is as wide as any other.</figcaption>
+<div class="phone"><div class="head">
+  <div class="toggle"><span class="mode">Codex</span><span class="mode">Timeline</span><span class="mode sel">Board</span><span class="mode">…</span></div>
+  <div class="bar"><span class="bar-label">Group by</span><span class="select">Status</span></div>
+</div><div class="body"><div class="board">
+  <div class="col st--done" style="width:220px"><div class="col-head"><span class="col-dot"></span><span class="col-label">done</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col unknown" style="width:90px;opacity:.6"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">draft…</span></div><div class="col-body"></div></div>
+</div></div></div>
+</figure>
+
+<figure>
+<figcaption><b>M9b</b> · settings stack: name and description, then the control below.</figcaption>
+<div class="phone"><div class="set">
+  <h4>Scene stages</h4>
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="chips"><span class="bB custom">todo</span><span class="bB custom">writing</span><span class="bB st--done">done</span></div>
+    <div class="src">From <b>fc-scene</b></div></div><span class="btn" style="align-self:flex-start">Open FileClass</span></div>
+  <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div>
+    <div class="sdesc">Scenes at this stage or a later one count as written.</div></div><span class="select" style="font-size:13px;height:32px">done</span></div>
+</div></div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M10 · Light theme <span class="h2s">— P1 contrast</span></h2>
+<div class="gallery light" style="background:#fafafa;padding:16px;border-radius:8px">
+<figure>
+<figcaption style="color:#5c5c5c"><b style="color:#222">M10a</b> · badge option A (coloured text, today's approach) vs B
+(dot + muted text, recommended), with all six forge stages, a custom stage and a value not in the list.</figcaption>
+<div style="display:flex;gap:30px;color:#222">
+  <div class="card" style="width:230px"><span class="title">A · coloured text</span><div class="meta">
+    <span class="bA st--idea">idea</span><span class="bA st--outline">outline</span><span class="bA st--draft">draft</span>
+    <span class="bA st--revised">revised</span><span class="bA st--done">done</span><span class="bA st--final">final</span></div></div>
+  <div class="card" style="width:300px"><span class="title">B · dot + muted text</span><div class="meta">
+    <span class="bB st--idea">idea</span><span class="bB st--outline">outline</span><span class="bB st--draft">draft</span>
+    <span class="bB st--revised">revised</span><span class="bB st--done">done</span><span class="bB st--final">final</span>
+    <span class="bB custom">writing</span><span class="bB unk">draft <span class="q">?</span></span></div></div>
+</div>
+</figure>
+
+<figure>
+<figcaption style="color:#5c5c5c"><b style="color:#222">M10b</b> · M2's board in the light theme.</figcaption>
+<div class="shell" style="width:760px;background:#fafafa"><div class="body" style="background:#fafafa"><div class="board">
+  <div class="col st--neutral" style="width:150px"><div class="col-head"><span class="col-dot ring"></span><span class="col-label">writing</span><span class="col-count">1</span></div><div class="col-body">
+    <div class="card"><span class="title">The Extinguished Fire</span><div class="meta"><span class="bB custom">writing</span></div></div></div></div>
+  <div class="col st--done" style="width:130px"><div class="col-head"><span class="col-dot"></span><span class="col-label">done</span><span class="col-count">0</span></div><div class="col-body"></div></div>
+  <div class="col unknown" style="width:190px"><div class="col-head"><span class="col-dot dash"></span><span class="col-label">draft <span class="nil">· not in the list</span></span><span class="col-count">2</span></div><div class="col-body">
+    <div class="card"><span class="title">The Salty Gull</span><div class="meta"><span class="bB unk">draft <span class="q">?</span></span></div></div></div></div>
+  <div class="col neutral" style="width:120px"><div class="col-head"><span class="col-label">No status</span><span class="col-count">0</span></div><div class="col-body"><div class="empty">Drop here to clear the status</div></div></div>
+</div></div></div>
+</figure>
+</div>
+
+<table class="inv" style="margin-top:14px">
+<tr><th>Colour (Obsidian default)</th><th>Dark vs #1e1e1e</th><th>Light vs #ffffff</th><th>As text (A)</th><th>As dot (B)</th></tr>
+<tr><td>idea / neutral — <code>--text-muted</code></td><td>7.95</td><td>6.69</td><td>passes</td><td>passes</td></tr>
+<tr><td>outline — <code>--color-cyan</code></td><td>10.29</td><td>2.29</td><td>fails in light</td><td>decorative: the name is in the text</td></tr>
+<tr><td>draft — <code>--color-orange</code></td><td>7.12</td><td>2.95</td><td>fails in light</td><td>decorative</td></tr>
+<tr><td>revised — <code>--color-blue</code></td><td>4.15</td><td>4.95</td><td>fails in dark</td><td>decorative</td></tr>
+<tr><td>done — <code>--color-green</code></td><td>8.25</td><td>2.61</td><td>fails in light</td><td>decorative</td></tr>
+<tr><td>final — <code>--color-purple</code></td><td>5.80</td><td>4.95</td><td>passes</td><td>decorative</td></tr>
+<tr><td>badge text in B — <code>--text-muted</code></td><td>7.95</td><td>6.69</td><td colspan="2">passes 4.5:1 in both themes</td></tr>
+</table>
+<p class="note">Ratios computed from Obsidian's default palette values; a custom theme changes them. In B the colour is
+never the only carrier of meaning (WCAG 1.4.1): the stage name is always written.</p>
+
+</body>
+</html>
