@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-21 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-21 |
@@ -14,8 +14,8 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | completed | Approved 2026-12-21: 6 features (4 Must, 2 Should), 25 acceptance criteria |
-| solution.md | pending | |
+| requirements.md | completed | Approved 2026-12-21: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6) |
+| solution.md | in_progress | Draft 2026-12-21: ADR-1–8 confirmed; mockups.html still to author and sign off (CON-3) |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -40,6 +40,11 @@
 | 2026-12-21 | All vocabulary columns drawn even when empty; unknown-value columns only when occupied | Keeps drop targets (today's behaviour); deviation from Storyline (hides unused) to be recorded |
 | 2026-12-21 | Storyline read: unknown values get own columns there too (match); deviations recorded in requirements.md Competitive Analysis: list from FileClass, drops into unknown columns refused, empty stages drawn, threshold instead of per-stage flag, exact-case match | Epic #24: deviations must be decisions |
 | 2026-12-21 | PRD approved; SDD deferred to a later session | User choice: finalize PRD now |
+| 2026-12-21 | SDD written from existing research (no new research round) | User choice; research.md and the approved PRD were enough, plus a targeted code read |
+| 2026-12-21 | Scene FileClass = the one whose tagNames claims the scene entity tag; first `status` with values along its chain, base first; else `_forge` six (SDD ADR-1) | Same rule as the editor's tag claim and chain; alternatives "fc-scene fallback" and "fixed fc-scene" rejected |
+| 2026-12-21 | Swimlane default stays Plotline; PRD F5 corrected from POV (SDD ADR-6) | The PRD's "POV, as today" was wrong: the code defaults to plotline (`AnvilView.ts:807`) |
+| 2026-12-21 | Navigator redraws on FileClass change and on a threshold change (SDD ADR-4) | PRD F1 "without a restart"; `_onFileClassesChanged` and `saveSettings` did not redraw it |
+| 2026-12-21 | SDD ADR-2/3/5/7/8 confirmed: unknown column role via grouping table, one stage colour system on theme variables, global `writtenFrom`, drawn "Scene stages" row, list `status` takes first entry | See solution.md Architecture Decisions |
 
 ## Context
 

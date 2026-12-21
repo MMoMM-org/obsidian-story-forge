@@ -193,10 +193,10 @@ cells, Navigator tally and progress) follow a changed FileClass list today; 1 dr
 - **Acceptance Criteria:**
   - [ ] Given the writer grouped the swimlanes of scope A by Location, When they switch scopes or
         restart Obsidian, Then scope A opens with swimlanes by Location
-  - [ ] Given a scope never chosen, When the Timeline opens in swimlane mode, Then it groups by POV, as
-        today
+  - [ ] Given a scope never chosen, When the Timeline opens in swimlane mode, Then it groups by
+        Plotline, as today
   - [ ] Given a stored choice that is no longer offered, When the Timeline opens, Then it falls back to
-        POV
+        Plotline
 
 #### Feature 6: The settings page shows the list in use
 - **User Story:** As a schema tinkerer, I want to see which stage list the views use and where it comes
