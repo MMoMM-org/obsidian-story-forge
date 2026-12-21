@@ -41,7 +41,7 @@
 		"eslint": "10.16.0",
 		"eslint-plugin-obsidianmd": "0.6.0",
 		"globals": "14.0.0",
-		"jiti": "2.6.1",
+		"jiti": "2.7.0",
 		"jsdom": "^31.3.0",
 		"postcss": "8.5.33",
 		"semantic-release": "26.0.2",
