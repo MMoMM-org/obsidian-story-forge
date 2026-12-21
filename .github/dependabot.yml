@@ -29,3 +29,9 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # TypeScript 7 cannot install yet: typescript-eslint (also pulled in by
+    # eslint-plugin-obsidianmd) peers on typescript <6.1.0, so npm ci fails
+    # with ERESOLVE (#127). Drop this once typescript-eslint supports 7.
+    ignore:
+      - dependency-name: typescript
+        versions: [">=7.0.0"]
