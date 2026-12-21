@@ -910,9 +910,11 @@ describe("L2–L4 · a curated Base's Folders line (spec 015)", () => {
 
 	it("L4: when the file on disk differs from the install, says it is kept as edited", async () => {
 		const w = await curatedWorld({ folders: { included: ["Novels/Ashfall"], excluded: ["00 Meta"] }, onDisk: `${CONTENT}# mine\n` });
-		expect(await foldersLine(await configure(w.root, "cbr"))).toBe(
+		const panel = await configure(w.root, "cbr");
+		// The edit check reads the file and hashes it asynchronously; one flush is not enough under CI load.
+		await vi.waitFor(async () => expect(await foldersLine(panel)).toBe(
 			"Edited since install: kept as you left it. Scope changes no longer reach this file.",
-		);
+		));
 	});
 
 	it("names the recorded folders without 'Same as Scope' when they differ from Scope and the file is unedited", async () => {
