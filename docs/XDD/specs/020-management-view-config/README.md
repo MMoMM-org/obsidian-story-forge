@@ -14,7 +14,7 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | in_progress | Draft for review: 6 features, 25 acceptance criteria |
+| requirements.md | completed | Approved 2026-12-21: 6 features (4 Must, 2 Should), 25 acceptance criteria |
 | solution.md | pending | |
 | plan/ | pending | |
 
@@ -38,6 +38,8 @@
 | 2026-12-21 | Renaming/removing a used status writes nothing | Frontmatter is truth; old values surface as unknown columns and move by drag |
 | 2026-12-21 | One colour system (theme variables), known `_forge` names keep their colour, custom names neutral; "counts as written" = setting "from status X on" (default `revised`) | Removes the dot/badge mismatch and the stray `written`; order comes from the FileClass |
 | 2026-12-21 | All vocabulary columns drawn even when empty; unknown-value columns only when occupied | Keeps drop targets (today's behaviour); deviation from Storyline (hides unused) to be recorded |
+| 2026-12-21 | Storyline read: unknown values get own columns there too (match); deviations recorded in requirements.md Competitive Analysis: list from FileClass, drops into unknown columns refused, empty stages drawn, threshold instead of per-stage flag, exact-case match | Epic #24: deviations must be decisions |
+| 2026-12-21 | PRD approved; SDD deferred to a later session | User choice: finalize PRD now |
 
 ## Context
 

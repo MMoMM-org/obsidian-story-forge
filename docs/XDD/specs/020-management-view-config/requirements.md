@@ -1,6 +1,6 @@
 ---
 title: "Management views follow the scene status vocabulary of the FileClass"
-status: draft
+status: approved
 version: "1.0"
 ---
 
