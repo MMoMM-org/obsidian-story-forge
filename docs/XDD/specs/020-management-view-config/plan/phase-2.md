@@ -64,7 +64,7 @@ never write a value outside the list in force at drop time.
      lint, typecheck and typecheck:test clean.
   5. Success: `[ref: SDD/Acceptance Criteria; F1 list, F2 columns, F2 empty, F2 none, Rule 5 exactly once]`; `[ref: PRD/Feature 1, Feature 2]`
 
-- [ ] **T2.2 Board renderer and strategy** `[activity: frontend-ui]`
+- [x] **T2.2 Board renderer and strategy** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 569-579]`; `[ref: SDD/Implementation Examples; lines: 739-763]`;
      `[ref: SDD/User Interface & UX; lines: 942-1007]`; mockups M2, M3, M4.
