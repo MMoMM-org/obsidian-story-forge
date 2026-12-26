@@ -2596,7 +2596,6 @@ body {
 .sf-pl-dot,
 .sf-pl-rowdot,
 .sf-sw-mini-dot,
-.sf-kb-col-dot,
 .sf-pg-col-dot {
 	background: var(--sf-dot-color, var(--text-faint));
 }
@@ -3254,7 +3253,9 @@ body.is-mobile .sf-ws-kbkey-select {
 	letter-spacing: 0.05em;
 }
 
+/* The stage colour comes from the sf-st--<x> modifiers on the dot (spec 020 ADR-3). */
 .sf-kb-col-dot {
+	background: var(--sf-st-color, var(--text-faint));
 	display: inline-block;
 	width: 8px;
 	height: 8px;

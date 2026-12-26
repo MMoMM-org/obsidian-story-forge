@@ -191,22 +191,32 @@ describe("renderKanban", () => {
 		expect(ideaIdx).toBeLessThan(draftIdx);
 	});
 
-	it("colours each column dot through a CSS custom property (#49)", () => {
+	it("colours each column dot through the stage modifier classes, never inline (#49, spec 020 ADR-3)", () => {
 		const rows = [makeSceneRow({ title: "A", status: "draft", order: 10 })];
 		const groups = statusBoard(rows, STATUS_VOCAB);
 		renderKanban(host, groups, "status", { app, renumber }, handler);
 
 		const dot = host.querySelector("[data-sf-status='draft'] .sf-kb-col-dot") as HTMLElement;
-		expect(dot.style.getPropertyValue("--sf-dot-color")).not.toBe("");
+		expect(dot.className).toBe("sf-kb-col-dot sf-st--draft");
+		expect(dot.style.getPropertyValue("--sf-dot-color")).toBe("");
 		expect(dot.style.background).toBe("");
 	});
 
-	it("colours the neutral column dot with a theme variable (#49)", () => {
+	it("a dot for a value not in the list takes the neutral and unknown modifiers, not sf-st (no nested dot)", () => {
 		const groups = statusBoard([makeSceneRow({ title: "Orphan", status: "published", order: 10 })], STATUS_VOCAB);
 		renderKanban(host, groups, "status", { app, renumber }, handler);
 
-		const dot = host.querySelector("[data-sf-status=''] .sf-kb-col-dot") as HTMLElement;
-		expect(dot.style.getPropertyValue("--sf-dot-color")).toBe("var(--text-faint)");
+		const dot = host.querySelector("[data-sf-status='published'] .sf-kb-col-dot") as HTMLElement;
+		expect(dot.className).toBe("sf-kb-col-dot sf-st--neutral sf-st--unknown");
+	});
+
+	it("draws no dot on the No status column (spec 020 M2)", () => {
+		const groups = statusBoard([makeSceneRow({ title: "Orphan", status: "", order: 10 })], STATUS_VOCAB);
+		renderKanban(host, groups, "status", { app, renumber }, handler);
+
+		const none = host.querySelector("[data-sf-status='']") as HTMLElement;
+		expect(none.querySelector(".sf-kb-col-head")).not.toBeNull();
+		expect(none.querySelector(".sf-kb-col-dot")).toBeNull();
 	});
 
 	// -------------------------------------------------------------------------

@@ -122,14 +122,18 @@ describe("boardModel — status grouping (kanban parity)", () => {
 		expect(titles(allScenes)).toContain("Unknown");
 	});
 
-	it("puts out-of-vocab scenes in a trailing neutral column with key 'none'", () => {
+	it("puts out-of-vocab scenes in their own column after the list, before the trailing 'none' (spec 020)", () => {
 		const rows = [
 			row({ title: "Orphan", status: "published", order: 1 }),
 		];
 		const groups = statusBoard(rows);
+		const own = groups.find((g) => g.key === "status:published");
+		expect(own).toBeDefined();
+		expect(titles(own!.scenes)).toEqual(["Orphan"]);
+		expect(own!.role).toBe("unknown");
+		expect(groups.findIndex((g) => g.key === "status:published")).toBe(STATUS_VOCAB.length);
 		const neutral = groups.find((g) => g.key === "none");
-		expect(neutral).toBeDefined();
-		expect(titles(neutral!.scenes)).toContain("Orphan");
+		expect(neutral!.scenes).toEqual([]);
 		expect(neutral!.label).toBe("No status");
 		// neutral column must be last
 		expect(groups[groups.length - 1]!.key).toBe("none");
@@ -160,11 +164,13 @@ describe("boardModel — status grouping (kanban parity)", () => {
 		expect(groups[groups.length - 1]!.key).toBe("none");
 	});
 
-	it("status columns have role 'value' and the neutral column has role 'none'", () => {
+	it("list columns have role 'value', a value not in the list 'unknown', the neutral column 'none'", () => {
 		const rows = [row({ title: "X", status: "weird", order: 1 })];
 		const groups = statusBoard(rows);
-		const statusCols = groups.filter((g) => g.key.startsWith("status:"));
+		const statusCols = groups.filter((g) => STATUS_VOCAB.some((s) => g.key === `status:${s}`));
+		expect(statusCols).toHaveLength(STATUS_VOCAB.length);
 		expect(statusCols.every((g) => g.role === "value")).toBe(true);
+		expect(groups.find((g) => g.key === "status:weird")?.role).toBe("unknown");
 		const neutral = groups.find((g) => g.key === "none")!;
 		expect(neutral.role).toBe("none");
 	});

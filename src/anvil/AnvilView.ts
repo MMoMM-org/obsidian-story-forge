@@ -1438,7 +1438,8 @@ export class AnvilView extends ItemView {
 
 		const group = this._undo?.openGroup() ?? null;
 		try {
-			const { key, field } = groupField("chapter");
+			// Only Status reads the stage list.
+			const { key, field } = groupField("chapter", []);
 			const result = await this._writeCard(scene.file, [
 				{ key, value: name, field },
 				{ key: "order", value: placement.order, field: ORDER_FIELD },

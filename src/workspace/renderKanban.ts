@@ -46,7 +46,7 @@ import { emptyLine } from "../panel/components";
 import type { CommitEntry } from "../inspector/frontmatterWriter";
 import { type Link, type SceneRow, cardAnnouncement, cardPeople, linkText } from "./workspaceModel";
 import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
-import { appendDot, appendStatusBadge, fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
+import { appendStatusBadge, fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
 import { FORGE_STAGES } from "./sceneStages";
 import {
 	GROUPINGS,
@@ -178,12 +178,12 @@ export function makeBoardDraggable(
 	/** The grouped field's entry for a move into `target` from another column; null → no write. */
 	function fieldEntry(target: BoardColumn): CommitEntry | null {
 		if (target.role === "none") {
-			const { key, field } = groupField(groupBy);
+			const { key, field } = groupField(groupBy, STATUS_VOCAB);
 			return { key, value: undefined, field };
 		}
 		const value = target.role === "new" ? newColumnValue(columns, groupBy) : target.value;
 		if (value === null) return null;
-		const { key, field } = groupField(groupBy, value);
+		const { key, field } = groupField(groupBy, STATUS_VOCAB, value);
 		return { key, value: toFrontmatter(value), field };
 	}
 
@@ -321,7 +321,7 @@ export function renderKanban(
 		if (groupBy === "status") colEl.setAttribute("data-sf-status", column.value?.kind === "text" ? column.value.text : "");
 
 		const headEl = colEl.createDiv({ cls: "sf-kb-col-head" });
-		if (column.color !== undefined) appendDot(headEl, "sf-kb-col-dot", column.color);
+		if (column.stageClass !== undefined) appendColumnDot(headEl, column.stageClass);
 		const labelEl = headEl.createSpan({
 			cls: column.unresolved ? "sf-kb-col-label sf-kb-col-label--unresolved" : "sf-kb-col-label",
 		});
@@ -346,6 +346,15 @@ export function renderKanban(
 			handler.bind(cardEl, scene.file, makeBoardDraggable(scene, columns, groupBy, deps));
 		}
 	}
+}
+
+/**
+ * The column dot in the stage colour. It takes only the `sf-st--<x>` modifiers, which set
+ * `--sf-st-color`: `sf-st` itself would draw a second dot through its `::before`.
+ */
+function appendColumnDot(headEl: HTMLElement, stageClass: string): void {
+	const modifiers = stageClass.split(" ").filter((c) => c.startsWith("sf-st--"));
+	headEl.createSpan({ cls: ["sf-kb-col-dot", ...modifiers].join(" ") });
 }
 
 /** The narrow "+ New act" / "+ New chapter" target (mockup G3, G4, P3): no count, no cards. */
