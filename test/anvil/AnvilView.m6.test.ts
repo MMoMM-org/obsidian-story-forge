@@ -6,7 +6,7 @@
  * and OWNS one InteractionHandler + an aria-live region. This suite proves:
  *   - each layout routes to the right renderer,
  *   - the toolbar switches mode / swimlane key / zoom,
- *   - the swimlane key persists per-scope (ADR-20),
+ *   - the swimlane key is remembered per scope (ADR-20; in memory without options.timeline),
  *   - the handler is constructed once and destroyed on close (CON-4),
  *   - a write failure marks the card + fires a Notice (ADR-24),
  *   - the aria-live region is created and announced into (F8),
@@ -207,7 +207,7 @@ describe("AnvilView M6 — Timeline toolbar", () => {
 		expect(heads).toContain("Jonas Kell");
 	});
 
-	it("persists the swimlane key per-scope (selected key wins after a re-render)", () => {
+	it("remembers the swimlane key per scope (selected key wins after a re-render)", () => {
 		click(view.contentEl.querySelector(`[data-ws-tlmode="swimlane"]`));
 		selectKey("location");
 		// A fresh render (re-selecting the layout) keeps the chosen swimlane key.
