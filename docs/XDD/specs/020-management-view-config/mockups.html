@@ -199,6 +199,10 @@ field of the scene FileClass, the same list the editor already offers. Spec: <co
 <code>solution.md</code> ADR-1–8. Data: the test vault's six scenes. Legend: <span class="mk-tag new">new</span> new in
 this spec · <span class="mk-tag prop">P</span> open point below.</p>
 
+<div class="banner" style="border-left-color:#7cd99a"><b>Signed off 2026-12-26</b> — M1–M10 with P1–P6 as recommended (P1: option B).
+<b>M7e</b> was added after the SDD validation the same day (source texts for a folder claim, several claimants, and values
+Story Forge cannot read; the amended "no FileClass" text) and needs its own acknowledgement.</div>
+
 <div class="banner"><b>Rules shown in these states</b>
 <p class="rule">• <b>One list.</b> The stages come from the FileClass that claims the scene tag, in its order. Without one,
 the six <code>_forge</code> stages apply and every view looks as today. Nothing is copied into the plugin's data, and
@@ -213,7 +217,7 @@ Nothing can be dropped into one from elsewhere, and ←/→ skip it. A drop on <
 <p class="rule">• <b>Counts as written from</b> (settings): that stage and every later one fill the Navigator's progress bar.</p>
 </div>
 
-<div class="mk-open"><b>Open points</b>
+<div class="mk-open"><b>Open points — decided 2026-12-26 as recommended</b>
 <ol>
 <li><b>P1 · Badge style (contrast).</b> Today badges are coloured text (A). With Obsidian's default palette in the
 light theme, that text measures 2.3:1 (cyan), 2.6:1 (green) and 2.95:1 (orange) against white, below the 4.5:1 that
@@ -251,6 +255,7 @@ files?
 <tr><td>M5</td><td>Badges on card, Timeline and Plotgrid: forge stage, custom stage, not in the list</td><td>F2, F3</td></tr>
 <tr><td>M6</td><td>Navigator progress with the threshold; a value not in the list in the tally</td><td>F2, F4</td></tr>
 <tr><td>M7</td><td>Settings › Scene stages: from a FileClass, built-in, stored stage gone</td><td>F4, F6</td></tr>
+<tr><td>M7e</td><td>Source texts: folder claim, several claimants, unreadable values source, amended “no FileClass” (added after validation)</td><td>F1, F6</td></tr>
 <tr><td>M8</td><td>Timeline swimlane choice, remembered</td><td>F5</td></tr>
 <tr><td>M9</td><td>Phone: Board and settings</td><td>F1, F4</td></tr>
 <tr><td>M10</td><td>Light theme, with the contrast table</td><td>F3</td></tr>
@@ -330,7 +335,7 @@ their own columns, marked, after the list and before No status.</figcaption>
 gone on the next render. Hovering the badge shows <i>“Not in the stage list”</i>. <code>draft</code> is neutral here,
 not orange: once a value is not in the list, it is neutral even if it has a forge name.</p>
 <div class="sr">Card S2 (screen reader): “The Salty Gull — draft, not in the stage list. POV Mara Stoneway”<br>
-Column header: “draft, not in the list, 2 scenes”</div>
+Column header: “draft, not in the stage list, 2 scenes”</div>
 </figure>
 </div>
 
@@ -390,7 +395,7 @@ enter another column not in the list.</figcaption>
 <div class="sr">→ : “Moved The Black Cliffs to No status”<br>
 ← (from No status) : “Moved The Black Cliffs to done, position 1 of 1”<br>
 → from <code>draft</code> (not in the list), The Long Watch : “Moved The Long Watch to No status”</div>
-<p class="note">The faded columns are skipped; they are drawn normally in the real Board. Announcements are spec 019's (P6).</p>
+<p class="note">The faded columns are skipped; they are drawn normally in the real Board. Announcements are spec 019's (its P6).</p>
 </figure>
 </div>
 
@@ -494,12 +499,12 @@ button.</figcaption>
   <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
     <div class="sdesc">The stages of a scene's status, used by the Board, Timeline, Plotgrid and Navigator. Change them in the scene FileClass.</div>
     <div class="chips"><span class="bB st--idea">idea</span><span class="bB st--outline">outline</span><span class="bB st--draft">draft</span><span class="bB st--revised">revised</span><span class="bB st--done">done</span><span class="bB st--final">final</span></div>
-    <div class="src">Built-in <code>_forge</code> stages: no FileClass with the tag <b>manuscript/scene</b> was found.</div></div></div>
+    <div class="src">Built-in <code>_forge</code> stages: no FileClass claims the tag <b>manuscript/scene</b> or the folder of a scene.</div></div></div>
   <div class="srow"><div class="sinfo"><div class="sname">Counts as written from</div>
     <div class="sdesc">Scenes at this stage or a later one count as written in the Navigator's progress.</div></div>
     <span class="select" style="font-size:12px">revised</span></div>
 </div>
-<p class="note">Second reason text: “Built-in <code>_forge</code> stages: the <code>status</code> field of fc-scene has no values.”</p>
+<p class="note">Second reason text: “Built-in <code>_forge</code> stages: the <code>status</code> field of fc-scene has no values.”, with the Open FileClass button. The first text was amended in M7e.</p>
 </figure>
 
 <figure>
@@ -510,6 +515,44 @@ shows the fallback and says why. Nothing is rewritten until they choose.</figcap
     <div class="sdesc">Scenes at this stage or a later one count as written in the Navigator's progress.</div>
     <div class="warnline">“revised” is no longer a stage, so the last stage, done, is used.</div></div>
     <span class="select" style="font-size:12px">done</span></div>
+</div>
+</figure>
+</div>
+
+<!-- ===================================================================== -->
+<h2>M7e · Source texts <span class="h2s">— added after the SDD validation, 2026-12-26</span></h2>
+<div class="gallery">
+<figure>
+<figcaption><b>M7e-1 · claimed by folder</b> <span class="mk-tag new">new</span> · no FileClass carries the scene tag, but
+fc-manuscript lists the scenes' folder in <code>filesPaths</code>, as the editor would use it.</figcaption>
+<div class="set">
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="chips"><span class="bB custom">planned</span><span class="bB custom">drafted</span><span class="bB st--final">final</span></div>
+    <div class="src">From <b>fc-manuscript</b> · 00 Meta/FileClasses/fc-manuscript.md — it claims the folder of your scenes.</div></div>
+    <span class="btn">Open FileClass</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M7e-2 · several claimants</b> <span class="mk-tag new">new</span> · two FileClasses carry the scene tag. The
+first by path is used, so the choice never changes between sessions.</figcaption>
+<div class="set">
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="chips"><span class="bB st--idea">idea</span><span class="bB st--draft">draft</span><span class="bB st--done">done</span></div>
+    <div class="src">From <b>fc-scene-alt</b> · 00 Meta/FileClasses/fc-scene-alt.md</div>
+    <div class="src">Also claimed by fc-scene. The first by path is used.</div></div>
+    <span class="btn">Open FileClass</span></div>
+</div>
+</figure>
+
+<figure>
+<figcaption><b>M7e-3 · values Story Forge can't read</b> <span class="mk-tag new">new</span> · the <code>status</code> field
+takes its values from a note or a query (Metadata Menu), so the built-in stages apply.</figcaption>
+<div class="set">
+  <div class="srow"><div class="sinfo"><div class="sname">Stages</div>
+    <div class="chips"><span class="bB st--idea">idea</span><span class="bB st--outline">outline</span><span class="bB st--draft">draft</span><span class="bB st--revised">revised</span><span class="bB st--done">done</span><span class="bB st--final">final</span></div>
+    <div class="src">Built-in <code>_forge</code> stages: the <code>status</code> field of fc-scene takes its values from a note or a query, which Story Forge can't read.</div></div>
+    <span class="btn">Open FileClass</span></div>
 </div>
 </figure>
 </div>
@@ -541,7 +584,7 @@ A scope never chosen shows <b>Plotline</b>, as today.</figcaption>
 </figure>
 
 <figure>
-<figcaption><b>M9b</b> · settings stack: name and description, then the control below.</figcaption>
+<figcaption><b>M9b</b> · settings stack: name and description, then the control below. The texts are the same strings as on the desktop; they are shortened here only to fit the drawing.</figcaption>
 <div class="phone"><div class="set">
   <h4>Scene stages</h4>
   <div class="srow"><div class="sinfo"><div class="sname">Stages</div>

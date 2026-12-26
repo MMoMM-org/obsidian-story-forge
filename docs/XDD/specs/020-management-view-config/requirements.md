@@ -1,7 +1,7 @@
 ---
 title: "Management views follow the scene status vocabulary of the FileClass"
 status: approved
-version: "1.0"
+version: "1.1"
 ---
 
 # Product Requirements Document
@@ -28,6 +28,9 @@ version: "1.0"
 - [x] A new team member could understand this PRD
 
 ---
+
+> Version 1.1 (2026-12-26): F5's default corrected from POV to Plotline (SDD ADR-6); the colour risk
+> row and the mockup open question updated after the mockup sign-off. Approval unchanged.
 
 ## Product Overview
 
@@ -323,7 +326,7 @@ the test vault.
 |------|--------|------------|------------|
 | A FileClass edit leaves many scenes in unknown-stage columns | Medium | Medium | They stay visible and marked; moving them is one drag each, undoable; no automatic rewrite |
 | The Board and the editor still disagree in some path | High | Low | One stage list for every view, read like the editor reads it; tests on a custom list |
-| Colour change surprises existing users | Low | Medium | Only `done` badge and dot change, to match each other; mockups show before/after |
+| Colour change surprises existing users | Low | Medium | One colour system; badges become a coloured dot plus muted text for contrast (mockup P1), Plotgrid cells take the stage colour (P3); mockups show before/after (M1, M10) |
 | A stale threshold silently changes the progress bar | Medium | Low | Fallback rule is fixed and shown in the setting |
 | Many unknown values flood the Board | Low | Low | Columns only for values in use; horizontal scroll as today |
 
@@ -335,8 +338,9 @@ the test vault.
 - [x] Renames? No rewrite (user decision, logged).
 - [x] Colours and "written"? One system, custom names neutral, threshold setting (user decision, logged).
 - [x] Empty stage columns? All list columns drawn (user decision, logged).
-- [ ] The look of unknown-stage columns, the unified colours and the setting (light and dark, desktop
-      and phone) is settled in `mockups.html` and its sign-off.
+- [x] The look of unknown-stage columns, the unified colours and the setting (light and dark, desktop
+      and phone) is settled in `mockups.html` and its sign-off (signed off 2026-12-26, P1–P6 as
+      recommended).
 
 ---
 

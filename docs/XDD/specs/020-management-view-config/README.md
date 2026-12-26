@@ -14,9 +14,9 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | completed | Approved 2026-12-21: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6) |
-| solution.md | in_progress | Draft v1.1: ADR-1–8 confirmed; synced to the signed-off mockups 2026-12-26 |
-| mockups.html | completed | M1–M10 signed off 2026-12-26, P1–P6 as recommended |
+| requirements.md | completed | Approved 2026-12-21, v1.1 2026-12-26: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6); stale markers fixed |
+| solution.md | in_progress | v1.2 2026-12-26: validation findings applied; ADR-1–9 confirmed |
+| mockups.html | in_progress | M1–M10 signed off 2026-12-26, P1–P6 as recommended; M7e (added after validation) awaits acknowledgement |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -48,6 +48,12 @@
 | 2026-12-21 | SDD ADR-2/3/5/7/8 confirmed: unknown column role via grouping table, one stage colour system on theme variables, global `writtenFrom`, drawn "Scene stages" row, list `status` takes first entry | See solution.md Architecture Decisions |
 | 2026-12-26 | Mockups M1–M10 signed off, P1–P6 as recommended | P1 badge = coloured dot + muted text: coloured text fails WCAG AA in the light theme (cyan 2.3, green 2.6, orange 2.95); P3 Plotgrid cells take the stage colour; P2/P4/P5/P6 as drawn |
 | 2026-12-26 | Navigator tally label in list order, then values not in the list by name (M6) | Same order as the Board's columns; added to the SDD (`orderedTally`) |
+| 2026-12-26 | Spec validation (Agent Team: completeness, consistency, alignment, coverage): Critical — 8 FAILs, ~30 WARNs, ambiguity ~1.5 % | Findings applied in SDD v1.2; see the rows below for the user decisions |
+| 2026-12-26 | A drop is checked against the list in force when it ends: `KanbanDeps.stages` live getter, target role from the DOM (SDD ADR-9) | The interaction handler keeps the strategy from the drag's start render, so a stale value could be written; cancelling drags on re-render rejected |
+| 2026-12-26 | Scene FileClass = first by path claiming the scene tag, else first by path claiming a scene note's folder; others named in settings (SDD ADR-1 amended) | Same order as the editor (tag, then filesPaths); path order makes the choice deterministic |
+| 2026-12-26 | The first `status` declaration along the chain decides, as in the editor; no values / wrong type / values from a note or query → built-in with a reason (SDD ADR-1 amended) | Editor and views can never disagree; values notes/queries are a recorded limitation |
+| 2026-12-26 | Numbers and booleans in `status` are shown as text; a list takes its first usable entry (SDD ADR-8 amended) | PRD: no stage a scene holds is hidden |
+| 2026-12-26 | Mockup state M7e added (folder claim, several claimants, unreadable values source, amended "no FileClass" text) | New texts the amended ADR-1 needs; awaiting acknowledgement before coding |
 
 ## Context
 
