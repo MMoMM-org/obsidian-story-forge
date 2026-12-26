@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Stage list, values and styles"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -99,7 +99,7 @@ written set, scene status as text, the stage style, and the two stored settings.
   4. Validate: existing `sceneMapper` tests green; new tests mutation-checked; lint and typecheck clean.
   5. Success: `[ref: SDD/Acceptance Criteria; Rule 2 matching, Edge: values]`; `[ref: PRD/Business Rules; Rule 2]`
 
-- [ ] **T1.4 Stage style and badge** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T1.4 Stage style and badge** `[activity: frontend-ui]` `[parallel: true]`
 
   After T1.2 (needs `FORGE_STAGES`); parallel with T1.3 and T1.5.
 
@@ -125,7 +125,7 @@ written set, scene status as text, the stage style, and the two stored settings.
      neutral" rule.
   5. Success: `[ref: SDD/Acceptance Criteria; F3 same colour, F3 neutral, F3 themes, F2 badges]`; `[ref: PRD/Feature 3]`
 
-- [ ] **T1.5 Stored settings and swimlane key guard** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.5 Stored settings and swimlane key guard** `[activity: domain-modeling]` `[parallel: true]`
 
   After T1.2; parallel with T1.3 and T1.4.
 
@@ -139,7 +139,7 @@ written set, scene status as text, the stage style, and the two stored settings.
   4. Validate: settings tests green; mutation-check the own-key read; lint and typecheck clean.
   5. Success: `[ref: SDD/Acceptance Criteria; F5 stale, F4 no write]`; `[ref: PRD/Business Rules; Rule 7]`
 
-- [ ] **T1.6 Phase Validation** `[activity: validate]`
+- [x] **T1.6 Phase Validation** `[activity: validate]`
 
   - Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run typecheck:test`, `npm run build`. Only the
     badge classes changed visibly (their three tests re-pointed in T1.4); the rest of the suite is
