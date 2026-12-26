@@ -106,7 +106,16 @@ let board: Board | null = null;
 function render(
 	rows: SceneRow[],
 	groupBy: BoardGroupBy,
-	opts: { characters?: Link[]; prompt?: boolean; renumber?: () => Promise<void>; group?: boolean } = {},
+	opts: {
+		characters?: Link[];
+		prompt?: boolean;
+		renumber?: () => Promise<void>;
+		group?: boolean;
+		/** The list the board is drawn from (default STATUS_VOCAB). */
+		statuses?: readonly string[];
+		/** The live list `deps.stages` returns (default: `statuses`). */
+		stages?: () => readonly string[];
+	} = {},
 ): Board {
 	const app = new App();
 	for (const r of rows) {
@@ -137,8 +146,14 @@ function render(
 	const promptNewChapter = vi.fn();
 	// A given renumber is passed unwrapped: vi.fn handles the promises it returns, which would
 	// hide an unhandled rejection.
-	const deps: KanbanDeps = { app, renumber: opts.renumber ?? renumber, ...(opts.prompt === false ? {} : { promptNewChapter }) };
-	const columns = boardModel(rows, groupBy, { statuses: STATUS_VOCAB, characters: opts.characters ?? [], locations: [] });
+	const statuses = opts.statuses ?? STATUS_VOCAB;
+	const deps: KanbanDeps = {
+		app,
+		renumber: opts.renumber ?? renumber,
+		stages: opts.stages ?? ((): readonly string[] => statuses),
+		...(opts.prompt === false ? {} : { promptNewChapter }),
+	};
+	const columns = boardModel(rows, groupBy, { statuses, characters: opts.characters ?? [], locations: [] });
 	renderKanban(host, columns, groupBy, deps, handler);
 	board = { app, host, handler, writes, renumber, announce, group, promptNewChapter };
 	return board;
@@ -410,8 +425,14 @@ describe("makeBoardDraggable — drops", () => {
 	it("KanbanDeps requires renumber, so no Board drop can skip the sibling renumber (ADR-8)", () => {
 		// The check is the type: `npm run typecheck:test` fails if renumber becomes optional again.
 		// @ts-expect-error renumber is a required member
-		const deps: KanbanDeps = { app: new App() };
-		expect(Object.keys(deps)).toEqual(["app"]);
+		const deps: KanbanDeps = { app: new App(), stages: () => STATUS_VOCAB };
+		expect(Object.keys(deps)).toEqual(["app", "stages"]);
+	});
+
+	it("KanbanDeps requires stages, the live list a drop is checked against (spec 020 ADR-9)", () => {
+		// @ts-expect-error stages is a required member
+		const deps: KanbanDeps = { app: new App(), renumber: async (): Promise<void> => {} };
+		expect(Object.keys(deps)).toEqual(["app", "renumber"]);
 	});
 });
 
@@ -644,5 +665,199 @@ describe("makeBoardDraggable — drag outline (P7)", () => {
 		underPointer = col(b, "new");
 		pointer("pointermove", window, 101);
 		expect(over(b)).toEqual([]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// spec 020 T2.2: columns not in the stage list (ADR-9, mockups M2, M3, M4)
+// ---------------------------------------------------------------------------
+
+describe("makeBoardDraggable — columns not in the stage list (spec 020)", () => {
+	const LIST: readonly string[] = ["todo", "writing", "done"];
+
+	/** Columns: todo, writing, done, draft (not in the list), outline (not in the list), none. */
+	function stageBoard(stages?: () => readonly string[]): Board {
+		return render([
+			scene({ title: "Msg", status: "todo" }),
+			scene({ title: "Fire", status: "writing" }),
+			scene({ title: "Black", status: "done" }),
+			scene({ title: "Gull", status: "draft", order: 10 }),
+			scene({ title: "Watch", status: "draft", order: 20 }),
+			scene({ title: "Cliffs", status: "outline" }),
+			scene({ title: "Loose", status: "" }),
+		], "status", { statuses: LIST, ...(stages ? { stages } : {}) });
+	}
+
+	const refused = (b: Board): string[] =>
+		Array.from(b.host.querySelectorAll(".sf-kb-col--refuse")).map((e) => e.getAttribute("data-sf-col-key") ?? "");
+	const over = (b: Board): string[] =>
+		Array.from(b.host.querySelectorAll(".sf-kb-col--over")).map((e) => e.getAttribute("data-sf-col-key") ?? "");
+
+	describe("drops (F2)", () => {
+		it("a drop into another column not in the list writes nothing (P5)", async () => {
+			const b = stageBoard();
+			await drop(card(b, "Gull"), body(b, "status:outline"));
+			await drop(card(b, "Fire"), card(b, "Cliffs"));
+
+			expect(b.writes).toHaveLength(0);
+			expect(fm(b, "Gull")["status"]).toBe("draft");
+			expect(fm(b, "Fire")["status"]).toBe("writing");
+		});
+
+		it("a drop inside its own column not in the list writes only order and keeps the status", async () => {
+			const b = stageBoard();
+			await drop(card(b, "Watch"), card(b, "Gull"));
+
+			expect(b.writes).toHaveLength(1);
+			expect(b.writes[0]!.entries.map((e) => e.key)).toEqual(["order"]);
+			expect(fm(b, "Watch")["status"]).toBe("draft");
+		});
+
+		it("a drop on No status removes the status in one write, one undo group", async () => {
+			const b = stageBoard();
+			await drop(card(b, "Gull"), body(b, "none"));
+
+			expect(b.writes).toHaveLength(1);
+			const [status, order] = b.writes[0]!.entries;
+			expect(status).toMatchObject({ key: "status" });
+			expect(status!.value).toBeUndefined();
+			expect(order).toMatchObject({ key: "order" });
+			expect("status" in fm(b, "Gull")).toBe(false);
+		});
+
+		it("a drop on a list column writes [status, order], with the select values of the list", async () => {
+			const b = stageBoard();
+			await drop(card(b, "Gull"), body(b, "status:writing"));
+
+			expect(shape(b.writes[0]!.entries)).toEqual([
+				{ key: "status", value: "writing" },
+				{ key: "order", value: 20 },
+			]);
+			expect(b.writes[0]!.entries[0]!.field).toEqual({ name: "status", type: "select", values: [...LIST] });
+			expect(fm(b, "Gull")["status"]).toBe("writing");
+		});
+	});
+
+	describe("the list changes during the drag (F2 mid-drag, ADR-9)", () => {
+		it("a drop on a column whose value has left the list writes nothing", async () => {
+			let live = LIST;
+			const b = stageBoard(() => live);
+			pointer("pointerdown", card(b, "Msg"), 100);
+			live = ["todo", "done"];
+			underPointer = body(b, "status:writing");
+			pointer("pointermove", window, 120);
+			pointer("pointerup", window, 120);
+			await vi.runAllTimersAsync();
+
+			expect(b.writes).toHaveLength(0);
+			expect(fm(b, "Msg")["status"]).toBe("todo");
+		});
+
+		it("a key move onto such a column writes nothing either", async () => {
+			let live = LIST;
+			const b = stageBoard(() => live);
+			live = ["todo", "done"];
+			await press(card(b, "Msg"), "ArrowRight");
+
+			expect(b.writes).toHaveLength(0);
+		});
+
+		it("the written field takes its select values from the list in force at drop time", async () => {
+			let live = LIST;
+			const b = stageBoard(() => live);
+			live = [...LIST, "final"];
+			await drop(card(b, "Msg"), body(b, "status:done"));
+
+			expect(b.writes[0]!.entries[0]!.field).toEqual({ name: "status", type: "select", values: [...live] });
+		});
+
+		it.each<[BoardGroupBy, SceneRow[], string, string]>([
+			["act", [scene({ title: "A", act: 1 }), scene({ title: "B", act: 2 })], "act:2", "act"],
+			["chapter", [scene({ title: "A", chapter: "1" }), scene({ title: "B", chapter: "2" })], "chapter:2", "chapter"],
+			["pov", [scene({ title: "A", pov: MARA }), scene({ title: "B", pov: JONAS })], "pov:Jonas Kell", "pov"],
+		])("under %s the live check never refuses", async (groupBy, rows, target, key) => {
+			const b = render(rows, groupBy, { characters: [JONAS, MARA], stages: () => [] });
+			await drop(card(b, "A"), body(b, target));
+
+			expect(b.writes).toHaveLength(1);
+			expect(b.writes[0]!.entries[0]!.key).toBe(key);
+		});
+
+		it("under location the live check never refuses", async () => {
+			const harbor: Link = { name: "Moonharbor", path: "locations/Moonharbor.md" };
+			const b = render([{ ...scene({ title: "A" }), location: harbor }], "location", { stages: () => [] });
+			await drop(card(b, "A"), body(b, "none"));
+
+			expect(b.writes).toHaveLength(1);
+			expect(b.writes[0]!.entries[0]!.key).toBe("location");
+		});
+	});
+
+	describe("keys skip every column not in the list (F1, M4)", () => {
+		it("→ from a list column skips them and lands on No status", async () => {
+			const b = stageBoard();
+			await press(card(b, "Black"), "ArrowRight");
+
+			expect(b.writes[0]!.entries[0]).toMatchObject({ key: "status" });
+			expect(b.writes[0]!.entries[0]!.value).toBeUndefined();
+			expect(b.announce).toHaveBeenCalledWith("Moved Black to No status");
+		});
+
+		it("← from No status skips them and lands on the last list column", async () => {
+			const b = stageBoard();
+			await press(card(b, "Loose"), "ArrowLeft");
+
+			expect(shape(b.writes[0]!.entries)[0]).toEqual({ key: "status", value: "done" });
+		});
+
+		it("→ from a card's own column not in the list never enters another one", async () => {
+			const b = stageBoard();
+			await press(card(b, "Watch"), "ArrowRight");
+
+			expect(b.writes[0]!.entries[0]!.value).toBeUndefined();
+			expect(b.announce).toHaveBeenCalledWith("Moved Watch to No status");
+		});
+
+		it("← from a card's own column not in the list leaves for the nearest list column", async () => {
+			const b = stageBoard();
+			await press(card(b, "Cliffs"), "ArrowLeft");
+
+			expect(shape(b.writes[0]!.entries)[0]).toEqual({ key: "status", value: "done" });
+			expect(b.announce).toHaveBeenCalledWith("Moved Cliffs to done, position 2 of 2");
+		});
+	});
+
+	describe("hover while a drag is armed (P5, M3b)", () => {
+		it("a column not in the list gets sf-kb-col--refuse and no outline; both clear on leaving and on drop", async () => {
+			const b = stageBoard();
+			pointer("pointerdown", card(b, "Fire"), 100);
+			underPointer = body(b, "status:outline");
+			pointer("pointermove", window, 120);
+			expect(refused(b)).toEqual(["status:outline"]);
+			expect(over(b)).toEqual([]);
+
+			underPointer = body(b, "status:todo");
+			pointer("pointermove", window, 130);
+			expect(refused(b)).toEqual([]);
+			expect(over(b)).toEqual(["status:todo"]);
+
+			underPointer = card(b, "Gull");
+			pointer("pointermove", window, 140);
+			expect(refused(b)).toEqual(["status:draft"]);
+			pointer("pointerup", window, 140);
+			await vi.runAllTimersAsync();
+			expect(refused(b)).toEqual([]);
+			expect(b.writes).toHaveLength(0);
+		});
+
+		it("the card's own column not in the list is outlined, not refused: a reorder there is allowed", () => {
+			const b = stageBoard();
+			pointer("pointerdown", card(b, "Watch"), 100);
+			underPointer = body(b, "status:draft");
+			pointer("pointermove", window, 120);
+
+			expect(over(b)).toEqual(["status:draft"]);
+			expect(refused(b)).toEqual([]);
+		});
 	});
 });

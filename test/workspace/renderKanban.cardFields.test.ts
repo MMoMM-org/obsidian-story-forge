@@ -107,7 +107,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 
 	function drawCard(scene: SceneRow): HTMLElement {
 		host.replaceChildren();
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}) };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB };
 		renderKanban(host, statusBoard([scene], STATUS_VOCAB), "status", deps, handler);
 		return host.querySelector(".sf-kb-card") as HTMLElement;
 	}
@@ -327,7 +327,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 	it("+N gets the list when popoverHost is given", () => {
 		const popoverHost = document.body.createDiv();
 		try {
-			const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost };
+			const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB, popoverHost };
 			const gathering = makeSceneRow({
 				title: "The Gathering",
 				pov: link("Mara Stoneway"),
@@ -351,7 +351,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 			title: "The Gathering",
 			characters: [link("A"), link("B"), link("C"), link("D")],
 		});
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB, popoverHost: host };
 		renderKanban(host, statusBoard([gathering], STATUS_VOCAB), "status", deps, handler);
 		const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
 		more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));

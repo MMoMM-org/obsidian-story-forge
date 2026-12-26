@@ -1395,6 +1395,8 @@ export class AnvilView extends ItemView {
 			{
 				app: this.app,
 				renumber: (writes, group) => this._renumber(writes, group),
+				// T2.3 wires the live sceneStages list here.
+				stages: () => STATUS_VOCAB,
 				promptNewChapter: (scene, suggested, existing): void => {
 					new ChapterNameModal(this.app, scene.title, suggested, existing, (name) => {
 						void this._writeNewChapter(scene, name);

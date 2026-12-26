@@ -15,6 +15,10 @@
  * Key moves announce "Moved <title> to <column>, position i of n" (`describeKeyMove`,
  * ADR-10); while a drag is armed the column under the pointer carries `sf-kb-col--over`
  * (ADR-11), and a hovered "New act" hint names the act the drop would create (G9a).
+ * A Status column not in the stage list (spec 020) is never a target from another column:
+ * ←/→ skip it, a drop there writes nothing and hovering it sets `sf-kb-col--refuse`
+ * instead of the outline. A value is checked at drop time against `deps.stages()`, the
+ * list in force now, through `GROUPINGS[groupBy].isKnown` (spec 020 ADR-9).
  *
  * Card DOM:
  *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-col][data-sf-card-body]
@@ -29,7 +33,9 @@
  *     .sf-kb-card-meta   — status badge etc.
  *
  * Column DOM (ADR-2):
- *   .sf-kb-col[data-sf-col-key][data-sf-status — status grouping only]
+ *   .sf-kb-col[data-sf-col-key][data-sf-status — status list columns and "none" only]
+ *   .sf-kb-col.sf-kb-col--unknown[data-sf-col-key][data-sf-col-unknown][aria-label] — a status
+ *     not in the stage list: label + .sf-kb-col-nil "· not in the list", dashed-ring dot, no hint
  *     .sf-kb-col-head — dot (status only, P4), .sf-kb-col-label (--unresolved; an act's
  *                       shared beat as .sf-kb-col-beat inside it), count
  *     .sf-kb-col-body — card drop zone; an empty "none" column holds .sf-kb-col-hint
@@ -47,10 +53,8 @@ import type { CommitEntry } from "../inspector/frontmatterWriter";
 import { type Link, type SceneRow, cardAnnouncement, cardPeople, linkText } from "./workspaceModel";
 import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
 import { appendStatusBadge, fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
-import { FORGE_STAGES } from "./sceneStages";
 import {
 	GROUPINGS,
-	STATUS_VOCAB,
 	groupField,
 	newColumnValue,
 	toFrontmatter,
@@ -100,6 +104,11 @@ export interface KanbanDeps {
 	 * onto "New chapter" does nothing.
 	 */
 	promptNewChapter?: (scene: SceneRow, suggested: string, existing: readonly string[]) => void;
+	/**
+	 * The stage list in force NOW (sceneStages on call), read at drop and key time (spec 020
+	 * ADR-9): the board may have been drawn from an older list while a drag was armed.
+	 */
+	stages: () => readonly string[];
 }
 
 /**
@@ -124,6 +133,12 @@ export function renumberTracked(
 
 /** The class on the column (or "new" target) under the pointer while a drag is armed (P7). */
 const OVER_CLASS = "sf-kb-col--over";
+
+/** The class on a column not in the stage list under the pointer: not a target (spec 020 P5). */
+const REFUSE_CLASS = "sf-kb-col--refuse";
+
+/** Marks a column not in the stage list in the DOM (spec 020); the drop reads it there. */
+const UNKNOWN_ATTR = "data-sf-col-unknown";
 
 /** The "new" target's resting hint; while a card hovers "New act" it names the act instead (G9a). */
 const NEW_HINT = "Drop a scene here";
@@ -155,10 +170,12 @@ export function makeBoardDraggable(
 	function outline(el: Element | null): void {
 		if (el === outlined) return;
 		if (outlined) {
-			outlined.classList.remove(OVER_CLASS);
+			outlined.classList.remove(OVER_CLASS, REFUSE_CLASS);
 			setNewHint(outlined, NEW_HINT);
 		}
-		if (el) {
+		if (el && refuses(el)) {
+			el.classList.add(REFUSE_CLASS);
+		} else if (el) {
 			el.classList.add(OVER_CLASS);
 			const target = columns.find((c) => c.key === el.getAttribute("data-sf-col-key"));
 			const label = target?.role === "new" ? moveLabel(target) : null;
@@ -167,23 +184,40 @@ export function makeBoardDraggable(
 		outlined = el;
 	}
 
-	/** The model column ←/→ lands on, in model order ("new" and "none" included). */
-	function neighbour(key: string): BoardColumn | undefined {
-		if (own === undefined) return undefined;
-		if (key === "ArrowRight") return columns[ownIdx + 1];
-		if (key === "ArrowLeft") return ownIdx > 0 ? columns[ownIdx - 1] : undefined;
-		return undefined;
+	/** A column element not in the stage list, other than the card's own: no drop there (P5). */
+	function refuses(colEl: Element): boolean {
+		return colEl.hasAttribute(UNKNOWN_ATTR) && colEl.getAttribute("data-sf-col-key") !== own?.key;
 	}
 
-	/** The grouped field's entry for a move into `target` from another column; null → no write. */
+	/**
+	 * The model column ←/→ lands on, in model order ("new" and "none" included), skipping
+	 * every column not in the stage list (spec 020 M4).
+	 */
+	function neighbour(key: string): BoardColumn | undefined {
+		if (own === undefined) return undefined;
+		const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+		if (step === 0) return undefined;
+		let j = ownIdx + step;
+		while (columns[j]?.role === "unknown") j += step;
+		return columns[j];
+	}
+
+	/**
+	 * The grouped field's entry for a move into `target` from another column; null → no write.
+	 * The value is checked against the list in force now (spec 020 ADR-9): only a grouping
+	 * that declares `isKnown` (Status) can refuse it, and the field is built from that list.
+	 */
 	function fieldEntry(target: BoardColumn): CommitEntry | null {
+		const live = deps.stages();
 		if (target.role === "none") {
-			const { key, field } = groupField(groupBy, STATUS_VOCAB);
+			const { key, field } = groupField(groupBy, live);
 			return { key, value: undefined, field };
 		}
 		const value = target.role === "new" ? newColumnValue(columns, groupBy) : target.value;
 		if (value === null) return null;
-		const { key, field } = groupField(groupBy, STATUS_VOCAB, value);
+		const liveCtx = { statuses: live, characters: [], locations: [] };
+		if (target.role === "value" && GROUPINGS[groupBy].isKnown?.(value, liveCtx) === false) return null;
+		const { key, field } = groupField(groupBy, live, value);
 		return { key, value: toFrontmatter(value), field };
 	}
 
@@ -237,7 +271,7 @@ export function makeBoardDraggable(
 			// Dropped onto itself: no move (kept ahead of placeInColumn).
 			if (dropTarget === card || card.contains(dropTarget)) return [];
 			const colEl = dropTarget.closest("[data-sf-col-key]");
-			if (!colEl) return [];
+			if (!colEl || refuses(colEl)) return [];
 			const target = columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
 			if (!target) return [];
 			const hovered = dropTarget.closest(".sf-kb-card");
@@ -309,48 +343,77 @@ export function renderKanban(
 	}
 
 	const boardEl = host.createDiv({ cls: "sf-kb-board" });
+	const stages = deps.stages();
 
 	for (const column of columns) {
 		if (column.role === "new") {
 			renderNewColumn(boardEl, column);
 			continue;
 		}
-		const colEl = boardEl.createDiv({ cls: column.role === "none" ? "sf-kb-col sf-kb-col--neutral" : "sf-kb-col" });
-		colEl.setAttribute("data-sf-col-key", column.key);
-		// Status columns keep data-sf-status for CSS and the live helpers (ADR-2).
-		if (groupBy === "status") colEl.setAttribute("data-sf-status", column.value?.kind === "text" ? column.value.text : "");
-
-		const headEl = colEl.createDiv({ cls: "sf-kb-col-head" });
-		if (column.stageClass !== undefined) appendColumnDot(headEl, column.stageClass);
-		const labelEl = headEl.createSpan({
-			cls: column.unresolved ? "sf-kb-col-label sf-kb-col-label--unresolved" : "sf-kb-col-label",
-		});
-		if (column.labelParts) {
-			// The beat is styled apart from the uppercase head (mockup G3).
-			labelEl.appendText(column.labelParts.head);
-			labelEl.createSpan({ cls: "sf-kb-col-beat", text: ` · ${column.labelParts.beat}` });
-		} else {
-			labelEl.setText(column.label);
-		}
-		if (column.unresolved) labelEl.setAttribute("title", UNRESOLVED_NAME_TITLE);
-		headEl.createSpan({ cls: "sf-kb-col-count", text: String(column.scenes.length) });
-
-		// Column body — the drop zone
-		const bodyEl = colEl.createDiv({ cls: "sf-kb-col-body" });
-		if (column.role === "none" && column.scenes.length === 0) {
-			bodyEl.createDiv({ cls: "sf-kb-col-hint", text: `Drop here to clear the ${CLEAR_HINT_FIELD[groupBy]}` });
-		}
-
+		const bodyEl = renderColumn(boardEl, column, groupBy);
 		for (const scene of column.scenes) {
-			const cardEl = renderCard(bodyEl, scene, column.key, groupBy, deps.popoverHost);
+			const cardEl = renderCard(bodyEl, scene, column.key, groupBy, stages, deps.popoverHost);
 			handler.bind(cardEl, scene.file, makeBoardDraggable(scene, columns, groupBy, deps));
 		}
 	}
 }
 
+const COLUMN_CLASS: Readonly<Record<BoardColumn["role"], string>> = {
+	value: "sf-kb-col",
+	unknown: "sf-kb-col sf-kb-col--unknown",
+	none: "sf-kb-col sf-kb-col--neutral",
+	new: "sf-kb-col sf-kb-col--new",
+};
+
+/** The visible marker after the value of a column not in the stage list (mockup M2). */
+const NOT_IN_LIST = "· not in the list";
+
+/** A value, unknown or "none" column with its header; returns the body, the drop zone. */
+function renderColumn(boardEl: HTMLElement, column: BoardColumn, groupBy: BoardGroupBy): HTMLElement {
+	const role = column.role;
+	const colEl = boardEl.createDiv({ cls: COLUMN_CLASS[role] });
+	colEl.setAttribute("data-sf-col-key", column.key);
+	if (role === "unknown") {
+		// Not a target: the drop reads this attribute; data-sf-status stays for list columns (spec 020).
+		colEl.setAttribute(UNKNOWN_ATTR, "");
+		const n = column.scenes.length;
+		colEl.setAttribute("aria-label", `${column.label}, not in the stage list, ${n} ${n === 1 ? "scene" : "scenes"}`);
+	} else if (groupBy === "status") {
+		// Status columns keep data-sf-status for CSS and the live helpers (ADR-2).
+		colEl.setAttribute("data-sf-status", column.value?.kind === "text" ? column.value.text : "");
+	}
+	renderColumnHead(colEl, column);
+
+	const bodyEl = colEl.createDiv({ cls: "sf-kb-col-body" });
+	if (role === "none" && column.scenes.length === 0) {
+		bodyEl.createDiv({ cls: "sf-kb-col-hint", text: `Drop here to clear the ${CLEAR_HINT_FIELD[groupBy]}` });
+	}
+	return bodyEl;
+}
+
+/** Dot (Status only), label (beat, unresolved, "not in the list" marker) and count. */
+function renderColumnHead(colEl: HTMLElement, column: BoardColumn): void {
+	const headEl = colEl.createDiv({ cls: "sf-kb-col-head" });
+	if (column.stageClass !== undefined) appendColumnDot(headEl, column.stageClass);
+	const labelEl = headEl.createSpan({
+		cls: column.unresolved ? "sf-kb-col-label sf-kb-col-label--unresolved" : "sf-kb-col-label",
+	});
+	if (column.labelParts) {
+		// The beat is styled apart from the uppercase head (mockup G3).
+		labelEl.appendText(column.labelParts.head);
+		labelEl.createSpan({ cls: "sf-kb-col-beat", text: ` · ${column.labelParts.beat}` });
+	} else {
+		labelEl.setText(column.label);
+	}
+	if (column.role === "unknown") labelEl.createSpan({ cls: "sf-kb-col-nil", text: ` ${NOT_IN_LIST}` });
+	if (column.unresolved) labelEl.setAttribute("title", UNRESOLVED_NAME_TITLE);
+	headEl.createSpan({ cls: "sf-kb-col-count", text: String(column.scenes.length) });
+}
+
 /**
  * The column dot in the stage colour. It takes only the `sf-st--<x>` modifiers, which set
- * `--sf-st-color`: `sf-st` itself would draw a second dot through its `::before`.
+ * `--sf-st-color` and, through `.sf-kb-col-dot.sf-st--*` rules, the ring and dashed-ring
+ * shapes: `sf-st` itself would draw a second dot through its `::before`.
  */
 function appendColumnDot(headEl: HTMLElement, stageClass: string): void {
 	const modifiers = stageClass.split(" ").filter((c) => c.startsWith("sf-st--"));
@@ -359,7 +422,7 @@ function appendColumnDot(headEl: HTMLElement, stageClass: string): void {
 
 /** The narrow "+ New act" / "+ New chapter" target (mockup G3, G4, P3): no count, no cards. */
 function renderNewColumn(boardEl: HTMLElement, column: BoardColumn): void {
-	const colEl = boardEl.createDiv({ cls: "sf-kb-col sf-kb-col--new" });
+	const colEl = boardEl.createDiv({ cls: COLUMN_CLASS.new });
 	colEl.setAttribute("data-sf-col-key", column.key);
 	colEl.createSpan({ cls: "sf-kb-col-label", text: `+ ${column.label}` });
 	colEl.createDiv({ cls: "sf-kb-col-hint", text: NEW_HINT });
@@ -369,9 +432,14 @@ function renderNewColumn(boardEl: HTMLElement, column: BoardColumn): void {
 // Card rendering
 // ---------------------------------------------------------------------------
 
-/** The status a card reports: its own when in the vocabulary, else "" ("no status"). */
-function cardStatus(scene: SceneRow): string {
-	return STATUS_VOCAB.includes(scene.status) ? scene.status : "";
+/**
+ * The status a card reports: its own raw value, any non-empty one (spec 020), and how it is
+ * announced — a value not in the stage list says so.
+ */
+function cardStatus(scene: SceneRow, stages: readonly string[]): { value: string; spoken: string } {
+	const value = scene.status;
+	const known = value === "" || stages.includes(value);
+	return { value, spoken: known ? value : `${value}, not in the stage list` };
 }
 
 function renderCard(
@@ -379,9 +447,10 @@ function renderCard(
 	scene: SceneRow,
 	columnKey: string,
 	groupBy: BoardGroupBy,
+	stages: readonly string[],
 	popoverHost: HTMLElement | undefined,
 ): HTMLElement {
-	const currentStatus = cardStatus(scene);
+	const status = cardStatus(scene, stages);
 	const cardEl = parent.createDiv({
 		cls: "sf-kb-card",
 	});
@@ -389,13 +458,13 @@ function renderCard(
 	// The card body inspects the scene, as a Codex card does (spec 008 F2, #32).
 	cardEl.setAttribute(CARD_BODY_ATTR, scene.file.path);
 	// data-sf-card-status is on the CARD (not data-sf-status which is reserved for column elements)
-	cardEl.setAttribute("data-sf-card-status", currentStatus);
+	cardEl.setAttribute("data-sf-card-status", status.value);
 	// The key of the column the card sits in (spec 019 ADR-2).
 	cardEl.setAttribute("data-sf-card-col", columnKey);
 	cardEl.setAttribute("data-sf-order", scene.order !== null ? String(scene.order) : "");
 	cardEl.setAttribute("role", "button");
 	cardEl.setAttribute("tabindex", "0");
-	cardEl.setAttribute("aria-label", cardAnnouncement(scene, currentStatus));
+	cardEl.setAttribute("aria-label", cardAnnouncement(scene, status.spoken));
 
 	// Title as [data-sf-link] drill span — NOT the drag surface
 	const titleEl = cardEl.createSpan({ cls: "sf-kb-card-title", text: scene.title });
@@ -407,7 +476,7 @@ function renderCard(
 
 	// Meta row
 	const metaEl = cardEl.createDiv({ cls: "sf-kb-card-meta" });
-	appendStatusBadge(metaEl, scene.status, FORGE_STAGES);
+	appendStatusBadge(metaEl, scene.status, stages);
 	if (scene.storyDay !== null) {
 		metaEl.createSpan({ cls: "sf-kb-card-day", text: `Day ${scene.storyDay}` });
 	}

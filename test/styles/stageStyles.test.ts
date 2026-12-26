@@ -88,4 +88,25 @@ describe("stage styles (spec 020 T1.4, mockups M1b, M5, M10)", () => {
 		expect(selectors).toContain("body.is-mobile .sf-kb-card-meta .sf-tl-st");
 		expect(selectors).toContain(".sf-kb-card-meta .sf-tl-st");
 	});
+
+	it("gives the Board column dot the badge shapes through its classes: ring, dashed ring (M2)", () => {
+		expect(value(".sf-kb-col-dot.sf-st--neutral", "background")).toBe("transparent");
+		expect(value(".sf-kb-col-dot.sf-st--neutral", "border")).toBe("1.5px solid var(--sf-st-color)");
+		expect(value(".sf-kb-col-dot.sf-st--neutral", "box-sizing")).toBe("border-box");
+		expect(value(".sf-kb-col-dot.sf-st--unknown", "border-style")).toBe("dashed");
+	});
+
+	it("draws a Board column not in the list dashed and transparent, its marker italic (M2)", () => {
+		expect(value(".sf-kb-col--unknown", "background")).toBe("transparent");
+		expect(value(".sf-kb-col--unknown", "border")).toBe("1px dashed var(--text-faint)");
+		expect(value(".sf-kb-col--unknown .sf-kb-col-head", "border-bottom-style")).toBe("dashed");
+		expect(value(".sf-kb-col-nil", "font-style")).toBe("italic");
+		expect(value(".sf-kb-col-nil", "text-transform")).toBe("none");
+		expect(value(".sf-kb-col-nil", "font-weight")).toBe("var(--font-normal)");
+	});
+
+	it("shows a not-allowed cursor over a refused column, its cards included (P5, M3b)", () => {
+		expect(value(".sf-kb-col--refuse", "cursor")).toBe("not-allowed");
+		expect(value(".sf-kb-col--refuse .sf-kb-card", "cursor")).toBe("not-allowed");
+	});
 });

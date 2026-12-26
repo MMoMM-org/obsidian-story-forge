@@ -113,7 +113,7 @@ describe("the Board probes against renderKanban", () => {
 		const app = new App();
 		handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0, dragThreshold: 5 });
 		const rows = [CROWDED_FACTS, UNRESOLVED_FACTS, BARE_FACTS].map(rowOf);
-		renderKanban(host, statusBoard(rows, STATUSES), "status", { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host }, handler);
+		renderKanban(host, statusBoard(rows, STATUSES), "status", { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUSES, popoverHost: host }, handler);
 	});
 
 	afterEach(() => {
@@ -198,7 +198,7 @@ describe("the Board's columns and K7 cards against renderKanban (spec 019)", () 
 	};
 
 	function draw(groupBy: BoardGroupBy): void {
-		renderKanban(host, boardModel(rows(), groupBy, CTX), groupBy, { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host }, handler);
+		renderKanban(host, boardModel(rows(), groupBy, CTX), groupBy, { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUSES, popoverHost: host }, handler);
 	}
 
 	beforeEach(() => {

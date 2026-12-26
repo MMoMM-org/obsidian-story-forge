@@ -3241,6 +3241,31 @@ body.is-mobile .sf-ws-kbkey-select {
 	border-bottom-style: dashed;
 }
 
+/* A status not in the stage list (spec 020 M2, P2): dashed and transparent, never a target. */
+.sf-kb-col--unknown {
+	background: transparent;
+	border: 1px dashed var(--text-faint);
+}
+
+.sf-kb-col--unknown .sf-kb-col-head {
+	border-bottom-style: dashed;
+}
+
+/* "· not in the list" after the value: not shouted like the label (M2). */
+.sf-kb-col-nil {
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: var(--font-normal);
+	font-style: italic;
+	color: var(--text-muted);
+}
+
+/* An armed drag over a column not in the list: no outline, a not-allowed cursor (P5, M3b). */
+.sf-kb-col--refuse,
+.sf-kb-col--refuse .sf-kb-card {
+	cursor: not-allowed;
+}
+
 .sf-kb-col-head {
 	display: flex;
 	align-items: center;
@@ -3261,6 +3286,18 @@ body.is-mobile .sf-ws-kbkey-select {
 	height: 8px;
 	border-radius: 50%;
 	flex-shrink: 0;
+}
+
+/* The badge shapes on the column dot (P4, P2): a custom stage is a ring, a value not in the
+   list a dashed ring. The dot takes the modifiers without sf-st, so no ::before is drawn. */
+.sf-kb-col-dot.sf-st--neutral {
+	box-sizing: border-box;
+	background: transparent;
+	border: 1.5px solid var(--sf-st-color);
+}
+
+.sf-kb-col-dot.sf-st--unknown {
+	border-style: dashed;
 }
 
 .sf-kb-col-label {

@@ -58,6 +58,8 @@ Object.defineProperty(document, "elementFromPoint", {
 
 const STATUS_FIELD = { name: "status", type: "select" as const, values: [...STATUS_VOCAB] };
 const ORDER_FIELD  = { name: "order",  type: "number" as const };
+/** The stage list in force: the `_forge` default (spec 020 KanbanDeps.stages). */
+const STAGES = (): readonly string[] => STATUS_VOCAB;
 
 function makeSceneRow(
 	o: Partial<SceneRow> & { title: string; status: string },
@@ -179,7 +181,7 @@ describe("renderKanban", () => {
 			makeSceneRow({ title: "B", status: "idea", order: 10 }),
 		];
 		const groups = statusBoard(rows, STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const cols = host.querySelectorAll("[data-sf-status]");
@@ -194,7 +196,7 @@ describe("renderKanban", () => {
 	it("colours each column dot through the stage modifier classes, never inline (#49, spec 020 ADR-3)", () => {
 		const rows = [makeSceneRow({ title: "A", status: "draft", order: 10 })];
 		const groups = statusBoard(rows, STATUS_VOCAB);
-		renderKanban(host, groups, "status", { app, renumber }, handler);
+		renderKanban(host, groups, "status", { app, renumber, stages: STAGES }, handler);
 
 		const dot = host.querySelector("[data-sf-status='draft'] .sf-kb-col-dot") as HTMLElement;
 		expect(dot.className).toBe("sf-kb-col-dot sf-st--draft");
@@ -204,15 +206,15 @@ describe("renderKanban", () => {
 
 	it("a dot for a value not in the list takes the neutral and unknown modifiers, not sf-st (no nested dot)", () => {
 		const groups = statusBoard([makeSceneRow({ title: "Orphan", status: "published", order: 10 })], STATUS_VOCAB);
-		renderKanban(host, groups, "status", { app, renumber }, handler);
+		renderKanban(host, groups, "status", { app, renumber, stages: STAGES }, handler);
 
-		const dot = host.querySelector("[data-sf-status='published'] .sf-kb-col-dot") as HTMLElement;
+		const dot = host.querySelector("[data-sf-col-key='status:published'] .sf-kb-col-dot") as HTMLElement;
 		expect(dot.className).toBe("sf-kb-col-dot sf-st--neutral sf-st--unknown");
 	});
 
 	it("draws no dot on the No status column (spec 020 M2)", () => {
 		const groups = statusBoard([makeSceneRow({ title: "Orphan", status: "", order: 10 })], STATUS_VOCAB);
-		renderKanban(host, groups, "status", { app, renumber }, handler);
+		renderKanban(host, groups, "status", { app, renumber, stages: STAGES }, handler);
 
 		const none = host.querySelector("[data-sf-status='']") as HTMLElement;
 		expect(none.querySelector(".sf-kb-col-head")).not.toBeNull();
@@ -225,7 +227,7 @@ describe("renderKanban", () => {
 	it("card title is a [data-sf-link] drill span", () => {
 		const row = makeSceneRow({ title: "MyScene", status: "draft", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const drillSpan = host.querySelector("[data-sf-link]");
@@ -242,7 +244,7 @@ describe("renderKanban", () => {
 		// Scene in "idea" column, order 10; drop target = "draft" column
 		const row = makeSceneRow({ title: "S1", status: "idea", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		// Find the draft column element to drop onto
@@ -279,7 +281,7 @@ describe("renderKanban", () => {
 
 		const row = makeSceneRow({ title: "S1", status: "draft", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
@@ -311,7 +313,7 @@ describe("renderKanban", () => {
 
 		const allRows = [s1, s2, dragged];
 		const groups = statusBoard(allRows, STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		// S2 comes after S1 in the draft column. Dropping onto S2 means
@@ -370,7 +372,7 @@ describe("renderKanban", () => {
 	// -------------------------------------------------------------------------
 	it("empty groups → renders empty-state message", () => {
 		const groups: BoardColumn[] = [];
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const emptyLine = host.querySelector(".sf-emptyline");
@@ -378,25 +380,17 @@ describe("renderKanban", () => {
 	});
 
 	// -------------------------------------------------------------------------
-	// T5.1-7: Neutral column rendered for out-of-vocab status
+	// T5.1-7: a status not in the list gets its own column (spec 020 ADR-2), "none" stays
 	// -------------------------------------------------------------------------
-	it("neutral column rendered for out-of-vocab status", () => {
+	it("a status not in the list sits in its own column, and No status is still drawn", () => {
 		const row = makeSceneRow({ title: "Orphan", status: "published", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
-		// There should be a neutral column (no-status key)
-		const neutralCol = host.querySelector("[data-sf-status='']") ??
-			host.querySelector(".sf-kb-col--neutral");
-		expect(neutralCol).not.toBeNull();
-
-		// The orphan card should be in it
-		const cards = Array.from(host.querySelectorAll(".sf-kb-card"));
-		const orphanCard = cards.find((c) =>
-			c.querySelector("[data-sf-link='scenes/Orphan.md']") !== null
-		);
-		expect(orphanCard).toBeDefined();
+		expect(host.querySelector(".sf-kb-col--neutral[data-sf-status='']")).not.toBeNull();
+		const own = host.querySelector(".sf-kb-col--unknown[data-sf-col-key='status:published']");
+		expect(own?.querySelector("[data-sf-link='scenes/Orphan.md']")).not.toBeNull();
 	});
 
 	// -------------------------------------------------------------------------
@@ -408,7 +402,7 @@ describe("renderKanban", () => {
 		const row = makeSceneRow({ title: "KbScene", status: "draft", order: 10 });
 		app.fileManager._setFrontmatter("scenes/KbScene.md", { status: "draft", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
@@ -441,7 +435,7 @@ describe("renderKanban", () => {
 		const row = makeSceneRow({ title: "KbScene2", status: "draft", order: 10 });
 		app.fileManager._setFrontmatter("scenes/KbScene2.md", { status: "draft", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
@@ -480,7 +474,7 @@ describe("renderKanban", () => {
 		});
 
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const card = host.querySelector(".sf-kb-card") as HTMLElement;
@@ -504,7 +498,7 @@ describe("renderKanban", () => {
 
 		const row = makeSceneRow({ title: "DrillTest", status: "idea", order: 10 });
 		const groups = statusBoard([row], STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		// Find the drill span (title link)
@@ -526,16 +520,103 @@ describe("renderKanban", () => {
 	});
 
 	// -------------------------------------------------------------------------
-	// T5.1-12: statusColumnColor is used — columns have data-sf-status set
+	// T5.1-12: list columns carry data-sf-status (ADR-2)
 	// -------------------------------------------------------------------------
 	it("columns carry data-sf-status attribute matching the status value", () => {
 		const rows = [makeSceneRow({ title: "A", status: "done", order: 10 })];
 		const groups = statusBoard(rows, STATUS_VOCAB);
-		const deps: KanbanDeps = { app, renumber };
+		const deps: KanbanDeps = { app, renumber, stages: STAGES };
 		renderKanban(host, groups, "status", deps, handler);
 
 		const doneCol = host.querySelector("[data-sf-status='done']");
 		expect(doneCol).not.toBeNull();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// spec 020 T2.2: columns and cards not in the stage list (mockup M2)
+// ---------------------------------------------------------------------------
+
+describe("renderKanban — a custom stage list (spec 020 M2)", () => {
+	const LIST = ["todo", "writing", "done"] as const;
+	let host: HTMLElement;
+	let handler: InteractionHandler;
+
+	beforeEach(() => {
+		const app = makeApp();
+		host = makeHost();
+		handler = makeHandler(app, host, async () => ({ ok: true }), () => {});
+		const rows = [
+			makeSceneRow({ title: "Gull", status: "draft", order: 10 }),
+			makeSceneRow({ title: "Watch", status: "draft", order: 20 }),
+			makeSceneRow({ title: "Fire", status: "writing", order: 10 }),
+			makeSceneRow({ title: "Loose", status: "", order: 10 }),
+			makeSceneRow({ title: "Cliffs", status: "outline", order: 10 }),
+		];
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => LIST };
+		renderKanban(host, statusBoard(rows, LIST), "status", deps, handler);
+	});
+
+	afterEach(() => {
+		handler.destroy();
+		host.remove();
+	});
+
+	const col = (key: string): HTMLElement => host.querySelector<HTMLElement>(`.sf-kb-col[data-sf-col-key="${key}"]`)!;
+	const card = (title: string): HTMLElement =>
+		host.querySelector<HTMLElement>(`.sf-kb-card[data-sf-card-path="scenes/${title}.md"]`)!;
+
+	it("marks a column not in the list: class, key, data-sf-col-unknown, no data-sf-status", () => {
+		const draft = col("status:draft");
+		expect(draft.className).toBe("sf-kb-col sf-kb-col--unknown");
+		expect(draft.hasAttribute("data-sf-col-unknown")).toBe(true);
+		expect(draft.hasAttribute("data-sf-status")).toBe(false);
+		// List columns keep data-sf-status and are not marked.
+		expect(col("status:writing").getAttribute("data-sf-status")).toBe("writing");
+		expect(col("status:writing").hasAttribute("data-sf-col-unknown")).toBe(false);
+	});
+
+	it("heads it with the value, an italic \"· not in the list\", the count and a dashed-ring dot", () => {
+		const head = col("status:draft").querySelector(".sf-kb-col-head")!;
+		const label = head.querySelector(".sf-kb-col-label")!;
+		expect(label.textContent).toBe("draft · not in the list");
+		expect(label.querySelector(".sf-kb-col-nil")?.textContent).toBe(" · not in the list");
+		expect(head.querySelector(".sf-kb-col-count")?.textContent).toBe("2");
+		expect(head.querySelector(".sf-kb-col-dot")?.className).toBe("sf-kb-col-dot sf-st--neutral sf-st--unknown");
+	});
+
+	it("announces it as \"<value>, not in the stage list, <n> scenes\"; list columns get no such label", () => {
+		expect(col("status:draft").getAttribute("aria-label")).toBe("draft, not in the stage list, 2 scenes");
+		expect(col("status:outline").getAttribute("aria-label")).toBe("outline, not in the stage list, 1 scene");
+		expect(col("status:writing").hasAttribute("aria-label")).toBe(false);
+	});
+
+	it("gives it no drop hint, because it is not a target", () => {
+		expect(col("status:draft").querySelector(".sf-kb-col-hint")).toBeNull();
+	});
+
+	it("keeps No status as spec 019: data-sf-status=\"\", no dot, not marked", () => {
+		const none = col("none");
+		expect(none.getAttribute("data-sf-status")).toBe("");
+		expect(none.querySelector(".sf-kb-col-dot")).toBeNull();
+		expect(none.hasAttribute("data-sf-col-unknown")).toBe(false);
+	});
+
+	it("a card not in the list reports its raw value and is announced as not in the stage list", () => {
+		const gull = card("Gull");
+		expect(gull.getAttribute("data-sf-card-status")).toBe("draft");
+		expect(gull.getAttribute("aria-label")).toBe("Gull — draft, not in the stage list");
+		const badge = gull.querySelector(".sf-kb-card-meta .sf-tl-st")!;
+		expect(badge.className).toBe("sf-tl-st sf-st sf-st--neutral sf-st--unknown");
+		expect(badge.getAttribute("title")).toBe("Not in the stage list");
+	});
+
+	it("a card in the list keeps the plain announcement and a badge from the same list", () => {
+		const fire = card("Fire");
+		expect(fire.getAttribute("data-sf-card-status")).toBe("writing");
+		expect(fire.getAttribute("aria-label")).toBe("Fire — writing");
+		expect(fire.querySelector(".sf-kb-card-meta .sf-tl-st")?.className).toBe("sf-tl-st sf-st sf-st--neutral");
+		expect(card("Loose").getAttribute("aria-label")).toBe("Loose — no status");
 	});
 });
 
@@ -584,7 +665,7 @@ describe("renderKanban — RENUMBER joins the drag's undo group (spec 009 T3.4)"
 			makeSceneRow({ title: "S2", status: "draft", order: 11 }),
 			makeSceneRow({ title: "Drag", status: "idea", order: 5 }),
 		];
-		renderKanban(host, statusBoard(rows, STATUS_VOCAB), "status", { app, renumber }, handler);
+		renderKanban(host, statusBoard(rows, STATUS_VOCAB), "status", { app, renumber, stages: STAGES }, handler);
 		const s2 = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/S2.md']")!;
 		const dragged = host.querySelector(".sf-kb-card[data-sf-card-path='scenes/Drag.md']") as HTMLElement;
 		armedDrag(dragged, s2); // before=10, after=11 → RENUMBER

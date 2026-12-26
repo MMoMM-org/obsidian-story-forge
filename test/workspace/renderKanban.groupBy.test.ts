@@ -96,7 +96,7 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 
 	function draw(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext = CTX): void {
 		host.replaceChildren();
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}) };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB };
 		renderKanban(host, boardModel(rows, groupBy, ctx), groupBy, deps, handler);
 	}
 
