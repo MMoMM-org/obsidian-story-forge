@@ -50,6 +50,11 @@ export function stageStyle(status: string, stages: readonly string[]): StageStyl
 /** Title and aria wording for a value not in the list (Glossary: "not in the stage list"). */
 const NOT_IN_LIST_TITLE = "Not in the stage list";
 
+/** Spoken label for a value not in the stage list: one string for the badge and the Plotgrid cell. */
+export function notInListLabel(status: string): string {
+	return `${status}, not in the stage list`;
+}
+
 /**
  * Append a status badge to `parent`: `span.sf-tl-st.sf-st…[.extraCls]` with the name as text.
  * `sf-tl-st` stays the badge base class, so its mobile rules keep working. A value not in the
@@ -68,7 +73,7 @@ export function appendStatusBadge(
 	if (!style.known) {
 		badge.createSpan({ cls: "sf-st-q", text: "?", attr: { "aria-hidden": "true" } });
 		badge.setAttribute("title", NOT_IN_LIST_TITLE);
-		badge.setAttribute("aria-label", `${status}, not in the stage list`);
+		badge.setAttribute("aria-label", notInListLabel(status));
 	}
 	return badge;
 }

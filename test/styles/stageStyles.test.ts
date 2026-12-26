@@ -105,6 +105,16 @@ describe("stage styles (spec 020 T1.4, mockups M1b, M5, M10)", () => {
 		expect(value(".sf-kb-col-nil", "font-weight")).toBe("var(--font-normal)");
 	});
 
+	it("lets the Plotgrid cell badge ellipsize: block, nowrap, with the dot kept inline before the text", () => {
+		const cell = ".sf-pg-cell-inner .sf-pg-cell-status";
+		expect(value(cell, "display")).toBe("block");
+		expect(value(cell, "white-space")).toBe("nowrap");
+		expect(value(cell, "text-overflow")).toBe("ellipsis");
+		expect(value(`${cell}::before`, "display")).toBe("inline-block");
+		expect(value(`${cell}::before`, "vertical-align")).toBe("middle");
+		expect(value(`${cell}::before`, "margin-right")).toBe("4px");
+	});
+
 	it("keeps the Plotgrid cell status uppercase 9 px above .sf-tl-st, coloured by the stage, not the plotline (P3, M5c)", () => {
 		const cell = ".sf-pg-cell-inner .sf-pg-cell-status";
 		expect(value(cell, "font-size")).toBe("9px");

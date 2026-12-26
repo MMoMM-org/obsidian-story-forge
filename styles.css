@@ -3905,10 +3905,18 @@ body.is-mobile .sf-kb-card-words {
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	max-width: 100%;
+}
+
+/* .sf-st is inline-flex, which ignores text-overflow; as a block the dot goes inline. */
+.sf-pg-cell-inner .sf-pg-cell-status::before {
+	display: inline-block;
+	vertical-align: middle;
+	margin-right: 4px;
 }
 
 /* When field inside filled cell */

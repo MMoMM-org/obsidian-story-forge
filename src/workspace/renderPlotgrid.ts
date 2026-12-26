@@ -45,7 +45,7 @@ import {
 	plotlineColor,
 	type SceneRow,
 } from "./workspaceModel";
-import { appendDot, appendStatusBadge, stageStyle } from "./renderShared";
+import { appendDot, appendStatusBadge, notInListLabel, stageStyle } from "./renderShared";
 
 // ---------------------------------------------------------------------------
 // Main render (read-only)
@@ -211,6 +211,6 @@ function cellLabel(scene: SceneRow, stages: readonly string[]): string {
 	const status =
 		scene.status === "" || stageStyle(scene.status, stages).known
 			? scene.status
-			: `${scene.status}, not in the stage list`;
+			: notInListLabel(scene.status);
 	return [status, scene.when].filter((part) => part !== "").join(" · ");
 }
