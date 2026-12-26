@@ -2865,18 +2865,66 @@ body {
 	color: var(--text-muted);
 }
 
-.sf-tl-st--draft {
-	color: var(--text-warning);
+/* Stage style (spec 020 ADR-3, mockups M1b/M5/M10): muted text, the stage colour only on a
+   7 px dot; a neutral stage is a hollow ring, a value not in the list a dashed ring + "?". */
+.sf-st {
+	--sf-st-color: var(--text-muted);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--text-muted);
 }
 
-.sf-tl-st--outline {
-	color: var(--text-accent);
+.sf-st::before {
+	content: "";
+	flex: none;
+	box-sizing: border-box;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--sf-st-color);
 }
 
-.sf-tl-st--written,
-.sf-tl-st--final,
-.sf-tl-st--revised {
-	color: var(--text-success);
+.sf-st--idea {
+	--sf-st-color: var(--text-muted);
+}
+
+.sf-st--outline {
+	--sf-st-color: var(--color-cyan);
+}
+
+.sf-st--draft {
+	--sf-st-color: var(--color-orange);
+}
+
+.sf-st--revised {
+	--sf-st-color: var(--color-blue);
+}
+
+.sf-st--done {
+	--sf-st-color: var(--color-green);
+}
+
+.sf-st--final {
+	--sf-st-color: var(--color-purple);
+}
+
+.sf-st--neutral {
+	--sf-st-color: var(--text-muted);
+}
+
+.sf-st--neutral::before {
+	background: transparent;
+	border: 1.5px solid var(--sf-st-color);
+}
+
+.sf-st--unknown::before {
+	border-style: dashed;
+}
+
+.sf-st-q {
+	font-weight: var(--font-normal);
+	font-style: italic;
 }
 
 .sf-tl-words {

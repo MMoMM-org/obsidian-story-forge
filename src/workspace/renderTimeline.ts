@@ -22,6 +22,7 @@
 import { section, emptyLine } from "../panel/components";
 import { actBeatLink, type Group, type SceneRow, type SwimlaneGrid } from "./workspaceModel";
 import { appendDot, appendStatusBadge, fieldLink, rowColor } from "./renderShared";
+import { FORGE_STAGES } from "./sceneStages";
 
 export type TimelineMode = "rail" | "swimlane";
 
@@ -73,7 +74,7 @@ function renderSceneCard(rail: HTMLElement, scene: SceneRow): void {
 	}
 
 	const meta = card.createDiv({ cls: "sf-tl-meta" });
-	appendStatusBadge(meta, scene.status);
+	appendStatusBadge(meta, scene.status, FORGE_STAGES);
 	if (scene.wordcount !== null) {
 		meta.createSpan({ cls: "sf-tl-words", text: `${scene.wordcount} words` });
 	}
@@ -222,7 +223,7 @@ function renderMiniCard(cell: HTMLElement, scene: SceneRow): void {
 	title.setAttribute("tabindex", "0");
 
 	const meta = card.createDiv({ cls: "sf-sw-mini-meta" });
-	appendStatusBadge(meta, scene.status);
+	appendStatusBadge(meta, scene.status, FORGE_STAGES);
 	if (scene.when !== "") {
 		meta.createSpan({ cls: "sf-sw-mini-when", text: scene.when });
 	}

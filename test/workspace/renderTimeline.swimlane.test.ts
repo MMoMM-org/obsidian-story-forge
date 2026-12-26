@@ -210,7 +210,7 @@ describe("renderTimeline (swimlane columns grid)", () => {
 		const el = host();
 		const rows = [row({ title: "Sc", act: 1, status: "draft", when: "Night 1", pov: { name: "X", path: "X.md" } })];
 		renderGrid(el, rows, "pov");
-		expect(el.querySelector(".sf-tl-st--draft")).not.toBeNull();
+		expect(el.querySelector(".sf-tl-st.sf-st--draft")).not.toBeNull();
 		expect(el.querySelector(".sf-sw-mini-when")?.textContent).toBe("Night 1");
 	});
 

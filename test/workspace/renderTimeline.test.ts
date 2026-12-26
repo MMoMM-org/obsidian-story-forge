@@ -117,7 +117,7 @@ describe("renderTimeline (rail)", () => {
 		expect(chips.map((c) => c.getAttribute("data-sf-link"))).toEqual(["Mara Stoneway.md", "Jonas Kell.md"]);
 		expect(chips.find((c) => c.classList.contains("sf-tl-chip--pov"))?.textContent).toBe("Mara Stoneway");
 
-		expect((el.querySelector(".sf-tl-st") as HTMLElement).classList.contains("sf-tl-st--draft")).toBe(true);
+		expect((el.querySelector(".sf-tl-st") as HTMLElement).classList.contains("sf-st--draft")).toBe(true);
 		expect(el.querySelector(".sf-tl-words")?.textContent).toContain("185");
 	});
 

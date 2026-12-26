@@ -47,6 +47,7 @@ import type { CommitEntry } from "../inspector/frontmatterWriter";
 import { type Link, type SceneRow, cardAnnouncement, cardPeople, linkText } from "./workspaceModel";
 import { attachHiddenNames, closeHiddenNames } from "./hiddenNamesList";
 import { appendDot, appendStatusBadge, fieldLink, UNRESOLVED_NAME_TITLE } from "./renderShared";
+import { FORGE_STAGES } from "./sceneStages";
 import {
 	GROUPINGS,
 	STATUS_VOCAB,
@@ -397,7 +398,7 @@ function renderCard(
 
 	// Meta row
 	const metaEl = cardEl.createDiv({ cls: "sf-kb-card-meta" });
-	appendStatusBadge(metaEl, scene.status);
+	appendStatusBadge(metaEl, scene.status, FORGE_STAGES);
 	if (scene.storyDay !== null) {
 		metaEl.createSpan({ cls: "sf-kb-card-day", text: `Day ${scene.storyDay}` });
 	}
