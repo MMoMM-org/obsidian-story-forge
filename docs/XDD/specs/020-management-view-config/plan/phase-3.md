@@ -73,7 +73,7 @@ Timeline remember its swimlane grouping.
   5. Success: `[ref: SDD/Acceptance Criteria; M6 tally order, F2 badges (Navigator), F1 no restart (Navigator)]`;
      `[ref: PRD/Feature 4]`
 
-- [ ] **T3.3 Timeline swimlane key persisted per scope** `[activity: frontend-ui]`
+- [x] **T3.3 Timeline swimlane key persisted per scope** `[activity: frontend-ui]`
 
   After T3.1: both edit `AnvilView._renderTimeline`.
 
