@@ -55,7 +55,7 @@ Timeline remember its swimlane grouping.
   4. Validate: Timeline/Plotgrid tests green; mutation-check the Plotgrid aria; lint and typecheck clean.
   5. Success: `[ref: SDD/Acceptance Criteria; F2 badges, F3 same colour]`; `[ref: PRD/Feature 2, Feature 3]`
 
-- [ ] **T3.2 Navigator progress, tally order and refresh** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.2 Navigator progress, tally order and refresh** `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 595-608]`; `[ref: SDD/Implementation Examples; lines: 764-777]`;
      mockups M6a, M6b.
