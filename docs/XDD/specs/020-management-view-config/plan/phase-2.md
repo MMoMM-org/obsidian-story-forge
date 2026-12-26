@@ -42,7 +42,7 @@ phase: 2
 This phase makes the Board draw the FileClass stages, keep values not in the list visible and safe, and
 never write a value outside the list in force at drop time.
 
-- [ ] **T2.1 Board model with values not in the list** `[activity: domain-modeling]`
+- [x] **T2.1 Board model with values not in the list** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 535-568]`; `[ref: SDD/Implementation Examples; lines: 721-738]`.
   2. Test:
