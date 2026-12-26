@@ -310,6 +310,21 @@ export interface AnvilViewOpts {
 		onGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
 	};
 
+	/**
+	 * The Timeline swimlane key per scope (spec 020, ADR-6), persisted in
+	 * `PluginSettings.timelineSwimlaneBy` — a copy of `board`. Absent: an in-memory
+	 * per-scope map, so the choice survives re-renders but not a reload.
+	 */
+	timeline?: {
+		/** Reads the live key of a scope (the `_scopeKey`); a stale or missing value is `"plotline"`. */
+		getSwimlaneBy: (scopeKey: string) => SwimlaneKey;
+		/**
+		 * Persist a key choice for a scope — write-through to settings only, never to a
+		 * note's frontmatter (CON-2). Plotline deletes the scope's entry.
+		 */
+		onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
+	};
+
 	/** Bases capability + hint dismissal (T4.6, ADR-36). */
 	bases?: {
 		/**
@@ -333,6 +348,18 @@ function groupOption(group: JournalGroup | null): CommitOptions | undefined {
 	return group ? { group } : undefined;
 }
 
+/** The `timeline` options' stand-in when they are absent: a per-scope map that lives as long as the view. */
+function inMemorySwimlaneBy(): NonNullable<AnvilViewOpts["timeline"]> {
+	const byScope = new Map<string, SwimlaneKey>();
+	return {
+		getSwimlaneBy: (scopeKey) => byScope.get(scopeKey) ?? "plotline",
+		onSwimlaneByChange: (scopeKey, key) => {
+			if (key === "plotline") byScope.delete(scopeKey);
+			else byScope.set(scopeKey, key);
+		},
+	};
+}
+
 function isBoardGroupBy(v: unknown): v is BoardGroupBy {
 	return (BOARD_GROUP_BY as readonly unknown[]).includes(v);
 }
@@ -343,8 +370,6 @@ let boardBarSeq = 0;
 export class AnvilView extends ItemView {
 	private _layout: AnvilLayout = "timeline";
 	private _timelineMode: TimelineMode = "rail";
-	/** Swimlane grouping key, persisted per-scope (ADR-20). */
-	private readonly _swimKeyByScope = new Map<string, SwimlaneKey>();
 	private readonly _collapse = new CollapseStore();
 	/** Which Codex collection this Anvil is showing — survives follow re-renders (T4.1). */
 	private readonly _codexSelection = new CodexSelectionStore();
@@ -447,6 +472,8 @@ export class AnvilView extends ItemView {
 	private readonly onEditorDockChange: (dock: EditorDock) => void;
 	private readonly getBoardGroupBy: (scopeKey: string) => BoardGroupBy;
 	private readonly onBoardGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
+	private readonly getSwimlaneBy: (scopeKey: string) => SwimlaneKey;
+	private readonly onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
 	private readonly _debouncedRender: ReturnType<typeof debounce<[], void>>;
 	/** T7.4 S1: the host's "a view opened" call (the capability screen's first-run trigger). */
 	private readonly _onOpened: (() => void) | undefined;
@@ -494,6 +521,9 @@ export class AnvilView extends ItemView {
 		this.onEditorDockChange = opts?.editor?.onDockChange ?? ((): void => {});
 		this.getBoardGroupBy = opts?.board?.getGroupBy ?? ((): BoardGroupBy => "status");
 		this.onBoardGroupByChange = opts?.board?.onGroupByChange ?? ((): void => {});
+		const timeline = opts?.timeline ?? inMemorySwimlaneBy();
+		this.getSwimlaneBy = timeline.getSwimlaneBy;
+		this.onSwimlaneByChange = timeline.onSwimlaneByChange;
 		this._debouncedRender = debounce((): void => { this._reconcile(); }, DEBOUNCE_MS, true);
 	}
 
@@ -544,7 +574,7 @@ export class AnvilView extends ItemView {
 		this.registerDomEvent(keySelect, "change", () => {
 			const k = keySelect.value;
 			if (isSwimlaneKey(k)) {
-				this._swimKeyByScope.set(this._scopeKey, k);
+				this.onSwimlaneByChange(this._scopeKey, k);
 				this._render();
 			}
 		});
@@ -803,7 +833,7 @@ export class AnvilView extends ItemView {
 			m.classList.toggle("sf-ws-tlmode-opt--sel", m.getAttribute("data-ws-tlmode") === this._timelineMode);
 		});
 		// Group-by dropdown reflects the per-scope key; disabled/dimmed in Rail mode.
-		const swimKey = this._swimKeyByScope.get(this._scopeKey) ?? "plotline";
+		const swimKey = this.getSwimlaneBy(this._scopeKey);
 		if (this._keySelectEl) {
 			this._keySelectEl.value = swimKey;
 			const railMode = this._timelineMode === "rail";
@@ -1372,7 +1402,7 @@ export class AnvilView extends ItemView {
 	/** Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. */
 	private _renderTimeline(body: HTMLElement, rows: SceneRow[]): void {
 		if (this._timelineMode === "swimlane") {
-			const key = this._swimKeyByScope.get(this._scopeKey) ?? "plotline";
+			const key = this.getSwimlaneBy(this._scopeKey);
 			const resolve: LinkResolver = (t) =>
 				this.app.metadataCache.getFirstLinkpathDest(t, "");
 			renderTimeline(

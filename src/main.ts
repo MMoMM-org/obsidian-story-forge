@@ -38,6 +38,7 @@ import { tagChangeDialog } from "tags/TagChangeModal";
 import { showTagChangeNotice } from "tags/tagChangeNotice";
 import type { TagChangeService } from "tags/TagChangeService";
 import { wireTagChanges } from "tags/wireTagChanges";
+import { isSwimlaneKey } from "workspace/workspaceModel";
 import catalogIndexRaw from "../dist/catalog-index.json";
 
 // The bundled catalog-index.json is built by `catalog:build` before esbuild
@@ -282,7 +283,23 @@ export default class StoryForgePlugin extends Plugin {
 							const { [scopeKey]: _previous, ...rest } = this.settings.boardGroupBy;
 							const boardGroupBy = groupBy === "status" ? rest : { ...rest, [scopeKey]: groupBy };
 							this.settings = { ...this.settings, boardGroupBy };
-							void this.saveSettings();
+							this._saveOperational();
+						},
+					},
+					timeline: {
+						// ADR-6, a copy of `board`: per scope; an absent or stale entry is plotline.
+						getSwimlaneBy: (scopeKey) => {
+							const map = this.settings.timelineSwimlaneBy;
+							const key: unknown = Object.prototype.hasOwnProperty.call(map, scopeKey) ? map[scopeKey] : undefined;
+							return isSwimlaneKey(key) ? key : "plotline";
+						},
+						onSwimlaneByChange: (scopeKey, key) => {
+							// Operational state (CON-2) — never written to a note's frontmatter.
+							// Plotline is the default and is not stored: choosing it deletes the entry.
+							const { [scopeKey]: _previous, ...rest } = this.settings.timelineSwimlaneBy;
+							const timelineSwimlaneBy = key === "plotline" ? rest : { ...rest, [scopeKey]: key };
+							this.settings = { ...this.settings, timelineSwimlaneBy };
+							this._saveOperational();
 						},
 					},
 					codex: buildAnvilCodexOpts({
@@ -655,6 +672,17 @@ export default class StoryForgePlugin extends Plugin {
 		// PluginSettings declares — a stray persisted key (e.g. a removed field like
 		// the pre-Phase-3 exampleSetting, G17) cannot ride along (see types/index.ts).
 		this.settings = normalizeSettings(raw.settings ?? null);
+	}
+
+	/**
+	 * Saves operational state (a view preference) without awaiting it. The in-memory value
+	 * already changed, so the views follow it this session even when the write fails;
+	 * each failed save logs one warning (spec 020, SDD/Error Handling).
+	 */
+	private _saveOperational(): void {
+		this.saveSettings().catch((err: unknown) => {
+			console.warn("[StoryForge] Couldn't save the settings.", err);
+		});
 	}
 
 	async saveSettings(): Promise<void> {
