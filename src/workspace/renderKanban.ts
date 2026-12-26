@@ -184,7 +184,7 @@ export function makeBoardDraggable(
 		outlined = el;
 	}
 
-	/** A column element not in the stage list, other than the card's own: no drop there (P5). */
+	/** A column element not in the stage list, other than the card's own: no drop there (P5). Reads the render-time `data-sf-col-unknown` attribute, so a column drawn as unknown stays refused until the next redraw (intended, conservative). */
 	function refuses(colEl: Element): boolean {
 		return colEl.hasAttribute(UNKNOWN_ATTR) && colEl.getAttribute("data-sf-col-key") !== own?.key;
 	}

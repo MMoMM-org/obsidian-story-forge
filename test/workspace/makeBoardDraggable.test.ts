@@ -760,6 +760,7 @@ describe("makeBoardDraggable — columns not in the stage list (spec 020)", () =
 			await press(card(b, "Msg"), "ArrowRight");
 
 			expect(b.writes).toHaveLength(0);
+			expect(b.announce).not.toHaveBeenCalled();
 		});
 
 		it("the written field takes its select values from the list in force at drop time", async () => {
