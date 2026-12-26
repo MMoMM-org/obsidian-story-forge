@@ -1,7 +1,7 @@
 ---
 title: "Management views follow the scene status vocabulary of the FileClass (#15)"
-status: draft
-version: "1.2"
+status: approved
+version: "1.3"
 ---
 
 # Solution Design Document
@@ -92,8 +92,8 @@ version: "1.2"
   - P6: its own "Scene stages" group after Vault folders.
 
   Also signed off with it: the Navigator tally in list order (M6). M7e (the source texts for a folder
-  claim, several claimants and a values source Story Forge cannot read) was added after the
-  validation on 2026-12-26 and needs its own acknowledgement. Any divergence is raised before coding.
+  claim, several claimants and a values source Story Forge cannot read) and the amended M7c text were
+  added after the validation and acknowledged on 2026-12-26. Any divergence is raised before coding.
 - **CON-4 Default parity, with deliberate changes.** With the shipped `fc-scene.md`, or with no scene
   FileClass, the views keep their columns, order, cards and behaviour. These changes are deliberate,
   and their tests change on purpose:
@@ -197,7 +197,8 @@ version: "1.2"
 
 - **Must preserve:**
   - spec 019's Board under every grouping, its keys (`status:<value>`, `none`), `data-sf-status` on
-    list columns (asserted in `renderKanban.test.ts` and `renderKanban.groupBy.test.ts`), and the
+    list columns and `data-sf-status=""` on "No status" (asserted in `renderKanban.test.ts` and
+    `renderKanban.groupBy.test.ts:135`), and the
     drag/undo behaviour (one commit and one undo step per move);
   - the editor pane's own handling of status values (`fieldControls.ts` "(not in list)");
   - the order seam (CON-5);
@@ -293,8 +294,10 @@ npm run test:live     # live journey against the test vault (host only; docs/liv
   Change notification already exists: the FileClass cache's `subscribe`, plus a redraw. There is no
   store, no copy and no sync, so the list cannot drift (one fact, one place).
 - **The same rule as the editor.** The scene FileClass is found by tag, then by folder, as the editor
-  finds a note's FileClass. The first `status` declaration along its chain decides, as in the editor.
-  The editor and the views can therefore not disagree about which list applies.
+  finds a note's FileClass, with the same exact tag match. The first `status` declaration along its
+  chain decides, as in the editor. `classesIn` is sorted by path, so the editor's `claimedName` and
+  `claimants` see the same order. The editor and the views therefore agree, except for a scene note
+  that declares its own `fileClass:` key (ADR-1 trade-off).
 - **Presentation from one helper.** `stageStyle(status, stages)` decides, in one place, how any
   surface marks a stage: its colour class, and whether it is in the list. CSS turns the class into one
   custom property, `--sf-st-color`, built from theme variables. The hex map and the per-surface badge
@@ -364,7 +367,8 @@ Responsibility matrix (each PRD requirement → exactly one owner):
 ```
 src/
 ├── fileclass/
-│   ├── fileClassVault.ts     MOD  FileClassSource + claimants(sceneTag, scenePaths) and pathOf(name) (ADR-1)
+│   ├── fileClassVault.ts     MOD  FileClassSource + claimants(sceneTag, scenePaths) and pathOf(name) (ADR-1);
+│   │                              classesIn sorted by path (the editor's claimedName gets the same order)
 │   ├── fileClassTypes.ts     MOD  FileClassField.valuesSource?: string (options.sourceType)
 │   └── fileClassReader.ts    MOD  read options.sourceType into valuesSource
 ├── workspace/
@@ -457,7 +461,8 @@ export interface FileClassField {
 // FileClassSource (LibraryDeps.fileClasses), can call them; FileClassCache extends it)
 export interface Claim { name: string; path: string }
 export interface Claimants {
-  /** FileClasses whose tagNames contain the tag (listOf + stripHash), sorted by path (code-unit order). */
+  /** FileClasses whose tagNames contain the tag exactly (listOf + stripHash, case-sensitive, no child
+   *  tags: the editor's claimedName match), sorted by path (code-unit order). */
   byTag: readonly Claim[];
   /** Only when byTag is empty: FileClasses whose filesPaths contain the folder of a scene note
    *  (`path.startsWith(folder + "/")`, as claimedName), sorted by path. */
@@ -497,9 +502,9 @@ export type StageFileClasses = Pick<FileClassSource, "lookup" | "claimants" | "p
  * 1. claimant = claimants(sceneTag, scenePaths).byTag[0] ?? .byFolder[0]; none → FORGE_STAGES, no-fileclass.
  * 2. chain = resolveFileClassChain(claimant.name); the first field named "status", base first, decides
  *    (the editor's first-declaration rule, fieldModel.ts:192).
- * 3. That field has no values, is not Select / Cycle / Multi, or none exists → FORGE_STAGES, no-status-values
+ * 3. In this order: valuesSource present and not "ValuesList" → FORGE_STAGES, unreadable-values-source;
+ *    no status declaration, not Select / Cycle / Multi, or no values → FORGE_STAGES, no-status-values
  *    (name/path of the declaring link, or of the claimant when no link declares status).
- *    valuesSource present and not "ValuesList" → FORGE_STAGES, unreadable-values-source.
  * 4. Values: trim, drop "", dedupe; nothing left → FORGE_STAGES, no-status-values.
  * Never throws.
  */
@@ -540,23 +545,26 @@ export interface BoardColumn {
 }
 export interface BoardContext { statuses: readonly string[]; characters: readonly Link[]; locations: readonly Link[]; }
 interface GroupingSpec {
-  // existing members unchanged (field, valueOf, fixedValues, compare, label, noneLabel, newLabel, …)
-  field: (ctx: BoardContext) => FieldSpec;                 // was a constant; status needs ctx.statuses
+  // existing members unchanged (valueOf, fixedValues, compare, label, noneLabel, newLabel, …), except:
+  // columnColor (boardGrouping.ts:93) is removed with BoardColumn.color; stageClass replaces it
+  field: (statuses: readonly string[]) => FieldSpec;       // was a constant (boardGrouping.ts:75); status needs the list
   /** A value outside the fixed list → role "unknown". Absent → every value is known. Status only. */
   isKnown?: (v: ColumnValue, ctx: BoardContext) => boolean;
-  /** Status only: the stage classes for a value column (stageStyle(text, ctx.statuses).cls). */
+  /** Status only: the stage classes for a "value" or "unknown" column (stageStyle(text, ctx.statuses).cls);
+   *  "none" gets none (no dot, M2). */
   stageClass?: (v: ColumnValue, ctx: BoardContext) => string;
 }
 // GROUPINGS.status:
 //   valueOf(row)       → row.status !== "" ? {kind:"text", text: row.status} : null   (no longer filters)
 //   fixedValues(ctx)   → ctx.statuses (all drawn, empty included)
 //   isKnown(v, ctx)    → ctx.statuses.includes(textOf(v))
-//   field(ctx)         → { name: "status", type: "select", values: [...ctx.statuses] }
+//   field(statuses)    → { name: "status", type: "select", values: [...statuses] }; every other grouping ignores it
 // boardModel: unknown values sort after the list by `a < b ? -1 : a > b ? 1 : 0` (code-unit order,
 //   deterministic across locales; "Draft" before "draft").
 export function groupField(groupBy: BoardGroupBy, stages: readonly string[], value?: ColumnValue):
   { key: string; field: FieldSpec };
-// callers: renderKanban.ts fieldEntry (:180, :185), AnvilView._writeNewChapter (:1444), boardGrouping tests
+// callers: renderKanban.ts fieldEntry (:180, :185; passes deps.stages()), AnvilView._writeNewChapter (:1444;
+//   passes [] — only Status reads the list), boardGrouping tests
 
 // workspace/renderKanban.ts — ADR-2, ADR-9
 export interface KanbanDeps {
@@ -575,8 +583,11 @@ export const FORGE_STAGE_TONES: ReadonlySet<string>; // = new Set(FORGE_STAGES)
 export interface StageStyle { cls: string; known: boolean }
 // cls: "sf-st sf-st--draft" | "sf-st sf-st--neutral" | "sf-st sf-st--neutral sf-st--unknown"
 export function stageStyle(status: string, stages: readonly string[]): StageStyle;
-/** `span.sf-st…[.extraCls]` with the name as text; not in the list → + `span.sf-st-q` "?" (aria-hidden),
- *  title "Not in the stage list", aria-label "<value>, not in the stage list". Returns null for "". */
+/** `span.sf-tl-st.sf-st…[.extraCls]` with the name as text (`sf-tl-st` stays the badge base class, so the
+ *  mobile rules at styles.css:3546/3597 and their test keep working); not in the list → + `span.sf-st-q`
+ *  "?" (aria-hidden), title "Not in the stage list", aria-label "<value>, not in the stage list".
+ *  Returns null for "". The Plotgrid passes extraCls "sf-pg-cell-status", whose 9 px uppercase rule is
+ *  more specific than `.sf-tl-st` (`.sf-pg-cell-inner .sf-pg-cell-status`). */
 export function appendStatusBadge(parent: HTMLElement, status: string, stages: readonly string[],
   extraCls?: string): HTMLElement | null;
 // removed: STATUS_COLUMN_COLORS, statusColumnColor
@@ -665,6 +676,8 @@ ENTITY: SceneRow (UNCHANGED shape) — status: string; mapper converts as ADR-8
   to: main.ts setWrittenFrom → saveSettings → SidebarView.refreshNavigator() on each open Workbench
 - scenePaths for the folder claim: AnvilView and SidebarView pass
   () => app.vault.getMarkdownFiles().filter(f => scoping.classify(f) === "scene").map(f => f.path);
+  SidebarView has its ScopingService member (SidebarView.ts:207); AnvilView builds one today only
+  inline (AnvilView.ts:1249) and gains a lazily created member for this;
   the settings tab passes the same through its deps. Read only when no FileClass claims the tag.
 - External: none. Metadata Menu not required; Longform untouched.
 ```
@@ -734,9 +747,12 @@ target(card, element) — at drop or key time:
   C = the column element under the pointer (or the neighbour); live = deps.stages()
   C has data-sf-col-unknown and C.key !== own key   → return []        // refused (P5), no write
   C.key === own key                                  → spec 019 same-column path: only order (status kept)
-  C.role === "value" and C.value.text ∉ live         → return []        // list changed during the drag
-  C.role === "value"                                 → [status = text, order]
-  C.role === "none"                                  → [status removed, order]   // deliberate, undoable
+  spec = GROUPINGS[groupBy]
+  C.role === "value" and spec.isKnown?.(C.value, { ...ctx, statuses: live }) === false
+                                                     → return []        // list changed during the drag
+                                                       (Status only: no other grouping declares isKnown)
+  C.role === "value"                                 → [field = value, order], field = groupField(groupBy, live, C.value)
+  C.role === "none"                                  → [field removed, order]   // deliberate, undoable
 ```
 
 The interaction handler binds the strategy at render time and keeps it while a drag is armed
@@ -977,6 +993,9 @@ Visual details are bound to the signed-off `mockups.html` (CON-3). The design co
 - **Source line texts** (`sourceText`):
   - FileClass by tag: "From **<name>** · <path>" (M7a);
   - FileClass by folder: "From **<name>** · <path> — it claims the folder of your scenes." (M7e);
+  - when the declaring link is not the claimant (Vault C): "From **<name>** · <path>, the base of
+    <claimant>, which claims the tag **<tag>**" (or "… which claims the folder of your scenes"). This
+    line is not drawn in the mockup; it extends M7a/M7e-1 with the claimant's name;
   - more claimants: a second line "Also claimed by <a>, <b>. The first by path is used." (M7e);
   - `no-fileclass`: "Built-in `_forge` stages: no FileClass claims the tag **<tag>** or the folder of
     a scene." (M7c, as amended in M7e);
@@ -988,7 +1007,7 @@ Visual details are bound to the signed-off `mockups.html` (CON-3). The design co
 
 #### UI Visualization Guide
 
-`mockups.html` M1–M10, signed off on 2026-12-26, is the contract (CON-3); M7e awaits acknowledgement.
+`mockups.html` M1–M10, signed off on 2026-12-26 (M7e acknowledged the same day), is the contract (CON-3).
 The state inventory and the contrast table are in the file.
 
 ### System-Wide Patterns
@@ -996,9 +1015,11 @@ The state inventory and the contrast table are in the file.
 - **Security:** no new user input reaches the vault. Stage names and FileClass names are rendered as
   text (`createSpan` `text`). `statusSlug` is used only on forge names, so class names are bounded.
 - **Error handling:** fallbacks, never throws (above).
-- **Performance:** `sceneStages` runs per render. It does one `claimants` call (the folder scan is
-  already held by the cache generation; `scenePaths` is read only without a tag claim) and one chain
-  walk over cached frontmatter: O(FileClasses + chain length). `boardModel` stays O(rows + stages).
+- **Performance:** `sceneStages` runs per render and per drop or key move. With a tag claim (the
+  shipped vault) it costs one `claimants` call over the cache's folder scan and one chain walk:
+  O(FileClasses + chain length). Without one (no FileClass, or a folder claim) it also reads
+  `scenePaths`, which classifies every markdown file from the metadata cache: O(vault notes) per call,
+  no file reads. `boardModel` stays O(rows + stages).
   No performance target is set; perf tests are noise here and are never run unannounced.
 - **Logging:** the save-failure warning above; otherwise the reader's existing `warnOnce`.
 - **i18n:** English only.
@@ -1010,7 +1031,7 @@ None beyond the integration points above.
 ## Architecture Decisions
 
 Confirmed by the user on 2026-12-21; ADR-1, -2, -3, -4, -7 and -8 amended and ADR-9 added on
-2026-12-26 after the validation (user decisions on the mid-drag rule, the claim rule, the chain rule
+2026-12-26 after the validation (re-check fixes in v1.3: ADR-9 through the grouping table, editor order) (user decisions on the mid-drag rule, the claim rule, the chain rule
 and non-string values).
 
 - [x] **ADR-1 The stage list is derived per render by `sceneStages`, with the editor's rule.** The
@@ -1019,7 +1040,8 @@ and non-string values).
   `extends` chain, base first, the first `status` declaration decides. It must be a Select, Cycle or
   Multi with `valuesList` values; its values are trimmed, blanks dropped and duplicates removed. Any
   other outcome gives `FORGE_STAGES` with a reason. The list is never stored. `FileClassSource` gains
-  `claimants` and `pathOf`, and `FileClassField` gains `valuesSource`.
+  `claimants` and `pathOf`, and `FileClassField` gains `valuesSource`. `classesIn` is sorted by path, so
+  the editor's `claimedName` picks the same claimant (today it follows the vault's file order).
   - Rationale: one fact, one place. Tag, then folder, then the first declaration is how the editor
     resolves a scene note, so the editor and the views agree. The path order makes the choice
     deterministic across sessions.
@@ -1084,12 +1106,16 @@ and non-string values).
   - User confirmed: Yes (2026-12-21; numbers and booleans added 2026-12-26).
 - [x] **ADR-9 A drop is checked against the list in force when it ends.** `KanbanDeps.stages` is a
   live getter. The strategy takes a target's role from the DOM element under the pointer
-  (`data-sf-col-unknown`) and checks a value column's value against `deps.stages()`; otherwise it
-  returns `[]`. Drags keep working across re-renders.
+  (`data-sf-col-unknown`) and asks the grouping table: `GROUPINGS[groupBy].isKnown?.(value,
+  { ...ctx, statuses: deps.stages() }) === false` → `[]`. Only Status declares `isKnown`, so every
+  other grouping is unaffected and no Status branch appears outside the table (spec 019 ADR-1). The
+  written field's spec is built from the same live list, so `commitMany` sees a valid value. Drags
+  keep working across re-renders.
   - Rationale: the PRD edge case "the drop uses the list in force when it ends". The interaction
     handler keeps the strategy from the render the drag started in, so a check on the strategy's own
     columns would pass a stale value.
-  - Trade-off: one `sceneStages` call per drop or key move (cheap). Rejected: cancelling a drag on
+  - Trade-off: one `sceneStages` call per drop or key move; O(vault notes) when no FileClass claims the
+    tag (System-Wide Patterns, Performance). Rejected: cancelling a drag on
     every re-render, which would abort gestures on unrelated vault changes.
   - User confirmed: Yes (2026-12-26).
 
@@ -1182,8 +1208,9 @@ and non-string values).
 - The vault helper scripts (`scene-status-set.js`, `scene-status-advance.js`) keep their own list
   (PRD Won't). A later spec could point them at the FileClass.
 - The Plotlines tab's status trail stays unstyled (out of the five surfaces).
-- `sceneStages` is computed per render and per drop, not memoised. If profiling ever shows cost,
-  memoise per cache generation.
+- `sceneStages` is computed per render and per drop, not memoised; without a tag claim each call
+  classifies the vault's notes. If profiling ever shows cost, memoise per cache generation and
+  metadata change.
 - Values from a Metadata Menu values note or query are not read (ADR-1 trade-off).
 
 ### Implementation Gotchas
@@ -1200,7 +1227,8 @@ and non-string values).
 - **Path order:** code-unit order puts `fc-scene-alt.md` before `fc-scene.md`. Test it, and say it in
   the docs.
 - **`data-sf-status`:** asserted in `renderKanban.test.ts` and `renderKanban.groupBy.test.ts`, not in
-  `test/live` (which uses `data-sf-col-key`). Keep it on list columns only.
+  `test/live` (which uses `data-sf-col-key`). Keep it on list columns and as `""` on "No status"; columns
+  not in the list never get it.
 - **`groupField` callers:** `renderKanban.ts:180` and `:185`, `AnvilView.ts:1444`, and the
   boardGrouping tests. `AnvilView.ts:1435` also builds its own `STATUS_VOCAB` context for the chapter
   board; it passes the stages too.

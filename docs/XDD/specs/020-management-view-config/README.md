@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-21 |
-| **Current Phase** | SDD |
+| **Current Phase** | PLAN |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-26 |
@@ -15,8 +15,8 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-21, v1.1 2026-12-26: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6); stale markers fixed |
-| solution.md | in_progress | v1.2 2026-12-26: validation findings applied; ADR-1–9 confirmed |
-| mockups.html | in_progress | M1–M10 signed off 2026-12-26, P1–P6 as recommended; M7e (added after validation) awaits acknowledgement |
+| solution.md | completed | v1.3 approved 2026-12-26: validation + re-check findings applied; ADR-1–9 confirmed |
+| mockups.html | completed | M1–M10 signed off 2026-12-26, P1–P6 as recommended; M7e and amended M7c acknowledged 2026-12-26 |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -54,6 +54,9 @@
 | 2026-12-26 | The first `status` declaration along the chain decides, as in the editor; no values / wrong type / values from a note or query → built-in with a reason (SDD ADR-1 amended) | Editor and views can never disagree; values notes/queries are a recorded limitation |
 | 2026-12-26 | Numbers and booleans in `status` are shown as text; a list takes its first usable entry (SDD ADR-8 amended) | PRD: no stage a scene holds is hidden |
 | 2026-12-26 | Mockup state M7e added (folder claim, several claimants, unreadable values source, amended "no FileClass" text) | New texts the amended ADR-1 needs; awaiting acknowledgement before coding |
+| 2026-12-26 | M7e and the amended M7c text acknowledged as drawn | User sign-off of the texts the amended ADR-1 needs |
+| 2026-12-26 | Re-check of SDD v1.2: all 8 FAILs fixed; 1 new FAIL (live drop check not limited to Status) + 11 WARNs, applied in v1.3 | Live check goes through `GROUPINGS[groupBy].isKnown`; `classesIn` sorted by path so the editor picks the same claimant; badge keeps `sf-tl-st` base class; honest perf note |
+| 2026-12-26 | SDD v1.3 approved; decomposition next | User choice: quick re-check, then approve |
 
 ## Context
 
