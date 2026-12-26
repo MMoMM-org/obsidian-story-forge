@@ -72,12 +72,12 @@ import {
 	BOARD_GROUP_BY,
 	BOARD_GROUP_LABEL,
 	GROUPINGS,
-	STATUS_VOCAB,
 	boardModel,
 	groupField,
 	type BoardGroupBy,
 } from "workspace/boardGrouping";
 import { placeInColumn } from "workspace/placeInColumn";
+import { sceneStages } from "workspace/sceneStages";
 import { ChapterNameModal } from "workspace/ChapterNameModal";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
@@ -359,6 +359,8 @@ export class AnvilView extends ItemView {
 	 * next keystroke.
 	 */
 	private _linkSeamsFor: ((sourcePath: string) => LinkEditingSeams) | null = null;
+	/** Classifies notes by the view's entity tags (read per call); built on first use. */
+	private _scopingService: ScopingService | null = null;
 	/**
 	 * Writes issued for the open note that have not landed yet (T5.4): field
 	 * name → the value on its way to the file.
@@ -1243,8 +1245,25 @@ export class AnvilView extends ItemView {
 
 	/** The view's link editing: one candidate source, seams per note (`viewLinkEditing`). */
 	private _linkEditing(): (sourcePath: string) => LinkEditingSeams {
-		this._linkSeamsFor ??= viewLinkEditing(this.app, new ScopingService(this.app, this.getEntityTags), this.getFolderScope);
+		this._linkSeamsFor ??= viewLinkEditing(this.app, this._scoping(), this.getFolderScope);
 		return this._linkSeamsFor;
+	}
+
+	private _scoping(): ScopingService {
+		this._scopingService ??= new ScopingService(this.app, this.getEntityTags);
+		return this._scopingService;
+	}
+
+	/**
+	 * The scene stage list in force now (spec 020 ADR-1): the FileClass claiming the scene tag,
+	 * else a scene's folder, else the `_forge` stages. Read again on every draw and every drop,
+	 * never cached, so a FileClass change needs no restart. The vault's scene notes are listed
+	 * only when the cache asks for them (no FileClass claims the tag).
+	 */
+	private _stages(): readonly string[] {
+		const scenePaths = (): string[] =>
+			this.app.vault.getMarkdownFiles().filter((f) => this._scoping().classify(f) === "scene").map((f) => f.path);
+		return sceneStages(this.fileClasses ?? null, this.getEntityTags().scene, scenePaths).stages;
 	}
 
 	/**
@@ -1384,7 +1403,7 @@ export class AnvilView extends ItemView {
 		const entities = (list: "characters" | "locations", kind: "character" | "location"): Link[] =>
 			needs === list ? resolveEntityScope(this.app, this.getEntityTags, this.getFolderScope(), kind) : [];
 		const columns = boardModel(rows, groupBy, {
-			statuses: STATUS_VOCAB,
+			statuses: this._stages(),
 			characters: entities("characters", "character"),
 			locations: entities("locations", "location"),
 		});
@@ -1395,8 +1414,8 @@ export class AnvilView extends ItemView {
 			{
 				app: this.app,
 				renumber: (writes, group) => this._renumber(writes, group),
-				// T2.3 wires the live sceneStages list here.
-				stages: () => STATUS_VOCAB,
+				// Live: a drop checks the list in force then, not the one this board was drawn with.
+				stages: () => this._stages(),
 				promptNewChapter: (scene, suggested, existing): void => {
 					new ChapterNameModal(this.app, scene.title, suggested, existing, (name) => {
 						void this._writeNewChapter(scene, name);
@@ -1431,7 +1450,7 @@ export class AnvilView extends ItemView {
 		const path = scene.file.path;
 		const { rows } = this._resolveScope();
 		const current = rows.find((r) => r.file.path === path) ?? scene;
-		const column = boardModel(rows, "chapter", { statuses: STATUS_VOCAB, characters: [], locations: [] })
+		const column = boardModel(rows, "chapter", { statuses: this._stages(), characters: [], locations: [] })
 			.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name)
 			?? { key: `chapter:${name}`, label: name, role: "value", value: { kind: "text", text: name }, scenes: [] };
 		const placement = placeInColumn(column, path, null);
