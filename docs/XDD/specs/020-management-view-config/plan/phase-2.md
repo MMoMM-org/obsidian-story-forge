@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Board follows the stage list"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -109,7 +109,7 @@ never write a value outside the list in force at drop time.
   4. Validate: AnvilView tests green; lint and typecheck clean.
   5. Success: `[ref: SDD/Acceptance Criteria; F1 no restart (Anvil), F1 no write]`; `[ref: PRD/Feature 1]`
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, build. Compare the Board against mockups M1b, M2, M3, M4 in
     jsdom snapshots of class names and texts. Report mutation results.
