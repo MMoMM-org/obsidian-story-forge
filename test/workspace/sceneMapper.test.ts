@@ -311,4 +311,40 @@ describe("mapSceneRow — spec 019 chapter and actText (ADR-7)", () => {
 		withScene({ act: "   " });
 		expect(mapSceneRow(app, scene).actText).toBe("");
 	});
+	// spec 020 ADR-8: status is read as text, so no stage a scene holds is hidden.
+	describe("status as text", () => {
+		const statusOf = (status: unknown): string => {
+			withScene(status === undefined ? {} : { status });
+			return mapSceneRow(app, scene).status;
+		};
+
+		it.each<[string, unknown, string]>([
+			["a string as is", "draft", "draft"],
+			["a string trimmed", " draft ", "draft"],
+			["case kept (Rule 2: exact match)", "Draft", "Draft"],
+			["a finite number as its text", 3, "3"],
+			["true as text", true, "true"],
+			["false as text", false, "false"],
+			["a list: its first entry", ["draft", "done"], "draft"],
+			["a list: its first usable entry", [null, 2], "2"],
+			["a list: skips blank and non-finite entries", ["  ", Number.NaN, {}, " done "], "done"],
+			["a list: a boolean entry", [false], "false"],
+		])("%s", (_label, status, expected) => {
+			expect(statusOf(status)).toBe(expected);
+		});
+
+		it.each<[string, unknown]>([
+			["null", null],
+			["absent", undefined],
+			["empty string", ""],
+			["blank string", "  "],
+			["empty list", []],
+			["object", { stage: "draft" }],
+			["NaN", Number.NaN],
+			["Infinity", Number.POSITIVE_INFINITY],
+			["a list of nothing usable", [null, "", {}]],
+		])("%s → \"\" (No status)", (_label, status) => {
+			expect(statusOf(status)).toBe("");
+		});
+	});
 });
