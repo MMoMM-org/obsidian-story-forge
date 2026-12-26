@@ -401,7 +401,8 @@ test/workspace/orderedTally.test.ts              NEW
 test/fileclass/fileClassVault.claimants.test.ts  NEW
 test/settings/sceneStagesRows.test.ts            NEW
 test/workspace/boardGrouping.test.ts, renderKanban*.test.ts, renderNavigator.test.ts, renderTimeline*.test.ts,
-  kanbanCardTouchStyles.test.ts, test/anvil/AnvilView.m6.test.ts, test/types/*.test.ts   MOD  (Quality, Parity)
+  test/styles/kanbanCardTouchStyles.test.ts, test/anvil/AnvilView.m6.test.ts,
+  test/settings/pluginSettings.test.ts, test/settings/settingsGroups.test.ts   MOD  (Quality, Parity)
 test/live/kanban.ts           MOD  a three-stage FileClass case; unknown column selectors (data-sf-col-unknown)
 docs/anvil.md, docs/workbench.md, docs/getting-started.md  MOD  stages come from the scene FileClass; threshold
 ```

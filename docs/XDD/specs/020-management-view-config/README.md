@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-21 |
-| **Current Phase** | PLAN |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | Ready |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-26 |
 
 ## Documents
@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-21, v1.1 2026-12-26: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6); stale markers fixed |
 | solution.md | completed | v1.3 approved 2026-12-26: validation + re-check findings applied; ADR-1–9 confirmed |
 | mockups.html | completed | M1–M10 signed off 2026-12-26, P1–P6 as recommended; M7e and amended M7c acknowledged 2026-12-26 |
-| plan/ | pending | |
+| plan/ | completed | 2026-12-26: 5 phases, 18 tasks (7 parallel); validated, fixes applied |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -57,6 +57,10 @@
 | 2026-12-26 | M7e and the amended M7c text acknowledged as drawn | User sign-off of the texts the amended ADR-1 needs |
 | 2026-12-26 | Re-check of SDD v1.2: all 8 FAILs fixed; 1 new FAIL (live drop check not limited to Status) + 11 WARNs, applied in v1.3 | Live check goes through `GROUPINGS[groupBy].isKnown`; `classesIn` sorted by path so the editor picks the same claimant; badge keeps `sf-tl-st` base class; honest perf note |
 | 2026-12-26 | SDD v1.3 approved; decomposition next | User choice: quick re-check, then approve |
+| 2026-12-26 | Decomposition tier: Incremental | Classifier recommended Incremental (feature; 4 Must features, 25 PRD criteria; 2 new components: sceneStages.ts, sceneStagesRows.ts; no parallel markers). Accepted. |
+| 2026-12-26 | Model tier: hard | Classifier recommended hard (novel_pattern=true: derived vocabulary, one stage style helper, live drop check; high_risks=1; adr_count=9). Accepted. |
+| 2026-12-26 | Plan written: 5 phases (stage list/values/styles → Board → Timeline/Plotgrid/Navigator → settings → integration/live/docs) | Incremental tier; each task keeps build and suite green, typecheck:test in every Validate |
+| 2026-12-26 | Plan validation: 3 FAILs (suite/compile red between tasks; T3.1∥T3.3 both edit AnvilView) + 9 WARNs, all applied | Badge tests re-pointed in T1.4; minimal caller updates in T2.1; T3.3 sequenced after T3.1; unlisted KanbanDeps/FileClassSource fakes and settingsGroups test named |
 
 ## Context
 
