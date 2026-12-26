@@ -8,14 +8,15 @@
 | **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
-| **Last Updated** | 2026-12-21 |
+| **Last Updated** | 2026-12-26 |
 
 ## Documents
 
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-21: 6 features (4 Must, 2 Should), 25 acceptance criteria; F5 default corrected to Plotline (SDD ADR-6) |
-| solution.md | in_progress | Draft 2026-12-21: ADR-1–8 confirmed; mockups.html still to author and sign off (CON-3) |
+| solution.md | in_progress | Draft v1.1: ADR-1–8 confirmed; synced to the signed-off mockups 2026-12-26 |
+| mockups.html | completed | M1–M10 signed off 2026-12-26, P1–P6 as recommended |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -45,6 +46,8 @@
 | 2026-12-21 | Swimlane default stays Plotline; PRD F5 corrected from POV (SDD ADR-6) | The PRD's "POV, as today" was wrong: the code defaults to plotline (`AnvilView.ts:807`) |
 | 2026-12-21 | Navigator redraws on FileClass change and on a threshold change (SDD ADR-4) | PRD F1 "without a restart"; `_onFileClassesChanged` and `saveSettings` did not redraw it |
 | 2026-12-21 | SDD ADR-2/3/5/7/8 confirmed: unknown column role via grouping table, one stage colour system on theme variables, global `writtenFrom`, drawn "Scene stages" row, list `status` takes first entry | See solution.md Architecture Decisions |
+| 2026-12-26 | Mockups M1–M10 signed off, P1–P6 as recommended | P1 badge = coloured dot + muted text: coloured text fails WCAG AA in the light theme (cyan 2.3, green 2.6, orange 2.95); P3 Plotgrid cells take the stage colour; P2/P4/P5/P6 as drawn |
+| 2026-12-26 | Navigator tally label in list order, then values not in the list by name (M6) | Same order as the Board's columns; added to the SDD (`orderedTally`) |
 
 ## Context
 

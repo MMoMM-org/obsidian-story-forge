@@ -1,7 +1,7 @@
 ---
 title: "Management views follow the scene status vocabulary of the FileClass (#15)"
 status: draft
-version: "1.0"
+version: "1.1"
 ---
 
 # Solution Design Document
@@ -81,16 +81,18 @@ version: "1.0"
   `writtenFrom` and `timelineSwimlaneBy` are operational state in plugin data. Opening, drawing or a
   list change writes no note; only a drag, a ←/→ move or a confirmed prompt writes (clicks never
   mutate).
-- **CON-3 Mockups are the gate.** `mockups.html` in this spec directory does not exist yet. It must
-  draw, in light and dark theme, desktop and phone, and keyboard focus:
-  - a three-stage custom Board;
-  - unknown-stage columns and an unknown badge on card, Timeline and Plotgrid;
-  - the unified stage colours, before and after;
-  - the "Scene stages" settings group, with a FileClass and with the built-in list;
-  - the Navigator progress with the threshold.
+- **CON-3 Signed-off mockups.** `mockups.html` M1–M10 was signed off on 2026-12-26 with P1–P6 as
+  recommended, and is the visual contract:
+  - P1: badge B, a coloured dot plus `--text-muted` text;
+  - P2: columns not in the list are dashed and carry "· not in the list"; their badges have a dashed
+    ring and an italic "?";
+  - P3: Plotgrid cells take the stage colour;
+  - P4: `idea` is a filled grey dot, custom stages a hollow ring;
+  - P5: no outline and a not-allowed cursor over a column not in the list;
+  - P6: its own "Scene stages" group after Vault folders.
 
-  It must be signed off before any UI code. Where this SDD names classes or texts, the signed-off
-  mockup wins, and a divergence is raised before coding.
+  Also signed off with it: the Navigator tally in list order (M6). Any divergence is raised before
+  coding.
 - **CON-4 Default parity.** With the shipped `fc-scene.md`, or with no scene FileClass, every view
   draws as today, except two things the PRD asks for: the `done` badge and dot share one colour, and
   the Navigator no longer counts the stray `written`.
@@ -320,7 +322,7 @@ Responsibility matrix (each PRD requirement → exactly one owner):
 | `makeBoardDraggable` (renderKanban) | Refusing a drop or key move into another column's unknown stage; same-column reorder; ←/→ order | F1 (←/→ order), F2 (drops) |
 | `stageStyle` + `appendStatusBadge` + `styles.css` stage tokens | The colour class of a stage on every surface; the unknown marking (class, title, accessible text) | F2 (badge marking), F3 |
 | `writtenStages` | The set of stages that count as written, with the fallback rule | F4 (threshold, default, fallback) |
-| `renderNavigator` | Drawing progress from a given written set; the tally including unknown values | F2 (Navigator), F4 (progress) |
+| `renderNavigator` (+ `orderedTally`) | Drawing progress from a given written set; the tally including values not in the list, in list order then by name (M6) | F2 (Navigator), F4 (progress) |
 | SettingsTab "Scene stages" row | Showing the list and its source, opening the FileClass, the "Counts as written from" dropdown, showing a fallback | F4 (setting), F6 |
 | `PluginSettings.writtenFrom` / `timelineSwimlaneBy` + normalizers + `main.ts` wiring | Storing the two choices | F4 (stored), F5 (stored) |
 | AnvilView Timeline bar | Reading and writing the per-scope swimlane key | F5 |
@@ -342,7 +344,7 @@ src/
 │   │                              STATUS_COLUMN_COLORS / statusColumnColor removed
 │   ├── renderTimeline.ts     MOD  pass stages to appendStatusBadge (2 call sites)
 │   ├── renderPlotgrid.ts     MOD  cell status uses stageStyle
-│   ├── renderNavigator.ts    MOD  WRITTEN removed; NavigatorData.written: ReadonlySet<string>
+│   ├── renderNavigator.ts    MOD  WRITTEN removed; NavigatorData.written + stages; orderedTally() (M6)
 │   ├── sceneMapper.ts        MOD  status: first string of a list
 │   └── workspaceModel.ts     MOD  (none beyond callers; cardAnnouncement signature unchanged)
 ├── anvil/AnvilView.ts        MOD  sceneStages per render; BoardContext; stages to Timeline/Plotgrid;
@@ -467,7 +469,11 @@ export function appendStatusBadge(parent: HTMLElement, status: string, stages: r
 export interface NavigatorData {
   actGroups: Group[]; plotlineGroups: Group[]; tally: Record<string, number>;
   written: ReadonlySet<string>;               // NEW: from writtenStages(); replaces the WRITTEN constant
+  stages: readonly string[];                  // NEW: for the tally order (orderedTally)
 }
+/** Tally label order (M6): list stages in list order (only those with scenes), then values not in the
+ *  list by localeCompare; "" (no status) is left out of the label, as today. Pure. */
+export function orderedTally(tally: Record<string, number>, stages: readonly string[]): [string, number][];
 
 // anvil/AnvilView options — ADR-6 (copy of `board`)
 timeline?: {
@@ -598,7 +604,8 @@ same, writtenFrom "written" (stale)                                   → revise
 [todo,writing,done], writtenFrom "writing"                            → {writing,done}
 [only], null                                                          → {only}
 Navigator: tally {draft 2, revised 1, final 1, outline 1 (unknown), "" 1}; written {revised,done,final}
-  → done = 2 of 6 = 33 %; label "draft 2 · revised 1 · final 1 · outline 1" (unknown listed, not counted)
+  → done = 2 of 6 = 33 %; label "draft 2 · revised 1 · final 1 · outline 1" (orderedTally: list order
+    draft, revised, final; then outline, which is not in the list; listed, not counted)
 ```
 
 #### Test Examples as Interface Documentation
@@ -754,50 +761,47 @@ Visual details are bound to the signed-off `mockups.html` (CON-3). The design co
 
 - **Unknown-stage column:** `div.sf-kb-col.sf-kb-col--unknown`, with `data-sf-col-key="status:<v>"`
   and `data-sf-col-unknown`, and no `data-sf-status` (that attribute stays reserved for list columns,
-  for the live tests). Its header shows the value, then a marker "not in the list" (text, not colour
-  only), and the count. A neutral dot. Its body has no drop hint, because it is not a target.
+  for the live tests). Its header shows the value, then "· not in the list" in italic, then the count; a dashed ring dot
+  (M2, P2). The column border and the header rule are dashed. The body has no drop hint, because the
+  column is not a target. While an armed drag hovers it, the column gets no `sf-kb-col--over` outline,
+  and the body gets `cursor: not-allowed` (`sf-kb-col--refuse`, P5, M3b).
 - **Card in an unknown column:** `data-sf-card-status` holds the raw value. The aria label is
   `cardAnnouncement(scene, "<value>, not in the stage list")`, so a screen reader hears it.
-- **Badges** (card, Timeline, Plotgrid): `stageStyle` classes. Unknown badges add
-  `title="Not in the stage list"` and an aria-label suffix. A visual marker (for example a dashed
-  outline or a "?") is chosen in the mockup; colour alone never carries the meaning.
-- **Colours:** `styles.css` defines `--sf-st-color` per `sf-st--<forge name>` from theme variables:
-  - `idea` → `--text-faint`
-  - `outline` → `--text-accent`
-  - `draft` → `--text-warning`
-  - `revised` / `done` / `final` → `--text-success` family, or `--color-*` variables
+- **Badges** (card, Timeline, Plotgrid; P1 option B): the text is the stage name in `--text-muted`.
+  A `::before` dot (7 px) carries `--sf-st-color`:
+  - `sf-st--neutral` draws a hollow ring;
+  - `sf-st--unknown` draws a dashed ring and appends an italic "?" (a span `sf-st-q`, `aria-hidden`).
 
-  The exact mapping is settled in the mockup, with contrast checked in both themes. `sf-st--neutral`
-  is `--text-muted`. The Board dot reads `--sf-dot-color: var(--sf-st-color)`, through a class, not
+  Unknown badges also get `title="Not in the stage list"` and the aria text "<value>, not in the stage
+  list". The Plotgrid keeps its uppercase 9 px cell text. Its status text takes the stage dot instead
+  of the plotline colour, and the plotline colour stays on the cell's left border (P3, M5c).
+- **Colours** (signed off, M1b): `styles.css` sets `--sf-st-color` per class from theme variables:
+  - `idea` → `--text-muted` (filled)
+  - `outline` → `--color-cyan`
+  - `draft` → `--color-orange`
+  - `revised` → `--color-blue`
+  - `done` → `--color-green`
+  - `final` → `--color-purple`
+  - `neutral` → `--text-muted`, drawn as a ring (P4)
+
+  The Board column dot uses the same class and the same ring/dashed-ring shapes, through a class, not
   `setCssProps`.
 - **Keyboard:** ←/→ walk list columns, "No status" and the card's own unknown column; foreign
   unknown columns are skipped. Announcements use spec 019's `describeKeyMove`.
-- **Settings:** the "Scene stages" group, with one drawn row:
+- **Settings** (M7, P6): the "Scene stages" group after Vault folders, with one drawn row:
   - name "Scene stages";
   - the stages as an inline list;
   - the source line, with an "Open FileClass" button when the source is a FileClass;
   - the "Counts as written from" dropdown;
-  - the fallback note.
+  - the fallback note, worded "“<stored>” is no longer a stage, so <rule> is used.".
 
-  Sentence case. On a phone the row stacks, which is Obsidian's default `Setting` behaviour.
-- **Navigator:** unchanged layout; the progress fill uses the threshold set.
+  Texts as in M7a–M7d. Sentence case. On a phone the row stacks, which is Obsidian's default `Setting` behaviour.
+- **Navigator:** unchanged layout; the progress fill uses the threshold set; the tally label is in `orderedTally` order (M6).
 
 #### UI Visualization Guide
 
-`mockups.html` (to be authored, CON-3) is the contract. The ASCII below is a placeholder for review.
-
-```
-Board, grouped by Status, stages [todo, writing, done]:
-┌ ● todo 1 ┐┌ ● writing 1 ┐┌ ● done 1 ┐┌ ○ draft · not in the list 2 ┐┌ ┄ No status 1 ┄ ┐
-│ S1       ││ S2          ││ S7       ││ S3  [draft?]                ││ S6              │
-│          ││             ││          ││ S5  [draft?]                ││                 │
-└──────────┘└─────────────┘└──────────┘└─────────────────────────────┘└─────────────────┘
-
-Settings › Scene stages
-  Scene stages     todo · writing · done
-                   From fc-scene                         [Open FileClass]
-  Counts as written from                                 [ done        ▾]
-```
+`mockups.html` M1–M10, signed off on 2026-12-26, is the contract (CON-3). The state inventory and the
+contrast table are in the file.
 
 ### System-Wide Patterns
 
@@ -844,8 +848,8 @@ All confirmed by the user on 2026-12-21.
   The hex map, `statusColumnColor`, and the per-surface `.sf-tl-st--*` / `.sf-pg-cell-status--*`
   colour rules are removed.
   - Rationale: F3. It removes the `done` dot/badge mismatch, and a theme can restyle stages.
-  - Trade-off: the outline, draft and revised hues change slightly. The mockup shows before and
-    after (PRD risk row).
+  - Trade-off: the outline, draft and revised hues change slightly, and badges move from coloured text
+    to a dot plus muted text (P1, for contrast). The mockup shows before and after (M1, M10).
   - User confirmed: Yes (2026-12-21).
 - [x] **ADR-4 The Navigator redraws on a FileClass change.** `SidebarView._onFileClassesChanged`
   also redraws the Navigator tab when it is active.
@@ -893,8 +897,9 @@ All confirmed by the user on 2026-12-21.
   - unknown markers are text, not colour only;
   - unknown columns and cards are announced as "not in the stage list";
   - ←/→ never land on a refused target.
-- **Contrast:** each stage colour reaches WCAG AA 4.5:1 for badge text in the default light and dark
-  themes; checked in the mockup.
+- **Contrast:** badge text is `--text-muted`, which reaches 4.5:1 or more in both default themes
+  (6.69:1 light, 7.95:1 dark; mockup M10). The stage colour is decorative, since the stage name is
+  always written (WCAG 1.4.1).
 - **Performance:** a render with 200 scenes and 10 stages stays within today's Board render budget.
   Not gated; perf tests are noise here.
 - **Mutation check:** each new test is shown to fail against the mutation it guards.
@@ -915,9 +920,10 @@ All confirmed by the user on 2026-12-21.
 | F2 refuse | WHEN a card is dropped into another column's unknown stage, THE SYSTEM SHALL return no entries and write nothing |
 | F2 none | WHEN a scene has no or an empty `status`, THE SYSTEM SHALL place it in `none` |
 | F2 badges | WHEN an unknown value is shown on a card, Timeline or Plotgrid, THE SYSTEM SHALL use `sf-st--neutral sf-st--unknown` with title and aria "not in the stage list"; the Navigator SHALL list it in the tally and not count it as written |
+| M6 tally order | THE SYSTEM SHALL order the Navigator tally label by list order, then values not in the list by name |
 | F3 same colour | THE SYSTEM SHALL give a forge-named stage in the list the same `sf-st--<name>` class on column dot, card badge, Timeline badge and Plotgrid cell |
 | F3 neutral | THE SYSTEM SHALL give any other stage `sf-st--neutral` |
-| F3 themes | THE SYSTEM SHALL meet the contrast requirement in light and dark (mockup check) |
+| F3 themes | THE SYSTEM SHALL draw badge text in `--text-muted` and carry the stage colour only in the dot, in light and dark (P1) |
 | F4 setting | WHEN the settings open, THE SYSTEM SHALL offer the stages in order in "Counts as written from", valued at `writtenStages().threshold` |
 | F4 threshold | THE SYSTEM SHALL count the threshold and every later stage as written, and no other |
 | F4 default | WHEN `writtenFrom` is null with the forge list, THE SYSTEM SHALL count revised, done and final |
