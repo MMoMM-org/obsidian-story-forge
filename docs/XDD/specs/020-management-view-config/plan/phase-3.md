@@ -40,7 +40,7 @@ phase: 3
 This phase brings the stage list, colours and markings to the other status surfaces, and makes the
 Timeline remember its swimlane grouping.
 
-- [ ] **T3.1 Timeline and Plotgrid badges** `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.1 Timeline and Plotgrid badges** `[activity: frontend-ui]` `[parallel: true]`
 
   Parallel with T3.2 (different files); T3.3 follows it.
 
