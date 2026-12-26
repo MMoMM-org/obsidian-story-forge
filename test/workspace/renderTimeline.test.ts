@@ -9,6 +9,7 @@ import { describe, it, expect } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { timelineModel, plotlineColor, type SceneRow } from "workspace/workspaceModel";
 import { renderTimeline } from "workspace/renderTimeline";
+import { FORGE_STAGES } from "workspace/sceneStages";
 
 function host(): HTMLElement {
 	return augmentEl(document.createElement("div"));
@@ -39,6 +40,8 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 }
 
 const expanded = { isCollapsed: () => false };
+/** The rail options with the built-in stage list. */
+const forge = { stages: FORGE_STAGES };
 
 describe("renderTimeline (rail)", () => {
 	it("renders one collapsible section per act, labeled from the group label", () => {
@@ -47,7 +50,7 @@ describe("renderTimeline (rail)", () => {
 			row({ title: "S1", act: 1, order: 1, beatName: "The Failing Light" }),
 			row({ title: "S2", act: 2, order: 2 }),
 		]);
-		renderTimeline(el, groups, expanded);
+		renderTimeline(el, groups, expanded, "rail", forge);
 		expect(el.querySelectorAll(".sf-section")).toHaveLength(2);
 		expect([...el.querySelectorAll(".sf-sec-label")].map((l) => l.textContent)).toEqual([
 			"Act 1 · The Failing Light",
@@ -65,7 +68,7 @@ describe("renderTimeline (rail)", () => {
 			row({ title: "S1", act: 1, order: 1, beatName: "The Failing Light", beatPath: "The Failing Light.md" }),
 			row({ title: "S2", act: 1, order: 2, beatName: "The Failing Light", beatPath: "The Failing Light.md" }),
 		]);
-		renderTimeline(el, groups, expanded);
+		renderTimeline(el, groups, expanded, "rail", forge);
 		const label = el.querySelector(".sf-sec-label") as HTMLElement;
 		expect(label.textContent).toBe("Act 1 · The Failing Light");
 		expect(label.getAttribute("data-sf-link")).toBe("The Failing Light.md");
@@ -91,7 +94,7 @@ describe("renderTimeline (rail)", () => {
 				],
 			}),
 		]);
-		renderTimeline(el, groups, expanded);
+		renderTimeline(el, groups, expanded, "rail", forge);
 
 		const card = el.querySelector(".sf-tl-card") as HTMLElement;
 		expect(card.getAttribute("data-sf-link")).toBe("The Salty Gull.md");
@@ -117,32 +120,54 @@ describe("renderTimeline (rail)", () => {
 		expect(chips.map((c) => c.getAttribute("data-sf-link"))).toEqual(["Mara Stoneway.md", "Jonas Kell.md"]);
 		expect(chips.find((c) => c.classList.contains("sf-tl-chip--pov"))?.textContent).toBe("Mara Stoneway");
 
-		expect((el.querySelector(".sf-tl-st") as HTMLElement).classList.contains("sf-st--draft")).toBe(true);
+		expect((el.querySelector(".sf-tl-st") as HTMLElement).className).toBe("sf-tl-st sf-st sf-st--draft");
 		expect(el.querySelector(".sf-tl-words")?.textContent).toContain("185");
 	});
 
 	it("shows a — placeholder in the when gutter when `when` is empty", () => {
 		const el = host();
-		renderTimeline(el, timelineModel([row({ title: "S", act: 1, order: 1 })]), expanded);
+		renderTimeline(el, timelineModel([row({ title: "S", act: 1, order: 1 })]), expanded, "rail", forge);
 		expect(el.querySelector(".sf-tl-when")?.textContent).toBe("—");
 	});
 
 	it("honors the injected initial collapsed state", () => {
 		const el = host();
 		const groups = timelineModel([row({ title: "S1", act: 1, order: 1 })]);
-		renderTimeline(el, groups, { isCollapsed: (g) => g === "act:1" });
+		renderTimeline(el, groups, { isCollapsed: (g) => g === "act:1" }, "rail", forge);
 		expect(el.querySelector(".sf-sec-body")?.classList.contains("sf-sec-body--collapsed")).toBe(true);
 	});
 
 	it("renders an empty-state for no groups", () => {
 		const el = host();
-		renderTimeline(el, [], expanded);
+		renderTimeline(el, [], expanded, "rail", forge);
 		expect(el.querySelector(".sf-emptyline")).not.toBeNull();
 		expect(el.querySelector(".sf-section")).toBeNull();
 	});
 
 	it("does not throw for swimlane mode (M6 swimlane is now implemented)", () => {
 		// Swimlane mode is implemented in T4.2 — rail tests must stay green.
-		expect(() => renderTimeline(host(), [], expanded, "swimlane")).not.toThrow();
+		expect(() => renderTimeline(host(), [], expanded, "swimlane", forge)).not.toThrow();
+	});
+});
+
+describe("renderTimeline (rail) status badges follow the passed stages (spec 020 F2/F3)", () => {
+	const rail = (status: string, stages: readonly string[]): HTMLElement => {
+		const el = host();
+		renderTimeline(el, timelineModel([row({ title: "S", act: 1, order: 1, status })]), expanded, "rail", { stages });
+		return el.querySelector(".sf-tl-st") as HTMLElement;
+	};
+
+	it("a custom stage in the list is a neutral badge with no question mark", () => {
+		const badge = rail("rough", ["rough", "polished"]);
+		expect(badge.className).toBe("sf-tl-st sf-st sf-st--neutral");
+		expect(badge.querySelector(".sf-st-q")).toBeNull();
+	});
+
+	it("a forge name the list does not hold is unknown: ?, title and aria", () => {
+		const badge = rail("draft", ["rough", "polished"]);
+		expect(badge.className).toBe("sf-tl-st sf-st sf-st--neutral sf-st--unknown");
+		expect(badge.querySelector(".sf-st-q")?.textContent).toBe("?");
+		expect(badge.getAttribute("title")).toBe("Not in the stage list");
+		expect(badge.getAttribute("aria-label")).toBe("draft, not in the stage list");
 	});
 });

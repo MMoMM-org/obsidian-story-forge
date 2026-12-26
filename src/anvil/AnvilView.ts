@@ -1164,7 +1164,7 @@ export class AnvilView extends ItemView {
 				// Plotgrid is read-only: columns = all scope plotlines (persistent);
 				// rows = all scenes. No write deps — no app/component/onAfter needed.
 				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getFolderScope());
-				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve));
+				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve), this._stages());
 				break;
 			}
 			case "plotlines":
@@ -1380,7 +1380,7 @@ export class AnvilView extends ItemView {
 				[],
 				{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
 				"swimlane",
-				{ swimlane: swimlaneGrid(rows, key, resolve) },
+				{ stages: this._stages(), swimlane: swimlaneGrid(rows, key, resolve) },
 			);
 			return;
 		}
@@ -1391,6 +1391,7 @@ export class AnvilView extends ItemView {
 			timelineModel(rows),
 			{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
 			"rail",
+			{ stages: this._stages() },
 		);
 	}
 

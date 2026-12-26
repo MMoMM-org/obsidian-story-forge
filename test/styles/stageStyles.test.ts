@@ -105,6 +105,20 @@ describe("stage styles (spec 020 T1.4, mockups M1b, M5, M10)", () => {
 		expect(value(".sf-kb-col-nil", "font-weight")).toBe("var(--font-normal)");
 	});
 
+	it("keeps the Plotgrid cell status uppercase 9 px above .sf-tl-st, coloured by the stage, not the plotline (P3, M5c)", () => {
+		const cell = ".sf-pg-cell-inner .sf-pg-cell-status";
+		expect(value(cell, "font-size")).toBe("9px");
+		expect(value(cell, "text-transform")).toBe("uppercase");
+		expect(value(cell, "color")).toBeUndefined();
+		const selectors = allSelectors();
+		expect(selectors).not.toContain(".sf-pg-cell-status");
+		expect(selectors.filter((s) => s.includes(".sf-pg-cell-status--"))).toEqual([]);
+		root.walkRules((rule) => {
+			if (!rule.selector.includes("sf-pg-cell-status")) return;
+			rule.walkDecls((d) => expect(d.value).not.toContain("--sf-pg-col-color"));
+		});
+	});
+
 	it("shows a not-allowed cursor over a refused column, its cards included (P5, M3b)", () => {
 		expect(value(".sf-kb-col--refuse", "cursor")).toBe("not-allowed");
 		expect(value(".sf-kb-col--refuse .sf-kb-card", "cursor")).toBe("not-allowed");

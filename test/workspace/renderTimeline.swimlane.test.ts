@@ -14,6 +14,7 @@ import { describe, it, expect } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { swimlaneGrid, type SceneRow, type LinkResolver } from "workspace/workspaceModel";
 import { renderTimeline } from "workspace/renderTimeline";
+import { FORGE_STAGES } from "workspace/sceneStages";
 
 function host(): HTMLElement {
 	return augmentEl(document.createElement("div"));
@@ -46,8 +47,14 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 const expanded = { isCollapsed: () => false };
 
 /** Render swimlane grid mode with the grid derived from rows. */
-function renderGrid(el: HTMLElement, rows: SceneRow[], key: Parameters<typeof swimlaneGrid>[1], resolve?: LinkResolver): void {
-	renderTimeline(el, [], expanded, "swimlane", { swimlane: swimlaneGrid(rows, key, resolve) });
+function renderGrid(
+	el: HTMLElement,
+	rows: SceneRow[],
+	key: Parameters<typeof swimlaneGrid>[1],
+	resolve?: LinkResolver,
+	stages: readonly string[] = FORGE_STAGES,
+): void {
+	renderTimeline(el, [], expanded, "swimlane", { stages, swimlane: swimlaneGrid(rows, key, resolve) });
 }
 
 describe("renderTimeline (swimlane columns grid)", () => {
@@ -212,6 +219,21 @@ describe("renderTimeline (swimlane columns grid)", () => {
 		renderGrid(el, rows, "pov");
 		expect(el.querySelector(".sf-tl-st.sf-st--draft")).not.toBeNull();
 		expect(el.querySelector(".sf-sw-mini-when")?.textContent).toBe("Night 1");
+	});
+
+	it("the mini-card badge follows the passed stages (spec 020 F2/F3)", () => {
+		const el = host();
+		const rows = [
+			row({ title: "A", act: 1, status: "rough", pov: { name: "X", path: "X.md" } }),
+			row({ title: "B", act: 1, status: "draft", pov: { name: "X", path: "X.md" } }),
+		];
+		renderGrid(el, rows, "pov", undefined, ["rough", "polished"]);
+		const badges = [...el.querySelectorAll<HTMLElement>(".sf-sw-mini-meta .sf-tl-st")];
+		expect(badges.map((b) => b.className)).toEqual([
+			"sf-tl-st sf-st sf-st--neutral",
+			"sf-tl-st sf-st sf-st--neutral sf-st--unknown",
+		]);
+		expect(badges[1]!.getAttribute("aria-label")).toBe("draft, not in the stage list");
 	});
 
 	it("is read-only: drill links only, no buttons or inputs", () => {

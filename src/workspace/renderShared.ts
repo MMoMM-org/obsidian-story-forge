@@ -16,14 +16,6 @@ export function rowColor(row: SceneRow): string {
 	return first !== undefined ? plotlineColor(stripLink(first)) : NEUTRAL_DOT_COLOR;
 }
 
-/** CSS-class-safe slug for a status value ("In Progress" → "in-progress"). */
-export function statusSlug(status: string): string {
-	return status
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "");
-}
-
 /**
  * Append a colored dot to `parent`. The data-driven color travels as the
  * `--sf-dot-color` custom property that styles.css reads, not as an inline

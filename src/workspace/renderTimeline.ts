@@ -22,7 +22,6 @@
 import { section, emptyLine } from "../panel/components";
 import { actBeatLink, type Group, type SceneRow, type SwimlaneGrid } from "./workspaceModel";
 import { appendDot, appendStatusBadge, fieldLink, rowColor } from "./renderShared";
-import { FORGE_STAGES } from "./sceneStages";
 
 export type TimelineMode = "rail" | "swimlane";
 
@@ -32,6 +31,8 @@ export interface TimelineDeps {
 
 /** Extra render inputs. `swimlane` supplies the columns-per-value grid (mockup M2). */
 export interface TimelineOptions {
+	/** The scene stage list the status badges follow (spec 020 F2/F3; `sceneStages(…).stages`). */
+	stages: readonly string[];
 	/** The swimlane grid (lanes + act rows + laneOf). Required for swimlane mode. */
 	swimlane?: SwimlaneGrid;
 }
@@ -40,7 +41,7 @@ export interface TimelineOptions {
  * Render a single scene card into a rail container.
  * Used by both rail and swimlane modes — no DOM duplication.
  */
-function renderSceneCard(rail: HTMLElement, scene: SceneRow): void {
+function renderSceneCard(rail: HTMLElement, scene: SceneRow, stages: readonly string[]): void {
 	const item = rail.createDiv({ cls: "sf-tl-item" });
 	item.createDiv({ cls: "sf-tl-when", text: scene.when !== "" ? scene.when : "—" });
 
@@ -74,7 +75,7 @@ function renderSceneCard(rail: HTMLElement, scene: SceneRow): void {
 	}
 
 	const meta = card.createDiv({ cls: "sf-tl-meta" });
-	appendStatusBadge(meta, scene.status, FORGE_STAGES);
+	appendStatusBadge(meta, scene.status, stages);
 	if (scene.wordcount !== null) {
 		meta.createSpan({ cls: "sf-tl-words", text: `${scene.wordcount} words` });
 	}
@@ -94,12 +95,12 @@ function renderSceneCard(rail: HTMLElement, scene: SceneRow): void {
 export function renderTimeline(
 	host: HTMLElement,
 	groups: Group[],
-	deps: TimelineDeps = { isCollapsed: () => false },
-	mode: TimelineMode = "rail",
-	opts: TimelineOptions = {},
+	deps: TimelineDeps,
+	mode: TimelineMode,
+	opts: TimelineOptions,
 ): void {
 	if (mode === "swimlane") {
-		renderSwimlane(host, opts.swimlane);
+		renderSwimlane(host, opts.swimlane, opts.stages);
 		return;
 	}
 
@@ -107,11 +108,11 @@ export function renderTimeline(
 		emptyLine(host, "No scenes to place.");
 		return;
 	}
-	renderRail(host, groups, deps);
+	renderRail(host, groups, deps, opts.stages);
 }
 
 /** Rail mode: act-grouped sections with the timeline rail layout. */
-function renderRail(host: HTMLElement, groups: Group[], deps: TimelineDeps): void {
+function renderRail(host: HTMLElement, groups: Group[], deps: TimelineDeps, stages: readonly string[]): void {
 	for (const group of groups) {
 		const { sectionEl, bodyEl } = section(host, group.label, {
 			collapsed: deps.isCollapsed(group.key),
@@ -132,7 +133,7 @@ function renderRail(host: HTMLElement, groups: Group[], deps: TimelineDeps): voi
 
 		const rail = bodyEl.createDiv({ cls: "sf-tl-rail" });
 		for (const scene of group.scenes) {
-			renderSceneCard(rail, scene);
+			renderSceneCard(rail, scene, stages);
 		}
 	}
 }
@@ -148,7 +149,7 @@ const SW_LANE_MIN = "minmax(180px, 1fr)";
  * group column(s) (empty cells elsewhere, fanning out across plotline columns);
  * act dividers are full-width rows spanning all columns. Strictly read-only.
  */
-function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined): void {
+function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined, stages: readonly string[]): void {
 	if (!grid || (grid.actRows.length === 0 && grid.lanes.length === 0)) {
 		emptyLine(host, "No scenes to place.");
 		return;
@@ -191,7 +192,7 @@ function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined): void
 			for (const lane of lanes) {
 				const cell = gridEl.createDiv({ cls: "sf-sw-cell" });
 				if (keys.has(lane.key)) {
-					renderMiniCard(cell, scene);
+					renderMiniCard(cell, scene, stages);
 				}
 			}
 		}
@@ -213,7 +214,7 @@ function renderSeqCell(gridEl: HTMLElement, scene: SceneRow, seq: number): void 
  * Compact mini-card for a swimlane cell: a plotline-colour dot + title (drill span)
  * + a small status·when line. Read-only — the title carries data-sf-link only.
  */
-function renderMiniCard(cell: HTMLElement, scene: SceneRow): void {
+function renderMiniCard(cell: HTMLElement, scene: SceneRow, stages: readonly string[]): void {
 	const card = cell.createDiv({ cls: "sf-sw-mini" });
 	appendDot(card, "sf-sw-mini-dot", rowColor(scene));
 
@@ -223,7 +224,7 @@ function renderMiniCard(cell: HTMLElement, scene: SceneRow): void {
 	title.setAttribute("tabindex", "0");
 
 	const meta = card.createDiv({ cls: "sf-sw-mini-meta" });
-	appendStatusBadge(meta, scene.status, FORGE_STAGES);
+	appendStatusBadge(meta, scene.status, stages);
 	if (scene.when !== "") {
 		meta.createSpan({ cls: "sf-sw-mini-when", text: scene.when });
 	}

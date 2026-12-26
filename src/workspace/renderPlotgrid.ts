@@ -14,12 +14,15 @@
  *                      Unresolved plotline (path === "") columns are flagged/muted.
  *
  * Filled cell (has(sceneIdx, plotline) === true):
- *   Shows compact indicator: status badge + `when` field ("Draft · Night 1").
+ *   Shows compact indicator: status badge + `when` field ("Draft · Night 1"). The badge is
+ *   `appendStatusBadge(…, "sf-pg-cell-status")`: its dot takes the stage colour of the passed
+ *   stage list; the plotline colour stays on the cell's left border (spec 020 P3, M5c).
  *
  * Cell DOM (read-only):
  *   [role="cell"].sf-pg-cell
  *   [data-sf-scene=<file.path>][data-sf-plotline=<plotline.name>]
- *   - Filled cells: class sf-pg-cell--filled, aria-label with status+when
+ *   - Filled cells: class sf-pg-cell--filled, aria-label "<status> · <when>", or
+ *     "<value>, not in the stage list · <when>" for a status the list does not hold
  *   - Unresolved column cells: [aria-disabled="true"]
  *
  * Table DOM:
@@ -33,6 +36,7 @@
  *
  * @ref docs/XDD/specs/007-interactive-views/plan/ — M6 rework
  * @ref docs/XDD/specs/007-interactive-views/solution.md — ADR-14
+ * @ref docs/XDD/specs/020-management-view-config/solution.md — User Interface & UX (Plotgrid cell)
  */
 
 import { emptyLine } from "../panel/components";
@@ -41,7 +45,7 @@ import {
 	plotlineColor,
 	type SceneRow,
 } from "./workspaceModel";
-import { appendDot, statusSlug } from "./renderShared";
+import { appendDot, appendStatusBadge, stageStyle } from "./renderShared";
 
 // ---------------------------------------------------------------------------
 // Main render (read-only)
@@ -53,12 +57,14 @@ import { appendDot, statusSlug } from "./renderShared";
  * Columns = all in-scope plotlines (persistent — never collapses).
  * Rows = all in-scope scenes (including 0-plotline scenes).
  *
- * @param host  Host element to render into
- * @param model Output of plotgridModelFromScope()
+ * @param host   Host element to render into
+ * @param model  Output of plotgridModelFromScope()
+ * @param stages The scene stage list the cell badges follow (`sceneStages(…).stages`)
  */
 export function renderPlotgrid(
 	host: HTMLElement,
 	model: PlotgridModel,
+	stages: readonly string[],
 ): void {
 	if (model.scenes.length === 0) {
 		emptyLine(host, "No scenes in scope.");
@@ -115,7 +121,7 @@ export function renderPlotgrid(
 
 	for (let sceneIdx = 0; sceneIdx < model.scenes.length; sceneIdx++) {
 		const scene = model.scenes[sceneIdx]!;
-		renderSceneRow(tbodyEl, scene, sceneIdx, model);
+		renderSceneRow(tbodyEl, scene, sceneIdx, model, stages);
 	}
 }
 
@@ -128,6 +134,7 @@ function renderSceneRow(
 	scene: SceneRow,
 	sceneIdx: number,
 	model: PlotgridModel,
+	stages: readonly string[],
 ): void {
 	const rowEl = tbody.createDiv({ cls: "sf-pg-tr" });
 	rowEl.setAttribute("role", "row");
@@ -167,7 +174,7 @@ function renderSceneRow(
 		}
 
 		if (isFilled) {
-			renderFilledContent(cellEl, scene);
+			renderFilledContent(cellEl, scene, stages);
 		}
 		// No event listeners — read-only.
 	}
@@ -179,18 +186,13 @@ function renderSceneRow(
 
 /**
  * Render the compact indicator inside a filled cell:
- * status badge + when field (e.g. "Draft · Night 1").
+ * status badge + when field (e.g. "Draft · Night 1"), and the cell's aria label.
  */
-function renderFilledContent(cell: HTMLElement, scene: SceneRow): void {
+function renderFilledContent(cell: HTMLElement, scene: SceneRow, stages: readonly string[]): void {
 	const innerEl = cell.createSpan({ cls: "sf-pg-cell-inner" });
 
-	// Status badge (skips if empty)
-	if (scene.status !== "") {
-		innerEl.createSpan({
-			cls: `sf-pg-cell-status sf-pg-cell-status--${statusSlug(scene.status)}`,
-			text: scene.status,
-		});
-	}
+	// Status badge (appendStatusBadge skips an empty status)
+	appendStatusBadge(innerEl, scene.status, stages, "sf-pg-cell-status");
 
 	// When field
 	if (scene.when !== "") {
@@ -199,4 +201,16 @@ function renderFilledContent(cell: HTMLElement, scene: SceneRow): void {
 			text: scene.when,
 		});
 	}
+
+	const label = cellLabel(scene, stages);
+	if (label !== "") cell.setAttribute("aria-label", label);
+}
+
+/** "<status> · <when>", or "<value>, not in the stage list · <when>"; an empty half is left out (M5c). */
+function cellLabel(scene: SceneRow, stages: readonly string[]): string {
+	const status =
+		scene.status === "" || stageStyle(scene.status, stages).known
+			? scene.status
+			: `${scene.status}, not in the stage list`;
+	return [status, scene.when].filter((part) => part !== "").join(" · ");
 }

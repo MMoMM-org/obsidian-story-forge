@@ -1,6 +1,6 @@
 /**
  * AnvilView.sceneStages.test.ts — the Anvil's Board follows the scene stage list of the
- * FileClass (spec 020 T2.3).
+ * FileClass (spec 020 T2.3), and its Timeline and Plotgrid badges do too (T3.1).
  *
  * A real `AnvilView` on the journal harness's mock vault (as AnvilView.boardGroupBy), with a
  * plain-data `FileClassCache` standing in for the plugin's: it claims the scene tag with an
@@ -8,6 +8,7 @@
  * real cache does once per burst. A spy on `processFrontMatter` checks that drawing never writes.
  *
  * @ref docs/XDD/specs/020-management-view-config/plan/phase-2.md — T2.3
+ * @ref docs/XDD/specs/020-management-view-config/plan/phase-3.md — T3.1
  * @ref docs/XDD/specs/020-management-view-config/solution.md — Integration Points; Acceptance Criteria F1 no restart (Anvil), F1 no write
  */
 
@@ -42,10 +43,12 @@ Object.defineProperty(document, "elementFromPoint", {
 });
 
 // ---------------------------------------------------------------------------
-// Fixture: a book with three scenes; Scene 3 sits in a stage the FileClass does not list.
+// Fixture: a book with three scenes on one plotline (so the Plotgrid fills a cell per scene);
+// Scene 3 sits in a stage the FileClass does not list.
 // ---------------------------------------------------------------------------
 
 const BOOK = "20 Planning/Book.md";
+const ARC = "20 Planning/Arc.md";
 const S1 = "30 Scenes/Scene 1.md";
 const S2 = "30 Scenes/Scene 2.md";
 const S3 = "30 Scenes/Scene 3.md";
@@ -54,27 +57,32 @@ const FC_PATH = "00 Meta/FileClasses/fc-scene.md";
 
 const NOTES = {
 	[BOOK]: {},
-	[S1]: { type: "scene", title: "Scene 1", status: "rough", order: 10 },
-	[S2]: { type: "scene", title: "Scene 2", status: "polished", order: 20 },
-	[S3]: { type: "scene", title: "Scene 3", status: "draft", order: 30 },
+	[ARC]: { type: "plotline" },
+	[S1]: { type: "scene", title: "Scene 1", status: "rough", order: 10, plotlines: ["[[Arc]]"] },
+	[S2]: { type: "scene", title: "Scene 2", status: "polished", order: 20, plotlines: ["[[Arc]]"] },
+	[S3]: { type: "scene", title: "Scene 3", status: "draft", order: 30, plotlines: ["[[Arc]]"] },
 };
 
 function wireMetadata(app: App): void {
 	const paths = Object.keys(NOTES);
 	const files = paths.map((p) => app.vault.getFileByPath(p)!);
 	const book = files.find((f) => f.path === BOOK)!;
+	const arc = files.find((f) => f.path === ARC)!;
 	vi.mocked(app.metadataCache.getFileCache).mockImplementation((f: TFile) => {
 		const frontmatter = app.fileManager._getFrontmatter(f.path);
 		if (f.path === BOOK) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/book")], frontmatter });
+		if (f.path === ARC) return createMockCachedMetadata({ tags: [createMockTagCache("#planning/plotline")], frontmatter });
 		return createMockCachedMetadata({
 			tags: [createMockTagCache(`#${SCENE_TAG}`)],
 			frontmatter,
-			frontmatterLinks: [createMockFrontmatterLink("book", "Book")],
+			frontmatterLinks: [createMockFrontmatterLink("book", "Book"), createMockFrontmatterLink("plotlines.0", "Arc")],
 		});
 	});
-	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l: string) => (l === "Book" ? book : null));
+	vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l: string) => (l === "Book" ? book : l === "Arc" ? arc : null));
 	vi.mocked(app.vault.getMarkdownFiles).mockReturnValue(files);
-	app.metadataCache.resolvedLinks = Object.fromEntries(paths.filter((p) => p !== BOOK).map((p) => [p, { [BOOK]: 1 }]));
+	app.metadataCache.resolvedLinks = Object.fromEntries(
+		paths.filter((p) => p !== BOOK && p !== ARC).map((p) => [p, { [BOOK]: 1, [ARC]: 1 }]),
+	);
 	app.workspace.getActiveFile = vi.fn(() => book);
 }
 
@@ -240,6 +248,51 @@ describe("a FileClass change", () => {
 		fc.fire();
 		expect(drawn!.isConnected).toBe(false);
 		expect(a.body().firstElementChild).not.toBeNull();
+	});
+
+	type BadgeView = "timeline" | "swimlane" | "plotgrid";
+	/** The badge class of each scene, as the view draws it, keyed by scene path. */
+	const badgeClasses: Record<BadgeView, (a: Anvil) => Record<string, string>> = {
+		timeline: (a) => Object.fromEntries(
+			[...a.body().querySelectorAll<HTMLElement>(".sf-tl-card")].map((c) => [
+				c.getAttribute("data-sf-link") ?? "",
+				c.querySelector(".sf-tl-st")?.className ?? "",
+			]),
+		),
+		swimlane: (a) => Object.fromEntries(
+			[...a.body().querySelectorAll<HTMLElement>(".sf-sw-mini")].map((c) => [
+				c.querySelector(".sf-sw-mini-title")?.getAttribute("data-sf-link") ?? "",
+				c.querySelector(".sf-tl-st")?.className ?? "",
+			]),
+		),
+		plotgrid: (a) => Object.fromEntries(
+			[...a.body().querySelectorAll<HTMLElement>(".sf-pg-cell--filled")].map((c) => [
+				c.getAttribute("data-sf-scene") ?? "",
+				c.querySelector(".sf-pg-cell-status")?.className ?? "",
+			]),
+		),
+	};
+	const extra: Record<BadgeView, string> = { timeline: "", swimlane: "", plotgrid: " sf-pg-cell-status" };
+
+	it.each<BadgeView>(["timeline", "swimlane", "plotgrid"])("draws the %s badges from the new list after the change", async (view) => {
+		const fc = fakeFileClasses(["rough", "polished"]);
+		const a = await openAnvil(fc.cache, view === "plotgrid" ? "plotgrid" : "timeline");
+		if (view === "swimlane") {
+			a.view.contentEl.querySelector('[data-ws-tlmode="swimlane"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		}
+		const x = extra[view];
+		expect(badgeClasses[view](a)).toEqual({
+			[S1]: `sf-tl-st sf-st sf-st--neutral${x}`,
+			[S2]: `sf-tl-st sf-st sf-st--neutral${x}`,
+			[S3]: `sf-tl-st sf-st sf-st--neutral sf-st--unknown${x}`,
+		});
+		fc.edit(["rough", "draft"]);
+		fc.fire();
+		expect(badgeClasses[view](a)).toEqual({
+			[S1]: `sf-tl-st sf-st sf-st--neutral${x}`,
+			[S2]: `sf-tl-st sf-st sf-st--neutral sf-st--unknown${x}`,
+			[S3]: `sf-tl-st sf-st sf-st--draft${x}`,
+		});
 	});
 
 	it("is checked at drop time, before any redraw: a stage the FileClass dropped writes nothing", async () => {

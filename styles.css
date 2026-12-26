@@ -3897,13 +3897,14 @@ body.is-mobile .sf-kb-card-words {
 	width: 100%;
 }
 
-/* Status badge inside filled cell */
-.sf-pg-cell-status {
+/* Status badge inside filled cell: a stage badge (.sf-tl-st.sf-st…) whose dot takes the stage
+   colour; the plotline colour stays on the cell's left border (spec 020 P3, M5c). Scoped to
+   .sf-pg-cell-inner so the 9 px uppercase text wins over .sf-tl-st. */
+.sf-pg-cell-inner .sf-pg-cell-status {
 	font-size: 9px;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
-	color: var(--sf-pg-col-color, var(--text-muted));
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
