@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Stage list, values and styles"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 1
 ---
@@ -43,7 +43,7 @@ phase: 1
 This phase delivers every pure building block the views will read: the stage list and its source, the
 written set, scene status as text, the stage style, and the two stored settings.
 
-- [ ] **T1.1 FileClass claimants, paths and values source** `[activity: domain-modeling]`
+- [x] **T1.1 FileClass claimants, paths and values source** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 453-478]`; `fileClassVault.ts` `classesIn`,
      `claimedName`, `classFile`, `listOf`, `stripHash`; `fileClassReader.ts` `parseValues`.
