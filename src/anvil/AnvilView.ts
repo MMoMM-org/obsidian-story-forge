@@ -59,6 +59,7 @@ import {
 	plotlineModel,
 	plotgridModelFromScope,
 	swimlaneGrid,
+	isSwimlaneKey,
 	type Link,
 	type LinkResolver,
 	type SwimlaneKey,
@@ -330,10 +331,6 @@ export interface AnvilViewOpts {
 /** The writer's options for a write in `group` (none without a group). */
 function groupOption(group: JournalGroup | null): CommitOptions | undefined {
 	return group ? { group } : undefined;
-}
-
-function isSwimlaneKey(v: unknown): v is SwimlaneKey {
-	return v === "pov" || v === "location" || v === "plotline";
 }
 
 function isBoardGroupBy(v: unknown): v is BoardGroupBy {
