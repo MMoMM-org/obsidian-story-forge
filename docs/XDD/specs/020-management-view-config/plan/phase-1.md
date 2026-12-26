@@ -68,7 +68,7 @@ written set, scene status as text, the stage style, and the two stored settings.
   5. Success: deterministic claimant order for views and editor `[ref: SDD/Acceptance Criteria; F1 which FileClass]`;
      source path available for any chain link `[ref: SDD/ADR-1]`
 
-- [ ] **T1.2 sceneStages and writtenStages** `[activity: domain-modeling]`
+- [x] **T1.2 sceneStages and writtenStages** `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 480-530]`; `[ref: SDD/Implementation Examples; lines: 687-720, 764-777]`;
      `resolveFileClassChain`; `fieldModel.ts:192` first-declaration rule.
