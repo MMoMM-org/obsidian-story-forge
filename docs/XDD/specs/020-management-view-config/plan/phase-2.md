@@ -94,7 +94,7 @@ never write a value outside the list in force at drop time.
   5. Success: `[ref: SDD/Acceptance Criteria; F1 keys, F2 own column, F2 refuse, F2 mid-drag, Edge: No status drop]`;
      `[ref: PRD/Feature 2; Business Rules Rule 3]`
 
-- [ ] **T2.3 Anvil wires the stage list into the Board** `[activity: frontend-ui]`
+- [x] **T2.3 Anvil wires the stage list into the Board** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Integration Points; lines: 656-684]`; `AnvilView.ts` `_renderKanban` (:1384-1395),
      `_writeNewChapter` (its chapter `boardModel` at :1435 and `groupField` at :1444), inline
