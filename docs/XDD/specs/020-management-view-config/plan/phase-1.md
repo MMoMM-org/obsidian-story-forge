@@ -88,7 +88,7 @@ written set, scene status as text, the stage style, and the two stored settings.
   5. Success: `[ref: SDD/Acceptance Criteria; F1 list, F1 chain, F1 fallback, F1 trim/dedupe, F4 threshold, F4 default, F4 stale, F4 one stage]`;
      `[ref: PRD/Feature 1, Feature 4]`
 
-- [ ] **T1.3 Scene status as text** `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.3 Scene status as text** `[activity: domain-modeling]` `[parallel: true]`
 
   After T1.2; parallel with T1.4 and T1.5 (different files).
 
