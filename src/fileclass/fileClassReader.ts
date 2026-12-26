@@ -177,11 +177,19 @@ function parseField(raw: unknown): FileClassField | undefined {
 	const field: FileClassField = { id, name, type: parseFieldType(record["type"]) };
 	const values = parseValues(record["options"]);
 	if (values !== undefined) field.values = values;
+	const valuesSource = parseValuesSource(record["options"]);
+	if (valuesSource !== undefined) field.valuesSource = valuesSource;
 	return field;
 }
 
 function parseFieldType(raw: unknown): FieldType {
 	return typeof raw === "string" && KNOWN_FIELD_TYPES.has(raw) ? (raw as FieldType) : "Unknown";
+}
+
+/** `options.sourceType` as written, when it is a string (spec 020 ADR-1). */
+function parseValuesSource(rawOptions: unknown): string | undefined {
+	const sourceType = asRecord(rawOptions)?.["sourceType"];
+	return typeof sourceType === "string" ? sourceType : undefined;
 }
 
 /** Selectable values from `options.valuesList` (a Record<string,string>). Empty/absent → undefined. */

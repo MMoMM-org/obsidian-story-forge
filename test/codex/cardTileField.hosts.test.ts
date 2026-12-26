@@ -349,6 +349,8 @@ describe("Hero Card in a standalone .base", () => {
 			const cache: FileClassCache = {
 				lookup: inner.lookup,
 				nameFor: (file) => inner.nameFor(file),
+				claimants: (tag, scenePaths) => inner.claimants(tag, scenePaths),
+				pathOf: (name) => inner.pathOf(name),
 				subscribe: (listener) => {
 					live += 1;
 					const leave = inner.subscribe(listener);

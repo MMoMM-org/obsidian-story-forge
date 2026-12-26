@@ -186,6 +186,31 @@ describe("resolveFileClassChain", () => {
 		expect(combatSkills?.values).toBeUndefined();
 	});
 
+	it("carries options.sourceType as valuesSource when present, and omits it otherwise (spec 020 ADR-1)", () => {
+		const lookup = makeLookup({
+			"fc-sourced": {
+				fields: [
+					{ id: "s-1", name: "status", type: "Select", options: { sourceType: "ValuesList", valuesList: { 1: "idea", 2: "draft" } } },
+					{ id: "s-2", name: "mood", type: "Select", options: { sourceType: "ValuesFromDVQuery", valuesList: {} } },
+					{ id: "s-3", name: "plain", type: "Select", options: { valuesList: { 1: "a" } } },
+					{ id: "s-4", name: "odd", type: "Select", options: { sourceType: 3 } },
+					{ id: "s-5", name: "bare", type: "Input" },
+				],
+			},
+		});
+
+		const fields = resolveFileClassChain("fc-sourced", lookup)[0]?.fields ?? [];
+
+		expect(fields).toEqual([
+			{ id: "s-1", name: "status", type: "Select", values: ["idea", "draft"], valuesSource: "ValuesList" },
+			{ id: "s-2", name: "mood", type: "Select", valuesSource: "ValuesFromDVQuery" },
+			{ id: "s-3", name: "plain", type: "Select", values: ["a"] },
+			{ id: "s-4", name: "odd", type: "Select" },
+			{ id: "s-5", name: "bare", type: "Input" },
+		]);
+		expect(fields.map((f) => "valuesSource" in f)).toEqual([true, true, false, false, false]);
+	});
+
 	it("skips one unusable field entry but keeps its valid siblings", () => {
 		const lookup = makeLookup({
 			"fc-mixed": {
