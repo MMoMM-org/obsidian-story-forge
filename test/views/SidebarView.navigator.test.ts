@@ -19,6 +19,7 @@ import {
 import { SidebarView } from "views/SidebarView";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
 import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID } from "pluginConstants";
+import type { FileClassCache } from "fileclass/fileClassVault";
 
 const CTX_TAB_ID = "__context__";
 
@@ -188,5 +189,154 @@ describe("SidebarView Navigator tab", () => {
 		click(body(view).querySelector(`[data-sf-plotline=""]`));
 		const head = body(view).querySelector(`[data-sf-group-key="act:1"]`)?.closest(".sf-section");
 		expect(head?.querySelector(".sf-sec-body")?.classList.contains("sf-sec-body--collapsed")).toBe(true);
+	});
+});
+
+// Spec 020 T3.2: the Navigator's progress follows the scene stage list and the "Counts as written
+// from" threshold (ADR-5), and a FileClass change redraws it with or without a subject note (ADR-4).
+describe("SidebarView Navigator — stage list, threshold and refresh (spec 020)", () => {
+	const scenes = [s1, s2, s3];
+	const SCENE_TAG = "manuscript/scene";
+	const FC_PATH = "00 Meta/FileClasses/fc-scene.md";
+
+	/** A FileClassCache double over our own interface: one FileClass claims the scene tag. */
+	function fakeFileClasses(values: () => readonly string[]): FileClassCache & { fire: () => void } {
+		const listeners = new Set<() => void>();
+		return {
+			lookup: {
+				getFileClassFrontmatter: (name: string): unknown => name !== "fc-scene" ? undefined : {
+					fields: [{
+						id: "f-status", name: "status", type: "Select", path: "",
+						options: { sourceType: "ValuesList", valuesList: Object.fromEntries(values().map((v, i) => [String(i + 1), v])) },
+					}],
+				},
+			},
+			nameFor: () => undefined,
+			claimants: (tag: string) => ({ byTag: tag === SCENE_TAG ? [{ name: "fc-scene", path: FC_PATH }] : [], byFolder: [] }),
+			pathOf: (name: string) => (name === "fc-scene" ? FC_PATH : undefined),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => { listeners.delete(listener); };
+			},
+			fire: () => { for (const listener of listeners) listener(); },
+		};
+	}
+
+	interface Vault { app: App; activeFile: () => TFile | null }
+
+	function vault(statuses: readonly string[], active: TFile | null): Vault {
+		const app = new App();
+		const caches = new Map<TFile, CachedMetadata>([
+			[book, tag("#planning/book")],
+			[dying, tag("#planning/plotline")],
+			[oath, tag("#planning/plotline")],
+			...scenes.map((f, i): [TFile, CachedMetadata] => [f, sceneCache(1, i + 1, statuses[i] ?? "", "The Dying Light")]),
+		]);
+		const byPath = new Map<string, TFile>([book, dying, oath, ...scenes].map((f) => [f.path, f]));
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f) => caches.get(f) ?? null);
+		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((l) =>
+			l === "Wardens of Moonharbor" ? book : l === "The Dying Light" ? dying : l === "The Warden's Oath" ? oath : null);
+		vi.mocked(app.vault.getAbstractFileByPath).mockImplementation((p) => byPath.get(p) ?? null);
+		vi.mocked(app.vault.getMarkdownFiles).mockReturnValue([book, dying, oath, ...scenes]);
+		app.metadataCache.resolvedLinks = Object.fromEntries(scenes.map((f) => [
+			f.path, { "20 Planning/Wardens of Moonharbor.md": 1, "20 Planning/The Dying Light.md": 1 },
+		]));
+		app.workspace.getActiveFile = vi.fn(() => active);
+		return { app, activeFile: () => active };
+	}
+
+	async function open(v: Vault, fileClasses?: FileClassCache, writtenFrom: () => string | null = () => null): Promise<SidebarView> {
+		const view = new SidebarView(
+			makeLeaf(v.app), undefined, undefined, new NativeScopingEngine(v.app), undefined, () => "drill",
+			undefined, fileClasses, undefined, undefined, undefined, undefined, undefined, writtenFrom,
+		);
+		await view.onOpen();
+		return view;
+	}
+
+	const progress = (view: SidebarView): string =>
+		body(view).querySelector<HTMLElement>(".sf-nav-prog-bar i")!.style.getPropertyValue("--sf-nav-progress");
+	const label = (view: SidebarView): string | null | undefined => body(view).querySelector(".sf-nav-prog-label")?.textContent;
+
+	it("counts the forge default (revised and later) with no FileClass and nothing chosen", async () => {
+		const view = await open(vault(["revised", "draft", "done"], book));
+		selectNavigator(view);
+		expect(progress(view)).toBe("67%");
+		expect(label(view)).toBe("draft 1 · revised 1 · done 1");
+	});
+
+	it("follows the stored threshold: written from done counts done only", async () => {
+		const view = await open(vault(["revised", "draft", "done"], book), undefined, () => "done");
+		selectNavigator(view);
+		expect(progress(view)).toBe("33%");
+	});
+
+	it("reads the threshold live on every draw", async () => {
+		let from: string | null = "final";
+		const view = await open(vault(["revised", "draft", "done"], book), undefined, () => from);
+		selectNavigator(view);
+		expect(progress(view)).toBe("0%");
+		from = null;
+		view.refreshNavigator();
+		expect(progress(view)).toBe("67%");
+	});
+
+	it("takes the stage list from the FileClass: last stage counts, values not in the list are listed, not counted", async () => {
+		const fc = fakeFileClasses(() => ["todo", "writing", "done"]);
+		const view = await open(vault(["done", "draft", "writing"], book), fc);
+		selectNavigator(view);
+		expect(progress(view)).toBe("33%");
+		expect(label(view)).toBe("writing 1 · done 1 · draft 1");
+	});
+
+	it("a FileClass change redraws the selected Navigator tab with no subject note (F1 no restart)", async () => {
+		let values: readonly string[] = ["todo", "writing", "done"];
+		const fc = fakeFileClasses(() => values);
+		const v = vault(["done", "writing", "todo"], null);
+		const view = await open(v, fc);
+		selectNavigator(view);
+		expect((view as unknown as { subject: { file: TFile | null } }).subject.file).toBeNull();
+		expect(progress(view)).toBe("33%");
+		// The FileClass now lists the stages the other way round: the label follows, and the last
+		// stage (todo) is now the one that counts.
+		values = ["done", "writing", "todo"];
+		fc.fire();
+		expect(label(view)).toBe("done 1 · writing 1 · todo 1");
+		expect(progress(view)).toBe("33%");
+		// A fourth stage after todo: nothing is written any more.
+		values = ["done", "writing", "todo", "final"];
+		fc.fire();
+		expect(progress(view)).toBe("0%");
+	});
+
+	it("refreshNavigator redraws the selected Navigator tab with no subject note", async () => {
+		const v = vault(["draft", "draft", "draft"], null);
+		const view = await open(v);
+		selectNavigator(view);
+		const before = body(view).querySelector(".sf-nav-prog");
+		view.refreshNavigator();
+		const after = body(view).querySelector(".sf-nav-prog");
+		expect(after).not.toBeNull();
+		expect(after).not.toBe(before);
+	});
+
+	it("refreshNavigator is a no-op on another tab", async () => {
+		const view = await open(vault(["draft", "draft", "draft"], book));
+		const first = body(view).firstElementChild;
+		expect(first).not.toBeNull();
+		view.refreshNavigator();
+		expect(body(view).firstElementChild).toBe(first);
+		expect(body(view).querySelector(".sf-nav-prog")).toBeNull();
+	});
+
+	it("refreshNavigator is safe before the view opens and after it closes", async () => {
+		const v = vault(["draft"], null);
+		const view = new SidebarView(makeLeaf(v.app));
+		expect(() => { view.refreshNavigator(); }).not.toThrow();
+		await view.onOpen();
+		selectNavigator(view);
+		await view.onClose();
+		expect(() => { view.refreshNavigator(); }).not.toThrow();
+		expect(view.contentEl.querySelector(".sf-nav-prog")).toBeNull();
 	});
 });

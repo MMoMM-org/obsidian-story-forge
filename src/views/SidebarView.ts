@@ -42,6 +42,7 @@ import {
 	type LinkResolver,
 } from "workspace/workspaceModel";
 import { renderNavigator, type NavigatorData } from "workspace/renderNavigator";
+import { sceneStages, writtenStages } from "workspace/sceneStages";
 import type { PluginSettings } from "types/index";
 import type { LinkEditingSeams } from "editor/chipEditor";
 import { buildFieldModel, type FieldModel } from "editor/fieldModel";
@@ -258,6 +259,10 @@ export class SidebarView extends ItemView {
 	// T6.4: the plugin's FileClass cache, where the editor's fields come from.
 	private readonly fileClasses: FileClassCache | null;
 
+	// Spec 020 ADR-5: reads the live "Counts as written from" stage (getter, as getFolderScope).
+	// Defaults to null (the default rule) when absent.
+	private readonly getWrittenFrom: () => string | null;
+
 	// Spec 009 (ADR-39, ADR-43): the plugin's undo journal, and the call that
 	// releases this view's probe (set while the view is open).
 	private readonly undo: UndoJournal | null;
@@ -341,6 +346,8 @@ export class SidebarView extends ItemView {
 	 *   Defaults to DEFAULT_ENTITY_TAGS when absent (keeps existing constructor calls valid).
 	 * @param sectionViews - spec 016 T4.3: the section view-record snapshot the Codex tab plans
 	 *   from. A view-store change redraws the Codex tab once this has refreshed, never before.
+	 * @param getWrittenFrom - spec 020 ADR-5: reads the live `settings.writtenFrom`, the stage the
+	 *   Navigator's progress counts from. Defaults to null (the default rule) when absent.
 	 */
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -357,6 +364,7 @@ export class SidebarView extends ItemView {
 		private readonly onOpened?: () => void,
 		getEntityTags?: () => Readonly<EntityTags>,
 		sectionViews?: SectionViewsFeed,
+		getWrittenFrom?: () => string | null,
 	) {
 		super(leaf);
 		this.getEntityTags = getEntityTags ?? ((): Readonly<EntityTags> => DEFAULT_ENTITY_TAGS);
@@ -369,6 +377,7 @@ export class SidebarView extends ItemView {
 		this.getFolderScope = getFolderScope ?? ((): FolderScope => DEFAULT_FOLDER_SCOPE);
 		this.linkSeamsFor = viewLinkEditing(this.app, this.scoping, this.getFolderScope);
 		this.fileClasses = fileClasses ?? null;
+		this.getWrittenFrom = getWrittenFrom ?? ((): null => null);
 		this.undo = undo ?? null;
 		this.library = library ?? null;
 		this.sectionViews = sectionViews ?? null;
@@ -483,9 +492,24 @@ export class SidebarView extends ItemView {
 		this.onOpened?.();
 	}
 
-	/** Redraw the current subject, unless the editor holds an edit a redraw would lose. */
+	/**
+	 * A FileClass changed. On the Navigator tab only its body is drawn (the stage list may have
+	 * moved), with or without a subject note (spec 020 ADR-4); elsewhere the current subject is
+	 * redrawn, unless the editor holds an edit a redraw would lose.
+	 */
 	private _onFileClassesChanged(): void {
-		if (this.subject.file) this._onSubjectChanged(this.subject.file);
+		if (this.selectedViewId === NAVIGATOR_TAB_ID) this.refreshNavigator();
+		else if (this.subject.file) this._onSubjectChanged(this.subject.file);
+	}
+
+	/**
+	 * Redraw the Navigator tab body if it is the selected tab; no-op otherwise (spec 020 ADR-4).
+	 * Never touches the editor. Safe at any time: before the view opens and after it closes no tab
+	 * is selected.
+	 */
+	refreshNavigator(): void {
+		if (this.selectedViewId !== NAVIGATOR_TAB_ID || !this._bodyEl) return;
+		this._rerenderBody();
 	}
 
 	/**
@@ -1696,10 +1720,13 @@ export class SidebarView extends ItemView {
 		const actRows =
 			filter === null ? rows : rows.filter((r) => r.plotlines.map(stripLink).includes(filter));
 
+		const stages = this._sceneStages();
 		const data: NavigatorData = {
 			actGroups: timelineModel(actRows),
 			plotlineGroups: plotlineModel(rows, resolve),
 			tally: statusTally(rows),
+			written: writtenStages(stages, this.getWrittenFrom()).written,
+			stages,
 		};
 		renderNavigator(
 			body,
@@ -1710,6 +1737,13 @@ export class SidebarView extends ItemView {
 				onText: (text) => { this._navText = text; },
 			},
 		);
+	}
+
+	/** The vault's scene stage list (spec 020 ADR-1); scene paths are read only for a folder claim. */
+	private _sceneStages(): readonly string[] {
+		const scenePaths = (): string[] =>
+			this.app.vault.getMarkdownFiles().filter((f) => this.scoping.classify(f) === "scene").map((f) => f.path);
+		return sceneStages(this.fileClasses, this.getEntityTags().scene, scenePaths).stages;
 	}
 
 	/**

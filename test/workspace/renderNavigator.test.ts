@@ -9,7 +9,8 @@ import { resolve } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { timelineModel, plotlineModel, statusTally, type SceneRow } from "workspace/workspaceModel";
-import { renderNavigator, type NavigatorData } from "workspace/renderNavigator";
+import { orderedTally, renderNavigator, type NavigatorData } from "workspace/renderNavigator";
+import { FORGE_STAGES, writtenStages } from "workspace/sceneStages";
 
 function host(): HTMLElement {
 	return augmentEl(document.createElement("div"));
@@ -42,13 +43,24 @@ function row(o: Partial<SceneRow> & { title: string }): SceneRow {
 const resolverFor = (known: string[]) => (t: string) => (known.includes(t) ? { basename: t } : null);
 const expanded = { isCollapsed: () => false };
 
-function dataFrom(rows: SceneRow[], known: string[]): NavigatorData {
+function dataFrom(
+	rows: SceneRow[],
+	known: string[],
+	stages: readonly string[] = FORGE_STAGES,
+	writtenFrom: string | null = null,
+): NavigatorData {
 	return {
 		actGroups: timelineModel(rows),
 		plotlineGroups: plotlineModel(rows, resolverFor(known)),
 		tally: statusTally(rows),
+		written: writtenStages(stages, writtenFrom).written,
+		stages,
 	};
 }
+
+const progress = (el: HTMLElement): string =>
+	(el.querySelector(".sf-nav-prog-bar i") as HTMLElement).style.getPropertyValue("--sf-nav-progress");
+const progressLabel = (el: HTMLElement): string | null | undefined => el.querySelector(".sf-nav-prog-label")?.textContent;
 
 describe("renderNavigator", () => {
 	const rows = [
@@ -99,8 +111,8 @@ describe("renderNavigator", () => {
 
 	it("drives the progress fill through a CSS custom property (#49)", () => {
 		const el = host();
-		// One of four scenes written → 25%.
-		const data = { ...dataFrom(rows, ["The Dying Light"]), tally: { written: 1, draft: 3 } };
+		// One of four scenes revised (written under the default forge rule) → 25%.
+		const data = { ...dataFrom(rows, ["The Dying Light"]), tally: { revised: 1, draft: 3 } };
 		renderNavigator(el, data, { plotlineFilter: null }, expanded);
 		const fill = el.querySelector(".sf-nav-prog-bar i") as HTMLElement;
 		expect(fill.style.getPropertyValue("--sf-nav-progress")).toBe("25%");
@@ -109,9 +121,101 @@ describe("renderNavigator", () => {
 
 	it("renders an empty-state when there are no scenes", () => {
 		const el = host();
-		renderNavigator(el, { actGroups: [], plotlineGroups: [], tally: {} }, { plotlineFilter: null }, expanded);
+		renderNavigator(
+			el,
+			{ actGroups: [], plotlineGroups: [], tally: {}, written: new Set(), stages: FORGE_STAGES },
+			{ plotlineFilter: null },
+			expanded,
+		);
 		expect(el.querySelector(".sf-emptyline")).not.toBeNull();
 		expect(el.querySelector(".sf-nav-sc-row")).toBeNull();
+	});
+});
+
+// Spec 020 M6: the tally label order (ADR-5, Internal API Changes).
+describe("orderedTally (spec 020 M6)", () => {
+	it("lists stages in list order, then values not in the list in code-unit order, without \"\"", () => {
+		const tally = { plan: 1, final: 1, "": 1, draft: 2, revised: 1 };
+		expect(orderedTally(tally, FORGE_STAGES)).toEqual([
+			["draft", 2], ["revised", 1], ["final", 1], ["plan", 1],
+		]);
+	});
+
+	it("lists only the stages that have scenes", () => {
+		expect(orderedTally({ done: 1 }, ["todo", "writing", "done"])).toEqual([["done", 1]]);
+	});
+
+	it("orders the values not in the list by code unit, not by locale or by first appearance", () => {
+		// Code-unit order puts "Zeta" (Z = 0x5A) before "alpha" and "Émile" (É = 0xC9) last;
+		// localeCompare would give alpha, Émile, Zeta. Insertion order is the reverse of the answer.
+		const tally = { "Émile": 1, alpha: 1, Zeta: 1 };
+		expect(orderedTally(tally, ["todo"]).map(([k]) => k)).toEqual(["Zeta", "alpha", "Émile"]);
+	});
+
+	it("is empty for an empty tally or one holding only \"\"", () => {
+		expect(orderedTally({}, FORGE_STAGES)).toEqual([]);
+		expect(orderedTally({ "": 3 }, FORGE_STAGES)).toEqual([]);
+	});
+});
+
+// Spec 020 M6a/M6b: progress counts data.written only; the label follows orderedTally.
+describe("renderNavigator — progress follows the stage list (spec 020 M6)", () => {
+	// The test vault's six scenes (M6a): three outline, three draft.
+	const vault = [
+		row({ title: "The Extinguished Fire", act: 1, order: 1, status: "outline" }),
+		row({ title: "The Salty Gull", act: 1, order: 2, status: "draft" }),
+		row({ title: "The Black Cliffs", act: 1, order: 3, status: "outline" }),
+		row({ title: "The Signal Tower", act: 2, order: 4, status: "draft" }),
+		row({ title: "A Message in Salt", act: 2, order: 5, status: "outline" }),
+		row({ title: "The Last Watch", act: 2, order: 6, status: "draft" }),
+	];
+
+	it("M6a: the default list with nothing chosen shows 0 % and \"outline 3 · draft 3\"", () => {
+		const el = host();
+		renderNavigator(el, dataFrom(vault, []), { plotlineFilter: null }, expanded);
+		expect(progress(el)).toBe("0%");
+		expect(progressLabel(el)).toBe("outline 3 · draft 3");
+	});
+
+	it("M6b: three stages, written from done → 17 %; values not in the list listed after, not counted", () => {
+		// After the M2 moves: one todo, one writing, The Signal Tower done; draft 2 and outline 1 stay.
+		const m6b = [
+			row({ title: "The Extinguished Fire", act: 1, order: 1, status: "todo" }),
+			row({ title: "The Salty Gull", act: 1, order: 2, status: "draft" }),
+			row({ title: "The Black Cliffs", act: 1, order: 3, status: "outline" }),
+			row({ title: "The Signal Tower", act: 2, order: 4, status: "done" }),
+			row({ title: "A Message in Salt", act: 2, order: 5, status: "writing" }),
+			row({ title: "The Last Watch", act: 2, order: 6, status: "draft" }),
+		];
+		const el = host();
+		renderNavigator(el, dataFrom(m6b, [], ["todo", "writing", "done"], "done"), { plotlineFilter: null }, expanded);
+		expect(progress(el)).toBe("17%");
+		expect(progressLabel(el)).toBe("todo 1 · writing 1 · done 1 · draft 2 · outline 1");
+	});
+
+	it("counts only data.written: the old \"written\" status no longer counts", () => {
+		const el = host();
+		const data = { ...dataFrom(vault, []), tally: { written: 1, draft: 3 } };
+		renderNavigator(el, data, { plotlineFilter: null }, expanded);
+		expect(progress(el)).toBe("0%");
+	});
+
+	it("counts what data.written holds, even a stage the old constant did not know", () => {
+		const el = host();
+		const data = { ...dataFrom(vault, []), tally: { polished: 1, draft: 1 }, written: new Set(["polished"]) };
+		renderNavigator(el, data, { plotlineFilter: null }, expanded);
+		expect(progress(el)).toBe("50%");
+	});
+
+	it("SDD trace: forge list, tally with plan and \"\" → 33 % and the ordered label", () => {
+		const el = host();
+		const data = {
+			...dataFrom(vault, []),
+			tally: { plan: 1, final: 1, "": 1, draft: 2, revised: 1 },
+		};
+		renderNavigator(el, data, { plotlineFilter: null }, expanded);
+		expect(progress(el)).toBe("33%");
+		expect(progressLabel(el)).toBe("draft 2 · revised 1 · final 1 · plan 1");
 	});
 });
 
