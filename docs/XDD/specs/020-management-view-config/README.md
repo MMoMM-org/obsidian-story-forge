@@ -61,6 +61,8 @@
 | 2026-12-26 | Model tier: hard | Classifier recommended hard (novel_pattern=true: derived vocabulary, one stage style helper, live drop check; high_risks=1; adr_count=9). Accepted. |
 | 2026-12-26 | Plan written: 5 phases (stage list/values/styles → Board → Timeline/Plotgrid/Navigator → settings → integration/live/docs) | Incremental tier; each task keeps build and suite green, typecheck:test in every Validate |
 | 2026-12-26 | Plan validation: 3 FAILs (suite/compile red between tasks; T3.1∥T3.3 both edit AnvilView) + 9 WARNs, all applied | Badge tests re-pointed in T1.4; minimal caller updates in T2.1; T3.3 sequenced after T3.1; unlisted KanbanDeps/FileClassSource fakes and settingsGroups test named |
+| 2026-12-26 | Implementation Phase 2 (Board) complete: suite 6991 passed, 0 failing; drift none | T2.3 asserts the Timeline/Plotgrid redraw only, their badge classes moved to T3.1 (renderers take stages there) |
+| 2026-12-26 | Implementation Phase 3 (Timeline, Plotgrid, Navigator, swimlane key) complete: suite 7038 passed, 0 failing; drift none | Recorded refinements: Plotgrid cell aria drops an empty half (no label when both empty); cell badge display:block for the ellipsis; `_onFileClassesChanged` redraws only the Navigator body while that tab is selected (editor rebuilds per draw); `_saveOperational` warns once per failed save for the swimlane key and boardGroupBy |
 
 ## Context
 

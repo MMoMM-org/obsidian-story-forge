@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Timeline, Plotgrid and Navigator"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -88,7 +88,7 @@ Timeline remember its swimlane grouping.
   4. Validate: AnvilView and main wiring tests green; lint and typecheck clean.
   5. Success: `[ref: SDD/Acceptance Criteria; F5 remembered, F5 default, F5 stale]`; `[ref: PRD/Feature 5]`
 
-- [ ] **T3.4 Phase Validation** `[activity: validate]`
+- [x] **T3.4 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, build. Compare Timeline, Plotgrid and Navigator output with
     mockups M5b, M5c, M6. Report mutation results.

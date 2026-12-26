@@ -962,8 +962,10 @@ Visual details are bound to the signed-off `mockups.html` (CON-3). The design co
   Badges not in the list also get `title="Not in the stage list"` and the aria label "<value>, not
   in the stage list". The Plotgrid draws its cell status through `appendStatusBadge` with the extra
   class `sf-pg-cell-status`, which keeps the uppercase 9 px text; the cell's aria label is
-  "<status> · <when>" or "<value>, not in the stage list · <when>" (M5c). The plotline colour stays
-  on the cell's left border (P3).
+  "<status> · <when>" or "<value>, not in the stage list · <when>" (M5c); an empty half is left out,
+  and a cell with neither gets no label. The cell badge is `display: block` with an inline-block dot,
+  so a long stage name ends in "…" (`.sf-st` is inline-flex, which ignores `text-overflow`). The
+  plotline colour stays on the cell's left border (P3).
 - **Wording:** visible text says "not in the list" (short, beside a stage); title and aria text say
   "not in the stage list" (heard without context). Both mean the same (Glossary).
 - **Colours** (signed off, M1b): `styles.css` sets `--sf-st-color` per class from theme variables:
