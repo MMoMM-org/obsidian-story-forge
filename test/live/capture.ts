@@ -35,8 +35,12 @@ export interface CaptureRequest {
 	readonly subject: string;
 	/** `none`: capture the device viewport as it is (a deliberately transient state). */
 	readonly fit?: "content" | "none";
-	/** A selector scrolled into view after the device metrics are applied (they relayout the page and lose an earlier scroll), before the shot. */
-	readonly reveal?: string;
+	/**
+	 * Scrolled into view after the device metrics are applied (they relayout the page and lose an
+	 * earlier scroll), before the shot. `block` defaults to `start`; `center` keeps the subject clear
+	 * of the phone's floating header.
+	 */
+	readonly reveal?: { readonly selector: string; readonly block?: "start" | "center" | "nearest" };
 }
 
 // --- theme and device ---------------------------------------------------------------------
@@ -211,10 +215,10 @@ if (n) n.scrollTop = ${lit(top)};
 return true;`));
 }
 
-async function reveal(c: CdpClient, selector: string): Promise<void> {
+async function reveal(c: CdpClient, target: NonNullable<CaptureRequest["reveal"]>): Promise<void> {
 	await c.evaluate(snippet(`
-const el = __find(${lit(selector)});
-if (el) el.scrollIntoView({ block: "start", inline: "start" });
+const el = __find(${lit(target.selector)});
+if (el) el.scrollIntoView({ block: ${lit(target.block ?? "start")}, inline: "start" });
 return true;`));
 	await settle(c);
 }
