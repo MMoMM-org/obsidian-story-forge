@@ -65,6 +65,7 @@
 | 2026-12-26 | Implementation Phase 3 (Timeline, Plotgrid, Navigator, swimlane key) complete: suite 7038 passed, 0 failing; drift none | Recorded refinements: Plotgrid cell aria drops an empty half (no label when both empty); cell badge display:block for the ellipsis; `_onFileClassesChanged` redraws only the Navigator body while that tab is selected (editor rebuilds per draw); `_saveOperational` warns once per failed save for the swimlane key and boardGroupBy |
 | 2026-12-27 | T4.1: `StageSource` fileclass variant gains `sceneTag` | The claimant source line ("…, which claims the tag **<tag>**") needs the tag; additive, SDD interface synced |
 | 2026-12-27 | Implementation Phase 4 (Scene stages settings) complete: suite 7072 passed, 0 failing; drift none (texts match M7a–M7e) | Live run (T5.2) to confirm the fallback note does not stack across redraws (relies on `Setting.setDesc` clearing) |
+| 2026-12-27 | T5.3 tdd-guardian BLOCK overridden by the user: docs-only, review-checked | The repo has no docs-content tests; an rg sweep for the old fixed-six wording plus a reviewer checking each required topic replaces a test file |
 
 ## Context
 
