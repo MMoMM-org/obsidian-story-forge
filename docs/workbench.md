@@ -133,8 +133,9 @@ the scenes of its book. Any other note shows every scene in the vault.
 - A bar at the bottom shows progress: how many scenes are at each stage, in the order of your
   [scene stages](anvil.md#scene-stages), then any status not in the list. Scenes at or after
   the **Counts as written from** stage count as written. Set it in Settings → Story Forge →
-  "Scene stages" (default: revised). If the stage you chose is no longer in the list, revised is
-  used, or the last stage when revised is not in the list, and the setting says so.
+  "Scene stages". Until you choose a stage, revised is used, or the last stage when revised is
+  not in the list. If the stage you chose is no longer in the list, the same rule applies and
+  the setting says so.
 
 The Navigator is read-only.
 
