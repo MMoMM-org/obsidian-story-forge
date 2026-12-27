@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Scene stages settings"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -60,7 +60,7 @@ from which stage on a scene counts as written.
   5. Success: `[ref: SDD/Acceptance Criteria; F4 setting, F4 stale, F4 no write, F6 source, F6 built-in]`;
      `[ref: PRD/Feature 4, Feature 6]`
 
-- [ ] **T4.2 Phase Validation** `[activity: validate]`
+- [x] **T4.2 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, build. Compare the settings group's texts and order with
     M7a–M7e. Report mutation results.

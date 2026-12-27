@@ -160,7 +160,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 - [x] [Phase 1: Stage list, values and styles](phase-1.md)
 - [x] [Phase 2: Board follows the stage list](phase-2.md)
 - [x] [Phase 3: Timeline, Plotgrid and Navigator](phase-3.md)
-- [ ] [Phase 4: Scene stages settings](phase-4.md)
+- [x] [Phase 4: Scene stages settings](phase-4.md)
 - [ ] [Phase 5: Integration, live run and docs](phase-5.md)
 
 Dependencies: Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5, linear. Phase 3 needs Phase 1 and T2.3
