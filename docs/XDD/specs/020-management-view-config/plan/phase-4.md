@@ -36,7 +36,7 @@ phase: 4
 This phase shows the writer which stage list the views use and where it comes from, and lets them choose
 from which stage on a scene counts as written.
 
-- [ ] **T4.1 Scene stages group** `[activity: frontend-ui]`
+- [x] **T4.1 Scene stages group** `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/User Interface & UX; lines: 942-1007]`; mockups M7a–M7e; `SettingsTab.ts`
      drawn rows (`renderStoryFilesRow`, the Undo history row).
