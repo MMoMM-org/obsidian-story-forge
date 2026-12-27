@@ -3,7 +3,8 @@
  * signed-off mockups `docs/XDD/specs/013-declarative-settings/mockups.html` D1–D8).
  *
  * - The root page (D1): the brand header, the two link settings without a heading, the Library
- *   and Entity tags entries, then the groups Vault folders, Scene stages (spec 020), Story files and Undo history.
+ *   and Entity tags entries, then the groups Vault folders, Scene stages (spec 020), Story files
+ *   and Undo history.
  * - Library and Entity tags are sub-pages drawn by the sections that drew them before
  *   (`LibrarySection`, `CardsSection`, `EntityTagsSection`), so their rows behave as signed off in
  *   specs 008 and 011. Their entries summarise them (`displayValue`), and Entity tags warns while

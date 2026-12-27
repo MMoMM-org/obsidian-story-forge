@@ -118,6 +118,14 @@ export function renderWrittenFromRow(setting: Setting, deps: SceneStagesDeps): v
 
 const MARKERS = ["**", "`"] as const;
 
+/** One complete markup span in a text: its bounds, its marker and the text between the markers. */
+interface MarkupSpan {
+	start: number;
+	end: number;
+	marker: (typeof MARKERS)[number];
+	inner: string;
+}
+
 /** Append `text` to `parent`, drawing `**x**` as <strong> and `` `x` `` as <code>. */
 export function appendMarkup(parent: HTMLElement, text: string): void {
 	let rest = text;
@@ -132,8 +140,8 @@ export function appendMarkup(parent: HTMLElement, text: string): void {
 }
 
 /** The first complete `**…**` or `` `…` `` span in `text`, or null. */
-function nextSpan(text: string): { start: number; end: number; marker: string; inner: string } | null {
-	let best: { start: number; end: number; marker: string; inner: string } | null = null;
+function nextSpan(text: string): MarkupSpan | null {
+	let best: MarkupSpan | null = null;
 	for (const marker of MARKERS) {
 		const start = text.indexOf(marker);
 		if (start < 0 || (best !== null && start >= best.start)) continue;

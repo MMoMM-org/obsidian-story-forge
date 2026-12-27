@@ -245,6 +245,21 @@ describe("renderWrittenFromRow (M7a, M7b, M7d)", () => {
 		expect(options(h.setting)).toEqual(["a", "b"]);
 		expect(select(h.setting).value).toBe("b");
 	});
+
+	it("a failed save logs the error and redraws the row at the stored threshold", async () => {
+		const { setting, deps, state } = harness(THREE, "writing");
+		const err = new Error("x");
+		deps.setWrittenFrom = vi.fn().mockRejectedValue(err);
+		const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+		renderWrittenFromRow(setting, deps);
+		select(setting).value = "done";
+		select(setting).dispatchEvent(new Event("change"));
+		await flush();
+		expect(debug).toHaveBeenCalledWith("[StoryForge] settings: could not store the written threshold", err);
+		expect(select(setting).value).toBe(writtenStages(THREE.stages, deps.getWrittenFrom()).threshold);
+		expect(state.writtenFrom).toBe("writing");
+		debug.mockRestore();
+	});
 });
 
 describe("appendMarkup", () => {
@@ -254,6 +269,30 @@ describe("appendMarkup", () => {
 		expect(el.textContent).toBe("a ** b c d `e");
 		expect(el.querySelector("code")?.textContent).toBe("c");
 		expect(el.querySelector("strong")).toBeNull();
+	});
+
+	/** Child nodes as [name, text]; the empty text nodes appendText("") leaves before a leading span are skipped. */
+	const nodes = (el: HTMLElement): [string, string][] =>
+		[...el.childNodes]
+			.filter((n) => n.nodeType !== Node.TEXT_NODE || n.textContent !== "")
+			.map((n) => [n.nodeName, n.textContent ?? ""]);
+
+	it("draws adjacent spans with no text node between them", () => {
+		const el = document.body.createDiv();
+		appendMarkup(el, "**a**`b`");
+		expect(nodes(el)).toEqual([["STRONG", "a"], ["CODE", "b"]]);
+	});
+
+	it("keeps the text after the last span as a trailing text node", () => {
+		const el = document.body.createDiv();
+		appendMarkup(el, "x **a** tail");
+		expect(nodes(el)).toEqual([["#text", "x "], ["STRONG", "a"], ["#text", " tail"]]);
+	});
+
+	it("draws an empty bold span as an empty strong element", () => {
+		const el = document.body.createDiv();
+		appendMarkup(el, "a****b");
+		expect(nodes(el)).toEqual([["#text", "a"], ["STRONG", ""], ["#text", "b"]]);
 	});
 });
 
