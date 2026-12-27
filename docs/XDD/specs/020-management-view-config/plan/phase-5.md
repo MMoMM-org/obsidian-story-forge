@@ -33,7 +33,7 @@ phase: 5
 
 This phase proves the feature end to end on the test vault and documents it for writers.
 
-- [ ] **T5.1 Integration tests across views** `[activity: test-strategy]`
+- [x] **T5.1 Integration tests across views** `[activity: test-strategy]`
 
   1. Prime: `[ref: SDD/Quality Requirements; lines: 1122-1149]`; `[ref: SDD/Runtime View; lines: 798-831]`.
   2. Test:
