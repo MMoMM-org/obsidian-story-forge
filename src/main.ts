@@ -283,7 +283,7 @@ export default class StoryForgePlugin extends Plugin {
 							const { [scopeKey]: _previous, ...rest } = this.settings.boardGroupBy;
 							const boardGroupBy = groupBy === "status" ? rest : { ...rest, [scopeKey]: groupBy };
 							this.settings = { ...this.settings, boardGroupBy };
-							this._saveOperational();
+							void this._saveOperational();
 						},
 					},
 					timeline: {
@@ -299,7 +299,7 @@ export default class StoryForgePlugin extends Plugin {
 							const { [scopeKey]: _previous, ...rest } = this.settings.timelineSwimlaneBy;
 							const timelineSwimlaneBy = key === "plotline" ? rest : { ...rest, [scopeKey]: key };
 							this.settings = { ...this.settings, timelineSwimlaneBy };
-							this._saveOperational();
+							void this._saveOperational();
 						},
 					},
 					codex: buildAnvilCodexOpts({
@@ -679,10 +679,23 @@ export default class StoryForgePlugin extends Plugin {
 	 * already changed, so the views follow it this session even when the write fails;
 	 * each failed save logs one warning (spec 020, SDD/Error Handling).
 	 */
-	private _saveOperational(): void {
-		this.saveSettings().catch((err: unknown) => {
+	private _saveOperational(): Promise<void> {
+		return this.saveSettings().catch((err: unknown) => {
 			console.warn("[StoryForge] Couldn't save the settings.", err);
 		});
+	}
+
+	/**
+	 * Settings › Scene stages "Counts as written from" (spec 020 ADR-4, ADR-5): store the stage in
+	 * data.json (a failed save is logged, the in-memory value stays), then redraw every open
+	 * Workbench's Navigator. No note is written.
+	 */
+	async setWrittenFrom(stage: string): Promise<void> {
+		this.settings = { ...this.settings, writtenFrom: stage };
+		await this._saveOperational();
+		for (const leaf of this.app.workspace.getLeavesOfType(SIDEBAR_VIEW_TYPE)) {
+			if (leaf.view instanceof SidebarView) leaf.view.refreshNavigator();
+		}
 	}
 
 	async saveSettings(): Promise<void> {

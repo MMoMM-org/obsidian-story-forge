@@ -27,6 +27,8 @@ export type StageSource =
 			claimant: string;
 			/** Other claimants of the same kind, by path. */
 			alsoClaimedBy: readonly string[];
+			/** The scene tag the claim was looked up for (the Settings source line names it). */
+			sceneTag: string;
 	  }
 	| { kind: "builtin"; reason: "no-fileclass"; sceneTag: string }
 	| { kind: "builtin"; reason: "no-status-values"; name: string; path: string }
@@ -92,6 +94,7 @@ export function sceneStages(
 			claimedBy,
 			claimant: claimant.name,
 			alsoClaimedBy: claims.slice(1).map((claim) => claim.name),
+			sceneTag,
 		},
 	};
 }

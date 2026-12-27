@@ -6209,3 +6209,29 @@ body.is-mobile .sf-ed-chip-input {
 .sf-link-suggest-hint {
 	color: var(--text-muted);
 }
+
+/* ---------------------------------------------------------------------------
+ * Spec 020 T4.1 — Settings › Scene stages (mockups M7a–M7e): the stages as
+ * badges, the source line(s), and the fallback note under the dropdown.
+ * ------------------------------------------------------------------------- */
+
+.sf-ss-stages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-2);
+}
+
+.sf-ss-source,
+.sf-ss-fallback {
+	margin-top: var(--size-4-2);
+}
+
+.sf-ss-source strong {
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+
+.sf-ss-fallback {
+	color: var(--text-warning);
+}

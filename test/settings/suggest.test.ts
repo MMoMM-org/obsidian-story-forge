@@ -33,6 +33,7 @@ async function open() {
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
+		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 	const collections = new CollectionStore(createLibraryPort(views, plugin), () => DEFAULT_ENTITY_TAGS);
 	const none = { setPersistence: async () => {}, clear: async () => {} };

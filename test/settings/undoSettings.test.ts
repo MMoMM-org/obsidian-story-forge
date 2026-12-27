@@ -62,7 +62,7 @@ describe("SettingsTab — Undo history section", () => {
 	it("renders once when two renders overlap", async () => {
 		const { tab } = makeTab();
 		await Promise.all([openRoot(tab), openRoot(tab)]);
-		expect(tab.containerEl.querySelectorAll(".setting-group .setting-item-heading")).toHaveLength(3);
+		expect(tab.containerEl.querySelectorAll(".setting-group .setting-item-heading")).toHaveLength(4);
 		expect([...tab.containerEl.querySelectorAll(".setting-item-heading")].filter((h) => h.textContent === "Undo history")).toHaveLength(1);
 	});
 

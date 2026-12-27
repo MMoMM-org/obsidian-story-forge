@@ -70,6 +70,7 @@ describe("sceneStages — claim and chain", () => {
 				claimedBy: "tag",
 				claimant: "fc-scene",
 				alsoClaimedBy: [],
+				sceneTag: TAG,
 			},
 		});
 	});
@@ -88,6 +89,7 @@ describe("sceneStages — claim and chain", () => {
 			claimedBy: "tag",
 			claimant: "fc-scene-mine",
 			alsoClaimedBy: [],
+			sceneTag: TAG,
 		});
 	});
 
@@ -129,6 +131,7 @@ describe("sceneStages — claim and chain", () => {
 				claimedBy: "folder",
 				claimant: "fc-manuscript",
 				alsoClaimedBy: [],
+				sceneTag: TAG,
 			},
 		});
 	});
