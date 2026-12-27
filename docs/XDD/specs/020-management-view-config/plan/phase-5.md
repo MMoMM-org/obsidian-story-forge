@@ -60,7 +60,7 @@ This phase proves the feature end to end on the test vault and documents it for 
   5. Success: `[ref: PRD/Success Metrics; Adoption]` — all five surfaces follow the shipped and the
      three-stage list.
 
-- [ ] **T5.3 Writer documentation** `[activity: documentation]` `[parallel: true]`
+- [x] **T5.3 Writer documentation** `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `docs/getting-started.md:135`, `docs/anvil.md`, `docs/workbench.md:~133`, README.
   2. Test: docs name the scene FileClass as the source of the stages, the claim rule and the path order,
