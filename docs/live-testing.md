@@ -728,3 +728,44 @@ npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.l
 - `STORY_FORGE_LIVE_SCREENSHOTS=1` captures K1a, K4a, K4d, K5a (desktop) and K9a (phone), each dark
   and light, into `test/live/output/screenshots-018-<ts>/`. Compare them with
   `docs/XDD/specs/018-kanban-card-fields/mockups.html` by hand.
+
+## Spec 020 — The scene FileClass's stage list (automated live run, T5.2, #15)
+
+`test/live/sceneStages.test.ts` checks that the Board and Settings › Scene stages follow the scene
+FileClass, in real Obsidian, on a temp COPY of `test/StoryForge`. It launches twice: once on
+desktop, once with `emulateMobile(true)` (the emulation reloads the window). Run it on the Mac host:
+
+```bash
+npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.live.config.ts test/live/sceneStages.test.ts
+```
+
+- The three-stage case rewrites the copy's `00 Meta/FileClasses/fc-scene.md` through Obsidian
+  (`vault.modify`) to `status: todo, writing, done`. Every scene of the book then holds `draft` or
+  `outline`, which are not in the list. Each launch writes the shipped FileClass back at its end,
+  also after a failed step, and checks its bytes against the seed. The repo's generated
+  `fc-scene.md` is never edited.
+- The copy's `data.json` stores `writtenFrom: "revised"`. Under three stages, that stage no longer
+  exists (M7d).
+- Desktop, in the book scope:
+  - M1b: the shipped list draws six stage columns and No status, none marked as not in the list.
+  - M2: the three stages come first, then `draft` and `outline` as `data-sf-col-unknown` columns
+    ("· not in the list", no drop hint, an aria label saying so), then No status. Their cards carry
+    the "Not in the stage list" badge. Only the FileClass is written.
+  - M3b: a real mouse drag of a `draft` card over `outline` marks that column refused, outlines
+    nothing, and the drop writes nothing.
+  - M3a: a drag of The Salty Gull onto `writing` writes `status: writing` (and `order`), and one undo
+    restores every note.
+  - M7d/M7a: Settings › Scene stages shows the three stages, "From fc-scene · …", Open FileClass,
+    and one fallback note. After two changes of "Counts as written from" there is never more than
+    one `.sf-ss-fallback`, and none once the stored stage is in the list (Phase 4 drift review).
+  - Restore: the Board and Settings follow the shipped list again.
+- Phone: the three-stage Board (M9a) and the Scene stages group (M9b). Only the FileClass is
+  written, and it is restored.
+- `STORY_FORGE_LIVE_SCREENSHOTS=1` captures M1b, M2a, M3a, M3b, M7d and M7a (desktop) plus M9a and
+  M9b (phone), each dark and light, into `test/live/output/screenshots-020-<ts>/`. `M2a` is the
+  mockup's M2: the screenshot names need a letter. Its light shot is M10b.
+- Still by hand: compare the screenshots with
+  `docs/XDD/specs/020-management-view-config/mockups.html`, check the light-theme badge contrast by
+  eye against M10, and check the not-allowed cursor of M3b (CDP screenshots draw no cursor). Also
+  by hand: a touch drag on a real phone, and the Timeline, Plotgrid and Navigator under three stages
+  (covered in jsdom by the spec 020 integration tests).

@@ -6,19 +6,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App, augmentEl, createMockTFile } from "../__mocks__/obsidian";
+import { App, augmentEl, createMockTFile, SettingGroup } from "../__mocks__/obsidian";
 import { InteractionHandler } from "workspace/interactionHandler";
 import { renderKanban } from "workspace/renderKanban";
 import { boardModel, type BoardColumn, type BoardContext, type BoardGroupBy } from "workspace/boardGrouping";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
+import type { StageSource } from "workspace/sceneStages";
+import { renderStagesRow, renderWrittenFromRow, type SceneStagesDeps } from "settings/sceneStagesRows";
 import type { Link, SceneRow } from "workspace/workspaceModel";
 import {
 	BARE_SCENE, CROWDED_SCENE, kanbanCardFiles, LONG_SUBTITLE, NO_NOTE_CHARACTER, NO_NOTE_LOCATION, replaceOnce, UNRESOLVED_SCENE,
 } from "../live/fixtures";
+import { bodyOf, frontmatterOf } from "../live/disk";
 import {
 	boardCardsProbe, boardColumnsProbe, cardShape, clampProblems, dragSteps, expectedCard, KB, listPlacementProblems, moreListProbe,
-	morePlacementProbe,
-	type ColumnView, type CardView, type MoreItemView, type MorePlacement, type SceneFacts, type SceneLinkFact,
+	morePlacementProbe, fileClassWithStages, SCENE_FILECLASS, sceneStagesProbe,
+	type ColumnView, type CardView, type MoreItemView, type MorePlacement, type SceneFacts, type SceneLinkFact, type SceneStagesView,
 } from "../live/kanban";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -416,5 +419,92 @@ describe("kanbanCardFiles", () => {
 
 	it("refuses a seed that no longer has the line to change", () => {
 		expect(() => replaceOnce("a\nb\n", [["c", "d"]], "x.md")).toThrow('x.md: expected exactly one "c" in the seed vault');
+	});
+});
+
+describe("spec 020 live helpers: the stage list from the scene FileClass", () => {
+	const THREE = ["todo", "writing", "done"];
+
+	describe("fileClassWithStages", () => {
+		const shipped = readSeed(SCENE_FILECLASS);
+
+		it("replaces only the status values of the shipped fc-scene, in list order", () => {
+			const text = fileClassWithStages(shipped, THREE);
+			const fields = (frontmatterOf(text) as { fields: { name: string; options: { valuesList?: Record<string, string> } }[] }).fields;
+			expect(fields.find((f) => f.name === "status")?.options.valuesList).toEqual({ "1": "todo", "2": "writing", "3": "done" });
+			const shippedFields = (frontmatterOf(shipped) as { fields: unknown[] }).fields;
+			expect(fields.filter((f) => f.name !== "status")).toEqual(shippedFields.filter((f) => (f as { name: string }).name !== "status"));
+			const { fields: _f, ...rest } = frontmatterOf(text) ?? {};
+			const { fields: _g, ...shippedRest } = frontmatterOf(shipped) ?? {};
+			expect(rest).toEqual(shippedRest);
+			expect(bodyOf(text)).toBe(bodyOf(shipped));
+		});
+
+		it("refuses a FileClass that is not the shipped one, and an empty list", () => {
+			expect(() => fileClassWithStages(fileClassWithStages(shipped, THREE), THREE)).toThrow(SCENE_FILECLASS);
+			expect(() => fileClassWithStages(shipped, [])).toThrow("at least one stage");
+		});
+	});
+
+	describe("the probes against renderKanban and the Scene stages rows", () => {
+		let host: HTMLElement;
+		let handler: InteractionHandler;
+
+		beforeEach(() => {
+			(globalThis as G).__laidOut = () => true;
+			host = augmentEl(document.createElement("div"));
+			document.body.appendChild(host);
+		});
+
+		afterEach(() => {
+			handler?.destroy();
+			document.body.innerHTML = "";
+			delete (globalThis as G).__laidOut;
+		});
+
+		it("reads a status not in the stage list as an unknown column, with its marker and no hint", async () => {
+			const leaf = document.createElement("div");
+			leaf.className = "workspace-leaf-content";
+			leaf.setAttribute("data-type", "story-forge-workspace");
+			leaf.appendChild(host);
+			document.body.appendChild(leaf);
+			const app = new App();
+			handler = new InteractionHandler(app, host, { onWrite: vi.fn(), onAfter: vi.fn(), debounceMs: 0, dragThreshold: 5 });
+			const rows = [CROWDED_FACTS].map(rowOf);
+			renderKanban(host, statusBoard(rows, THREE), "status", { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => THREE, popoverHost: host }, handler);
+			const cols = await run<ColumnView[] | null>(boardColumnsProbe());
+			expect(cols?.map((c) => [c.key, c.label, c.role, c.hint])).toEqual([
+				["status:todo", "todo", "value", null],
+				["status:writing", "writing", "value", null],
+				["status:done", "done", "value", null],
+				["status:draft", "draft · not in the list", "unknown", null],
+				["none", "No status", "none", "Drop here to clear the status"],
+			]);
+		});
+
+		it("reads the Scene stages group: heading, stages, source, button, dropdown and the fallback note", async () => {
+			const source: StageSource = { kind: "fileclass", name: "fc-scene", path: SCENE_FILECLASS, claimedBy: "tag", claimant: "fc-scene", alsoClaimedBy: [], sceneTag: "manuscript/scene" };
+			const deps: SceneStagesDeps = {
+				current: () => ({ stages: THREE, source }),
+				getWrittenFrom: () => "revised",
+				setWrittenFrom: vi.fn(async (): Promise<void> => {}),
+				openFile: vi.fn(),
+			};
+			const group = new SettingGroup(host).setHeading("Scene stages");
+			group.addSetting((s) => { renderStagesRow(s, deps); });
+			group.addSetting((s) => { renderWrittenFromRow(s, deps); });
+			expect(await run<SceneStagesView | null>(sceneStagesProbe())).toEqual({
+				heading: "Scene stages",
+				stages: THREE.map((text) => ({ text, unknown: false })),
+				source: [`From fc-scene · ${SCENE_FILECLASS}`],
+				buttons: ["Open FileClass"],
+				writtenFrom: { value: "done", options: THREE },
+				fallbacks: ["“revised” is no longer a stage, so the last stage, done, is used."],
+			});
+		});
+
+		it("returns null when no Scene stages group is drawn", async () => {
+			expect(await run<SceneStagesView | null>(sceneStagesProbe())).toBeNull();
+		});
 	});
 });
