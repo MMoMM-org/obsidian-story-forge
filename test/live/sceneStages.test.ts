@@ -134,7 +134,7 @@ function misplacedCards(cols: readonly ColumnView[]): string[] {
 let shotsDir = "";
 
 /** Opt-in evidence (STORY_FORGE_LIVE_SCREENSHOTS=1), dark then light. A failed capture is logged, never fails the step. */
-async function shots(s: Session, stateId: string, device: Device, subject: string, opts: { fit?: "content" | "none"; prepare?: () => Promise<void> } = {}): Promise<void> {
+async function shots(s: Session, stateId: string, device: Device, subject: string, opts: { fit?: "content" | "none"; reveal?: string } = {}): Promise<void> {
 	if (!cfg.screenshots) return;
 	for (const theme of ["dark", "light"] as const satisfies readonly Theme[]) {
 		try {
@@ -143,8 +143,7 @@ async function shots(s: Session, stateId: string, device: Device, subject: strin
 				fs.mkdirSync(shotsDir, { recursive: true });
 			}
 			await setTheme(s.driver, theme);
-			if (opts.prepare !== undefined) await opts.prepare();
-			await capture(s.driver, s.cdp, s.port, cfg.window, shotsDir, { stateId, variant: { device, theme }, subject, ...(opts.fit === undefined ? {} : { fit: opts.fit }) });
+			await capture(s.driver, s.cdp, s.port, cfg.window, shotsDir, { stateId, variant: { device, theme }, subject, ...(opts.fit === undefined ? {} : { fit: opts.fit }), ...(opts.reveal === undefined ? {} : { reveal: opts.reveal }) });
 		} catch (err) {
 			s.log.line(`[live] capture ${stateId} (${device}, ${theme}) failed: ${String(err)}`);
 		}
@@ -387,7 +386,7 @@ return b ? { text: (b.firstChild?.textContent ?? "").trim(), unknown: b.classLis
 			writtenFrom: { value: "done", options: THREE_STAGES },
 			fallbacks: [FALLBACK],
 		});
-		await shots(s, "M7d", "desktop", ".sf-ss-stages", { fit: "none" });
+		await shots(s, "M7d", "desktop", ".sf-ss-stages", { fit: "none", reveal: ".setting-item:has(.sf-ss-stages)" });
 
 		// Two changes, each redrawing the row: at most one fallback note at any time, and none once
 		// the stored stage is in the list.
@@ -412,7 +411,7 @@ return b ? { text: (b.firstChild?.textContent ?? "").trim(), unknown: b.classLis
 			await PAUSE(200);
 		}
 		expect(stored).toBe("done");
-		await shots(s, "M7a", "desktop", ".sf-ss-stages", { fit: "none" });
+		await shots(s, "M7a", "desktop", ".sf-ss-stages", { fit: "none", reveal: ".setting-item:has(.sf-ss-stages)" });
 		await s.driver.closeAll();
 		await PAUSE(500);
 		expectRestored(s, afterSwitch);
@@ -463,13 +462,13 @@ describe.skipIf(skip !== null)("spec 020 T5.2: the Board follows the scene FileC
 			const cols = await untilBoard(s, THREE_STAGE_BOARD, "the three-stage board");
 			expect(asCols(cols)).toEqual(THREE_STAGE_BOARD);
 			await expectUnknownColumns(s, cols);
-			await shots(s, "M9a", "phone", SEL.anvil, { fit: "none", prepare: async () => { await s.driver.run(`__find(${lit(KB.column("status:done"))})?.scrollIntoView({ block: "nearest", inline: "start" }); return true;`); } });
+			await shots(s, "M9a", "phone", SEL.anvil, { fit: "none", reveal: KB.column("status:writing") });
 
 			const view = await openSceneStages(s.driver, (v) => v.stages.length === THREE_STAGES.length, "the three stages in Settings");
 			expect(stagesOf(view)).toEqual(THREE_STAGES);
 			expect(view.source).toEqual([SOURCE_LINE]);
 			expect(view.fallbacks).toEqual([FALLBACK]);
-			await shots(s, "M9b", "phone", ".sf-ss-stages", { fit: "none" });
+			await shots(s, "M9b", "phone", ".sf-ss-stages", { fit: "none", reveal: ".setting-item:has(.sf-ss-stages)" });
 			await s.driver.closeAll();
 			await PAUSE(800);
 			expect(diffSnapshots(initial, snapshotVault(s.vaultDir))).toEqual({ changed: [SCENE_FILECLASS], added: [], removed: [] });
