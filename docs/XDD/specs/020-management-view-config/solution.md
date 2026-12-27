@@ -485,7 +485,8 @@ export const FORGE_STAGES: readonly string[]; // ["idea","outline","draft","revi
 export type StageSource =
   | { kind: "fileclass"; name: string; path: string;       // the chain link that declares `status`
       claimedBy: "tag" | "folder"; claimant: string;       // the claiming FileClass (the chain's start)
-      alsoClaimedBy: readonly string[] }                   // other claimants of the same kind, by path
+      alsoClaimedBy: readonly string[];                    // other claimants of the same kind, by path
+      sceneTag: string }                                   // the tag looked up (the claimant source line names it)
   | { kind: "builtin"; reason: "no-fileclass"; sceneTag: string }
   | { kind: "builtin"; reason: "no-status-values"; name: string; path: string }
   | { kind: "builtin"; reason: "unreadable-values-source"; name: string; path: string; valuesSource: string };

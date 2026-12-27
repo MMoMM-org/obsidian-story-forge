@@ -63,6 +63,7 @@
 | 2026-12-26 | Plan validation: 3 FAILs (suite/compile red between tasks; T3.1∥T3.3 both edit AnvilView) + 9 WARNs, all applied | Badge tests re-pointed in T1.4; minimal caller updates in T2.1; T3.3 sequenced after T3.1; unlisted KanbanDeps/FileClassSource fakes and settingsGroups test named |
 | 2026-12-26 | Implementation Phase 2 (Board) complete: suite 6991 passed, 0 failing; drift none | T2.3 asserts the Timeline/Plotgrid redraw only, their badge classes moved to T3.1 (renderers take stages there) |
 | 2026-12-26 | Implementation Phase 3 (Timeline, Plotgrid, Navigator, swimlane key) complete: suite 7038 passed, 0 failing; drift none | Recorded refinements: Plotgrid cell aria drops an empty half (no label when both empty); cell badge display:block for the ellipsis; `_onFileClassesChanged` redraws only the Navigator body while that tab is selected (editor rebuilds per draw); `_saveOperational` warns once per failed save for the swimlane key and boardGroupBy |
+| 2026-12-27 | T4.1: `StageSource` fileclass variant gains `sceneTag` | The claimant source line ("…, which claims the tag **<tag>**") needs the tag; additive, SDD interface synced |
 
 ## Context
 
