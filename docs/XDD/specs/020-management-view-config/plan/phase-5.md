@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Integration, live run and docs"
-status: pending
+status: in_progress
 version: "1.0"
 phase: 5
 ---
