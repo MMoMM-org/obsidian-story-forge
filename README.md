@@ -31,6 +31,10 @@ story data.
 
 - **Anvil** (main area, **Open Anvil**): Codex cards, Timeline, Plotgrid, Plotlines and a
   Board, with an editor pane for the selected entry. See [docs/anvil.md](docs/anvil.md).
+- **Scene stages** (Settings → Story Forge → "Scene stages"): the Board, Timeline, Plotgrid and
+  Navigator use the stages in your scene FileClass's `status` field, and the six `_forge` stages
+  when there is none. "Counts as written from" sets what the Navigator counts as written. See
+  [docs/anvil.md](docs/anvil.md#scene-stages) ([#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)).
 - **Board** (Anvil tab, **Open board**): scene cards in columns, grouped by status, act,
   chapter, POV or location. Dragging a card writes that field and `order` to the scene;
   dropping it on "No …" removes the field; every move can be undone. See
