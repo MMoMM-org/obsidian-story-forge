@@ -1,3 +1,9 @@
+## [0.10.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.10.0...0.10.1) (2026-12-28)
+
+### Bug Fixes
+
+* **navigator:** redraw the tally when a scene changes ([#140](https://github.com/MMoMM-org/obsidian-story-forge/issues/140)) ([#144](https://github.com/MMoMM-org/obsidian-story-forge/issues/144)) ([bdea66c](https://github.com/MMoMM-org/obsidian-story-forge/commit/bdea66c065dc27b9324262312617c35199c8fd13))
+
 # [0.10.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.9.0...0.10.0) (2026-12-28)
 
 ### Features
