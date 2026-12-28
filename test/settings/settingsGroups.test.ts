@@ -41,13 +41,14 @@ const groups = (el: HTMLElement): Array<[string, string[]]> =>
 	]);
 
 describe("settings groups (T7.1, spec 013 D1/D3)", () => {
-	it("groups the root page: header, the link settings and the Library entry without headings, then three headed groups", async () => {
+	it("groups the root page: header, the link settings and the Library entry without headings, then four headed groups", async () => {
 		const root = await openRoot(makeTab());
 		expect(groups(root)).toEqual([
 			["", []],
 			["", ["Link click action", "Open note from card title"]],
 			["", ["Library"]],
 			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
+			["Scene stages", ["Stages", "Counts as written from"]],
 			["Story files", ["Templates folder", "Schema reference folder", "Sections folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
@@ -72,6 +73,7 @@ describe("settings groups (T7.1, spec 013 D1/D3)", () => {
 			"Folder for collections from the repo", "FileClasses folder", "Included folders", "Excluded folders", "Templates folder",
 			"Schema reference folder", "Sections folder", "Set up story files", "Link click action",
 			"Open note from card title", "Keep undo history across restarts", "Clear undo history",
+			"Stages", "Counts as written from",
 		]) expect(all.filter((n) => n === name), name).toHaveLength(1);
 	});
 });

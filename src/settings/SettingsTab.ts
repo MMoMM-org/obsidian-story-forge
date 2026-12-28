@@ -3,7 +3,8 @@
  * signed-off mockups `docs/XDD/specs/013-declarative-settings/mockups.html` D1–D8).
  *
  * - The root page (D1): the brand header, the two link settings without a heading, the Library
- *   and Entity tags entries, then the groups Vault folders, Story files and Undo history.
+ *   and Entity tags entries, then the groups Vault folders, Scene stages (spec 020), Story files
+ *   and Undo history.
  * - Library and Entity tags are sub-pages drawn by the sections that drew them before
  *   (`LibrarySection`, `CardsSection`, `EntityTagsSection`), so their rows behave as signed off in
  *   specs 008 and 011. Their entries summarise them (`displayValue`), and Entity tags warns while
@@ -57,6 +58,9 @@ import { ENTITY_KIND_LABELS } from "tags/validateEntityTag";
 import { plural } from "tags/tagText";
 import type { StoryFilesStatus } from "artifacts/storyFilesStatus";
 import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
+import { ScopingService } from "scoping/ScopingService";
+import { sceneStages } from "workspace/sceneStages";
+import { renderStagesRow, renderWrittenFromRow, STAGES_ROW, WRITTEN_FROM_ROW, type SceneStagesDeps } from "./sceneStagesRows";
 
 /** Callback injected from main.ts to remove a view's command palette entry on deletion. */
 export type RemoveCommandCallback = (viewId: string) => void;
@@ -189,6 +193,8 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly openCapabilities: () => void;
 	private readonly storyFiles: StoryFilesTabDeps | undefined;
 	private readonly importFromVault: () => void;
+	/** The Scene stages group's rows (spec 020 T4.1). */
+	private readonly stageDeps: SceneStagesDeps;
 	/** The Story files status line and the Library hint's slot, from the last draw. */
 	private storyStatusEl: HTMLElement | null = null;
 	private storyHintSlot: HTMLElement | null = null;
@@ -235,6 +241,7 @@ export class SettingsTab extends PluginSettingTab {
 		this.collections = collections;
 		this.folderCommit = new FolderScopeCommit(() => this.folderScopeNow(), library.commitFolderScope);
 		const notes = library.notes ?? this.defaultNotes();
+		this.stageDeps = this.sceneStagesDeps(library.fileClasses ?? null, entityTags);
 		const vaultTags = (): string[] => notes().flatMap((n) => n.tags);
 		const tagDeps = library.entityTagFields;
 		this.tagSource = tagDeps?.tags;
@@ -358,6 +365,14 @@ export class SettingsTab extends PluginSettingTab {
 						desc: EXCLUDED_FOLDERS.desc,
 						render: (setting) => this.renderExcludedFolders(setting),
 					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Scene stages",
+				items: [
+					{ name: STAGES_ROW.name, desc: STAGES_ROW.desc, render: (setting) => renderStagesRow(setting, this.stageDeps) },
+					{ name: WRITTEN_FROM_ROW.name, desc: WRITTEN_FROM_ROW.desc, render: (setting) => renderWrittenFromRow(setting, this.stageDeps) },
 				],
 			},
 			{
@@ -689,6 +704,29 @@ export class SettingsTab extends PluginSettingTab {
 			}),
 		];
 		return () => { for (const off of offs) off(); };
+	}
+
+	/**
+	 * The Scene stages rows' reads and actions (spec 020): the stage list from the plugin's FileClass
+	 * cache (none: the built-in stages), the plugin's `setWrittenFrom`, and Open FileClass.
+	 */
+	private sceneStagesDeps(fileClasses: FileClassSource | null, entityTags: () => Readonly<EntityTags>): SceneStagesDeps {
+		const scenePaths = this.scenePaths(entityTags);
+		return {
+			current: () => sceneStages(fileClasses, entityTags().scene, scenePaths),
+			getWrittenFrom: () => this.plugin.settings.writtenFrom,
+			setWrittenFrom: (stage) => this.plugin.setWrittenFrom(stage),
+			openFile: (path) => { void this.app.workspace.openLinkText(path, "", false); },
+		};
+	}
+
+	/** The vault's scene paths, read only for a folder claim; one ScopingService, built on first use. */
+	private scenePaths(entityTags: () => Readonly<EntityTags>): () => string[] {
+		let scoping: ScopingService | null = null;
+		return () => {
+			const service = (scoping ??= new ScopingService(this.app, entityTags));
+			return this.app.vault.getMarkdownFiles().filter((f) => service.classify(f) === "scene").map((f) => f.path);
+		};
 	}
 
 	/** One index for the tab's lifetime, built on first use; its events are released with the plugin. */

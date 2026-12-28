@@ -37,7 +37,10 @@ import {
 	normalizeSchemaFolder,
 	normalizeSettings,
 	normalizeBoardGroupBy,
+	normalizeWrittenFrom,
+	normalizeTimelineSwimlaneBy,
 } from "../../src/types/index";
+import { SWIMLANE_KEYS, isSwimlaneKey } from "../../src/workspace/workspaceModel";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
 import { DEFAULT_ENTITY_TAGS, type EntityTags } from "../../src/tags/entityTags";
 
@@ -599,5 +602,68 @@ describe("normalizeSettings — boardGroupBy (spec 019 T3.1, ADR-5)", () => {
 	it("returns a fresh object, never the stored one", () => {
 		const stored = { none: "act" };
 		expect(normalizeBoardGroupBy(stored)).not.toBe(stored);
+	});
+});
+
+describe("normalizeSettings — writtenFrom (spec 020 T1.5, ADR-5)", () => {
+	it("defaults to null: an absent key loads as null", () => {
+		expect(DEFAULT_SETTINGS.writtenFrom).toBeNull();
+		expect(normalizeSettings({}).writtenFrom).toBeNull();
+	});
+
+	it("keeps a stored stage name, trimmed", () => {
+		expect(normalizeSettings({ writtenFrom: "revised" }).writtenFrom).toBe("revised");
+		expect(normalizeWrittenFrom("  first draft \t")).toBe("first draft");
+	});
+
+	it("falls back to null for a blank string", () => {
+		for (const v of ["", "   ", "\n\t"]) expect(normalizeWrittenFrom(v)).toBeNull();
+	});
+
+	it("falls back to null for a non-string", () => {
+		for (const v of [null, undefined, 3, true, ["revised"], { name: "revised" }]) expect(normalizeWrittenFrom(v)).toBeNull();
+	});
+});
+
+describe("normalizeSettings — timelineSwimlaneBy (spec 020 T1.5, ADR-6)", () => {
+	it("defaults to no stored swimlane key: an absent key loads as {}", () => {
+		expect(DEFAULT_SETTINGS.timelineSwimlaneBy).toEqual({});
+		expect(normalizeSettings({}).timelineSwimlaneBy).toEqual({});
+	});
+
+	it("keeps every valid entry, a stored plotline entry included", () => {
+		const stored = { "book:Books/One.md": "pov", "plotline:P/Heist.md": "location", none: "plotline" };
+		expect(normalizeSettings({ timelineSwimlaneBy: stored }).timelineSwimlaneBy).toEqual(stored);
+	});
+
+	it("drops entries whose value is not a swimlane key, keeping the rest", () => {
+		const out = normalizeTimelineSwimlaneBy({ "book:A.md": "pov", "book:B.md": "act", "book:C.md": 3, "book:D.md": null, "book:E.md": ["pov"], "book:F.md": "POV" });
+		expect(out).toEqual({ "book:A.md": "pov" });
+	});
+
+	it("reads own keys only, never an inherited one", () => {
+		const stored = Object.create({ "book:Inherited.md": "pov" }) as Record<string, unknown>;
+		stored["book:Own.md"] = "location";
+		expect(normalizeTimelineSwimlaneBy(stored)).toEqual({ "book:Own.md": "location" });
+	});
+
+	it("falls back to {} for a non-object", () => {
+		for (const v of [null, undefined, "pov", 3, true, ["pov"]]) expect(normalizeTimelineSwimlaneBy(v)).toEqual({});
+	});
+
+	it("returns a fresh object, never the stored one", () => {
+		const stored = { none: "pov" };
+		expect(normalizeTimelineSwimlaneBy(stored)).not.toBe(stored);
+	});
+});
+
+describe("isSwimlaneKey / SWIMLANE_KEYS (spec 020 T1.5, ADR-6)", () => {
+	it("lists the three swimlane keys", () => {
+		expect(SWIMLANE_KEYS).toEqual(["pov", "location", "plotline"]);
+	});
+
+	it("accepts each swimlane key and nothing else", () => {
+		for (const k of SWIMLANE_KEYS) expect(isSwimlaneKey(k)).toBe(true);
+		for (const v of ["act", "status", "POV", "", " pov", null, undefined, 3, ["pov"], { pov: true }]) expect(isSwimlaneKey(v)).toBe(false);
 	});
 });

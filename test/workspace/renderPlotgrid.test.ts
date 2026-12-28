@@ -21,6 +21,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, createMockTFile, augmentEl } from "../__mocks__/obsidian";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
+import { FORGE_STAGES } from "workspace/sceneStages";
 import { plotgridModelFromScope } from "workspace/workspaceModel";
 import type { SceneRow, Link, LinkResolver } from "workspace/workspaceModel";
 
@@ -105,7 +106,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s2 = makeSceneRow({ title: "S2", plotlines: ["[[Beta]]"] });
 		const model = plotgridModelFromScope([s1, s2], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		// role=table must be present
 		const table = host.querySelector("[role='table']");
@@ -134,7 +135,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s2 = makeSceneRow({ title: "S2", plotlines: [] });
 		const model = plotgridModelFromScope([s1, s2], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const rowHeaders = host.querySelectorAll("[role='rowheader']");
 		expect(rowHeaders.length).toBe(2);
@@ -164,7 +165,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s2 = makeSceneRow({ title: "S2", plotlines: ["[[Beta]]"] });
 		const model = plotgridModelFromScope([s1, s2], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		// S1×Alpha: filled
 		const s1Alpha = host.querySelector(
@@ -204,7 +205,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"], status: "Draft", when: "Night 1" });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const filledCell = host.querySelector(
 			"[data-sf-scene='scenes/S1.md'][data-sf-plotline='Alpha'].sf-pg-cell--filled",
@@ -223,7 +224,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const colDot = host.querySelector(".sf-pg-col-dot") as HTMLElement;
 		expect(colDot).not.toBeNull();
@@ -240,7 +241,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const colHead = host.querySelector(
 			".sf-pg-col-head[data-sf-plotline-col='Alpha']",
@@ -258,7 +259,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", order: 3, plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const drillSpan = host.querySelector("[role='rowheader'] [data-sf-link]") as HTMLElement;
 		expect(drillSpan).not.toBeNull();
@@ -276,7 +277,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const drillSpan = host.querySelector("[role='rowheader'] [data-sf-link]") as HTMLElement;
 		expect(drillSpan).not.toBeNull();
@@ -292,7 +293,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const nameSpan = host.querySelector(
 			".sf-pg-col-head[data-sf-plotline-col='Alpha'] .sf-pg-col-name[data-sf-link]",
@@ -310,7 +311,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Phantom]]"] });
 		const model = plotgridModelFromScope([s1], [], resolver);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const unresolvedHeader = host.querySelector(".sf-pg-col-head--unresolved");
 		expect(unresolvedHeader).not.toBeNull();
@@ -325,7 +326,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Unknown]]"] });
 		const model = plotgridModelFromScope([s1], [], resolver);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const unresolvedCell = host.querySelector("[data-sf-plotline='Unknown']") as HTMLElement;
 		expect(unresolvedCell).not.toBeNull();
@@ -341,7 +342,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const corner = host.querySelector(".sf-pg-corner");
 		expect(corner).not.toBeNull();
@@ -356,7 +357,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const resolve = makeResolver(["Alpha"]);
 		const model = plotgridModelFromScope([], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const emptyEl = host.querySelector(".sf-emptyline");
 		expect(emptyEl).not.toBeNull();
@@ -373,7 +374,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const model = plotgridModelFromScope([s1, s2], [], resolver);
 
 		// Must not throw.
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		// The table renders (scenes exist).
 		const table = host.querySelector("[role='table']");
@@ -401,7 +402,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const filledCell = host.querySelector(
 			"[data-sf-scene='scenes/S1.md'][data-sf-plotline='Alpha'].sf-pg-cell--filled",
@@ -424,7 +425,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const emptyCell = host.querySelector(
 			"[data-sf-scene='scenes/S1.md'][data-sf-plotline='Beta']:not(.sf-pg-cell--filled)",
@@ -449,7 +450,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		// Gamma column must be present even though no scene references it
 		const gammaHeader = host.querySelector("[data-sf-plotline-col='Gamma']");
@@ -472,7 +473,7 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		// No gridcell roles (that implies interactive toggle semantics)
 		const gridcells = host.querySelectorAll("[role='gridcell']");
@@ -492,9 +493,66 @@ describe("renderPlotgrid (read-only coverage view)", () => {
 		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"] });
 		const model = plotgridModelFromScope([s1], allPlotlines, resolve);
 
-		renderPlotgrid(host, model);
+		renderPlotgrid(host, model, FORGE_STAGES);
 
 		const ariaCheckedCells = host.querySelectorAll("[aria-checked]");
 		expect(ariaCheckedCells.length).toBe(0);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Spec 020 T3.1: the cell status is a stage badge (F2, F3; mockup M5c, P3)
+// ---------------------------------------------------------------------------
+
+describe("renderPlotgrid cell status badge (spec 020)", () => {
+	let host: HTMLElement;
+	beforeEach(() => { host = makeHost(); });
+	afterEach(() => { host.remove(); });
+
+	const CUSTOM = ["rough", "done"];
+
+	function cellFor(status: string, when: string, stages: readonly string[]): HTMLElement {
+		const s1 = makeSceneRow({ title: "S1", plotlines: ["[[Alpha]]"], status, when });
+		renderPlotgrid(host, plotgridModelFromScope([s1], [scopeLink("Alpha")], makeResolver(["Alpha"])), stages);
+		return host.querySelector<HTMLElement>("[data-sf-plotline='Alpha'].sf-pg-cell--filled")!;
+	}
+
+	it("a forge stage in the list: the same sf-st--<name> badge as every surface, no modifier", () => {
+		const badge = cellFor("done", "Night 3", CUSTOM).querySelector<HTMLElement>(".sf-pg-cell-status")!;
+		expect(badge.className).toBe("sf-tl-st sf-st sf-st--done sf-pg-cell-status");
+		expect(badge.textContent).toBe("done");
+	});
+
+	it("a custom stage in the list is neutral; the cell aria reads \"<status> · <when>\"", () => {
+		const cell = cellFor("rough", "Night 1", CUSTOM);
+		expect(cell.querySelector(".sf-pg-cell-status")!.className).toBe("sf-tl-st sf-st sf-st--neutral sf-pg-cell-status");
+		expect(cell.getAttribute("aria-label")).toBe("rough · Night 1");
+	});
+
+	it("a value not in the list: ?, title, badge aria and cell aria \"<value>, not in the stage list · <when>\"", () => {
+		const cell = cellFor("draft", "Night 1", CUSTOM);
+		const badge = cell.querySelector<HTMLElement>(".sf-pg-cell-status")!;
+		expect(badge.className).toBe("sf-tl-st sf-st sf-st--neutral sf-st--unknown sf-pg-cell-status");
+		expect(badge.querySelector(".sf-st-q")?.textContent).toBe("?");
+		expect(badge.getAttribute("title")).toBe("Not in the stage list");
+		expect(cell.getAttribute("aria-label")).toBe("draft, not in the stage list · Night 1");
+	});
+
+	it("the cell aria drops the missing half: status only, when only", () => {
+		expect(cellFor("done", "", CUSTOM).getAttribute("aria-label")).toBe("done");
+		host.empty();
+		expect(cellFor("", "Night 2", CUSTOM).getAttribute("aria-label")).toBe("Night 2");
+		expect(host.querySelector(".sf-pg-cell-status")).toBeNull();
+	});
+
+	it("no old sf-pg-cell-status--* modifier class", () => {
+		const badge = cellFor("rough", "Night 1", CUSTOM).querySelector<HTMLElement>(".sf-pg-cell-status")!;
+		expect([...badge.classList].filter((c) => c.startsWith("sf-pg-cell-status--"))).toEqual([]);
+	});
+
+	it("the plotline colour stays on the cell (its left border), not on the badge", () => {
+		const cell = cellFor("done", "Night 3", CUSTOM);
+		expect(cell.style.getPropertyValue("--sf-pg-col-color")).not.toBe("");
+		expect(cell.querySelector<HTMLElement>(".sf-pg-cell-status")!.style.getPropertyValue("--sf-pg-col-color")).toBe("");
 	});
 });

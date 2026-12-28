@@ -59,6 +59,7 @@ import {
 	plotlineModel,
 	plotgridModelFromScope,
 	swimlaneGrid,
+	isSwimlaneKey,
 	type Link,
 	type LinkResolver,
 	type SwimlaneKey,
@@ -71,12 +72,12 @@ import {
 	BOARD_GROUP_BY,
 	BOARD_GROUP_LABEL,
 	GROUPINGS,
-	STATUS_VOCAB,
 	boardModel,
 	groupField,
 	type BoardGroupBy,
 } from "workspace/boardGrouping";
 import { placeInColumn } from "workspace/placeInColumn";
+import { sceneStages } from "workspace/sceneStages";
 import { ChapterNameModal } from "workspace/ChapterNameModal";
 import { closeHiddenNames } from "workspace/hiddenNamesList";
 import { renderPlotgrid } from "workspace/renderPlotgrid";
@@ -309,6 +310,21 @@ export interface AnvilViewOpts {
 		onGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
 	};
 
+	/**
+	 * The Timeline swimlane key per scope (spec 020, ADR-6), persisted in
+	 * `PluginSettings.timelineSwimlaneBy` — a copy of `board`. Absent: an in-memory
+	 * per-scope map, so the choice survives re-renders but not a reload.
+	 */
+	timeline?: {
+		/** Reads the live key of a scope (the `_scopeKey`); a stale or missing value is `"plotline"`. */
+		getSwimlaneBy: (scopeKey: string) => SwimlaneKey;
+		/**
+		 * Persist a key choice for a scope — write-through to settings only, never to a
+		 * note's frontmatter (CON-2). Plotline deletes the scope's entry.
+		 */
+		onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
+	};
+
 	/** Bases capability + hint dismissal (T4.6, ADR-36). */
 	bases?: {
 		/**
@@ -332,8 +348,16 @@ function groupOption(group: JournalGroup | null): CommitOptions | undefined {
 	return group ? { group } : undefined;
 }
 
-function isSwimlaneKey(v: unknown): v is SwimlaneKey {
-	return v === "pov" || v === "location" || v === "plotline";
+/** The `timeline` options' stand-in when they are absent: a per-scope map that lives as long as the view. */
+function inMemorySwimlaneBy(): NonNullable<AnvilViewOpts["timeline"]> {
+	const byScope = new Map<string, SwimlaneKey>();
+	return {
+		getSwimlaneBy: (scopeKey) => byScope.get(scopeKey) ?? "plotline",
+		onSwimlaneByChange: (scopeKey, key) => {
+			if (key === "plotline") byScope.delete(scopeKey);
+			else byScope.set(scopeKey, key);
+		},
+	};
 }
 
 function isBoardGroupBy(v: unknown): v is BoardGroupBy {
@@ -346,8 +370,6 @@ let boardBarSeq = 0;
 export class AnvilView extends ItemView {
 	private _layout: AnvilLayout = "timeline";
 	private _timelineMode: TimelineMode = "rail";
-	/** Swimlane grouping key, persisted per-scope (ADR-20). */
-	private readonly _swimKeyByScope = new Map<string, SwimlaneKey>();
 	private readonly _collapse = new CollapseStore();
 	/** Which Codex collection this Anvil is showing — survives follow re-renders (T4.1). */
 	private readonly _codexSelection = new CodexSelectionStore();
@@ -362,6 +384,8 @@ export class AnvilView extends ItemView {
 	 * next keystroke.
 	 */
 	private _linkSeamsFor: ((sourcePath: string) => LinkEditingSeams) | null = null;
+	/** Classifies notes by the view's entity tags (read per call); built on first use. */
+	private _scopingService: ScopingService | null = null;
 	/**
 	 * Writes issued for the open note that have not landed yet (T5.4): field
 	 * name → the value on its way to the file.
@@ -448,6 +472,8 @@ export class AnvilView extends ItemView {
 	private readonly onEditorDockChange: (dock: EditorDock) => void;
 	private readonly getBoardGroupBy: (scopeKey: string) => BoardGroupBy;
 	private readonly onBoardGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
+	private readonly getSwimlaneBy: (scopeKey: string) => SwimlaneKey;
+	private readonly onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
 	private readonly _debouncedRender: ReturnType<typeof debounce<[], void>>;
 	/** T7.4 S1: the host's "a view opened" call (the capability screen's first-run trigger). */
 	private readonly _onOpened: (() => void) | undefined;
@@ -495,6 +521,9 @@ export class AnvilView extends ItemView {
 		this.onEditorDockChange = opts?.editor?.onDockChange ?? ((): void => {});
 		this.getBoardGroupBy = opts?.board?.getGroupBy ?? ((): BoardGroupBy => "status");
 		this.onBoardGroupByChange = opts?.board?.onGroupByChange ?? ((): void => {});
+		const timeline = opts?.timeline ?? inMemorySwimlaneBy();
+		this.getSwimlaneBy = timeline.getSwimlaneBy;
+		this.onSwimlaneByChange = timeline.onSwimlaneByChange;
 		this._debouncedRender = debounce((): void => { this._reconcile(); }, DEBOUNCE_MS, true);
 	}
 
@@ -545,7 +574,7 @@ export class AnvilView extends ItemView {
 		this.registerDomEvent(keySelect, "change", () => {
 			const k = keySelect.value;
 			if (isSwimlaneKey(k)) {
-				this._swimKeyByScope.set(this._scopeKey, k);
+				this.onSwimlaneByChange(this._scopeKey, k);
 				this._render();
 			}
 		});
@@ -804,7 +833,7 @@ export class AnvilView extends ItemView {
 			m.classList.toggle("sf-ws-tlmode-opt--sel", m.getAttribute("data-ws-tlmode") === this._timelineMode);
 		});
 		// Group-by dropdown reflects the per-scope key; disabled/dimmed in Rail mode.
-		const swimKey = this._swimKeyByScope.get(this._scopeKey) ?? "plotline";
+		const swimKey = this.getSwimlaneBy(this._scopeKey);
 		if (this._keySelectEl) {
 			this._keySelectEl.value = swimKey;
 			const railMode = this._timelineMode === "rail";
@@ -1165,7 +1194,7 @@ export class AnvilView extends ItemView {
 				// Plotgrid is read-only: columns = all scope plotlines (persistent);
 				// rows = all scenes. No write deps — no app/component/onAfter needed.
 				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getFolderScope());
-				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve));
+				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve), this._stages());
 				break;
 			}
 			case "plotlines":
@@ -1246,8 +1275,25 @@ export class AnvilView extends ItemView {
 
 	/** The view's link editing: one candidate source, seams per note (`viewLinkEditing`). */
 	private _linkEditing(): (sourcePath: string) => LinkEditingSeams {
-		this._linkSeamsFor ??= viewLinkEditing(this.app, new ScopingService(this.app, this.getEntityTags), this.getFolderScope);
+		this._linkSeamsFor ??= viewLinkEditing(this.app, this._scoping(), this.getFolderScope);
 		return this._linkSeamsFor;
+	}
+
+	private _scoping(): ScopingService {
+		this._scopingService ??= new ScopingService(this.app, this.getEntityTags);
+		return this._scopingService;
+	}
+
+	/**
+	 * The scene stage list in force now (spec 020 ADR-1): the FileClass claiming the scene tag,
+	 * else a scene's folder, else the `_forge` stages. Read again on every draw and every drop,
+	 * never cached, so a FileClass change needs no restart. The vault's scene notes are listed
+	 * only when the cache asks for them (no FileClass claims the tag).
+	 */
+	private _stages(): readonly string[] {
+		const scenePaths = (): string[] =>
+			this.app.vault.getMarkdownFiles().filter((f) => this._scoping().classify(f) === "scene").map((f) => f.path);
+		return sceneStages(this.fileClasses ?? null, this.getEntityTags().scene, scenePaths).stages;
 	}
 
 	/**
@@ -1356,7 +1402,7 @@ export class AnvilView extends ItemView {
 	/** Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. */
 	private _renderTimeline(body: HTMLElement, rows: SceneRow[]): void {
 		if (this._timelineMode === "swimlane") {
-			const key = this._swimKeyByScope.get(this._scopeKey) ?? "plotline";
+			const key = this.getSwimlaneBy(this._scopeKey);
 			const resolve: LinkResolver = (t) =>
 				this.app.metadataCache.getFirstLinkpathDest(t, "");
 			renderTimeline(
@@ -1364,7 +1410,7 @@ export class AnvilView extends ItemView {
 				[],
 				{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
 				"swimlane",
-				{ swimlane: swimlaneGrid(rows, key, resolve) },
+				{ stages: this._stages(), swimlane: swimlaneGrid(rows, key, resolve) },
 			);
 			return;
 		}
@@ -1375,6 +1421,7 @@ export class AnvilView extends ItemView {
 			timelineModel(rows),
 			{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
 			"rail",
+			{ stages: this._stages() },
 		);
 	}
 
@@ -1387,7 +1434,7 @@ export class AnvilView extends ItemView {
 		const entities = (list: "characters" | "locations", kind: "character" | "location"): Link[] =>
 			needs === list ? resolveEntityScope(this.app, this.getEntityTags, this.getFolderScope(), kind) : [];
 		const columns = boardModel(rows, groupBy, {
-			statuses: STATUS_VOCAB,
+			statuses: this._stages(),
 			characters: entities("characters", "character"),
 			locations: entities("locations", "location"),
 		});
@@ -1398,6 +1445,8 @@ export class AnvilView extends ItemView {
 			{
 				app: this.app,
 				renumber: (writes, group) => this._renumber(writes, group),
+				// Live: a drop checks the list in force then, not the one this board was drawn with.
+				stages: () => this._stages(),
 				promptNewChapter: (scene, suggested, existing): void => {
 					new ChapterNameModal(this.app, scene.title, suggested, existing, (name) => {
 						void this._writeNewChapter(scene, name);
@@ -1432,7 +1481,7 @@ export class AnvilView extends ItemView {
 		const path = scene.file.path;
 		const { rows } = this._resolveScope();
 		const current = rows.find((r) => r.file.path === path) ?? scene;
-		const column = boardModel(rows, "chapter", { statuses: STATUS_VOCAB, characters: [], locations: [] })
+		const column = boardModel(rows, "chapter", { statuses: this._stages(), characters: [], locations: [] })
 			.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name)
 			?? { key: `chapter:${name}`, label: name, role: "value", value: { kind: "text", text: name }, scenes: [] };
 		const placement = placeInColumn(column, path, null);
@@ -1441,7 +1490,8 @@ export class AnvilView extends ItemView {
 
 		const group = this._undo?.openGroup() ?? null;
 		try {
-			const { key, field } = groupField("chapter");
+			// Only Status reads the stage list.
+			const { key, field } = groupField("chapter", []);
 			const result = await this._writeCard(scene.file, [
 				{ key, value: name, field },
 				{ key: "order", value: placement.order, field: ORDER_FIELD },

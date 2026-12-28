@@ -41,12 +41,39 @@ import { TFile, debounce, getAllTags, type App, type EventRef } from "obsidian";
 import type { FileClassLookup } from "fileclass/fileClassTypes";
 import { DEBOUNCE_MS } from "pluginConstants";
 
+/** One FileClass that claims something, and the file it lives in. */
+export interface Claim {
+	readonly name: string;
+	readonly path: string;
+}
+
+/**
+ * The FileClasses that claim the scene notes (spec 020 ADR-1). The views need one stage list per
+ * vault; the rule is "tag, then folder; path order", the same match `claimedName` makes per note.
+ */
+export interface Claimants {
+	/**
+	 * FileClasses whose `tagNames` contain the tag exactly (`#` stripped, case-sensitive, no child
+	 * tags: the editor's `claimedName` match), sorted by path (code-unit order).
+	 */
+	readonly byTag: readonly Claim[];
+	/**
+	 * Only when `byTag` is empty: FileClasses whose `filesPaths` contain the folder of a scene note
+	 * (`path.startsWith(folder + "/")`, as `claimedName`), sorted by path.
+	 */
+	readonly byFolder: readonly Claim[];
+}
+
 /** Reading FileClasses out of one vault folder, plus which one applies to a note. */
 export interface FileClassSource {
 	/** The `resolveFileClassChain` port, backed by the FileClasses folder. */
 	readonly lookup: FileClassLookup;
 	/** The FileClass a note starts its chain from, or `undefined` for none (tier 2). */
 	nameFor(file: TFile): string | undefined;
+	/** Who claims the scene tag, else a scene's folder. `scenePaths` is read only when no FileClass claims the tag. */
+	claimants(sceneTag: string, scenePaths: () => readonly string[]): Claimants;
+	/** The path of the FileClass called `name` (the `classFile` rule), or `undefined`. */
+	pathOf(name: string): string | undefined;
 }
 
 /** A `FileClassSource` that also says when what it answers has changed. */
@@ -122,6 +149,11 @@ export function createFileClassCache(
 		lookup: { getFileClassFrontmatter: (name) => lookUp(app, current(), name) },
 		nameFor: (file: TFile): string | undefined =>
 			declaredName(app.metadataCache.getFileCache(file)?.frontmatter) ?? claimedName(app, file, classesIn(app, current())),
+		claimants: (sceneTag, scenePaths) => claimantsIn(classesIn(app, current()), sceneTag, scenePaths),
+		pathOf: (name: string): string | undefined => {
+			const file = classFile(app, current(), name);
+			return file instanceof TFile ? file.path : undefined;
+		},
 		count: (): number => classesIn(app, current()).filter((c) => Object.keys(c.frontmatter).length > 0).length,
 		subscribe: (listener) => {
 			listeners.add(listener);
@@ -196,13 +228,20 @@ function lookUp(app: App, generation: Generation, name: string): unknown {
 	return cached?.frontmatter;
 }
 
-/** Every FileClass in the folder: the vault scan, kept for the generation. */
+/**
+ * Every FileClass in the folder: the vault scan, kept for the generation.
+ *
+ * Sorted by path in code-unit order (plain `<`, not `localeCompare`), so every "first claimant"
+ * — the editor's `claimedName` and the views' `claimants` — is the same one whatever order the
+ * vault lists its files in (spec 020 ADR-1).
+ */
 function classesIn(app: App, generation: Generation): readonly DeclaredClass[] {
 	if (generation.classes) return generation.classes;
 	const prefix = `${generation.folder}/`;
 	const caches = app.vault
 		.getMarkdownFiles()
 		.filter((file) => file.path.startsWith(prefix))
+		.sort((a, b) => byCodeUnits(a.path, b.path))
 		.map((file) => ({ name: file.basename, path: file.path, cache: app.metadataCache.getFileCache(file) }));
 	const classes = caches.map(({ name, path, cache }) => ({ name, path, frontmatter: cache?.frontmatter ?? {} }));
 	if (caches.every(({ cache }) => cache !== null)) generation.classes = classes;
@@ -231,6 +270,36 @@ function claimedName(
 		listOf(fc.frontmatter["filesPaths"]).some((path) => file.path.startsWith(`${path}/`)),
 	);
 	return byPath?.name;
+}
+
+/** `classes` arrive sorted by path, so both lists keep that order. */
+function claimantsIn(
+	classes: readonly DeclaredClass[],
+	sceneTag: string,
+	scenePaths: () => readonly string[],
+): Claimants {
+	const tag = stripHash(sceneTag);
+	const byTag = classes
+		.filter((fc) => listOf(fc.frontmatter["tagNames"]).some((name) => stripHash(name) === tag))
+		.map(claimOf);
+	if (byTag.length > 0) return { byTag, byFolder: [] };
+
+	const paths = scenePaths();
+	const byFolder = classes
+		.filter((fc) =>
+			listOf(fc.frontmatter["filesPaths"]).some((folder) => paths.some((path) => path.startsWith(`${folder}/`))),
+		)
+		.map(claimOf);
+	return { byTag, byFolder };
+}
+
+function claimOf(fc: DeclaredClass): Claim {
+	return { name: fc.name, path: fc.path };
+}
+
+function byCodeUnits(a: string, b: string): number {
+	if (a < b) return -1;
+	return a > b ? 1 : 0;
 }
 
 /**

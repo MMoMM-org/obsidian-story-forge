@@ -4,6 +4,7 @@
  * @ref docs/XDD/specs/006-declarative-views/plan/phase-3.md
  */
 
+import { FORGE_STAGES } from "./sceneStages";
 import { plotlineColor, stripLink, type SceneRow } from "./workspaceModel";
 
 /** Neutral dot color (theme token) for scenes with no plotline. */
@@ -13,14 +14,6 @@ export const NEUTRAL_DOT_COLOR = "var(--text-faint)";
 export function rowColor(row: SceneRow): string {
 	const first = row.plotlines[0];
 	return first !== undefined ? plotlineColor(stripLink(first)) : NEUTRAL_DOT_COLOR;
-}
-
-/** CSS-class-safe slug for a status value ("In Progress" → "in-progress"). */
-export function statusSlug(status: string): string {
-	return status
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "");
 }
 
 /**
@@ -34,31 +27,55 @@ export function appendDot(parent: HTMLElement, cls: string, color: string): HTML
 	return dot;
 }
 
-/** Append a status badge to `parent`; skips an empty status. */
-export function appendStatusBadge(parent: HTMLElement, status: string): HTMLElement | null {
-	if (status === "") return null;
-	return parent.createSpan({ cls: `sf-tl-st sf-tl-st--${statusSlug(status)}`, text: status });
+/** The forge names with their own colour; anything else is neutral (ADR-3). */
+export const FORGE_STAGE_TONES: ReadonlySet<string> = new Set(FORGE_STAGES);
+
+/** The stage classes for a status, and whether the status is in the stage list. */
+export interface StageStyle {
+	cls: string;
+	known: boolean;
 }
 
 /**
- * Deterministic accent color for a Kanban column header, keyed by status name.
- * Falls back to a neutral theme token for unrecognized statuses.
- *
- * Color palette chosen to be theme-agnostic (CSS vars or direct colors):
- *  idea → muted blue-grey, outline → soft teal, draft → amber, revised → blue,
- *  done → green, final → purple. "No status" → text-faint.
+ * One stage style for every surface (spec 020 ADR-3). A value not in the list is always
+ * neutral and unknown, even when it is named like a `_forge` stage; a forge colour applies
+ * only to a stage in the list.
  */
-const STATUS_COLUMN_COLORS: Record<string, string> = {
-	idea:    "var(--color-base-50)",
-	outline: "#4bb6ab",
-	draft:   "#d9a441",
-	revised: "#5b8bd0",
-	done:    "#6ac47a",
-	final:   "#8a7cf0",
-};
+export function stageStyle(status: string, stages: readonly string[]): StageStyle {
+	if (!stages.includes(status)) return { cls: "sf-st sf-st--neutral sf-st--unknown", known: false };
+	const tone = FORGE_STAGE_TONES.has(status) ? status : "neutral";
+	return { cls: `sf-st sf-st--${tone}`, known: true };
+}
 
-export function statusColumnColor(status: string): string {
-	return STATUS_COLUMN_COLORS[status] ?? "var(--text-faint)";
+/** Title and aria wording for a value not in the list (Glossary: "not in the stage list"). */
+const NOT_IN_LIST_TITLE = "Not in the stage list";
+
+/** Spoken label for a value not in the stage list: one string for the badge and the Plotgrid cell. */
+export function notInListLabel(status: string): string {
+	return `${status}, not in the stage list`;
+}
+
+/**
+ * Append a status badge to `parent`: `span.sf-tl-st.sf-st…[.extraCls]` with the name as text.
+ * `sf-tl-st` stays the badge base class, so its mobile rules keep working. A value not in the
+ * list also gets an `aria-hidden` "?" (`span.sf-st-q`), a title and an aria label. Skips "".
+ */
+export function appendStatusBadge(
+	parent: HTMLElement,
+	status: string,
+	stages: readonly string[],
+	extraCls?: string,
+): HTMLElement | null {
+	if (status === "") return null;
+	const style = stageStyle(status, stages);
+	const cls = ["sf-tl-st", style.cls, extraCls].filter((c) => c !== undefined && c !== "").join(" ");
+	const badge = parent.createSpan({ cls, text: status });
+	if (!style.known) {
+		badge.createSpan({ cls: "sf-st-q", text: "?", attr: { "aria-hidden": "true" } });
+		badge.setAttribute("title", NOT_IN_LIST_TITLE);
+		badge.setAttribute("aria-label", notInListLabel(status));
+	}
+	return badge;
 }
 
 /** Options for `fieldLink`. */

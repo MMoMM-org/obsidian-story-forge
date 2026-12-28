@@ -9,6 +9,8 @@ const PROPER = new Set([
 	"Library", "Browse", "Card", "Hero", "Codex", "FileClass", "FileClasses", "Meta", "Story", "Forge",
 	// Spec 010 S1a: Obsidian's core Templates plugin, and its Property term.
 	"Templates", "Property",
+	// Spec 020 M7a: the management views the Scene stages rows name.
+	"Board", "Timeline", "Plotgrid", "Navigator",
 ]);
 
 /** Capitalised words that are not at the start of a sentence and not allowed. */

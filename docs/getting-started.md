@@ -132,7 +132,9 @@ character), `characters`, `location` and `plotlines`. The scene views also read 
 - `storyDay`: the day of the story the scene happens on, as a number (day 1 is `1`). The
   Timeline sorts by it.
 - `when`: a free-text label for the time, such as "Night 1". It is shown, not sorted on.
-- `status`: one of `idea`, `outline`, `draft`, `revised`, `done` and `final`.
+- `status`: the scene's stage. The stages come from the `status` field of your scene FileClass
+  (see [Scene stages](anvil.md#scene-stages)). Without one, Story Forge uses `idea`, `outline`,
+  `draft`, `revised`, `done` and `final`.
 
 Here is a scene from the example vault, as frontmatter:
 

@@ -22,7 +22,8 @@ import {
 	type BoardContext,
 	type BoardGroupBy,
 } from "workspace/boardGrouping";
-import { statusColumnColor } from "workspace/renderShared";
+import { stageStyle } from "workspace/renderShared";
+import { FORGE_STAGES } from "workspace/sceneStages";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -60,6 +61,7 @@ const ctx = (o: Partial<BoardContext> = {}): BoardContext => ({
 	locations: o.locations ?? [],
 });
 
+const textOfValue = (c: BoardColumn): string => (c.value?.kind === "text" ? c.value.text : "");
 const keys = (cols: BoardColumn[]): string[] => cols.map((c) => c.key);
 const labels = (cols: BoardColumn[]): string[] => cols.map((c) => c.label);
 const titles = (scenes: SceneRow[]): string[] => scenes.map((s) => s.title);
@@ -81,6 +83,10 @@ describe("BOARD_GROUP_BY / BOARD_GROUP_LABEL / STATUS_VOCAB", () => {
 
 	it("STATUS_VOCAB is the six statuses in order", () => {
 		expect(STATUS_VOCAB).toEqual(["idea", "outline", "draft", "revised", "done", "final"]);
+	});
+
+	it("STATUS_VOCAB is the FORGE_STAGES fallback list, not a copy", () => {
+		expect(STATUS_VOCAB).toBe(FORGE_STAGES);
 	});
 });
 
@@ -105,26 +111,89 @@ describe("boardModel — status", () => {
 		expect(none.value).toBeNull();
 	});
 
-	it("puts an unknown or empty status in none", () => {
+	it("puts an empty status in none, and a value not in the list in its own column", () => {
 		const cols = boardModel(
 			[row({ title: "Pub", status: "published" }), row({ title: "Empty", status: "" })],
 			"status",
 			ctx(),
 		);
-		expect(titles(col(cols, "none").scenes)).toEqual(["Empty", "Pub"]);
+		expect(titles(col(cols, "none").scenes)).toEqual(["Empty"]);
+		expect(titles(col(cols, "status:published").scenes)).toEqual(["Pub"]);
+		expect(col(cols, "status:published").role).toBe("unknown");
 	});
 
-	it("status columns carry the status text value and the status colour", () => {
-		const cols = boardModel([], "status", ctx());
-		const draft = col(cols, "status:draft");
-		expect(draft.value).toEqual({ kind: "text", text: "draft" });
-		expect(draft.color).toBe(statusColumnColor("draft"));
-		expect(col(cols, "none").color).toBe(statusColumnColor(""));
+	it("value columns carry the stage classes of stageStyle; none and other groupings carry none; no color", () => {
+		const stages = ["todo", "writing", "done"];
+		const cols = boardModel([row({ title: "D", status: "draft" })], "status", ctx({ statuses: stages }));
+		for (const c of cols.filter((x) => x.role === "value" || x.role === "unknown")) {
+			expect(c.stageClass, c.key).toBe(stageStyle(textOfValue(c), stages).cls);
+		}
+		expect(col(cols, "status:done").stageClass).toBe("sf-st sf-st--done");
+		expect(col(cols, "status:todo").stageClass).toBe("sf-st sf-st--neutral");
+		expect(col(cols, "status:draft").stageClass).toBe("sf-st sf-st--neutral sf-st--unknown");
+		expect(col(cols, "none").stageClass).toBeUndefined();
+		expect(cols.every((c) => !("color" in c))).toBe(true);
 	});
 
-	it("non-status groupings have no column colour", () => {
-		const cols = boardModel([row({ title: "A", act: 1 })], "act", ctx());
-		expect(cols.every((c) => c.color === undefined)).toBe(true);
+	it("non-status groupings have no stage class and no colour", () => {
+		const rows = [row({ title: "A", act: 1, chapter: "1", status: "draft", pov: link("Mara") })];
+		for (const g of BOARD_GROUP_BY.filter((x) => x !== "status")) {
+			const cols = boardModel(rows, g, ctx({ characters: [link("Mara")] }));
+			expect(cols.every((c) => c.stageClass === undefined && !("color" in c)), g).toBe(true);
+		}
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Status — a stage list of its own (spec 020 T2.1, SDD Implementation Examples)
+// ---------------------------------------------------------------------------
+
+describe("boardModel — status with values not in the stage list", () => {
+	const stages = ["todo", "writing", "done"];
+	const sdd = (): SceneRow[] => [
+		row({ title: "S1", status: "todo" }),
+		row({ title: "S2", status: "writing" }),
+		row({ title: "S3", status: "draft" }),
+		row({ title: "S4", status: "outline" }),
+		row({ title: "S5", status: "draft" }),
+		row({ title: "S6", status: "" }),
+		row({ title: "S7", status: "done" }),
+	];
+
+	it("draws the list in order, then values not in the list in code-unit order, then none", () => {
+		const cols = boardModel(sdd(), "status", ctx({ statuses: stages }));
+		expect(keys(cols)).toEqual([
+			"status:todo", "status:writing", "status:done", "status:draft", "status:outline", "none",
+		]);
+		expect(cols.map((c) => c.role)).toEqual(["value", "value", "value", "unknown", "unknown", "none"]);
+		expect(cols.map((c) => titles(c.scenes))).toEqual([["S1"], ["S2"], ["S7"], ["S3", "S5"], ["S4"], ["S6"]]);
+		expect(col(cols, "status:draft").value).toEqual({ kind: "text", text: "draft" });
+		expect(col(cols, "none").label).toBe("No status");
+	});
+
+	it("draws every list stage even when empty", () => {
+		const cols = boardModel([row({ title: "A", status: "draft" })], "status", ctx({ statuses: stages }));
+		expect(keys(cols)).toEqual(["status:todo", "status:writing", "status:done", "status:draft", "none"]);
+		expect(col(cols, "status:todo").scenes).toEqual([]);
+	});
+
+	it("orders unknown values by code unit, not by locale (Draft before draft, Z before a)", () => {
+		const rows = ["draft", "a", "Draft", "Z", "b"].map((status, i) => row({ title: `S${i}`, status }));
+		const cols = boardModel(rows, "status", ctx({ statuses: stages }));
+		expect(keys(cols).filter((k) => k.startsWith("status:") && !stages.includes(k.slice(7)))).toEqual([
+			"status:Draft", "status:Z", "status:a", "status:b", "status:draft",
+		]);
+	});
+
+	it("an unknown column exists only while a scene holds the value", () => {
+		const cols = boardModel([row({ title: "A", status: "todo" })], "status", ctx({ statuses: stages }));
+		expect(cols.some((c) => c.role === "unknown")).toBe(false);
+	});
+
+	it("a forge name not in the list is unknown and neutral", () => {
+		const cols = boardModel([row({ title: "A", status: "final" })], "status", ctx({ statuses: stages }));
+		expect(col(cols, "status:final").role).toBe("unknown");
+		expect(col(cols, "status:final").stageClass).toBe("sf-st sf-st--neutral sf-st--unknown");
 	});
 });
 
@@ -368,7 +437,7 @@ describe("boardModel — all groupings", () => {
 				const actRoll = r();
 				rows.push(row({
 					title: `S${i}`,
-					status: pick(r, ["", "idea", "draft", "final", "weird"]),
+					status: pick(r, ["", "idea", "draft", "final", "weird", "todo", "Draft", "a"]),
 					act: actRoll < 0.6 ? pick(r, [0, 1, 2, 3]) : null,
 					actText: actRoll >= 0.6 && actRoll < 0.8 ? pick(r, ["II", "Coda", "2", "2.5"]) : "",
 					chapter: pick(r, ["", "1", "1a", "10", "Prologue"]),
@@ -377,8 +446,10 @@ describe("boardModel — all groupings", () => {
 					order: r() < 0.8 ? Math.floor(r() * 50) : null,
 				}));
 			}
+			const pool = ["idea", "draft", "final", "todo", "writing", "Draft"];
+			const statuses = pool.filter(() => r() < 0.5);
 			for (const g of BOARD_GROUP_BY) {
-				const cols = boardModel(rows, g, ctx({ characters: ctxChars, locations: ctxChars }));
+				const cols = boardModel(rows, g, ctx({ statuses, characters: ctxChars, locations: ctxChars }));
 				const placed = cols.flatMap((c) => c.scenes);
 				expect(placed.length, `seed ${seed} ${g}`).toBe(rows.length);
 				expect(new Set(placed).size, `seed ${seed} ${g}`).toBe(rows.length);
@@ -407,30 +478,44 @@ describe("boardModel — all groupings", () => {
 
 describe("groupField", () => {
 	it("returns the frontmatter key and field spec each grouping writes", () => {
-		expect(groupField("status")).toEqual({
+		expect(groupField("status", STATUS_VOCAB)).toEqual({
 			key: "status",
 			field: { name: "status", type: "select", values: [...STATUS_VOCAB] },
 		});
-		expect(groupField("act")).toEqual({ key: "act", field: { name: "act", type: "number" } });
-		expect(groupField("chapter")).toEqual({ key: "chapter", field: { name: "chapter", type: "text" } });
-		expect(groupField("pov")).toEqual({ key: "pov", field: { name: "pov", type: "relation" } });
-		expect(groupField("location")).toEqual({ key: "location", field: { name: "location", type: "relation" } });
+		expect(groupField("act", STATUS_VOCAB)).toEqual({ key: "act", field: { name: "act", type: "number" } });
+		expect(groupField("chapter", STATUS_VOCAB)).toEqual({ key: "chapter", field: { name: "chapter", type: "text" } });
+		expect(groupField("pov", STATUS_VOCAB)).toEqual({ key: "pov", field: { name: "pov", type: "relation" } });
+		expect(groupField("location", STATUS_VOCAB)).toEqual({ key: "location", field: { name: "location", type: "relation" } });
+	});
+
+	it("status takes its select values from the stage list it is given, as a copy", () => {
+		const stages = ["todo", "writing", "done"];
+		const { field } = groupField("status", stages);
+		expect(field).toEqual({ name: "status", type: "select", values: ["todo", "writing", "done"] });
+		expect(field.type === "select" ? field.values : null).not.toBe(stages);
+		expect(groupField("status", [], { kind: "text", text: "todo" }).field).toEqual({ name: "status", type: "select", values: [] });
+	});
+
+	it("every other grouping ignores the stage list", () => {
+		for (const g of BOARD_GROUP_BY.filter((x) => x !== "status")) {
+			expect(groupField(g, ["todo"]), g).toEqual(groupField(g, []));
+		}
 	});
 });
 
 describe("groupField — act value kind", () => {
 	it("returns a text spec for a text act value", () => {
-		expect(groupField("act", { kind: "text", text: "II" })).toEqual({ key: "act", field: { name: "act", type: "text" } });
+		expect(groupField("act", [], { kind: "text", text: "II" })).toEqual({ key: "act", field: { name: "act", type: "text" } });
 	});
 
 	it("returns the number spec for a number act value or no value", () => {
-		expect(groupField("act", { kind: "number", n: 2 })).toEqual({ key: "act", field: { name: "act", type: "number" } });
-		expect(groupField("act")).toEqual({ key: "act", field: { name: "act", type: "number" } });
+		expect(groupField("act", [], { kind: "number", n: 2 })).toEqual({ key: "act", field: { name: "act", type: "number" } });
+		expect(groupField("act", [])).toEqual({ key: "act", field: { name: "act", type: "number" } });
 	});
 
 	it("other groupings ignore the value", () => {
-		expect(groupField("chapter", { kind: "number", n: 1 })).toEqual(groupField("chapter"));
-		expect(groupField("status", { kind: "text", text: "draft" })).toEqual(groupField("status"));
+		expect(groupField("chapter", [], { kind: "number", n: 1 })).toEqual(groupField("chapter", []));
+		expect(groupField("status", STATUS_VOCAB, { kind: "text", text: "draft" })).toEqual(groupField("status", STATUS_VOCAB));
 	});
 
 	it("a text act column's value passes the writer's validation", async () => {
@@ -439,7 +524,7 @@ describe("groupField — act value kind", () => {
 		file.path = "Scenes/S1.md";
 		const cols = boardModel([row({ title: "T", actText: "II" })], "act", ctx());
 		const value = col(cols, "act:t:II").value!;
-		const { key, field } = groupField("act", value);
+		const { key, field } = groupField("act", [], value);
 		const result = await commitMany(app, file, [{ key, value: toFrontmatter(value), field }]);
 		expect(result).toEqual({ ok: true });
 	});

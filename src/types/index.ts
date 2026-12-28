@@ -3,6 +3,7 @@ import { DEFAULT_ARTIFACT_FOLDERS } from "artifacts/artifactTypes";
 import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 import { normalizeFolderList } from "scoping/folderScope";
 import { BOARD_GROUP_BY, type BoardGroupBy } from "workspace/boardGrouping";
+import { isSwimlaneKey, type SwimlaneKey } from "workspace/workspaceModel";
 import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
@@ -68,6 +69,21 @@ export interface PluginSettings {
 	 * @ref SDD/Data Storage Changes — boardGroupBy
 	 */
 	boardGroupBy: Record<string, BoardGroupBy>;
+	/**
+	 * The stage from which a scene counts as written (spec 020, ADR-5): a stage name of the
+	 * scene FileClass's list. Operational state (CON-2), never written to a note. `null` (the
+	 * default) means the default rule — `revised` if the list holds it, else the last stage.
+	 * A stored name no longer in the list falls back the same way; `writtenStages()` decides.
+	 * @ref SDD/Data Storage Changes — writtenFrom
+	 */
+	writtenFrom: string | null;
+	/**
+	 * The Timeline's swimlane key per Anvil scope (spec 020, ADR-6), keyed like `boardGroupBy`.
+	 * Operational state (CON-2). An absent scope reads as `"plotline"`; choosing plotline
+	 * deletes the scope's entry. Readers read own keys only. Default `{}`.
+	 * @ref SDD/Data Storage Changes — timelineSwimlaneBy
+	 */
+	timelineSwimlaneBy: Record<string, SwimlaneKey>;
 	/**
 	 * The Card a collection is rendered with (T4.4), keyed by collection id. Operational
 	 * state (CON-2) — which Card draws a collection's entries, never story data, and never
@@ -191,6 +207,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	excludedFolders: [...DEFAULT_EXCLUDED_FOLDERS],
 	editorDock: DEFAULT_EDITOR_DOCK,
 	boardGroupBy: {},
+	writtenFrom: null,
+	timelineSwimlaneBy: {},
 	cardByCollection: {},
 	dismissedHints: [],
 	keepUndoHistory: true,
@@ -351,6 +369,27 @@ export function normalizeBoardGroupBy(v: unknown): Record<string, BoardGroupBy> 
 	return Object.fromEntries(valid);
 }
 
+/**
+ * Normalizer for `writtenFrom` (ADR-5): a non-blank string, trimmed; anything else is `null`
+ * (the default rule). Whether the name is in the stage list is decided on read, not here.
+ */
+export function normalizeWrittenFrom(v: unknown): string | null {
+	if (typeof v !== "string") return null;
+	const name = v.trim();
+	return name === "" ? null : name;
+}
+
+/**
+ * Normalizer for `timelineSwimlaneBy` (ADR-6): keeps the own string-keyed entries whose value
+ * is a swimlane key and drops the rest; a non-object fails closed to `{}`. A valid `"plotline"`
+ * entry is kept (not storing the default is a write rule). Always a fresh object.
+ */
+export function normalizeTimelineSwimlaneBy(v: unknown): Record<string, SwimlaneKey> {
+	if (v === null || typeof v !== "object" || Array.isArray(v)) return {};
+	const valid = Object.entries(v).filter((e): e is [string, SwimlaneKey] => isSwimlaneKey(e[1]));
+	return Object.fromEntries(valid);
+}
+
 /** Type guard: returns true if `v` is a valid `dismissedHints` value (an array of strings). */
 export function isDismissedHints(v: unknown): v is string[] {
 	return Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -457,6 +496,8 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		excludedFolders: normalizeExcludedFolders(stored.excludedFolders),
 		editorDock: normalizeEditorDock(stored.editorDock),
 		boardGroupBy: normalizeBoardGroupBy(stored.boardGroupBy),
+		writtenFrom: normalizeWrittenFrom(stored.writtenFrom),
+		timelineSwimlaneBy: normalizeTimelineSwimlaneBy(stored.timelineSwimlaneBy),
 		cardByCollection: normalizeCardByCollection(stored.cardByCollection),
 		dismissedHints: normalizeDismissedHints(stored.dismissedHints),
 		keepUndoHistory: typeof stored.keepUndoHistory === "boolean" ? stored.keepUndoHistory : DEFAULT_SETTINGS.keepUndoHistory,

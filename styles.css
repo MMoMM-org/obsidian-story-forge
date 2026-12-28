@@ -2596,7 +2596,6 @@ body {
 .sf-pl-dot,
 .sf-pl-rowdot,
 .sf-sw-mini-dot,
-.sf-kb-col-dot,
 .sf-pg-col-dot {
 	background: var(--sf-dot-color, var(--text-faint));
 }
@@ -2865,18 +2864,66 @@ body {
 	color: var(--text-muted);
 }
 
-.sf-tl-st--draft {
-	color: var(--text-warning);
+/* Stage style (spec 020 ADR-3, mockups M1b/M5/M10): muted text, the stage colour only on a
+   7 px dot; a neutral stage is a hollow ring, a value not in the list a dashed ring + "?". */
+.sf-st {
+	--sf-st-color: var(--text-muted);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--text-muted);
 }
 
-.sf-tl-st--outline {
-	color: var(--text-accent);
+.sf-st::before {
+	content: "";
+	flex: none;
+	box-sizing: border-box;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--sf-st-color);
 }
 
-.sf-tl-st--written,
-.sf-tl-st--final,
-.sf-tl-st--revised {
-	color: var(--text-success);
+.sf-st--idea {
+	--sf-st-color: var(--text-muted);
+}
+
+.sf-st--outline {
+	--sf-st-color: var(--color-cyan);
+}
+
+.sf-st--draft {
+	--sf-st-color: var(--color-orange);
+}
+
+.sf-st--revised {
+	--sf-st-color: var(--color-blue);
+}
+
+.sf-st--done {
+	--sf-st-color: var(--color-green);
+}
+
+.sf-st--final {
+	--sf-st-color: var(--color-purple);
+}
+
+.sf-st--neutral {
+	--sf-st-color: var(--text-muted);
+}
+
+.sf-st--neutral::before {
+	background: transparent;
+	border: 1.5px solid var(--sf-st-color);
+}
+
+.sf-st--unknown::before {
+	border-style: dashed;
+}
+
+.sf-st-q {
+	font-weight: var(--font-normal);
+	font-style: italic;
 }
 
 .sf-tl-words {
@@ -3194,6 +3241,31 @@ body.is-mobile .sf-ws-kbkey-select {
 	border-bottom-style: dashed;
 }
 
+/* A status not in the stage list (spec 020 M2, P2): dashed and transparent, never a target. */
+.sf-kb-col--unknown {
+	background: transparent;
+	border: 1px dashed var(--text-faint);
+}
+
+.sf-kb-col--unknown .sf-kb-col-head {
+	border-bottom-style: dashed;
+}
+
+/* "· not in the list" after the value: not shouted like the label (M2). */
+.sf-kb-col-nil {
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: var(--font-normal);
+	font-style: italic;
+	color: var(--text-muted);
+}
+
+/* An armed drag over a column not in the list: no outline, a not-allowed cursor (P5, M3b). */
+.sf-kb-col--refuse,
+.sf-kb-col--refuse .sf-kb-card {
+	cursor: not-allowed;
+}
+
 .sf-kb-col-head {
 	display: flex;
 	align-items: center;
@@ -3206,12 +3278,26 @@ body.is-mobile .sf-ws-kbkey-select {
 	letter-spacing: 0.05em;
 }
 
+/* The stage colour comes from the sf-st--<x> modifiers on the dot (spec 020 ADR-3). */
 .sf-kb-col-dot {
+	background: var(--sf-st-color, var(--text-faint));
 	display: inline-block;
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
 	flex-shrink: 0;
+}
+
+/* The badge shapes on the column dot (P4, P2): a custom stage is a ring, a value not in the
+   list a dashed ring. The dot takes the modifiers without sf-st, so no ::before is drawn. */
+.sf-kb-col-dot.sf-st--neutral {
+	box-sizing: border-box;
+	background: transparent;
+	border: 1.5px solid var(--sf-st-color);
+}
+
+.sf-kb-col-dot.sf-st--unknown {
+	border-style: dashed;
 }
 
 .sf-kb-col-label {
@@ -3811,17 +3897,26 @@ body.is-mobile .sf-kb-card-words {
 	width: 100%;
 }
 
-/* Status badge inside filled cell */
-.sf-pg-cell-status {
+/* Status badge inside filled cell: a stage badge (.sf-tl-st.sf-st…) whose dot takes the stage
+   colour; the plotline colour stays on the cell's left border (spec 020 P3, M5c). Scoped to
+   .sf-pg-cell-inner so the 9 px uppercase text wins over .sf-tl-st. */
+.sf-pg-cell-inner .sf-pg-cell-status {
 	font-size: 9px;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
-	color: var(--sf-pg-col-color, var(--text-muted));
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	max-width: 100%;
+}
+
+/* .sf-st is inline-flex, which ignores text-overflow; as a block the dot goes inline. */
+.sf-pg-cell-inner .sf-pg-cell-status::before {
+	display: inline-block;
+	vertical-align: middle;
+	margin-right: 4px;
 }
 
 /* When field inside filled cell */
@@ -6113,4 +6208,30 @@ body.is-mobile .sf-ed-chip-input {
 
 .sf-link-suggest-hint {
 	color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------------------
+ * Spec 020 T4.1 — Settings › Scene stages (mockups M7a–M7e): the stages as
+ * badges, the source line(s), and the fallback note under the dropdown.
+ * ------------------------------------------------------------------------- */
+
+.sf-ss-stages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-2);
+}
+
+.sf-ss-source,
+.sf-ss-fallback {
+	margin-top: var(--size-4-2);
+}
+
+.sf-ss-source strong {
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+
+.sf-ss-fallback {
+	color: var(--text-warning);
 }

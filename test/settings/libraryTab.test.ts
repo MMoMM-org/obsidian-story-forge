@@ -140,6 +140,8 @@ function makeWorld(opts: WorldOptions = {}) {
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.5.7" },
 		settings: { ...DEFAULT_SETTINGS, ...opts.settings } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
+		// The real plugin always has its registry; read lazily, it is the one built below.
+		entityTags: { current: () => registry.current() },
 	};
 	const { registry, service, confirm } = makeTagChanges(opts);
 	const collections = new CollectionStore(createLibraryPort(views, plugin), () => registry.current());
@@ -250,6 +252,8 @@ describe("D1 · the root page", () => {
 			"FileClasses folder",
 			"Included folders",
 			"Excluded folders",
+			"Stages",
+			"Counts as written from",
 			"Templates folder",
 			"Schema reference folder",
 			"Sections folder",
@@ -258,7 +262,7 @@ describe("D1 · the root page", () => {
 			"Clear undo history",
 		]);
 		expect(header.compareDocumentPosition(rowNamed(root, "Link click action")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect([...root.querySelectorAll(".setting-item-heading")].map(text)).toEqual(["Vault folders", "Story files", "Undo history"]);
+		expect([...root.querySelectorAll(".setting-item-heading")].map(text)).toEqual(["Vault folders", "Scene stages", "Story files", "Undo history"]);
 		expect(w.tab.icon).toBe("hammer");
 	});
 

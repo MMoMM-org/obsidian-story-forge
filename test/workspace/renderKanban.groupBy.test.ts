@@ -96,7 +96,7 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 
 	function draw(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext = CTX): void {
 		host.replaceChildren();
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}) };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB };
 		renderKanban(host, boardModel(rows, groupBy, ctx), groupBy, deps, handler);
 	}
 
@@ -140,7 +140,7 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 		});
 
 		it("a No status column with cards shows them and no hint", () => {
-			draw([scene({ title: "Orphan", status: "published" })], "status");
+			draw([scene({ title: "Orphan", status: "" })], "status");
 
 			const none = col("none");
 			expect(none.querySelectorAll(".sf-kb-card")).toHaveLength(1);
@@ -278,6 +278,8 @@ describe("renderKanban — groupings (spec 019 T2.2)", () => {
 			draw([CROWDED], "status");
 			expect(card().getAttribute("data-sf-card-col")).toBe("status:outline");
 			draw([scene({ title: "Orphan", status: "published" })], "status");
+			expect(card().getAttribute("data-sf-card-col")).toBe("status:published");
+			draw([scene({ title: "Orphan", status: "" })], "status");
 			expect(card().getAttribute("data-sf-card-col")).toBe("none");
 		});
 

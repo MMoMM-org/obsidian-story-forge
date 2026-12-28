@@ -19,6 +19,7 @@
 import type { BoardGroupBy } from "workspace/boardGrouping";
 import type { Driver } from "./driver";
 import { PAUSE } from "./driver";
+import { replaceOnce } from "./fixtures";
 import { SEL, type Pilot } from "./flows";
 import { lit, snippet } from "./page";
 
@@ -436,7 +437,8 @@ export interface ColumnView {
 	readonly label: string;
 	/** The count in the header; null for "New …", which has none. */
 	readonly count: number | null;
-	readonly role: "value" | "new" | "none";
+	/** "unknown": a status not in the stage list (`data-sf-col-unknown`, spec 020): not a drop target. */
+	readonly role: "value" | "unknown" | "new" | "none";
 	/** A muted name: a value with no note (an unresolved POV or location). */
 	readonly unresolved: boolean;
 	/** The drop hint ("Drop a scene here", "Drop here to clear the POV"), or null. */
@@ -458,7 +460,7 @@ return Array.from(board.querySelectorAll(":scope > .sf-kb-col[data-sf-col-key]")
 		key: col.getAttribute("data-sf-col-key"),
 		label: __text(label),
 		count: count ? Number(__text(count)) : null,
-		role: col.classList.contains("sf-kb-col--new") ? "new" : col.classList.contains("sf-kb-col--neutral") ? "none" : "value",
+		role: col.classList.contains("sf-kb-col--new") ? "new" : col.classList.contains("sf-kb-col--neutral") ? "none" : col.hasAttribute("data-sf-col-unknown") ? "unknown" : "value",
 		unresolved: !!label && label.classList.contains("sf-kb-col-label--unresolved"),
 		hint: hint ? __text(hint) : null,
 		cards: Array.from(col.querySelectorAll(".sf-kb-card[data-sf-card-path]")).map((c) => ({ path: c.getAttribute("data-sf-card-path"), col: c.getAttribute("data-sf-card-col") })),
@@ -623,4 +625,108 @@ return card.ownerDocument.activeElement === card;`);
 /** What the Anvil's aria-live region says now ("" when nothing). */
 export async function announcement(d: Driver): Promise<string> {
 	return d.run<string>(`return __text(__all(${lit(KB.live)})[0]);`);
+}
+
+/** The keys of the columns marked as refusing the drop right now: a column not in the stage list (spec 020 P5, M3b). */
+export async function refusedColumns(d: Driver): Promise<string[]> {
+	return d.run<string[]>(`return __all(${lit(`${KB.board} .sf-kb-col.sf-kb-col--refuse`)}).map((c) => c.getAttribute("data-sf-col-key"));`);
+}
+
+// --- spec 020: the stage list from the scene FileClass -------------------------------------
+
+/** The scene FileClass the test vault ships (generated from schema/scene.json). */
+export const SCENE_FILECLASS = "00 Meta/FileClasses/fc-scene.md";
+
+/** The `status` field's values in the shipped fc-scene.md, verbatim. */
+const SHIPPED_STATUS_VALUES =
+	'      valuesList:\n        "1": idea\n        "2": outline\n        "3": draft\n        "4": revised\n        "5": done\n        "6": final\n';
+
+/**
+ * `text` (the shipped fc-scene.md) with the `status` field's values replaced by `stages`, in
+ * order. Pure; throws when the shipped values are not there exactly once. Only ever applied to the
+ * temp vault's copy through Obsidian (the generated file in the repo is never a fixture).
+ */
+export function fileClassWithStages(text: string, stages: readonly string[]): string {
+	if (stages.length === 0) throw new Error("a stage list needs at least one stage");
+	const values = stages.map((s, i) => `        "${i + 1}": ${s}\n`).join("");
+	return replaceOnce(text, [[SHIPPED_STATUS_VALUES, `      valuesList:\n${values}`]], SCENE_FILECLASS);
+}
+
+/**
+ * Replace `rel`'s text through Obsidian (`vault.modify`), as a writer's edit lands: the metadata
+ * cache sees it and Story Forge's FileClass source re-reads it.
+ */
+export async function writeThroughVault(d: Driver, rel: string, text: string): Promise<void> {
+	const ok = await d.eval<boolean>(`(async () => {
+const f = app.vault.getAbstractFileByPath(${lit(rel)});
+if (!f) return false;
+await app.vault.modify(f, ${lit(text)});
+return true;
+})()`);
+	if (!ok) throw new Error(`cannot write ${rel} through the vault`);
+	d.log.line(`[live] wrote ${rel} through the vault`);
+}
+
+/** Settings › Story Forge › Scene stages as a writer reads it (M7a, M7d). */
+export interface SceneStagesView {
+	/** The heading of the SettingGroup holding the Stages row, or null. */
+	readonly heading: string | null;
+	/** The badges of the Stages row, in order, with whether each is marked not in the list. */
+	readonly stages: readonly { readonly text: string; readonly unknown: boolean }[];
+	/** The source line(s). */
+	readonly source: readonly string[];
+	readonly buttons: readonly string[];
+	/** The dropdown of "Counts as written from": its value and options. */
+	readonly writtenFrom: { readonly value: string; readonly options: readonly string[] } | null;
+	/** Every fallback note under the dropdown: more than one means they stack across redraws. */
+	readonly fallbacks: readonly string[];
+}
+
+const WRITTEN_FROM_NAME = "Counts as written from";
+
+export function sceneStagesProbe(): string {
+	return snippet(`
+const badges = __find(".sf-ss-stages");
+const row = badges ? badges.closest(".setting-item") : null;
+if (!row) return null;
+// SettingGroup's DOM (since 1.11): .setting-group > .setting-item-heading + .setting-items > rows.
+const head = row.closest(".setting-group")?.querySelector(":scope > .setting-item-heading .setting-item-name");
+const heading = head ? __text(head) : null;
+const doc = row.ownerDocument;
+const wf = Array.from(doc.querySelectorAll(".setting-item")).find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(WRITTEN_FROM_NAME)});
+const sel = wf ? wf.querySelector("select") : null;
+return {
+	heading,
+	stages: Array.from(badges.querySelectorAll(".sf-tl-st")).map((b) => ({ text: (b.firstChild?.textContent ?? "").trim(), unknown: b.classList.contains("sf-st--unknown") })),
+	source: Array.from(row.querySelectorAll(".sf-ss-source")).map(__text),
+	buttons: Array.from(row.querySelectorAll("button")).map(__text),
+	writtenFrom: sel ? { value: sel.value, options: Array.from(sel.options).map((o) => o.value) } : null,
+	fallbacks: wf ? Array.from(wf.querySelectorAll(".sf-ss-fallback")).map(__text) : [],
+};`);
+}
+
+/** Open Settings › Story Forge on its root page, where the Scene stages group is, and read it. */
+export async function openSceneStages(d: Driver, accept: (v: SceneStagesView) => boolean = () => true, what = "the Scene stages group"): Promise<SceneStagesView> {
+	await d.eval(`(() => { app.setting.open(); app.setting.openTabById("story-forge"); return true; })()`);
+	const view = await d.until<SceneStagesView | null>(sceneStagesProbe(), (v) => v !== null && accept(v), what);
+	if (view === null) throw new Error("Settings › Story Forge shows no Scene stages group");
+	await d.run(`__find(".sf-ss-stages")?.closest(".setting-item")?.scrollIntoView({ block: "start" }); return true;`);
+	await PAUSE(200);
+	return view;
+}
+
+/**
+ * Choose `stage` in "Counts as written from". The dropdown is native (its open list is drawn by
+ * the OS): the value is set and one `change` dispatched, as `chooseGroupBy` does.
+ */
+export async function chooseWrittenFrom(d: Driver, stage: string): Promise<void> {
+	const ok = await d.run<boolean>(`
+const wf = __all(".setting-item").find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(WRITTEN_FROM_NAME)});
+const sel = wf ? wf.querySelector("select") : null;
+if (!sel || !Array.from(sel.options).some((o) => o.value === ${lit(stage)})) return false;
+sel.value = ${lit(stage)};
+sel.dispatchEvent(new (sel.ownerDocument.defaultView.Event)("change", { bubbles: true }));
+return true;`);
+	if (!ok) throw new Error(`"${WRITTEN_FROM_NAME}" offers no "${stage}"`);
+	d.log.line(`[live] counts as written from ${stage}`);
 }

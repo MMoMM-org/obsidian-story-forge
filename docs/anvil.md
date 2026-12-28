@@ -86,6 +86,10 @@ Two modes:
   placed in its column. Use **Group swimlanes by** to choose **POV**, **Location** or
   **Plotline**.
 
+**Remembered per scope.** Story Forge remembers the **Group swimlanes by** choice for each
+scope, so it survives a restart. A scope you never changed groups by plotline. The choice is
+kept in Story Forge's plugin folder, not in your notes.
+
 The Timeline is read-only.
 
 ## Plotgrid
@@ -101,11 +105,34 @@ The Plotgrid is read-only. Clicking a cell changes nothing.
 Plotlines lists your scenes grouped by plotline, with a scene count on each group. Scenes
 without a plotline appear under "Unassigned" at the end. Click a group heading to fold it.
 
+## Scene stages
+
+The Board, Timeline, Plotgrid and the Workbench's Navigator share one list of scene stages
+([#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)). The list comes from the
+`status` field of your **scene FileClass**, when that field is a Select, Cycle or Multi with a
+list of values. Story Forge reads it and never writes it. Edit the values in the FileClass and
+the views redraw, with no restart.
+
+- **Which FileClass.** The FileClass that claims the scene tag wins. Failing that, the one
+  whose folder holds a scene note wins. When several claim, the first by path is used. The
+  `status` field is taken from the first FileClass along its chain, base first.
+- **No FileClass, no values.** With no scene FileClass, no `status` values, or values that come
+  from a note or a query, the built-in stages are used: idea, outline, draft, revised, done and
+  final.
+- **A status not in the list.** A scene whose status is not in the list gets its own Board
+  column after the list, marked "not in the list". Drag a card out of that column to give it a
+  listed stage. Nothing can be dropped into it, and ←/→ skip it. Its status badge shows a dashed
+  ring and "?".
+- **Colours.** The built-in stage names have their own colours. Other stages are neutral.
+- **Settings.** The settings page has a "Scene stages" group, after Vault folders. "Stages"
+  shows the list and where it comes from, with **Open FileClass**. See
+  [Workbench](workbench.md#navigator-tab) for "Counts as written from".
+
 ## Board
 
 The Board shows your scenes as cards in columns. By default the columns are the scene
-`status`: **idea**, **outline**, **draft**, **revised**, **done** and **final**, then a
-"No status" column for scenes with no status, or one not in this list.
+`status` stages (see [Scene stages](#scene-stages)), then a "No status" column for scenes with
+no status.
 
 **Click a card to open its scene in the editor pane.** A click anywhere on the card does this,
 as does Enter on a focused card. A drag does not count as a click.
@@ -136,7 +163,7 @@ The **Group by** list in the Board's bar, under the tabs, picks what the columns
 
 | Group by | Columns | Then |
 |---|---|---|
-| **Status** (default) | idea, outline, draft, revised, done, final, even when empty | No status |
+| **Status** (default) | each scene stage, even when empty, then any status not in the list | No status |
 | **Act** | each `act` your scenes use, lowest first ("Act 1"; "Act 1 · Setup" when all its scenes share a beat) | + New act, No act |
 | **Chapter** | each `chapter` your scenes use, in number order ("Chapter 3"); a chapter that does not start with a digit, such as "Prologue", shows as written, after the numbered ones | + New chapter, No chapter |
 | **POV** | every character in your story folders, even one with no scenes yet | No POV |

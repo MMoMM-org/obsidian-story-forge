@@ -11,7 +11,8 @@
  */
 
 import type { FieldSpec } from "inspector/frontmatterWriter";
-import { statusColumnColor } from "./renderShared";
+import { stageStyle } from "./renderShared";
+import { FORGE_STAGES } from "./sceneStages";
 import { actBeatLink, actLabel, type Link, type SceneRow } from "./workspaceModel";
 
 // ---------------------------------------------------------------------------
@@ -31,8 +32,8 @@ export const BOARD_GROUP_LABEL: Readonly<Record<BoardGroupBy, string>> = {
 	location: "Location",
 };
 
-/** The scene status vocabulary, in column order (single source, schema/scene.json). */
-export const STATUS_VOCAB: readonly string[] = ["idea", "outline", "draft", "revised", "done", "final"];
+/** The `_forge` stage list, kept as an alias for the fallback (spec 020 ADR-2); no other reader. */
+export const STATUS_VOCAB: readonly string[] = FORGE_STAGES;
 
 export type ColumnValue =
 	| { kind: "text"; text: string }
@@ -49,15 +50,19 @@ export interface BoardColumn {
 	 * `label === \`${head} · ${beat}\``. Absent when there is no beat.
 	 */
 	labelParts?: { head: string; beat: string };
-	role: "value" | "none" | "new";
+	/** "unknown": a value outside the fixed list (Status only, spec 020 ADR-2). */
+	role: "value" | "unknown" | "none" | "new";
 	/** null for "none" and "new". */
 	value: ColumnValue | null;
 	/** Ordered by order (null last), then title; [] for "new". */
 	scenes: SceneRow[];
 	/** A link value with path "". */
 	unresolved?: boolean;
-	/** Status grouping only (statusColumnColor); undefined otherwise. */
-	color?: string;
+	/**
+	 * Status "value" and "unknown" columns: the stage's classes from stageStyle. Absent on
+	 * "none" (no dot, mockup M2) and on every other grouping (no dot, spec 019 P4).
+	 */
+	stageClass?: string;
 }
 
 export interface BoardContext {
@@ -71,8 +76,8 @@ export interface BoardContext {
 // ---------------------------------------------------------------------------
 
 interface GroupingSpec {
-	/** The frontmatter key the grouping reads and writes. */
-	field: FieldSpec;
+	/** The frontmatter key the grouping reads and writes; only Status reads `statuses`. */
+	field: (statuses: readonly string[]) => FieldSpec;
 	/** The scene's value, or null → "none". */
 	valueOf(row: SceneRow, ctx: BoardContext): ColumnValue | null;
 	/** Value columns drawn even when empty. */
@@ -89,11 +94,13 @@ interface GroupingSpec {
 	newLabel: string | null;
 	/** Column key suffix after "<groupBy>:"; absent → the value's text. */
 	keyOf?(value: ColumnValue): string;
-	/** Header colour for a value column, or for "none" (null); absent → no colour. */
-	columnColor?(value: ColumnValue | null): string;
+	/** A value outside the fixed list → role "unknown". Absent → every value is known. Status only. */
+	isKnown?: (value: ColumnValue, ctx: BoardContext) => boolean;
+	/** Status only: the stage classes for a "value" or "unknown" column; "none" gets none. */
+	stageClass?: (value: ColumnValue, ctx: BoardContext) => string;
 	/** The value a drop on the "new" column writes; absent → null. */
 	newValue?(columns: BoardColumn[]): ColumnValue;
-	/** The field written for a column value; absent (or no value) → `field`. */
+	/** The field written for a column value; absent (or no value) → `field(statuses)`. */
 	fieldFor?(value: ColumnValue): FieldSpec;
 }
 
@@ -111,7 +118,7 @@ const STARTS_WITH_DIGIT = /^\d/;
 function linkGrouping(name: "pov" | "location", noneLabel: string,
 	pick: (row: SceneRow) => Link | null, needs: "characters" | "locations"): GroupingSpec {
 	return {
-		field: { name, type: "relation" },
+		field: () => ({ name, type: "relation" }),
 		valueOf: (row) => {
 			const l = pick(row);
 			return l === null ? null : { kind: "link", link: l };
@@ -139,17 +146,18 @@ function actTextValue(actText: string): ColumnValue | null {
 
 export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 	status: {
-		field: { name: "status", type: "select", values: [...STATUS_VOCAB] },
-		valueOf: (row, ctx) => (ctx.statuses.includes(row.status) ? { kind: "text", text: row.status } : null),
+		field: (statuses) => ({ name: "status", type: "select", values: [...statuses] }),
+		valueOf: (row) => (row.status !== "" ? { kind: "text", text: row.status } : null),
 		fixedValues: (ctx) => ctx.statuses.map((text) => ({ kind: "text", text })),
 		compare: null,
 		label: (v) => textOf(v),
 		noneLabel: "No status",
 		newLabel: null,
-		columnColor: (v) => statusColumnColor(v === null ? "" : textOf(v)),
+		isKnown: (v, ctx) => ctx.statuses.includes(textOf(v)),
+		stageClass: (v, ctx) => stageStyle(textOf(v), ctx.statuses).cls,
 	},
 	act: {
-		field: { name: "act", type: "number" },
+		field: () => ({ name: "act", type: "number" }),
 		valueOf: (row) => (row.act !== null ? { kind: "number", n: row.act } : actTextValue(row.actText)),
 		fixedValues: () => [],
 		compare: (a, b) => {
@@ -180,7 +188,7 @@ export const GROUPINGS: Readonly<Record<BoardGroupBy, GroupingSpec>> = {
 		fieldFor: (v) => (v.kind === "text" ? { name: "act", type: "text" } : { name: "act", type: "number" }),
 	},
 	chapter: {
-		field: { name: "chapter", type: "text" },
+		field: () => ({ name: "chapter", type: "text" }),
 		valueOf: (row) => (row.chapter !== "" ? { kind: "text", text: row.chapter } : null),
 		fixedValues: () => [],
 		compare: (a, b) => {
@@ -212,10 +220,33 @@ function compareCards(a: SceneRow, b: SceneRow): number {
 	return a.title.localeCompare(b.title);
 }
 
-/** The Board's columns for `groupBy`: value columns, then "new" (act, chapter), then "none" (always). */
+type Bucket = { value: ColumnValue; scenes: SceneRow[] };
+
+/** Code-unit order: deterministic across locales ("Draft" before "draft"). */
+const codeUnitCompare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Value columns in column order: the known ones by `compare` (null keeps `fixedValues`
+ * order, then first appearance), then the values outside the fixed list in code-unit order.
+ */
+function orderedEntries(spec: GroupingSpec, buckets: Map<string, Bucket>, ctx: BoardContext): [string, Bucket][] {
+	const entries = [...buckets.entries()];
+	const isKnown = spec.isKnown;
+	const known = isKnown === undefined ? entries : entries.filter(([, b]) => isKnown(b.value, ctx));
+	const unknown = isKnown === undefined ? [] : entries.filter(([, b]) => !isKnown(b.value, ctx));
+	const compare = spec.compare;
+	if (compare !== null) known.sort(([, a], [, b]) => compare(a.value, b.value));
+	unknown.sort(([, a], [, b]) => codeUnitCompare(textOf(a.value), textOf(b.value)));
+	return [...known, ...unknown];
+}
+
+/**
+ * The Board's columns for `groupBy`: value columns, then values outside the fixed list
+ * (Status), then "new" (act, chapter), then "none" (always).
+ */
 export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardContext): BoardColumn[] {
 	const spec = GROUPINGS[groupBy];
-	const buckets = new Map<string, { value: ColumnValue; scenes: SceneRow[] }>();
+	const buckets = new Map<string, Bucket>();
 	for (const value of spec.fixedValues(ctx)) {
 		const key = valueKey(groupBy, value);
 		if (!buckets.has(key)) buckets.set(key, { value, scenes: [] });
@@ -230,27 +261,21 @@ export function boardModel(rows: SceneRow[], groupBy: BoardGroupBy, ctx: BoardCo
 		buckets.set(key, bucket);
 	}
 
-	const entries = [...buckets.entries()];
-	const compare = spec.compare;
-	if (compare !== null) entries.sort(([, a], [, b]) => compare(a.value, b.value));
-
-	const columns: BoardColumn[] = entries.map(([key, { value, scenes }]) => {
+	const columns: BoardColumn[] = orderedEntries(spec, buckets, ctx).map(([key, { value, scenes }]) => {
 		const sorted = [...scenes].sort(compareCards);
-		const column: BoardColumn = { key, label: spec.label(value, sorted), role: "value", value, scenes: sorted };
+		const role = spec.isKnown === undefined || spec.isKnown(value, ctx) ? "value" : "unknown";
+		const column: BoardColumn = { key, label: spec.label(value, sorted), role, value, scenes: sorted };
 		if (value.kind === "link" && value.link.path === "") column.unresolved = true;
 		const parts = spec.labelParts?.(value, sorted) ?? null;
 		if (parts !== null) column.labelParts = parts;
-		const c = spec.columnColor?.(value);
-		if (c !== undefined) column.color = c;
+		const stageClass = spec.stageClass?.(value, ctx);
+		if (stageClass !== undefined) column.stageClass = stageClass;
 		return column;
 	});
 	if (spec.newLabel !== null) {
 		columns.push({ key: "new", label: spec.newLabel, role: "new", value: null, scenes: [] });
 	}
-	const noneColumn: BoardColumn = { key: "none", label: spec.noneLabel, role: "none", value: null, scenes: [...none].sort(compareCards) };
-	const noneColor = spec.columnColor?.(null);
-	if (noneColor !== undefined) noneColumn.color = noneColor;
-	columns.push(noneColumn);
+	columns.push({ key: "none", label: spec.noneLabel, role: "none", value: null, scenes: [...none].sort(compareCards) });
 	return columns;
 }
 
@@ -266,11 +291,16 @@ export function newColumnValue(columns: BoardColumn[], groupBy: BoardGroupBy): C
 /**
  * The field a grouping writes. For "act", a text `value` (a column like "II") gets a
  * text spec so the writer accepts the string; a number or no value gets the number
- * spec. Other groupings ignore `value`.
+ * spec. Other groupings ignore `value`. Status takes its select values from `stages`; every
+ * other grouping ignores `stages`.
  */
-export function groupField(groupBy: BoardGroupBy, value?: ColumnValue): { key: string; field: FieldSpec } {
+export function groupField(
+	groupBy: BoardGroupBy,
+	stages: readonly string[],
+	value?: ColumnValue,
+): { key: string; field: FieldSpec } {
 	const spec = GROUPINGS[groupBy];
-	const field = (value !== undefined ? spec.fieldFor?.(value) : undefined) ?? spec.field;
+	const field = (value !== undefined ? spec.fieldFor?.(value) : undefined) ?? spec.field(stages);
 	return { key: field.name, field };
 }
 

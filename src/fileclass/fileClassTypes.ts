@@ -42,6 +42,12 @@ export interface FileClassField {
 	type: FieldType;
 	/** Selectable values (from `options.valuesList`), present only when declared and non-empty. */
 	values?: string[];
+	/**
+	 * `options.sourceType` as written (e.g. "ValuesList", "ValuesListNotePath",
+	 * "ValuesFromDVQuery"); absent when none. Lets a caller tell a fixed list from
+	 * values that come from a note or a query (spec 020 ADR-1).
+	 */
+	valuesSource?: string;
 }
 
 /** One FileClass in a chain, with its fields already ordered per `fieldsOrder`. */

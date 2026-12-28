@@ -73,7 +73,7 @@ const TODAY_CARD =
 	'<div class="sf-kb-card" data-sf-card-path="scenes/Interlude.md" data-sf-card-body="scenes/Interlude.md" ' +
 	'data-sf-card-status="idea" data-sf-card-col="status:idea" data-sf-order="10" role="button" tabindex="0" aria-label="Interlude — idea">' +
 	'<span class="sf-kb-card-title" data-sf-link="scenes/Interlude.md" role="link" tabindex="0">Interlude</span>' +
-	'<div class="sf-kb-card-meta"><span class="sf-tl-st sf-tl-st--idea">idea</span>' +
+	'<div class="sf-kb-card-meta"><span class="sf-tl-st sf-st sf-st--idea">idea</span>' +
 	'<span class="sf-kb-card-day">Day 5</span><span class="sf-kb-card-words">860w</span></div></div>';
 
 
@@ -107,7 +107,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 
 	function drawCard(scene: SceneRow): HTMLElement {
 		host.replaceChildren();
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}) };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB };
 		renderKanban(host, statusBoard([scene], STATUS_VOCAB), "status", deps, handler);
 		return host.querySelector(".sf-kb-card") as HTMLElement;
 	}
@@ -327,7 +327,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 	it("+N gets the list when popoverHost is given", () => {
 		const popoverHost = document.body.createDiv();
 		try {
-			const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost };
+			const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB, popoverHost };
 			const gathering = makeSceneRow({
 				title: "The Gathering",
 				pov: link("Mara Stoneway"),
@@ -351,7 +351,7 @@ describe("renderKanban — card fields (spec 018 T2.2)", () => {
 			title: "The Gathering",
 			characters: [link("A"), link("B"), link("C"), link("D")],
 		});
-		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), popoverHost: host };
+		const deps: KanbanDeps = { app, renumber: vi.fn(async (): Promise<void> => {}), stages: () => STATUS_VOCAB, popoverHost: host };
 		renderKanban(host, statusBoard([gathering], STATUS_VOCAB), "status", deps, handler);
 		const more = host.querySelector(".sf-kb-card-more") as HTMLElement;
 		more.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));

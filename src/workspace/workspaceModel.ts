@@ -468,6 +468,14 @@ export function plotgridModelFromScope(
 /** The three grouping dimensions for the swimlane view (ADR-20). */
 export type SwimlaneKey = "pov" | "location" | "plotline";
 
+/** Every swimlane key, in the order the Timeline's swimlane picker lists them (ADR-6). */
+export const SWIMLANE_KEYS: readonly SwimlaneKey[] = ["pov", "location", "plotline"];
+
+/** Type guard: `v` is one of `SWIMLANE_KEYS` (ADR-6; guards the stored `timelineSwimlaneBy`). */
+export function isSwimlaneKey(v: unknown): v is SwimlaneKey {
+	return (SWIMLANE_KEYS as readonly unknown[]).includes(v);
+}
+
 /** Labels for neutral/unassigned swimlane buckets per key. */
 const NEUTRAL_LANE: Record<SwimlaneKey, string> = {
 	pov: "No POV",

@@ -15,6 +15,7 @@
  *
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-8, ADR-10
  * @ref docs/XDD/specs/012-navigator-filter/mockups.html — N1–N4
+ * @ref docs/XDD/specs/020-management-view-config/solution.md — ADR-5, Internal API Changes (M6a, M6b)
  */
 
 import { section, stampLinkEl, emptyLine } from "../panel/components";
@@ -25,6 +26,10 @@ export interface NavigatorData {
 	actGroups: Group[];
 	plotlineGroups: Group[];
 	tally: Record<string, number>;
+	/** The stages that count as written (`writtenStages().written`, spec 020 ADR-5). */
+	written: ReadonlySet<string>;
+	/** The scene stage list, for the tally label order (`orderedTally`). */
+	stages: readonly string[];
 }
 
 export interface NavigatorState {
@@ -55,8 +60,18 @@ interface FilterAct {
 	readonly rows: FilterRow[];
 }
 
-/** Statuses that count as "done" for the progress bar. */
-const WRITTEN = new Set(["written", "final", "revised", "done"]);
+/**
+ * Tally label order (M6): list stages in list order (only those with scenes), then values not in the
+ * list in code-unit order; "" (no status) left out of the label, as today. Pure.
+ */
+export function orderedTally(tally: Record<string, number>, stages: readonly string[]): [string, number][] {
+	const present = Object.keys(tally);
+	const listed = stages.filter((stage) => present.includes(stage));
+	const unlisted = present
+		.filter((value) => value !== "" && !stages.includes(value))
+		.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+	return [...listed, ...unlisted].map((value): [string, number] => [value, tally[value] ?? 0]);
+}
 
 function dotColor(kind: GroupKind, label: string): string {
 	if (kind === "plotline") return plotlineColor(label);
@@ -132,11 +147,10 @@ export function renderNavigator(
 	const prog = host.createDiv({ cls: "sf-nav-prog" });
 	const fill = prog.createDiv({ cls: "sf-nav-prog-bar" }).createEl("i");
 	const done = Object.entries(data.tally)
-		.filter(([k]) => WRITTEN.has(k))
+		.filter(([k]) => data.written.has(k))
 		.reduce((a, [, v]) => a + v, 0);
 	fill.setCssProps({ "--sf-nav-progress": `${total > 0 ? Math.round((done / total) * 100) : 0}%` });
-	const summary = Object.entries(data.tally)
-		.filter(([k]) => k !== "")
+	const summary = orderedTally(data.tally, data.stages)
 		.map(([k, v]) => `${k} ${v}`)
 		.join(" · ");
 	prog.createSpan({ cls: "sf-nav-prog-label", text: summary === "" ? `${total} scenes` : summary });

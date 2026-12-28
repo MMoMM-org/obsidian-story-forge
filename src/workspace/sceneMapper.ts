@@ -9,6 +9,7 @@
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-11
  * @ref docs/XDD/specs/018-kanban-card-fields/solution.md — ADR-1 (link labels are presentation only)
  * @ref docs/XDD/specs/019-kanban-group-by/solution.md — ADR-7 (chapter, actText)
+ * @ref docs/XDD/specs/020-management-view-config/solution.md — ADR-8 (status as text)
  * @ref schema/scene.json — act, chapter, order, storyDay, when, status, wordcount, subtitle, pov, location, characters, plotlines, beat
  */
 
@@ -27,6 +28,26 @@ function fmString(v: unknown): string {
 function fmText(v: unknown): string {
 	if (typeof v === "string") return v.trim();
 	return typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+}
+
+/** One scalar as text: a string trimmed, a finite number or a boolean as String(v); "" otherwise. */
+function scalarText(v: unknown): string {
+	if (typeof v === "string") return v.trim();
+	if (typeof v === "boolean") return String(v);
+	return typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+}
+
+/**
+ * A scene status as text (spec 020 ADR-8): a scalar via `scalarText`, a list by its
+ * first entry that gives non-empty text; "" ("No status") otherwise. Case is kept.
+ */
+function statusText(v: unknown): string {
+	if (!Array.isArray(v)) return scalarText(v);
+	for (const entry of v as unknown[]) {
+		const text = scalarText(entry);
+		if (text !== "") return text;
+	}
+	return "";
 }
 
 /** Strip a leading emoji / punctuation run from a beat title (e.g. "🎬 Foo" → "Foo"). */
@@ -87,7 +108,7 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 		order: fmNumber(fm["order"]),
 		storyDay: fmNumber(fm["storyDay"]),
 		when: fmString(fm["when"]),
-		status: fmString(fm["status"]),
+		status: statusText(fm["status"]),
 		pov: firstResolvedOf("pov"),
 		location: singleLink("location"),
 		characters: linksOf("characters").flatMap((fl) => toLink(fl) ?? []),

@@ -111,6 +111,7 @@ describe("S1a · root page, the Story files group", () => {
 		]);
 		expect(groups).toEqual([
 			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
+			["Scene stages", ["Stages", "Counts as written from"]],
 			["Story files", ["Templates folder", "Schema reference folder", "Sections folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);

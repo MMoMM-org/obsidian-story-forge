@@ -35,6 +35,12 @@ export interface CaptureRequest {
 	readonly subject: string;
 	/** `none`: capture the device viewport as it is (a deliberately transient state). */
 	readonly fit?: "content" | "none";
+	/**
+	 * Scrolled into view after the device metrics are applied (they relayout the page and lose an
+	 * earlier scroll), before the shot. `block` defaults to `start`; `center` keeps the subject clear
+	 * of the phone's floating header.
+	 */
+	readonly reveal?: { readonly selector: string; readonly block?: "start" | "center" | "nearest" };
 }
 
 // --- theme and device ---------------------------------------------------------------------
@@ -209,6 +215,14 @@ if (n) n.scrollTop = ${lit(top)};
 return true;`));
 }
 
+async function reveal(c: CdpClient, target: NonNullable<CaptureRequest["reveal"]>): Promise<void> {
+	await c.evaluate(snippet(`
+const el = __find(${lit(target.selector)});
+if (el) el.scrollIntoView({ block: ${lit(target.block ?? "start")}, inline: "start" });
+return true;`));
+	await settle(c);
+}
+
 /** Capture one state in one variant; the theme and device must already be applied. */
 export async function capture(d: Driver, main: CdpClient, port: number, win: WindowSize, outDir: string, req: CaptureRequest): Promise<ShotRecord> {
 	const token = `${req.stateId}-${Date.now()}`;
@@ -218,6 +232,7 @@ export async function capture(d: Driver, main: CdpClient, port: number, win: Win
 	try {
 		await setMetrics(client, m, m.height);
 		const fit = req.fit === "none" ? { height: m.height, capped: false, measure: null } : await fitViewport(client, m, req.subject);
+		if (req.reveal !== undefined) await reveal(client, req.reveal);
 		const offsets = fit.capped && fit.measure !== null ? tileOffsets(fit.measure.scrollRange + fit.measure.view, fit.measure.view) : [0];
 		const files: string[] = [];
 		const shots: { brightness: number; attempt: number }[] = [];
