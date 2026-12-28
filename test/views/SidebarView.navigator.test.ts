@@ -7,7 +7,7 @@
  * @ref docs/XDD/specs/006-declarative-views/plan/phase-4.md
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, WorkspaceLeaf, type TFile } from "obsidian";
 import {
 	createMockTagCache,
@@ -18,7 +18,7 @@ import {
 } from "../__mocks__/obsidian";
 import { SidebarView } from "views/SidebarView";
 import { NativeScopingEngine } from "engines/NativeScopingEngine";
-import { SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID } from "pluginConstants";
+import { DEBOUNCE_MS, SIDEBAR_VIEW_TYPE, NAVIGATOR_TAB_ID } from "pluginConstants";
 import type { FileClassCache } from "fileclass/fileClassVault";
 
 const CTX_TAB_ID = "__context__";
@@ -222,7 +222,7 @@ describe("SidebarView Navigator — stage list, threshold and refresh (spec 020)
 		};
 	}
 
-	interface Vault { app: App; activeFile: () => TFile | null }
+	interface Vault { app: App; activeFile: () => TFile | null; caches: Map<TFile, CachedMetadata> }
 
 	function vault(statuses: readonly string[], active: TFile | null): Vault {
 		const app = new App();
@@ -242,7 +242,7 @@ describe("SidebarView Navigator — stage list, threshold and refresh (spec 020)
 			f.path, { "20 Planning/Wardens of Moonharbor.md": 1, "20 Planning/The Dying Light.md": 1 },
 		]));
 		app.workspace.getActiveFile = vi.fn(() => active);
-		return { app, activeFile: () => active };
+		return { app, activeFile: () => active, caches };
 	}
 
 	async function open(v: Vault, fileClasses?: FileClassCache, writtenFrom: () => string | null = () => null): Promise<SidebarView> {
@@ -307,6 +307,69 @@ describe("SidebarView Navigator — stage list, threshold and refresh (spec 020)
 		values = ["done", "writing", "todo", "final"];
 		fc.fire();
 		expect(progress(view)).toBe("0%");
+	});
+
+	describe("a scene's own change (#140)", () => {
+		beforeEach(() => { vi.useFakeTimers(); });
+		afterEach(() => { vi.useRealTimers(); });
+
+		/** `file`'s status becomes `status` in the cache, then Obsidian reports the change. */
+		function setStatus(v: Vault, file: TFile, status: string): void {
+			v.caches.set(file, sceneCache(1, scenes.indexOf(file) + 1, status, "The Dying Light"));
+			v.app.metadataCache._trigger("changed", file);
+		}
+
+		it("redraws the selected Navigator tab once the burst ends: a Board move shows in the tally", async () => {
+			const v = vault(["draft", "draft", "done"], book);
+			const view = await open(v, undefined, () => "done");
+			selectNavigator(view);
+			expect(progress(view)).toBe("33%");
+			setStatus(v, s1, "done");
+			setStatus(v, s2, "done");
+			expect(progress(view)).toBe("33%");
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 1);
+			expect(progress(view)).toBe("100%");
+		});
+
+		it("redraws with no subject note", async () => {
+			const v = vault(["draft", "draft", "draft"], null);
+			const view = await open(v, undefined, () => "done");
+			selectNavigator(view);
+			setStatus(v, s3, "done");
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 1);
+			expect(progress(view)).toBe("33%");
+		});
+
+		it("does not redraw for a note that is not a scene", async () => {
+			const v = vault(["draft", "draft", "draft"], book);
+			const view = await open(v);
+			selectNavigator(view);
+			const before = body(view).querySelector(".sf-nav-prog");
+			v.app.metadataCache._trigger("changed", dying);
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 1);
+			expect(body(view).querySelector(".sf-nav-prog")).toBe(before);
+		});
+
+		it("schedules no Navigator redraw on another tab", async () => {
+			const v = vault(["draft", "draft", "draft"], book);
+			const view = await open(v);
+			const spy = vi.spyOn(view, "refreshNavigator");
+			setStatus(v, s1, "done");
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 1);
+			expect(spy).not.toHaveBeenCalled();
+			expect(body(view).querySelector(".sf-nav-prog")).toBeNull();
+		});
+
+		it("cancels a pending redraw when the view closes", async () => {
+			const v = vault(["draft", "draft", "draft"], book);
+			const view = await open(v);
+			selectNavigator(view);
+			const spy = vi.spyOn(view, "refreshNavigator");
+			setStatus(v, s1, "done");
+			await view.onClose();
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + 1);
+			expect(spy).not.toHaveBeenCalled();
+		});
 	});
 
 	it("refreshNavigator redraws the selected Navigator tab with no subject note", async () => {
