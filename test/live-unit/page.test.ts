@@ -3,6 +3,7 @@
  * string. `globalThis.__laidOut` stands in for layout (jsdom has none).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { THEME_PROBE } from "../live/capture";
 import { clickEl, exists, focusInfo, lit, noticeTexts, openOverlays, snippet, textsOf, typeInto } from "../live/page";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -108,5 +109,21 @@ describe("lit", () => {
 	it("keeps undefined as the expression undefined", async () => {
 		expect(lit(undefined)).toBe("undefined");
 		expect(await run<unknown>(lit(undefined))).toBeUndefined();
+	});
+});
+
+describe("THEME_PROBE (#141)", () => {
+	afterEach(() => {
+		document.body.className = "";
+		document.body.removeAttribute("style");
+	});
+
+	it("reads the theme class and the body background's luminance of each window", async () => {
+		document.body.className = "theme-light";
+		document.body.style.backgroundColor = "rgb(250, 250, 250)";
+		expect(await run<unknown>(THEME_PROBE("theme-light"))).toEqual([{ themed: true, lum: 250 }]);
+		document.body.className = "theme-dark";
+		document.body.style.backgroundColor = "rgb(32, 32, 32)";
+		expect(await run<unknown>(THEME_PROBE("theme-light"))).toEqual([{ themed: false, lum: 32 }]);
 	});
 });

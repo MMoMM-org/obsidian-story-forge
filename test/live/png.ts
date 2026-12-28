@@ -114,3 +114,20 @@ export function themeMismatch(theme: "light" | "dark", brightness: number): stri
 	if (theme === "light" && brightness <= LIGHT_MIN) return `light capture too dark: ${brightness.toFixed(1)} ≤ ${LIGHT_MIN}`;
 	return null;
 }
+
+/** One window's theme state: whether its body carries the theme class, and its background's luminance. */
+export interface ThemeSample {
+	readonly themed: boolean;
+	readonly lum: number;
+}
+
+/**
+ * True when every window (main, Settings, popouts) carries `theme`, its background fits it, and the
+ * samples equal the previous ones (the switch has stopped). On Obsidian 1.15 Settings is its own
+ * window, and the theme reaches it later than the main one (#141).
+ */
+export function themeSettled(theme: "light" | "dark", now: readonly ThemeSample[], last: readonly ThemeSample[] | null): boolean {
+	if (now.length === 0 || last === null || last.length !== now.length) return false;
+	return now.every((w, i) =>
+		w.themed && themeMismatch(theme, w.lum) === null && w.themed === last[i]?.themed && w.lum === last[i]?.lum);
+}

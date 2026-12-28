@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { decodePng, meanBrightness, themeMismatch } from "../live/png";
+import { decodePng, meanBrightness, themeMismatch, themeSettled, type ThemeSample } from "../live/png";
 import { cssCap, fitHeight, isCutOff, metricsFor, tileOffsets } from "../live/viewport";
 
 /** A minimal PNG encoder (no CRC check on decode), applying `filterOf(y)` to each row. */
@@ -109,5 +109,39 @@ describe("viewport", () => {
 		expect(tileOffsets(2500, 1000)).toEqual([0, 1000, 2000]);
 		expect(tileOffsets(0, 1000)).toEqual([0]);
 		expect(() => tileOffsets(10, 0)).toThrow();
+	});
+});
+
+describe("themeSettled (#141: every window, not just the main one)", () => {
+	const light = (lum = 240): ThemeSample => ({ themed: true, lum });
+	const dark = (lum = 32): ThemeSample => ({ themed: true, lum });
+
+	it("settles when every window has the class, a fitting background, and the same sample twice", () => {
+		expect(themeSettled("light", [light(), light(245)], [light(), light(245)])).toBe(true);
+		expect(themeSettled("dark", [dark()], [dark()])).toBe(true);
+	});
+
+	it("waits while the Settings window still draws the old theme", () => {
+		const settingsStillDark: ThemeSample = { themed: false, lum: 32 };
+		expect(themeSettled("light", [light(), settingsStillDark], [light(), settingsStillDark])).toBe(false);
+		// The class decides even when the background already looks light (a CSS snippet, a community theme).
+		const unthemed: ThemeSample = { themed: false, lum: 240 };
+		expect(themeSettled("light", [light(), unthemed], [light(), unthemed])).toBe(false);
+	});
+
+	it("waits while a window has the class but its background has not turned yet", () => {
+		expect(themeSettled("light", [light(), { themed: true, lum: 32 }], [light(), { themed: true, lum: 32 }])).toBe(false);
+		expect(themeSettled("dark", [{ themed: true, lum: 200 }], [{ themed: true, lum: 200 }])).toBe(false);
+	});
+
+	it("waits for a stable sample: no previous one, a changed one, or a window that came or went", () => {
+		expect(themeSettled("light", [light()], null)).toBe(false);
+		expect(themeSettled("light", [light(240)], [light(230)])).toBe(false);
+		expect(themeSettled("light", [light(), light()], [light()])).toBe(false);
+		expect(themeSettled("light", [light()], [light(), light()])).toBe(false);
+	});
+
+	it("never settles on no window at all", () => {
+		expect(themeSettled("light", [], [])).toBe(false);
 	});
 });
