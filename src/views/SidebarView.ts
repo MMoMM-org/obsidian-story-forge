@@ -323,6 +323,8 @@ export class SidebarView extends ItemView {
 	// Spec 016 ADR-8: the subject's `changed` redraw, trailing — one redraw (and one round of section
 	// queries) per typing burst. The editor still takes each change into its fields at once.
 	private readonly _debouncedSubjectRedraw: ReturnType<typeof debounce<[TFile], void>>;
+	/** A scene's own change redraws the Navigator once the burst ends (#140): a Board move shows in the tally. */
+	private readonly _debouncedNavigatorRedraw: ReturnType<typeof debounce<[], void>>;
 
 	/**
 	 * @param leaf        - Obsidian workspace leaf
@@ -390,6 +392,7 @@ export class SidebarView extends ItemView {
 			DEBOUNCE_MS,
 			true,
 		);
+		this._debouncedNavigatorRedraw = debounce(() => { this.refreshNavigator(); }, DEBOUNCE_MS, true);
 		this._debouncedFollow = debounce(
 			(l: WorkspaceLeaf | null) => { this._doFollow(l); },
 			DEBOUNCE_MS,
@@ -463,6 +466,15 @@ export class SidebarView extends ItemView {
 				this.app.metadataCache.on("changed", (file: TFile) => {
 					if (file.path !== this.subject.file?.path) return;
 					this._onSubjectFileChanged(this.subject.file);
+				}),
+			);
+
+			// A scene changed (a Board move, an edit elsewhere): the Navigator's tally and lists read every
+			// scene in scope, so its tab redraws when the burst ends (#140). The tab check runs at draw time.
+			this.registerEvent(
+				this.app.metadataCache.on("changed", (file: TFile) => {
+					if (this.selectedViewId !== NAVIGATOR_TAB_ID || this.scoping.classify(file) !== "scene") return;
+					this._debouncedNavigatorRedraw();
 				}),
 			);
 
@@ -677,6 +689,7 @@ export class SidebarView extends ItemView {
 	async onClose(): Promise<void> {
 		this._debouncedFollow.cancel();
 		this._debouncedSubjectRedraw.cancel();
+		this._debouncedNavigatorRedraw.cancel();
 		this._unfollowSectionViews();
 		// Stage 1: unsubscribe from store. Two paths call this:
 		// onClose handles leaf-detach; Component.unload() handles plugin-unload
