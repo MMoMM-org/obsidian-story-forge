@@ -353,6 +353,13 @@ describe("boardModel — chapter", () => {
 		const cols = boardModel([row({ title: "Loose" })], "chapter", ctx());
 		expect(titles(col(cols, "none").scenes)).toEqual(["Loose"]);
 	});
+
+	it("does not read the stage list (#142: the New chapter write passes none)", () => {
+		const rows = [row({ title: "A", chapter: "draft" }), row({ title: "B", chapter: "2", status: "done" })];
+		const without = boardModel(rows, "chapter", ctx({ statuses: [] }));
+		expect(boardModel(rows, "chapter", ctx({ statuses: ["draft", "done"] }))).toEqual(without);
+		expect(keys(without)).toEqual(["chapter:2", "chapter:draft", "new", "none"]);
+	});
 });
 
 // ---------------------------------------------------------------------------

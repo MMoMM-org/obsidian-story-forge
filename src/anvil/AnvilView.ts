@@ -1481,7 +1481,8 @@ export class AnvilView extends ItemView {
 		const path = scene.file.path;
 		const { rows } = this._resolveScope();
 		const current = rows.find((r) => r.file.path === path) ?? scene;
-		const column = boardModel(rows, "chapter", { statuses: this._stages(), characters: [], locations: [] })
+		// The chapter grouping reads no stage list (only Status does): none is resolved here (#142).
+		const column = boardModel(rows, "chapter", { statuses: [], characters: [], locations: [] })
 			.find((c) => c.role === "value" && c.value?.kind === "text" && c.value.text === name)
 			?? { key: `chapter:${name}`, label: name, role: "value", value: { kind: "text", text: name }, scenes: [] };
 		const placement = placeInColumn(column, path, null);
