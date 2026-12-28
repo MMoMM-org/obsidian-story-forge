@@ -320,28 +320,30 @@ live drag onto No status.
 
 ## Mutation checks
 
-Phase files require each new test to be mutation-checked and the result reported (`Validate` of every
-task, Context Priming). What this branch records, from `git log main..HEAD`, this README's Decisions
-Log and `plan/`: **no mutation result is written down for any task**. Commit messages describe the
-change, not the mutation runs, and the Decisions Log has no entry for them. The planned mutations
-below come from the phase files; none is a recorded result.
+Phase files require each new test to be mutation-checked and the result reported. The commit messages
+on this branch do not carry the results; they come from the implementer, fix and reviewer reports of
+this spec's implementation. "Killed" = the mutation made at least one test fail and the source was
+restored afterwards. Reviewer mutations (run in an isolated `git archive` copy) are marked
+"reviewer". Reports gave test counts per mutation; they are kept where short.
 
-| Task | Mutations the plan named | Recorded result |
+| Task | Mutations run | Outcome |
 |---|---|---|
-| T1.1 | the sort (code-unit order); the "scenePaths not read" guard | not recorded |
-| T1.2 | the chain rule (first vs first-with-values) and the fallback/threshold rules | not recorded |
-| T1.3 | status read as text (trim, number, boolean, list) | not recorded |
-| T1.4 | "unknown is always neutral" and the badge classes | not recorded |
-| T1.5 | the own-key read of `timelineSwimlaneBy` and the normalisers | not recorded |
-| T2.1 | the unknown ordering; the exactly-once property | not recorded |
-| T2.2 | the live check (drop the `isKnown` call) and the key skips | not recorded |
-| T2.3 | AnvilView wiring of `sceneStages` and the FileClass subscription | not recorded |
-| T3.1 | the Plotgrid aria | not recorded |
-| T3.2 | the threshold use in the Navigator | not recorded |
-| T3.3 | swimlane key persistence per scope | not recorded |
-| T4.1 | the text selection by variant (`sourceText`, `fallbackText`) | not recorded |
-| T5.1 | integration sweep (drops, no-write, parity) | not recorded |
-| T5.2 | live case and `test/live/kanban.ts` helpers | not recorded |
+| T1.1 | 10 (implementer): M1 no sort (4 fail); M2 sort by `localeCompare`; M3 `scenePaths()` called eagerly; M4 `byFolder` always computed; M5 no `stripHash` on `tagNames`; M6 prefix instead of equality; M7 `pathOf` direct path only; M8 folder match without trailing `/`; R1 `valuesSource` never set; R2 no string check on `sourceType`. Reviewer: no sort (4 fail), folder match without `/` (1 fail) | all killed |
+| T1.2 | 14 (implementer): first status with values instead of first declaration (2); leaf first (2); values check before values-source check (1); values-source check removed (2); trim skipped (2); blank drop skipped (2); dedupe skipped (1); type check removed (1); `name` set to the claimant (2); `path` from the claimant only (2); `alsoClaimedBy` emptied (1); revised rule removed (2); `fellBack` true for null (3); `written` holding only the threshold (4). Plus folder-before-tag | 14 killed; folder-before-tag survived (the fake never returned both lists), then killed by a new "tag claim wins over a folder claim" test (1 fail) |
+| T1.3 | 5: no trim (3); no number conversion (2); no boolean conversion (3); `list[0]` instead of the first usable entry (2); no `Number.isFinite` check (3) | all killed |
+| T1.4 | 6 (implementer): a forge-named value not in the list keeps its forge class (2); no aria-label (1); no `aria-hidden` on "?" (1); no `::before` background colour (1); `.sf-st` text drawn in `--sf-st-color` (1); `extraCls` dropped (2). Reviewer: draft colour changed to `--color-red`; unknown ring `border-style` changed to `solid` (both failed the styles test; muted-text rule and mobile selectors not mutated) | all killed |
+| T1.5 | 4: own-key read replaced by a `for…in` loop (1); `trim()` removed (2); non-strings coerced with `String(v ?? "")` (1); value guard replaced by `typeof === "string"` (1) | all killed |
+| T2.1 | 13: unknown values sorted with `localeCompare`; unknown values in first-appearance order (looked like a survivor on a wrong `-t` pattern, killed on re-run); unknown columns before the list; rows with an unknown value dropped (exactly-once property test); rows placed twice; `isKnown` always true; `stageClass` ignoring `ctx.statuses`; `stageClass` on the none column; status field ignoring `stages`; field values not copied; `STATUS_VOCAB` made a copy; column dot keeping `sf-st`; dot on the none column | all 13 killed |
+| T2.2 | Implementer (7 named rows and two grouped rows): drop the `isKnown` call (2 fail); no skip loop in `neighbour` (4); `groupField` with a fixed list (1 + 1 existing); no DOM refuse in `computeDrop` (2); no `sf-kb-col--refuse` (1); no own-key exception in `refuses()` (2); live check applied to every grouping (10); plus spoken label, card badge stages, plural, "not in the list" marker (1–2 each) and the CSS for the dashed dot and refused cursor (style tests). Reviewer, 8: `outline()` not removing `REFUSE_CLASS` (1); `fieldEntry` live `isKnown` removed (2); `neighbour()` not skipping unknown columns (3); `computeDrop` not calling `refuses()` (2); own-column exemption removed (2); `refuse` branch of `outline()` disabled (1); aria text without "not in the stage list" (1); `cardStatus` spoken text without it (1). Fix `c655549` (no announcement on a refused key move): the new assertion passed on the first run, so no red step and no mutation was possible | all killed; the fix assertion has no mutation |
+| T2.3 | 5: static snapshot instead of the live getter (1); subscriber not redrawing (3); `STATUS_VOCAB` restored for `BoardContext.statuses` (4); `scenePaths` returning `[]` (1); `_writeNewChapter`'s `boardModel` given `[]` | 4 killed; the last survived (it groups by chapter, so the stages have no observable effect there) and was left in for consistency; the no-write and "New chapter still works" tests are regression guards with no mutant |
+| T3.1 | 11: cell aria uses the raw status (1); cell aria never set (3); aria separator ` · ` → ` ` (2); AnvilView passes hard-coded `FORGE_STAGES` to the Plotgrid, the rail, the swimlane; Plotgrid emits its old `sf-pg-cell-status--<status>` class (5); rail renderer hard-codes the forge list (2); swimlane renderer hard-codes it (1); old `color: var(--sf-pg-col-color…)` CSS added back; badge given `--sf-pg-col-color` | all killed; the swimlane passthrough survived at first (the Anvil test covered only the rail), then killed by an added swimlane case. Follow-up `4a6a89d` (plotgrid badge ellipsis; task inferred): CSS test red before the fix, red again with `display: block` removed |
+| T3.2 | 11 (implementer): constant written set in the renderer (4); in the view (3); threshold ignored, `writtenFrom` forced to null (2); forge stages instead of `sceneStages` (2); `orderedTally` with `localeCompare` (1); `orderedTally` in first-appearance order (1); listed stages in tally order (5); `""` kept in the label (3); `_onFileClassesChanged` without the refresh call (1); `refreshNavigator` on any tab (1); `refreshNavigator` doing nothing (3). Reviewer: `getWrittenFrom` replaced by `() => null` (2 fail); `_onFileClassesChanged` made non-exclusive | 11 killed; reviewer's second mutation survived, since no test pins the `else` exclusivity (advisory, not strengthened) |
+| T3.3 | 9: isSwimlaneKey guard dropped in the main getter (1); plotline stored instead of deleted (2); warning swallowed (2); `boardGroupBy` back to `void this.saveSettings()` (1); `_syncToggle` not setting the select (7); `_renderTimeline` ignoring `getSwimlaneBy` (4); change handler not reporting the choice (7); in-memory fallback ignoring the scope (1); `hasOwnProperty` guard dropped in the main getter | 8 killed; the `hasOwnProperty` mutation survived: harmless, `isSwimlaneKey` already rejects prototype members, so the guard is belt-and-braces |
+| T4.1 | 18 (implementer): `sourceText` giving no-status-values the unreadable text; folder claim read as a tag claim; claimant line dropped; "Also claimed by" line dropped; Open FileClass shown for no-fileclass; row not redrawn after a change; fallback rules revised and last swapped; fallback note never drawn; dropdown valued at the stored stage instead of the threshold; bold drawn as a span; `setWrittenFrom` not refreshing the Navigators; refreshing only the first leaf; save warning swallowed; `setWrittenFrom` not saving; main getter `() => null`; tab's `openFile` opening nothing; scene tag not passed to `sceneStages`; tab ignoring the FileClass cache. Fix `c396049`: rejection handler replaced by `.then(paint, undefined)` (1 fail, plus an unhandled rejection) | all killed. The review had found the rejection path untested (the suite stayed green without it); `c396049` added the test and it went red under the mutation |
+| T5.1 | 9: drop the `isKnown` live check (5); hard-code `FORGE_STAGES` in `_stages()` (51); constant written set in the Navigator (1); undo not restoring `status` (1); write on FileClass change (3); Navigator ignoring a FileClass change (3); Anvil ignoring a FileClass change (1); write inside `setWrittenFrom` (1); FileClass stages reversed (44). Reviewer: `&& false` on the live `isKnown` check (5 fail, all in the mid-drag matrix) | all killed; M3 and M7 survived at first (a constant {revised, done, final} gave the same count as the threshold with three stages; for an edit the Anvil also redraws via the metadataCache `changed` listener) and were killed after the tests were changed (undo-flow Navigator uses written-from `writing`, 50%; a delete test) |
+| T5.2 | 5 on the new jsdom live-unit tests (task inferred): unknown-role detection off; stages written in reverse; group heading lookup broken; fallback notes dropped from the probe; every badge forced unknown (one failing test each). The live Obsidian cases themselves are not mutation-checked | all killed |
+| T5.3 | none (docs only) | none (docs only) |
 
-Until the mutations are run and written here, "every new test is mutation-checked" is a plan, not a
-fact for this spec.
+The phase validation tasks (T1.6, T2.4, T3.4, T4.2) and T5.4 are not test-writing tasks and have no mutation record. Where a report said "killed" without
+a count, the table gives none. Reviewer reports that read code without running a mutation are not
+counted.
