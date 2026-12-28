@@ -764,6 +764,10 @@ npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.l
 - `STORY_FORGE_LIVE_SCREENSHOTS=1` captures M1b, M2a, M3a, M3b, M7d and M7a (desktop) plus M9a and
   M9b (phone), each dark and light, into `test/live/output/screenshots-020-<ts>/`. `M2a` is the
   mockup's M2: the screenshot names need a letter. Its light shot is M10b.
+- The theme switch before each shot waits for every window, not just the main one: on Obsidian
+  1.15 Settings is its own window, and the theme reaches it later (#141). A switch that has not
+  settled after 5 s is applied again by way of the other theme, up to 3 times; the log line
+  `[live] <theme> theme not settled in every window` shows each retry.
 - Still by hand: compare the screenshots with
   `docs/XDD/specs/020-management-view-config/mockups.html`, check the light-theme badge contrast by
   eye against M10, and check the not-allowed cursor of M3b (CDP screenshots draw no cursor). Also

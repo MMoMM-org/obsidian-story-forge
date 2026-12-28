@@ -16,7 +16,7 @@ import type { WindowSize } from "./config";
 import { PAUSE, type Driver } from "./driver";
 import { screenshotName, type Device, type Theme, type Variant } from "./mockups";
 import { lit, snippet } from "./page";
-import { decodePng, meanBrightness, themeMismatch } from "./png";
+import { decodePng, meanBrightness, themeMismatch, themeSettled, type ThemeSample } from "./png";
 import { fitHeight, metricsFor, tileOffsets, type DeviceMetrics } from "./viewport";
 
 export interface ShotRecord {
@@ -45,22 +45,45 @@ export interface CaptureRequest {
 
 // --- theme and device ---------------------------------------------------------------------
 
+/** Each live window's theme state (main, Settings, popouts); see `themeSettled`. */
+export const THEME_PROBE = (cls: string): string => snippet(`
+return __docs().map((doc) => {
+	const m = doc.defaultView.getComputedStyle(doc.body).backgroundColor.match(/\\d+(\\.\\d+)?/g) ?? [];
+	const [r, g, b] = m.map(Number);
+	return { themed: doc.body.classList.contains(${lit(cls)}), lum: Math.round(0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0)) };
+});`);
+
+const THEME_ATTEMPTS = 3;
+const THEME_SETTLE_MS = 5_000;
+
+/**
+ * Switch every window to `theme` and wait until all of them show it (#141). A switch that did not
+ * take, or did not reach the Settings window, is applied again by way of the other theme.
+ */
 export async function setTheme(d: Driver, theme: Theme): Promise<void> {
 	const cls = theme === "dark" ? "theme-dark" : "theme-light";
-	await d.eval(`(() => { app.changeTheme(${lit(theme === "dark" ? "obsidian" : "moonstone")}); return true; })()`);
-	let last = -1;
-	await d.until<number>(snippet(`
-if (!document.body.classList.contains(${lit(cls)})) return -1;
-const m = getComputedStyle(document.body).backgroundColor.match(/\\d+(\\.\\d+)?/g) ?? [];
-const [r, g, b] = m.map(Number);
-return Math.round(0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0));`), (lum) => {
-		const stable = lum >= 0 && lum === last && (theme === "dark" ? lum < 110 : lum > 140);
-		last = lum;
-		return stable;
-	}, `the ${theme} theme to settle`).catch(async (err: unknown) => {
-		const why = await d.eval<string>(`JSON.stringify({ theme: app.vault.getConfig?.("theme"), cssTheme: app.vault.getConfig?.("cssTheme"), isMobile: app.isMobile, body: document.body.className })`).catch(() => "(no probe)");
-		throw new Error(`${String(err instanceof Error ? err.message : err)}\ntheme probe: ${why}`);
-	});
+	const name = theme === "dark" ? "obsidian" : "moonstone";
+	const other = theme === "dark" ? "moonstone" : "obsidian";
+	let lastErr: unknown = null;
+	for (let attempt = 1; attempt <= THEME_ATTEMPTS; attempt++) {
+		const flip = attempt === 1 ? "" : `app.changeTheme(${lit(other)}); `;
+		await d.eval(`(() => { ${flip}app.changeTheme(${lit(name)}); return true; })()`);
+		let last: ThemeSample[] | null = null;
+		try {
+			await d.until<ThemeSample[]>(THEME_PROBE(cls), (now) => {
+				const settled = themeSettled(theme, now, last);
+				last = now;
+				return settled;
+			}, `the ${theme} theme to settle in every window`, THEME_SETTLE_MS);
+			if (attempt > 1) d.log.line(`[live] ${theme} theme settled on attempt ${attempt}`);
+			return;
+		} catch (err) {
+			lastErr = err;
+			d.log.line(`[live] ${theme} theme not settled in every window (attempt ${attempt}/${THEME_ATTEMPTS}): ${JSON.stringify(last)}`);
+		}
+	}
+	const why = await d.eval<string>(`JSON.stringify({ theme: app.vault.getConfig?.("theme"), cssTheme: app.vault.getConfig?.("cssTheme"), isMobile: app.isMobile, body: document.body.className })`).catch(() => "(no probe)");
+	throw new Error(`${String(lastErr instanceof Error ? lastErr.message : lastErr)}\ntheme probe: ${why}`);
 }
 
 export async function setDevice(d: Driver, device: Device): Promise<void> {
