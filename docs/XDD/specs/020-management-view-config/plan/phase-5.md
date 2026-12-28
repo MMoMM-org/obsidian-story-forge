@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Integration, live run and docs"
-status: in_progress
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -51,7 +51,8 @@ This phase proves the feature end to end on the test vault and documents it for 
 - [x] **T5.2 Live run on the test vault** `[activity: test-strategy]`
 
   1. Prime: `docs/live-testing.md`; `test/live/kanban.ts`; mockups M2, M3, M7, M9, M10.
-  2. Test: add a three-stage FileClass case to `test/live/kanban.ts` (columns, a column not in the list
+  2. Test: add a three-stage FileClass case (shipped as `test/live/sceneStages.test.ts`, helpers in
+     `test/live/kanban.ts` and `test/live/capture.ts`) (columns, a column not in the list
      via `data-sf-col-unknown`, a refused drop, a move out of it, undo); restore the shipped FileClass
      afterwards; screenshots light and dark, desktop and phone (one launch per device).
   3. Implement: live test changes; the run itself is done on the host (`npm run test:live`).
@@ -70,7 +71,7 @@ This phase proves the feature end to end on the test vault and documents it for 
   4. Validate: markdown lint clean; English only.
   5. Success: docs match the shipped behaviour `[ref: SDD/Directory Map]`
 
-- [ ] **T5.4 Final Validation** `[activity: validate]`
+- [x] **T5.4 Final Validation** `[activity: validate]`
 
   - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` green. Every SDD acceptance
     criterion has a test (trace table in plan/README.md). Mutation results for every new test reported.
