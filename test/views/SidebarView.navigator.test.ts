@@ -372,6 +372,30 @@ describe("SidebarView Navigator — stage list, threshold and refresh (spec 020)
 		});
 	});
 
+	it("a FileClass change on the Navigator tab redraws only the Navigator, not the subject (#142)", async () => {
+		const fc = fakeFileClasses(() => ["todo", "writing", "done"]);
+		const view = await open(vault(["done", "writing", "todo"], book), fc);
+		selectNavigator(view);
+		const seam = view as unknown as { _onSubjectChanged: (file: TFile) => void };
+		expect((view as unknown as { subject: { file: TFile | null } }).subject.file).toBe(book);
+		const subject = vi.spyOn(seam, "_onSubjectChanged");
+		const navigator = vi.spyOn(view, "refreshNavigator");
+		fc.fire();
+		expect(navigator).toHaveBeenCalledTimes(1);
+		expect(subject).not.toHaveBeenCalled();
+	});
+
+	it("a FileClass change on another tab redraws the subject, not the Navigator (#142)", async () => {
+		const fc = fakeFileClasses(() => ["todo", "writing", "done"]);
+		const view = await open(vault(["done", "writing", "todo"], book), fc);
+		const seam = view as unknown as { _onSubjectChanged: (file: TFile) => void };
+		const subject = vi.spyOn(seam, "_onSubjectChanged");
+		const navigator = vi.spyOn(view, "refreshNavigator");
+		fc.fire();
+		expect(subject).toHaveBeenCalledTimes(1);
+		expect(navigator).not.toHaveBeenCalled();
+	});
+
 	it("refreshNavigator redraws the selected Navigator tab with no subject note", async () => {
 		const v = vault(["draft", "draft", "draft"], null);
 		const view = await open(v);
