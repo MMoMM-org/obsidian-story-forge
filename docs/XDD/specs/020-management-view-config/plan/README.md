@@ -203,3 +203,145 @@ Before this plan is ready for implementation, verify:
 | F5 remembered, F5 default | T3.3 |
 | F4 setting, F4 stale (text), F4 no write (redraw), F6 source, F6 built-in | T4.1 |
 | All, end to end; parity; mutation check | T5.1, T5.2 |
+
+## Acceptance criteria trace
+
+Every row of the SDD "Acceptance Criteria" table (34 criteria) with the tests that pin it. Paths are
+under `test/`. "Test name" is `describe > it`, shortened. Kind: **unit** (one module, jsdom), **integration**
+(several modules wired, `test/integration/` or `main.ts` as composition root, and the `AnvilView` /
+`SidebarView` / `main.*` view-level suites), **live** (real Obsidian, `npm run test:live`, host only).
+
+| Criterion | Test file(s) | Test name (describe > it, short) | Kind |
+|---|---|---|---|
+| F1 list | `workspace/sceneStages.test.ts` | sceneStages claim and chain > Vault A: shipped fc-scene gives its six stages | unit |
+| | `workspace/boardGrouping.test.ts` | boardModel status with values not in the stage list > draws the list in order, then values not in the list, then none; > draws every list stage even when empty | unit |
+| | `anvil/AnvilView.sceneStages.test.ts` | the Board's columns > are the FileClass's stages, then the value outside them, then No status | integration |
+| | `live/sceneStages.test.ts` | M2: three stages in fc-scene … then draft and outline as columns not in the list | live |
+| F1 which FileClass | `fileclass/fileClassVault.claimants.test.ts` | claimants byTag > sorts claimants by path in code-unit order; nameFor > picks the first by path | unit |
+| | `workspace/sceneStages.test.ts` | claim and chain > Vault D: first by path wins, the other is listed; > Vault E: a folder claim when nothing claims the tag; > a tag claim wins over a folder claim | unit |
+| | `settings/sceneStagesRows.test.ts` | sourceText > more claimants: a second line lists them (M7e-2); renderStagesRow > draws one line per source text, the Also claimed by line included | unit |
+| F1 chain | `workspace/sceneStages.test.ts` | claim and chain > Vault C: the base's declaration wins; > Vault C variant: first declaration decides even without values; > a Multi status counts as a stage list; fallback reasons > Vault G: first status declaration is Input / Select without values / unknown type → no-status-values | unit |
+| F1 fallback | `workspace/sceneStages.test.ts` | fallback reasons > Vault F: nothing claims → no-fileclass; > a null source → no-fileclass; > Vault G; > Vault H (unreadable-values-source); > never throws on malformed frontmatter | unit |
+| | `integration/sceneStages.integration.test.ts` | default parity with the shipped fc-scene.md (CON-4) > the Board has the forge columns in order…; > the %s draws the same with the shipped FileClass as with none (kanban, timeline, plotgrid); > the Navigator draws the same… | integration |
+| | `integration/sceneStages.integration.test.ts` | primary flow > deleting fc-scene.md brings the Board and the Navigator back to the _forge stages | integration |
+| F1 no restart | `anvil/AnvilView.sceneStages.test.ts` | a FileClass change > redraws the Board with the new list; > redraws the %s too; > draws the %s badges from the new list after the change | integration |
+| | `views/SidebarView.navigator.test.ts` | stage list, threshold and refresh > a FileClass change redraws the selected Navigator tab with no subject note; > refreshNavigator redraws the selected Navigator tab with no subject note | integration |
+| | `integration/sceneStages.integration.test.ts` | primary flow > Board, Timeline, Plotgrid and Navigator follow the edit, with no write | integration |
+| | `live/sceneStages.test.ts` | M2 (Board follows the fc-scene switch without a restart); restore: the shipped fc-scene is back… the Board and Settings follow it again | live |
+| F1 no write | `anvil/AnvilView.sceneStages.test.ts` | drawing > writes no frontmatter on open, redraw or a FileClass change, in any layout | integration |
+| | `integration/sceneStages.integration.test.ts` | no frontmatter write over the views … (main.ts) > opening the Anvil in every layout and the Navigator, redrawing, editing fc-scene, setWrittenFrom and the swimlane key write nothing | integration |
+| | `main.writtenFrom.test.ts` | setWrittenFrom saves the stage to data.json… (asserts `processFrontMatter` not called) | integration |
+| | `live/sceneStages.test.ts` | M2 (vault diff after the switch is the FileClass only); M3b (drop writes nothing) | live |
+| F1 keys | `workspace/makeBoardDraggable.test.ts` | columns not in the stage list > keys skip every column not in the list: → from a list column skips them and lands on No status; ← from No status … last list column; → from a card's own column … never enters another one; ← … leaves for the nearest list column | unit |
+| | `workspace/makeBoardDraggable.test.ts` | the list changes during the drag > a key move onto such a column writes nothing either | unit |
+| F1 trim/dedupe | `workspace/sceneStages.test.ts` | values > Vault B: trims, drops blanks and de-duplicates; > Vault B: a list of blanks only falls back with no-status-values | unit |
+| F2 columns | `workspace/boardGrouping.test.ts` | status with values not in the stage list > draws the list in order, then values not in the list, then none; > orders unknown values by code unit, not by locale | unit |
+| | `workspace/renderKanban.test.ts` | a custom stage list > marks a column not in the list; > heads it with the value, an italic "· not in the list"…; > announces it as "<value>, not in the stage list, <n> scenes" | unit |
+| | `integration/sceneStages.integration.test.ts` | primary flow > Board, Timeline, Plotgrid and Navigator follow the edit (status:draft, status:outline after the list, then none) | integration |
+| F2 empty | `workspace/boardGrouping.test.ts` | status with values not in the stage list > an unknown column exists only while a scene holds the value | unit |
+| | `integration/sceneStages.integration.test.ts` | primary flow > when the last scene leaves a column not in the list, the column is gone | integration |
+| F2 own column | `workspace/makeBoardDraggable.test.ts` | columns not in the stage list > drops > a drop inside its own column not in the list writes only order and keeps the status | unit |
+| | `integration/sceneStages.integration.test.ts` | drops across every column pair > %s → %s never writes a status outside the list (the pairs include each unknown column onto itself) | integration |
+| F2 refuse | `workspace/makeBoardDraggable.test.ts` | drops > a drop into another column not in the list writes nothing (P5); hover > a column not in the list gets sf-kb-col--refuse and no outline | unit |
+| | `integration/sceneStages.integration.test.ts` | drops across every column pair > %s → %s never writes a status outside the list | integration |
+| | `live/sceneStages.test.ts` | M3b: a drag over another column not in the list is refused; the drop writes nothing | live |
+| F2 mid-drag | `workspace/makeBoardDraggable.test.ts` | the list changes during the drag > a drop on a column whose value has left the list writes nothing | unit |
+| | `anvil/AnvilView.sceneStages.test.ts` | a FileClass change > is checked at drop time, before any redraw: a stage the FileClass dropped writes nothing | integration |
+| | `integration/sceneStages.integration.test.ts` | drops across every column pair > %s → %s with writing dropped from the list mid-drag never writes a status outside the new list | integration |
+| F2 none | `workspace/boardGrouping.test.ts` | boardModel status > puts an empty status in none, and a value not in the list in its own column | unit |
+| | `workspace/sceneMapper.test.ts` | status as text > null / absent / empty string / blank string / empty list / object / NaN / Infinity / a list of nothing usable → "" (No status) | unit |
+| F2 badges | `workspace/stageStyle.test.ts` | stageStyle > not in the list → neutral and unknown; appendStatusBadge > a value not in the list gets the ? mark, a title and an aria label | unit |
+| | `workspace/renderKanban.test.ts` | a custom stage list > a card not in the list reports its raw value and is announced as not in the stage list (badge `sf-st--neutral sf-st--unknown`, title) | unit |
+| | `workspace/renderTimeline.test.ts` | rail status badges follow the passed stages > a forge name the list does not hold is unknown: ?, title and aria | unit |
+| | `workspace/renderTimeline.swimlane.test.ts` | swimlane > the mini-card badge follows the passed stages | unit |
+| | `workspace/renderPlotgrid.test.ts` | cell status badge > a value not in the list: ?, title, badge aria and cell aria | unit |
+| | `workspace/renderNavigator.test.ts` | progress follows the stage list > M6b: values not in the list listed after, not counted | unit |
+| | `anvil/AnvilView.sceneStages.test.ts` | a FileClass change > draws the %s badges from the new list after the change (timeline, swimlane, plotgrid) | integration |
+| M6 tally order | `workspace/renderNavigator.test.ts` | orderedTally > lists stages in list order, then values not in the list in code-unit order, without ""; > orders the values not in the list by code unit; progress follows the stage list > M6a, M6b, SDD trace | unit |
+| | `views/SidebarView.navigator.test.ts` | stage list, threshold and refresh > takes the stage list from the FileClass: last stage counts, values not in the list are listed, not counted | integration |
+| Rule 2 matching | `workspace/sceneMapper.test.ts` | status as text > a string trimmed (" draft " → draft); > case kept (Rule 2: exact match) | unit |
+| | `workspace/stageStyle.test.ts` | stageStyle > matches the list exactly (case-sensitive) | unit |
+| | `workspace/boardGrouping.test.ts` | status with values not in the stage list > orders unknown values by code unit (Draft and draft are distinct columns) | unit |
+| | `integration/sceneStages.integration.test.ts` | default parity > the Board has the forge columns in order… (" draft " trimmed into draft) | integration |
+| Rule 5 exactly once | `workspace/boardGrouping.test.ts` | boardModel all groupings > places every row in exactly one column (property, 200 random boards, random stage lists) | unit |
+| F3 same colour | `workspace/stageStyle.test.ts` | stageStyle > in the list and a forge name → its forge class; appendStatusBadge > a stage in the list | unit |
+| | `workspace/boardGrouping.test.ts` | boardModel status > value columns carry the stage classes of stageStyle | unit |
+| | `workspace/renderKanban.test.ts` | renderKanban > colours each column dot through the stage modifier classes, never inline; a custom stage list > a card in the list keeps the plain announcement and a badge from the same list | unit |
+| | `workspace/renderPlotgrid.test.ts` | cell status badge > a forge stage in the list: the same sf-st--<name> badge as every surface | unit |
+| | `settings/sceneStagesRows.test.ts` | renderStagesRow > draws … the stages as badges in list order (done keeps sf-st--done) | unit |
+| | `anvil/AnvilView.sceneStages.test.ts` | a FileClass change > draws the %s badges from the new list after the change (S3 → `sf-st--draft` on timeline, swimlane and plotgrid) | integration |
+| F3 neutral | `workspace/stageStyle.test.ts` | stageStyle > in the list but not a forge name → neutral | unit |
+| | `workspace/renderTimeline.test.ts` | rail … > a custom stage in the list is a neutral badge with no question mark | unit |
+| | `workspace/renderPlotgrid.test.ts` | cell status badge > a custom stage in the list is neutral | unit |
+| | `workspace/boardGrouping.test.ts` | boardModel status > value columns carry the stage classes (todo → `sf-st--neutral`) | unit |
+| F3 themes | `styles/stageStyles.test.ts` | stage styles > keeps the badge text muted; the stage colour is only on the ::before dot; sf-st--%s sets --sf-st-color to %s | unit |
+| | `live/sceneStages.test.ts` | M1b, M2a, M3a/b, M7a/d, M9a/b screenshots, dark and light (visual comparison by the person, no assertion on the theme) | live |
+| F4 setting | `settings/sceneStagesRows.test.ts` | renderWrittenFromRow > offers the stages in list order, valued at the threshold, with the description; > with nothing stored, shows the default threshold | unit |
+| | `settings/sceneStagesRows.test.ts` | the Scene stages group in the settings tab > the dropdown is valued at the stored stage | integration |
+| | `live/sceneStages.test.ts` | M7d/M7a: Settings shows the three stages from fc-scene | live |
+| F4 threshold | `workspace/sceneStages.test.ts` | writtenStages > forge list, done → done and final; > the chosen first stage counts every stage | unit |
+| | `workspace/renderNavigator.test.ts` | progress follows the stage list > counts only data.written; > counts what data.written holds, even a stage the old constant did not know | unit |
+| | `views/SidebarView.navigator.test.ts` | stage list, threshold and refresh > follows the stored threshold: written from done counts done only; > reads the threshold live on every draw | integration |
+| F4 default | `workspace/sceneStages.test.ts` | writtenStages > forge list, null → revised and later, rule revised | unit |
+| | `views/SidebarView.navigator.test.ts` | stage list, threshold and refresh > counts the forge default (revised and later) with no FileClass and nothing chosen | integration |
+| | `integration/sceneStages.integration.test.ts` | default parity > the Navigator draws the same with the shipped FileClass as with none, and no longer counts `written` | integration |
+| F4 stale | `workspace/sceneStages.test.ts` | writtenStages > forge list, stale 'written' → revised, fellBack; > three stages, stale 'revised' → the last stage, fellBack, rule last | unit |
+| | `settings/sceneStagesRows.test.ts` | fallbackText > rule revised / rule last; renderWrittenFromRow > a stored stage no longer in the list: the fallback threshold and its note (M7d) | unit |
+| | `live/sceneStages.test.ts` | M7d/M7a: the fallback note never stacks (at most one at any time, none once the stored stage is in the list) | live |
+| F4 one stage | `workspace/sceneStages.test.ts` | writtenStages > one stage → that stage | unit |
+| F4 no write | `main.writtenFrom.test.ts` | setWrittenFrom saves the stage to data.json and redraws every open Workbench's Navigator; > a failed save warns once, keeps the in-memory value and still redraws the Navigators | integration |
+| | `settings/sceneStagesRows.test.ts` | the Scene stages group in the settings tab > the dropdown … a change goes to plugin.setWrittenFrom, writing no note (`processFrontMatter` and `vault.modify` not called) | integration |
+| | `settings/pluginSettings.test.ts` | normalizeSettings — writtenFrom (spec 020 T1.5) > defaults to null; > keeps a stored stage name, trimmed | unit |
+| | `live/sceneStages.test.ts` | M7d/M7a: `data.json` holds `writtenFrom: "done"` after the change; vault restored to the snapshot | live |
+| F5 remembered | `anvil/AnvilView.swimlanePersist.test.ts` | the Timeline swimlane key per scope > choosing a key reports it for the scope and redraws the grid; > opens with the stored key of the scope; > a scope switch reads the other scope's key, and switching back restores the first | integration |
+| | `main.swimlaneBy.test.ts` | the Timeline swimlane key wiring > onSwimlaneByChange stores a non-plotline key for that scope only and saves; > a reload restores the key | integration |
+| | `integration/sceneStages.integration.test.ts` | no frontmatter write … (main.ts) > … the swimlane key (`timelineSwimlaneBy` holds `location`) | integration |
+| F5 default | `anvil/AnvilView.swimlanePersist.test.ts` | a scope with no stored key groups by plotline | integration |
+| | `main.swimlaneBy.test.ts` | getSwimlaneBy reads the stored key of a scope, and plotline for a scope with none; > onSwimlaneByChange to plotline deletes the scope's entry; > a reload restores the key, and a plotline choice stays absent from data.json | integration |
+| F5 stale | `settings/pluginSettings.test.ts` | normalizeSettings — timelineSwimlaneBy > drops entries whose value is not a swimlane key; isSwimlaneKey / SWIMLANE_KEYS > accepts each swimlane key and nothing else | unit |
+| | `main.swimlaneBy.test.ts` | getSwimlaneBy reads the live setting, and an invalid live value means plotline; > a bad stored value falls back to plotline after load; > a scope key %s never reads a prototype member | integration |
+| F6 source | `settings/sceneStagesRows.test.ts` | renderStagesRow > draws the name, the description, the stages as badges in list order, and the source line; > Open FileClass opens the source path of a FileClass source; sourceText > FileClass by tag | unit |
+| | `settings/sceneStagesRows.test.ts` | the Scene stages group in the settings tab > reads the stages from the plugin's FileClass cache; Open FileClass opens the file with openLinkText | integration |
+| | `live/sceneStages.test.ts` | M1b: Settings shows the six stages from fc-scene (source line, Open FileClass button); M7d/M7a: the three stages | live |
+| F6 built-in | `settings/sceneStagesRows.test.ts` | sourceText > no-fileclass / no-status-values / unreadable-values-source; renderStagesRow > draws the code and bold spans of a built-in reason; > has no Open FileClass button when no FileClass claims the scenes; > Open FileClass opens the file the %s reason names | unit |
+| | `settings/sceneStagesRows.test.ts` | the Scene stages group in the settings tab > with no FileClass cache, draws the built-in stages and names the scene tag | integration |
+| | `main.writtenFrom.test.ts` | the settings tab's Counts as written from row stores through setWrittenFrom; Open FileClass is absent without a claim | integration |
+| Edge: values | `workspace/sceneMapper.test.ts` | status as text > a finite number as its text; true / false as text; a list: its first entry; its first usable entry; skips blank and non-finite entries; a boolean entry | unit |
+| | `integration/sceneStages.integration.test.ts` | default parity > the Board has the forge columns in order… (a number is shown as text, in a column of its own) | integration |
+| Edge: No status drop | `workspace/makeBoardDraggable.test.ts` | columns not in the stage list > drops > a drop on No status removes the status in one write, one undo group; drops > under Status, a drop onto "No status" removes status rather than writing "" | unit |
+| | `integration/sceneStages.integration.test.ts` | drops across every column pair > %s → none never writes a status outside the list (status removed or kept) | integration |
+| | `live/sceneStages.test.ts` | M2: the none column offers "Drop here to clear the status" (drop itself not driven live) | live |
+
+No criterion is without a test: there is no `NO TEST` row. Two are covered only partly, and the
+rows say so: **F3 themes** asserts the CSS (muted text, colour only on the dot, via theme variables)
+but not the rendering in both themes (the live screenshots are compared by eye); **Edge: No status
+drop** is asserted at the writer (one write, one undo group) and the integration sweep, not as a
+live drag onto No status.
+
+## Mutation checks
+
+Phase files require each new test to be mutation-checked and the result reported (`Validate` of every
+task, Context Priming). What this branch records, from `git log main..HEAD`, this README's Decisions
+Log and `plan/`: **no mutation result is written down for any task**. Commit messages describe the
+change, not the mutation runs, and the Decisions Log has no entry for them. The planned mutations
+below come from the phase files; none is a recorded result.
+
+| Task | Mutations the plan named | Recorded result |
+|---|---|---|
+| T1.1 | the sort (code-unit order); the "scenePaths not read" guard | not recorded |
+| T1.2 | the chain rule (first vs first-with-values) and the fallback/threshold rules | not recorded |
+| T1.3 | status read as text (trim, number, boolean, list) | not recorded |
+| T1.4 | "unknown is always neutral" and the badge classes | not recorded |
+| T1.5 | the own-key read of `timelineSwimlaneBy` and the normalisers | not recorded |
+| T2.1 | the unknown ordering; the exactly-once property | not recorded |
+| T2.2 | the live check (drop the `isKnown` call) and the key skips | not recorded |
+| T2.3 | AnvilView wiring of `sceneStages` and the FileClass subscription | not recorded |
+| T3.1 | the Plotgrid aria | not recorded |
+| T3.2 | the threshold use in the Navigator | not recorded |
+| T3.3 | swimlane key persistence per scope | not recorded |
+| T4.1 | the text selection by variant (`sourceText`, `fallbackText`) | not recorded |
+| T5.1 | integration sweep (drops, no-write, parity) | not recorded |
+| T5.2 | live case and `test/live/kanban.ts` helpers | not recorded |
+
+Until the mutations are run and written here, "every new test is mutation-checked" is a plan, not a
+fact for this spec.
