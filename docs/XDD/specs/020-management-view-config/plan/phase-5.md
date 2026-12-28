@@ -48,7 +48,7 @@ This phase proves the feature end to end on the test vault and documents it for 
   4. Validate: full suite green; mutation results reported.
   5. Success: `[ref: PRD/Success Metrics; Quality]`; `[ref: SDD/Quality Requirements]`
 
-- [ ] **T5.2 Live run on the test vault** `[activity: test-strategy]`
+- [x] **T5.2 Live run on the test vault** `[activity: test-strategy]`
 
   1. Prime: `docs/live-testing.md`; `test/live/kanban.ts`; mockups M2, M3, M7, M9, M10.
   2. Test: add a three-stage FileClass case to `test/live/kanban.ts` (columns, a column not in the list
