@@ -1,3 +1,9 @@
+# [0.10.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.9.0...0.10.0) (2026-12-28)
+
+### Features
+
+* management views follow the scene FileClass stages ([#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)) ([#143](https://github.com/MMoMM-org/obsidian-story-forge/issues/143)) ([a267f98](https://github.com/MMoMM-org/obsidian-story-forge/commit/a267f98cb670a4b81ab74d7ebc923d8093fd265b))
+
 # [0.9.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.8.0...0.9.0) (2026-12-18)
 
 
