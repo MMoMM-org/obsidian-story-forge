@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-21 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-26 |
+| **Last Updated** | 2026-12-28 |
 
 ## Documents
 
@@ -68,6 +68,7 @@
 | 2026-12-27 | T5.3 tdd-guardian BLOCK overridden by the user: docs-only, review-checked | The repo has no docs-content tests; an rg sweep for the old fixed-six wording plus a reviewer checking each required topic replaces a test file |
 | 2026-12-28 | T5.2 live run on the host: 7/7 passed (desktop and phone); screenshots M1b–M9b compared with the mockups | The case shipped as its own file `test/live/sceneStages.test.ts` instead of inside `test/live/kanban.ts` (refinement, plan text synced). Phone captures now scroll their subject after the device metrics (`CaptureRequest.reveal`). The M7a light capture failed twice on the theme switch (tooling flake; the M7a assertion passed, the dark shot and the first run's light shot show the state). Not covered live: the not-allowed cursor, a real-phone touch drag, a live drop onto No status |
 | 2026-12-28 | Implementation Phase 5 (integration, live run, docs) complete; T5.4: suite 7160 passed in 346 files, 0 failing; typecheck, typecheck:test, lint, build, schema:check clean; drift minor (plan wording only) | Acceptance trace in plan/README.md: 34 criteria, each with a test (F3 themes and the No status drop partly, by eye and at the writer). Mutation record per task in plan/README.md; four survivors are recorded as harmless or advisory (T2.3 `_writeNewChapter` stages, T3.2 else-exclusivity, T3.3 `hasOwnProperty` guard, T5.2 live cases) |
+| 2026-12-28 | Implementation complete | Branch spec/020-management-view-config (5c8e7d4), 5 phases; new: sceneStages, sceneStagesRows, stageStyle/appendStatusBadge, writtenFrom + timelineSwimlaneBy settings; suite 7160 passed; live run 7/7; docs updated (#15) |
 
 ## Context
 
