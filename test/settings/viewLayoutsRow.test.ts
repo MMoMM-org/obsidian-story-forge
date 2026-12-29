@@ -76,6 +76,17 @@ describe("renderResetLayoutsRow (S1)", () => {
 		expect(reset).not.toHaveBeenCalled();
 	});
 
+	it("the confirm step moves focus to Cancel and marks Reset all as the call to action", () => {
+		const { setting } = draw();
+		click(setting, "Reset…");
+		const buttons = Array.from(setting.settingEl.querySelectorAll("button"));
+		const cancel = buttons.find((b) => b.textContent === "Cancel");
+		const confirm = buttons.find((b) => b.textContent === "Reset all");
+		expect(cancel).toBeDefined();
+		expect(document.activeElement).toBe(cancel);
+		expect(confirm?.classList.contains("mod-cta")).toBe(true);
+	});
+
 	it("Cancel returns to the first state and calls nothing (F12-2)", async () => {
 		const { setting, reset } = draw();
 		click(setting, "Reset…");
