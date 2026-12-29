@@ -15,7 +15,8 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-29: 12 features (10 Must, 1 Should, 1 Could), 74 acceptance criteria; reviewed and revised once |
-| solution.md | pending | |
+| solution.md | completed | Approved 2026-12-29: ADR-1–6 confirmed; one review round applied |
+| mockups.html | in_progress | States C1–C10, T1, P1–P3, L1 for sign-off before any code |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -47,6 +48,7 @@
 | 2026-12-29 | PRD corrected: the "1 hidden column, 0 scenes" chip example removed | It contradicted F5-2 (no chip when hidden columns hold no scenes) |
 | 2026-12-29 | PRD corrected: F1-8 reads "visible item that can be hidden" (neutral lane, "Unassigned" count) | A tail item is hideable, so the last-visible rule must count it |
 | 2026-12-29 | PRD corrected: F1-10 says the panel lists the items the view still has (Status stage columns with 0 scenes) | The Board grouped by Status is never itemless |
+| 2026-12-29 | SDD approved; mockups next, before the plan | User choice: mockup sign-off gates the plan and all code |
 
 ## Context
 

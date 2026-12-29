@@ -1306,8 +1306,8 @@ Plotlines [Groups · 1 hidden]                                                  
 | [x] Act 2 · The Failing Light    9  [^][v] |
 | [ ] Act 3                        4  [^][v] |   hidden: unchecked, dimmed, still movable
 | [x] Act 1                        6  [^][v] |
-| [ ] No act        keeps clearing a field   |   fixed: disabled, reason, no move buttons
-| [ ] + New act     keeps creating a group   |
+| [x] + New act     keeps creating a group   |   fixed: checked, disabled, reason, no move buttons
+| [x] No act        keeps clearing a field   |
 |--------------------------------------------|
 | Display only. Your notes are not changed.  |
 | [Show all]                [Reset layout]   |
