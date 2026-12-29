@@ -228,10 +228,14 @@ describe("main.ts — the layouts wiring (spec 021 T5.4)", () => {
 		seedVault(first.app);
 		await first.onload();
 		const a = await openAnvil(first);
+		// Only layouts.set may carry a layout to data.json: a Group by pick would save the whole
+		// settings object too, so the grouping is switched in memory and no other save may run.
+		const saveSettings = vi.spyOn(first, "saveSettings");
 		a.openPanel("kb");
 		a.setChecked("status:outline", false);
 		a.toggleCollapse("status:draft");
-		a.pickGroupBy("act");
+		first.settings = { ...first.settings, boardGroupBy: { [SCOPE]: "act" } };
+		a.tab("kanban");
 		a.openPanel("kb");
 		a.moveDown("act:1");
 		a.toggleCollapse("act:3");
@@ -243,6 +247,7 @@ describe("main.ts — the layouts wiring (spec 021 T5.4)", () => {
 		a.tab("plotlines");
 		a.toggleSection("unresolved:Alpha");
 		await flush();
+		expect(saveSettings).not.toHaveBeenCalled();
 		const saved = first.settings.viewLayouts;
 		expect(Object.keys(saved).sort()).toEqual(["board", "plotgrid", "plotlines", "timeline"]);
 		expect(Object.keys(saved.board?.[SCOPE] ?? {}).sort()).toEqual(["act", "status"]);
@@ -361,20 +366,35 @@ describe("main.ts — layout actions are display only (spec 021 T5.4, F9-1)", ()
 		pfm.mockClear();
 		modify.mockClear();
 
+		/** The in-memory record after a step, and the stored one once the save settled. */
+		const expectLayout = async (act: Record<string, unknown> | null): Promise<void> => {
+			const expected = act === null ? {} : boardRecord({ act });
+			expect(plugin.settings.viewLayouts).toEqual(expected);
+			await flush();
+			expect(storedSettings(blob).viewLayouts).toEqual(expected);
+		};
+
 		a.openPanel("kb");
 		a.setChecked("act:2", false);
+		await expectLayout({ hidden: ["act:2"] });
 		a.setChecked("act:2", true);
+		await expectLayout(null);
 		a.setChecked("act:3", false);
+		await expectLayout({ hidden: ["act:3"] });
 		a.showAll();
+		await expectLayout(null);
 		a.moveDown("act:1");
+		await expectLayout({ order: ["act:2", "act:1", "act:3"] });
 		a.resetLayout();
+		await expectLayout(null);
 		a.toggleCollapse("act:3");
+		await expectLayout({ collapsed: ["act:3"] });
 		a.expandStrip("act:3");
+		await expectLayout(null);
 		a.moveDown("act:1");
-		await flush();
-		expect(storedSettings(blob).viewLayouts).toEqual(boardRecord({ act: { order: ["act:2", "act:1", "act:3"] } }));
+		await expectLayout({ order: ["act:2", "act:1", "act:3"] });
 		await plugin.resetViewLayouts();
-		await flush();
+		await expectLayout(null);
 
 		expect(pfm).not.toHaveBeenCalled();
 		expect(modify).not.toHaveBeenCalled();
