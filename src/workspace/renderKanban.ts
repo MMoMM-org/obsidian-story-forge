@@ -19,6 +19,10 @@
  * ←/→ skip it, a drop there writes nothing and hovering it sets `sf-kb-col--refuse`
  * instead of the outline. A value is checked at drop time against `deps.stages()`, the
  * list in force now, through `GROUPINGS[groupBy].isKnown` (spec 020 ADR-9).
+ * Under a layout (spec 021) the strategy still gets every column: ←/→ skip hidden columns and
+ * may land on a collapsed one ("…, collapsed"); a hidden column, or an unknown stage other than
+ * the card's own, is refused from the model too, independent of the DOM; a drop on a collapsed
+ * strip writes as for any column and is announced through `describeDrop` (ADR-6, W2, W3).
  *
  * Card DOM:
  *   .sf-kb-card[data-sf-card-path][data-sf-card-status][data-sf-card-col][data-sf-card-body]
@@ -75,6 +79,7 @@ import type { JournalGroup } from "../undo/journalTypes";
 import { openColumnMenu } from "./boardColumnMenu";
 import { renderLayoutNote } from "./layoutPanel";
 import {
+	ANNOUNCE,
 	BOARD_TEXT,
 	PANEL_TEXT,
 	boardKey,
@@ -214,7 +219,7 @@ export function makeBoardDraggable(
 			outlined.classList.remove(OVER_CLASS, REFUSE_CLASS);
 			setNewHint(outlined, NEW_HINT);
 		}
-		if (el && refuses(el)) {
+		if (el && (refuses(el) || refusedByModel(el))) {
 			el.classList.add(REFUSE_CLASS);
 		} else if (el) {
 			el.classList.add(OVER_CLASS);
@@ -231,15 +236,46 @@ export function makeBoardDraggable(
 	}
 
 	/**
+	 * The same refusals from the model, independent of the DOM (spec 021 ADR-6, W2): a hidden
+	 * column, or a column not in the stage list other than the card's own. Guards a strip or a
+	 * stale element drawn without the attribute.
+	 */
+	function refusedTarget(target: BoardColumn): boolean {
+		return target.hidden === true || (target.role === "unknown" && target !== own);
+	}
+
+	function refusedByModel(colEl: Element): boolean {
+		const target = columnOf(colEl);
+		return target !== undefined && refusedTarget(target);
+	}
+
+	function columnOf(colEl: Element): BoardColumn | undefined {
+		return columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
+	}
+
+	/** The column a drop onto `dropTarget` writes to, with its element and the drop target; null → no write. */
+	function dropColumn(card: HTMLElement, dropTarget: Element | null): { target: BoardColumn; colEl: Element; at: Element } | null {
+		if (!dropTarget) return null;
+		// Dropped onto itself: no move (kept ahead of placeInColumn).
+		if (dropTarget === card || card.contains(dropTarget)) return null;
+		const colEl = dropTarget.closest("[data-sf-col-key]");
+		if (!colEl || refuses(colEl)) return null;
+		const target = columnOf(colEl);
+		if (!target || refusedTarget(target)) return null;
+		return { target, colEl, at: dropTarget };
+	}
+
+	/**
 	 * The model column ←/→ lands on, in model order ("new" and "none" included), skipping
-	 * every column not in the stage list (spec 020 M4).
+	 * every column not in the stage list (spec 020 M4) and every hidden one (spec 021 W3). A
+	 * collapsed column is a target.
 	 */
 	function neighbour(key: string): BoardColumn | undefined {
 		if (own === undefined) return undefined;
 		const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
 		if (step === 0) return undefined;
 		let j = ownIdx + step;
-		while (columns[j]?.role === "unknown") j += step;
+		while (columns[j]?.role === "unknown" || columns[j]?.hidden === true) j += step;
 		return columns[j];
 	}
 
@@ -308,16 +344,18 @@ export function makeBoardDraggable(
 
 	return {
 		computeDrop(card: HTMLElement, dropTarget: Element | null, ctx: GestureContext): CommitEntry[] {
-			if (!dropTarget) return [];
-			// Dropped onto itself: no move (kept ahead of placeInColumn).
-			if (dropTarget === card || card.contains(dropTarget)) return [];
-			const colEl = dropTarget.closest("[data-sf-col-key]");
-			if (!colEl || refuses(colEl)) return [];
-			const target = columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
-			if (!target) return [];
-			const hovered = dropTarget.closest(".sf-kb-card");
-			const beforePath = hovered && colEl.contains(hovered) ? hovered.getAttribute("data-sf-card-path") : null;
-			return moveTo(target, beforePath, ctx);
+			const drop = dropColumn(card, dropTarget);
+			if (!drop) return [];
+			const hovered = drop.at.closest(".sf-kb-card");
+			const beforePath = hovered && drop.colEl.contains(hovered) ? hovered.getAttribute("data-sf-card-path") : null;
+			return moveTo(drop.target, beforePath, ctx);
+		},
+
+		/** A drop into a collapsed column is announced, since the card leaves the drawn board (ADR-6). */
+		describeDrop(card: HTMLElement, dropTarget: Element | null): string | null {
+			const target = dropColumn(card, dropTarget)?.target;
+			if (!target || target === own || target.collapsed !== true) return null;
+			return ANNOUNCE.dropped(target.label);
 		},
 
 		computeKey(_card: HTMLElement, key: string, ctx: GestureContext): CommitEntry[] {
@@ -328,12 +366,14 @@ export function makeBoardDraggable(
 		describeKeyMove(_card: HTMLElement, key: string): string | null {
 			const target = neighbour(key);
 			if (!target) return null;
-			if (target.role === "none") return `Moved ${row.title} to ${target.label}`;
+			// A move into a collapsed column removes the card from sight: say so (spec 021 W3).
+			const collapsed = target.collapsed === true ? BOARD_TEXT.collapsedMove : "";
+			if (target.role === "none") return `Moved ${row.title} to ${target.label}${collapsed}`;
 			const label = moveLabel(target);
 			if (label === null) return null;
 			// A key move appends, so the card is the last of the target column.
 			const n = target.scenes.filter((s) => s.file.path !== path).length + 1;
-			return `Moved ${row.title} to ${label}, position ${n} of ${n}`;
+			return `Moved ${row.title} to ${label}${collapsed}, position ${n} of ${n}`;
 		},
 
 		onDragOver(target: Element | null): void {
@@ -575,7 +615,8 @@ function renderStrip(
 	stripEl.createSpan({ cls: "sf-kb-col-label", text: column.label });
 	stripEl.createSpan({ cls: "sf-kb-col-count", text: String(n) });
 	stripEl.createSpan({ cls: "sf-kb-col-expand", text: BOARD_TEXT.expandGlyph });
-	stripEl.addEventListener("click", () => layout?.toggleCollapsed(boardKey(column)));
+	// Without layout deps there is nothing to expand into: the strip stays a drop target only.
+	if (layout) stripEl.addEventListener("click", () => layout.toggleCollapsed(boardKey(column)));
 }
 
 /**

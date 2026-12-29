@@ -184,6 +184,8 @@ export const BOARD_TEXT = {
 		`${flagged(label, flag)}, collapsed, ${plural(scenes, "scene", "scenes")}. Expand`,
 	/** The strip's tooltip when its label carries a flag it has no room for (P5). */
 	stripTitle: (label: string, flag: NonNullable<PanelItem["flag"]>): string => flagged(label, flag),
+	/** Follows the column in a key move's announcement into a collapsed column (W3, C9). */
+	collapsedMove: ", collapsed",
 	collapseGlyph: "▾",
 	expandGlyph: "▸",
 	menuGlyph: "…",
