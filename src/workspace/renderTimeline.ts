@@ -13,8 +13,13 @@
  * each scene's compact mini-card sits in its lane column(s) via `laneOf()`; other cells
  * are empty. Uses `renderMiniCard` as the card helper (no rail card duplication).
  *
+ * View layout (spec 021, T4.3): the caller passes the grid filtered by `laneLayout` and
+ * `TimelineLayoutDeps`; hidden lanes are not drawn, every act and scene row stays, a note above
+ * the lanes counts scenes shown nowhere, and "No lanes shown." replaces a fully hidden set.
+ *
  * Both modes are strictly read-only: no writes, no imports of interactionHandler.
  *
+ * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — ADR-1, Error Handling, Implementation Gotchas
  * @ref docs/XDD/specs/006-declarative-views/solution.md — ADR-8, ADR-13
  * @ref docs/XDD/specs/007-interactive-views/solution.md — ADR-20
  */
@@ -22,11 +27,25 @@
 import { section, emptyLine } from "../panel/components";
 import { actBeatLink, type Group, type SceneRow, type SwimlaneGrid } from "./workspaceModel";
 import { appendDot, appendStatusBadge, fieldLink, rowColor } from "./renderShared";
+import { LAYOUT_NOTE_TEXT, PANEL_TEXT, noteText, type LayoutSummary } from "./layoutViews";
+import { renderLayoutNote } from "./layoutPanel";
 
 export type TimelineMode = "rail" | "swimlane";
 
 export interface TimelineDeps {
 	isCollapsed: (groupKey: string) => boolean;
+}
+
+/**
+ * The swimlane's view layout (spec 021, ADR-1): plain data and callbacks; the renderer never
+ * reads settings. The grid passed beside it is already filtered by `laneLayout`.
+ */
+export interface TimelineLayoutDeps {
+	summary: LayoutSummary;
+	/** The note's "Lanes…" link. */
+	openPanel(): void;
+	/** The allHidden note's "Show all". */
+	showAll(): void;
 }
 
 /** Extra render inputs. `swimlane` supplies the columns-per-value grid (mockup M2). */
@@ -35,6 +54,8 @@ export interface TimelineOptions {
 	stages: readonly string[];
 	/** The swimlane grid (lanes + act rows + laneOf). Required for swimlane mode. */
 	swimlane?: SwimlaneGrid;
+	/** The swimlane's layout; absent → the grid is drawn as today (CON-6). Rail mode ignores it. */
+	layout?: TimelineLayoutDeps;
 }
 
 /**
@@ -100,7 +121,7 @@ export function renderTimeline(
 	opts: TimelineOptions,
 ): void {
 	if (mode === "swimlane") {
-		renderSwimlane(host, opts.swimlane, opts.stages);
+		renderSwimlane(host, opts.swimlane, opts.stages, opts.layout);
 		return;
 	}
 
@@ -149,11 +170,18 @@ const SW_LANE_MIN = "minmax(180px, 1fr)";
  * group column(s) (empty cells elsewhere, fanning out across plotline columns);
  * act dividers are full-width rows spanning all columns. Strictly read-only.
  */
-function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined, stages: readonly string[]): void {
+function renderSwimlane(
+	host: HTMLElement,
+	grid: SwimlaneGrid | undefined,
+	stages: readonly string[],
+	layout: TimelineLayoutDeps | undefined,
+): void {
+	// Both counts, never the lanes alone: a stale layout can hide every lane, and the rows stay.
 	if (!grid || (grid.actRows.length === 0 && grid.lanes.length === 0)) {
 		emptyLine(host, "No scenes to place.");
 		return;
 	}
+	if (layout) renderLaneNote(host, layout);
 
 	const { lanes, actRows } = grid;
 	const gridEl = host.createDiv({ cls: "sf-sw-grid" });
@@ -188,6 +216,7 @@ function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined, stage
 		for (const scene of actRow.scenes) {
 			seq += 1;
 			renderSeqCell(gridEl, scene, seq);
+			// laneOf is unfiltered; only the drawn lanes are iterated, so a hidden lane's key never draws.
 			const keys = new Set(grid.laneOf(scene));
 			for (const lane of lanes) {
 				const cell = gridEl.createDiv({ cls: "sf-sw-cell" });
@@ -197,6 +226,23 @@ function renderSwimlane(host: HTMLElement, grid: SwimlaneGrid | undefined, stage
 			}
 		}
 	}
+}
+
+/**
+ * The line above the lanes (P11, mockup T1a): "No lanes shown." with Show all when every lane
+ * is hidden, else "1 scene only in a hidden lane · " with the "Lanes…" link; nothing at 0.
+ * The " · " separator is the renderer's, in the note text (as Plotlines does), not CSS.
+ */
+function renderLaneNote(host: HTMLElement, layout: TimelineLayoutDeps): void {
+	const { allHidden, hiddenScenes } = layout.summary;
+	const texts = LAYOUT_NOTE_TEXT.timeline;
+	if (allHidden) {
+		renderLayoutNote(host, texts.allHidden, PANEL_TEXT.showAll, () => layout.showAll());
+		return;
+	}
+	const note = noteText("timeline", hiddenScenes);
+	if (note === null || texts.link === null) return;
+	renderLayoutNote(host, `${note} · `, texts.link, () => layout.openPanel());
 }
 
 /** Sequence cell (grid col 1): order index + a storyDay/when badge. */
