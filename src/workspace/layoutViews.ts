@@ -1,0 +1,290 @@
+/**
+ * layoutViews — the pure adapters between the view models and the layout step (spec 021, ADR-1).
+ *
+ * Each adapter lays a model's items out with `applyLayout` and reshapes the result for its
+ * renderer, the layout panel and the hidden-count indicators. Panel row flags and the Board
+ * header-menu caps come from `setHidden` / `moveItem` refusing a change (same object), so no
+ * bounds logic is repeated. Every user-visible layout text lives here. No DOM, no App.
+ *
+ * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples (Board adapter), Complex Logic, Implementation Gotchas, ADR-1, ADR-4
+ */
+
+import type { BoardColumn, BoardGroupBy } from "./boardGrouping";
+import {
+	applyLayout,
+	canReorder,
+	isDefaultLayout,
+	moveItem,
+	setHidden,
+	type ItemKind,
+	type Laid,
+	type LaidItem,
+	type LayoutView,
+	type ViewLayout,
+} from "./viewLayout";
+import type { SceneRow } from "./workspaceModel";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface LayoutSummary {
+	/** Hidden items that exist now (a stale hidden key is not counted). */
+	hiddenCount: number;
+	/** Distinct scenes shown nowhere because of the hiding. */
+	hiddenScenes: number;
+	allHidden: boolean;
+}
+
+export interface PanelItem {
+	key: string;
+	label: string;
+	/** Distinct scenes (by path) in the item. */
+	count: number;
+	kind: ItemKind;
+	shown: boolean;
+	flag?: "unresolved" | "not in the list";
+	/** = setHidden(...) !== layout. */
+	canToggle: boolean;
+	/** Why the checkbox is disabled: the fixed reason or "At least one stays visible". */
+	whyNot?: string;
+	/** = moveItem(...) !== layout. */
+	canUp: boolean;
+	canDown: boolean;
+	/** 1-based among movable items; absent when the item cannot be reordered (Status, tail, fixed). */
+	position?: number;
+	of?: number;
+}
+
+export interface PanelModel {
+	/** `${view}|${scope}|${grouping}`. */
+	id: string;
+	title: string;
+	noun: { one: string; many: string };
+	items: PanelItem[];
+	/** Status only: "The order follows the scene FileClass." */
+	orderNote: string | null;
+	isDefault: boolean;
+	summary: LayoutSummary;
+}
+
+export interface LaidBoard {
+	columns: BoardColumn[];
+	panel: PanelModel;
+	summary: LayoutSummary;
+}
+
+/**
+ * The Board header "…" menu. `canHide` false without `whyNotHide`: Hide is absent (fixed
+ * column); with it: Hide is disabled and the reason goes in the title.
+ */
+export interface ColumnMenuCaps {
+	canHide: boolean;
+	whyNotHide?: string;
+	canCollapse: boolean;
+	collapsed: boolean;
+	canMoveLeft: boolean;
+	canMoveRight: boolean;
+	showMove: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Texts — the one owner of every layout text
+// ---------------------------------------------------------------------------
+
+const VIEW_TEXT: Readonly<Record<LayoutView, { button: string; title: string; one: string; many: string }>> = {
+	board: { button: "Columns", title: "Board columns", one: "column", many: "columns" },
+	timeline: { button: "Lanes", title: "Timeline lanes", one: "lane", many: "lanes" },
+	plotgrid: { button: "Columns", title: "Plotgrid columns", one: "plotline column", many: "plotline columns" },
+	plotlines: { button: "Groups", title: "Plotlines groups", one: "group", many: "groups" },
+};
+
+const LAST_VISIBLE = "At least one stays visible";
+const ORDER_NOTE = "The order follows the scene FileClass.";
+const FIXED_REASON = { none: "Keeps clearing a field by drag", new: "Keeps creating a group reachable" } as const;
+
+export const PANEL_TEXT = {
+	footer: "Display only. Your notes are not changed.",
+	showAll: "Show all",
+	resetLayout: "Reset layout",
+	nothingToReset: "Nothing to reset",
+	chipAction: "Show…",
+} as const;
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The bar button: "Columns · 2 hidden", accessible name "Columns, 2 hidden"; no count at 0. */
+export function buttonText(view: LayoutView, hiddenCount: number): { text: string; label: string } {
+	const base = VIEW_TEXT[view].button;
+	if (hiddenCount <= 0) return { text: base, label: base };
+	return { text: `${base} · ${hiddenCount} hidden`, label: `${base}, ${hiddenCount} hidden` };
+}
+
+/** The Board chip; null when the hidden columns hold no scene (F5-2). */
+export function chipText(hiddenCount: number, hiddenScenes: number): string | null {
+	if (hiddenScenes <= 0) return null;
+	return `${plural(hiddenCount, "hidden column", "hidden columns")}, ${plural(hiddenScenes, "scene", "scenes")}`;
+}
+
+/** The note above lanes or groups; null when no scene is shown nowhere. */
+export function noteText(view: "timeline" | "plotlines", scenes: number): string | null {
+	if (scenes <= 0) return null;
+	const noun = view === "timeline" ? "lane" : "group";
+	return `${plural(scenes, "scene", "scenes")} only in ${scenes === 1 ? `a hidden ${noun}` : `hidden ${noun}s`}`;
+}
+
+/** Live-region texts; emitters are AnvilView._announce and the interaction handler. */
+export const ANNOUNCE = {
+	hidden: (noun: string, label: string, scenes: number): string =>
+		scenes > 0
+			? `${capitalise(noun)} ${label} hidden, ${plural(scenes, "scene stays", "scenes stay")} in it`
+			: `${capitalise(noun)} ${label} hidden`,
+	shown: (noun: string, label: string): string => `${capitalise(noun)} ${label} shown`,
+	moved: (label: string, position: number, of: number): string => `${label} moved to position ${position} of ${of}`,
+	allShown: (nounMany: string): string => `All ${nounMany} shown`,
+	reset: (): string => "Layout reset",
+	collapsed: (label: string): string => `${label} collapsed`,
+	expanded: (label: string): string => `${label} expanded`,
+	dropped: (label: string): string => `Dropped in ${label}, collapsed`,
+	lastVisible: (): string => LAST_VISIBLE,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Shared builders
+// ---------------------------------------------------------------------------
+
+/** Distinct scenes by path: a scene listed twice (e.g. [[Heist]] and [[Heist|H]]) counts once. */
+function distinctScenes(scenes: readonly SceneRow[]): Set<string> {
+	return new Set(scenes.map((s) => s.file.path));
+}
+
+/** Hidden items that exist now and the distinct scenes in them. */
+export function summarise<T>(laid: Laid<T>, scenesOf: (i: LaidItem<T>) => readonly SceneRow[]): LayoutSummary {
+	const hidden = laid.items.filter((i) => i.hidden);
+	return {
+		hiddenCount: hidden.length,
+		hiddenScenes: distinctScenes(hidden.flatMap((i) => [...scenesOf(i)])).size,
+		allHidden: laid.allHidden,
+	};
+}
+
+interface PanelSpec<T> {
+	view: LayoutView;
+	scope: string;
+	grouping: string;
+	labelOf(item: T): string;
+	scenesOf(item: T): readonly SceneRow[];
+	flagOf(item: T): PanelItem["flag"];
+	fixedReason(item: T): string | undefined;
+}
+
+function toggleState<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, fixedReason: string | undefined) {
+	const canToggle = setHidden(layout, laid, i.key, !i.hidden) !== layout;
+	if (canToggle) return { canToggle };
+	return { canToggle, whyNot: i.kind === "fixed" ? fixedReason : LAST_VISIBLE };
+}
+
+function moveState<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, movable: readonly string[]) {
+	const canUp = moveItem(layout, laid, i.key, -1) !== layout;
+	const canDown = moveItem(layout, laid, i.key, 1) !== layout;
+	if (!laid.reorderable || i.kind !== "movable") return { canUp, canDown };
+	return { canUp, canDown, position: movable.indexOf(i.key) + 1, of: movable.length };
+}
+
+function panelItem<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, spec: PanelSpec<T>, movable: readonly string[]): PanelItem {
+	const flag = spec.flagOf(i.item);
+	return {
+		key: i.key,
+		label: spec.labelOf(i.item),
+		count: distinctScenes(spec.scenesOf(i.item)).size,
+		kind: i.kind,
+		shown: !i.hidden,
+		...(flag === undefined ? {} : { flag }),
+		...toggleState(laid, layout, i, spec.fixedReason(i.item)),
+		...moveState(laid, layout, i, movable),
+	};
+}
+
+function panelModel<T>(laid: Laid<T>, layout: ViewLayout, spec: PanelSpec<T>, summary: LayoutSummary): PanelModel {
+	const text = VIEW_TEXT[spec.view];
+	const movable = laid.items.filter((i) => i.kind === "movable").map((i) => i.key);
+	return {
+		id: `${spec.view}|${spec.scope}|${spec.grouping}`,
+		title: text.title,
+		noun: { one: text.one, many: text.many },
+		items: laid.items.map((i) => panelItem(laid, layout, i, spec, movable)),
+		orderNote: laid.reorderable ? null : ORDER_NOTE,
+		isDefault: isDefaultLayout(layout),
+		summary,
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Board
+// ---------------------------------------------------------------------------
+
+/** The only way to get a Board column's layout key: role unknown is `unknown:<key>` (ADR-4, W5). */
+export function boardKey(column: BoardColumn): string {
+	return column.role === "unknown" ? `unknown:${column.key}` : column.key;
+}
+
+function boardLaid(columns: readonly BoardColumn[], groupBy: BoardGroupBy, layout: ViewLayout): Laid<BoardColumn> {
+	return applyLayout<BoardColumn>(
+		{
+			items: columns,
+			keyOf: boardKey,
+			kindOf: (c) => (c.role === "none" || c.role === "new" ? "fixed" : "movable"),
+			reorderable: canReorder("board", groupBy),
+			collapsible: (c) => c.role !== "new",
+		},
+		layout,
+	);
+}
+
+function boardPanelSpec(groupBy: BoardGroupBy, scope: string): PanelSpec<BoardColumn> {
+	return {
+		view: "board",
+		scope,
+		grouping: groupBy,
+		labelOf: (c) => (c.role === "new" ? `+ ${c.label}` : c.label),
+		scenesOf: (c) => c.scenes,
+		flagOf: (c) => (c.role === "unknown" ? "not in the list" : c.unresolved === true ? "unresolved" : undefined),
+		fixedReason: (c) => (c.role === "none" ? FIXED_REASON.none : c.role === "new" ? FIXED_REASON.new : undefined),
+	};
+}
+
+/**
+ * Lays the Board's columns out. Every column stays in the array (hidden ones flagged), so
+ * "+ New act", the New chapter prompt and the empty-state check see all of them (ADR-1).
+ */
+export function boardLayout(columns: BoardColumn[], groupBy: BoardGroupBy, layout: ViewLayout, scope: string): LaidBoard {
+	const laid = boardLaid(columns, groupBy, layout);
+	const summary = summarise(laid, (i) => i.item.scenes);
+	return {
+		columns: laid.items.map((i) => ({ ...i.item, hidden: i.hidden, collapsed: i.collapsed })),
+		panel: panelModel(laid, layout, boardPanelSpec(groupBy, scope), summary),
+		summary,
+	};
+}
+
+const NO_CAPS: ColumnMenuCaps = {
+	canHide: false, canCollapse: false, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
+};
+
+/** The header "…" menu for one column (key from `boardKey`); moves skip hidden neighbours (F11-1). */
+export function columnCaps(laid: Laid<BoardColumn>, key: string, groupBy: BoardGroupBy, layout: ViewLayout): ColumnMenuCaps {
+	const item = laid.items.find((i) => i.key === key);
+	if (item === undefined) return { ...NO_CAPS };
+	const canHide = setHidden(layout, laid, key, true) !== layout;
+	const showMove = canReorder("board", groupBy) && item.kind === "movable";
+	return {
+		canHide,
+		...(canHide || item.kind === "fixed" ? {} : { whyNotHide: LAST_VISIBLE }),
+		canCollapse: item.collapsible,
+		collapsed: item.collapsed,
+		canMoveLeft: showMove && moveItem(layout, laid, key, -1, true) !== layout,
+		canMoveRight: showMove && moveItem(layout, laid, key, 1, true) !== layout,
+		showMove,
+	};
+}
