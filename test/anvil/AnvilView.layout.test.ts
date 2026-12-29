@@ -484,9 +484,13 @@ describe("the panel closes", () => {
 		const a = await openAnvil(store());
 		a.button().click();
 		const button = a.button();
+		const removed = vi.spyOn(document, "removeEventListener");
 		opened.splice(opened.indexOf(a.view), 1);
 		await a.view.onClose();
+		// The panel's capture pointerdown listener goes with the view, not at the next pointerdown.
+		expect(removed).toHaveBeenCalledWith("pointerdown", expect.any(Function), true);
 		expect(button.getAttribute("aria-expanded")).toBe("false");
+		expect(() => document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))).not.toThrow();
 	});
 
 	it("stays open and follows a redraw of the same view, scope and grouping", async () => {

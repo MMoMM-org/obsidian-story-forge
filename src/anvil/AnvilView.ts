@@ -1630,18 +1630,24 @@ export class AnvilView extends ItemView {
 		const fresh = layoutOf(record, view, scope, grouping);
 		const before = target.relayout(fresh);
 		const next = mutateLayout(action, fresh, before.laid);
-		if (next === fresh) {
-			if (refusedAsLastVisible(action, before.laid)) this._announce(ANNOUNCE.lastVisible());
-			return;
-		}
-		const after = target.relayout(next);
-		if (after.laid.allHidden && !before.laid.allHidden) {
-			this._announce(ANNOUNCE.lastVisible());
-			return;
-		}
+		const after = next === fresh ? null : target.relayout(next);
+		if (!this._layoutAccepted(action, before, after)) return;
 		this._layouts.set(withLayout(record, view, scope, grouping, next, before.laid.natural));
 		this._render();
 		this._announce(layoutAnnouncement(action, before, after));
+	}
+
+	/**
+	 * False when the change is refused (`after` null: the mutation returned the same layout) or
+	 * would leave nothing shown; announces "At least one stays visible" for the last-visible rule.
+	 */
+	private _layoutAccepted(action: LayoutAction, before: LaidView, after: LaidView | null): after is LaidView {
+		const lastVisible = after === null
+			? refusedAsLastVisible(action, before.laid)
+			// Defence in depth (SDD Error Handling, the third guard): setHidden refuses this first.
+			: after.laid.allHidden && !before.laid.allHidden;
+		if (lastVisible) this._announce(ANNOUNCE.lastVisible());
+		return after !== null && !lastVisible;
 	}
 
 	private _panelActions(): PanelActions {
