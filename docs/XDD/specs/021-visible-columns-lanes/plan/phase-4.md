@@ -47,6 +47,11 @@ phase: 4
 - Timeline: `laneLayout` filters `grid.lanes` but `actRows` and `laneOf` are unfiltered — the renderer must restrict `laneOf` keys to the shown lanes.
 - The Timeline swimlane picker (`AnvilView.ts` ~:571) still lacks "Character" (F8-1, T5.2).
 
+**Notes from phase 3 (reviews, 2026-12-29)**:
+- A view that empties or re-renders its host while a layout panel is open must call `handle.close(false)` first (and on unload); otherwise the panel's document `pointerdown` listener lingers until the next pointerdown.
+- Panel styles (`.sf-lp*`, sheet, scrim) are still unstyled — T4.6. Placement uses `--sf-fixed-top/-left` (renamed from `--sf-kb-more-*`).
+- `PanelItem.count` is optional (absent for "+ New"); the column header menu is `openColumnMenu(anchor, columnCaps(laid, boardKey(column), layout), actions)`; drop text comes from the strategy's optional `describeDrop`.
+
 **Dependencies**:
 - Phase 2 (adapters, `ANNOUNCE`, `chipText`, `noteText`, `columnCaps`), Phase 3 (T3.2
   `renderLayoutNote`, T3.3 `openColumnMenu`, T3.4 `describeDrop` hook).

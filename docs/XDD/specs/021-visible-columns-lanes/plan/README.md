@@ -199,7 +199,7 @@ Each phase is defined in a separate file. Tasks follow red-green-refactor: **Pri
 
 - [x] [Phase 1: Layout core](phase-1.md)
 - [x] [Phase 2: Character lanes and view adapters](phase-2.md)
-- [ ] [Phase 3: Panel, header menu and drop announcement](phase-3.md)
+- [x] [Phase 3: Panel, header menu and drop announcement](phase-3.md)
 - [ ] [Phase 4: Renderers for the four views](phase-4.md)
 - [ ] [Phase 5: Wiring in the Anvil, main.ts and settings](phase-5.md)
 - [ ] [Phase 6: Integration, live run and docs](phase-6.md)

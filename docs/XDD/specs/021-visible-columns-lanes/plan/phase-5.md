@@ -42,6 +42,11 @@ phase: 5
 - `_saveLayouts` calls `dataFile.update` directly (not `saveSettings`), warns, and shows one Notice per
   run of failures: "Couldn't save the view layout. It shows now and is lost when Obsidian restarts."
 
+**Notes from phase 3 (reviews, 2026-12-29)**:
+- A view that empties or re-renders its host while a layout panel is open must call `handle.close(false)` first (and on unload); otherwise the panel's document `pointerdown` listener lingers until the next pointerdown.
+- Panel styles (`.sf-lp*`, sheet, scrim) are still unstyled — T4.6. Placement uses `--sf-fixed-top/-left` (renamed from `--sf-kb-more-*`).
+- `PanelItem.count` is optional (absent for "+ New"); the column header menu is `openColumnMenu(anchor, columnCaps(laid, boardKey(column), layout), actions)`; drop text comes from the strategy's optional `describeDrop`.
+
 **Dependencies**:
 - Phases 1–4.
 

@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Panel, header menu and drop announcement"
-status: pending
+status: completed
 version: "1.0"
 phase: 3
 ---
@@ -49,7 +49,7 @@ phase: 3
 This phase builds the three reusable UI pieces the views share: the layout panel (and sheet), the Board
 column header menu, and the drop announcement hook in the interaction handler.
 
-- [ ] **T3.1 Extract `placeFixed` from the hidden-names list** `[ref: SDD/Directory Map; lines: 486-487; PRD F10-4]` `[activity: refactor]` `[parallel: true]` `[model: routine]`
+- [x] **T3.1 Extract `placeFixed` from the hidden-names list** `[ref: SDD/Directory Map; lines: 486-487; PRD F10-4]` `[activity: refactor]` `[parallel: true]` `[model: routine]`
 
   1. Prime: `src/workspace/hiddenNamesList.ts` `place()`/`fixedOrigin()`; spec 018 lesson (fixed
      position inside a leaf is leaf-relative); `test/workspace/hiddenNamesList.test.ts`.
@@ -63,7 +63,7 @@ column header menu, and the drop announcement hook in the interaction handler.
      see both the new and the old tests fail, then restore (record in the commit body).
   5. Success: `hiddenNamesList` behaves byte for byte as before; one placement helper exists `[ref: SDD/Technical Debt; lines: 1564-1565]`
 
-- [ ] **T3.2 Layout panel and sheet** `[ref: SDD/Internal API Changes; lines: 688-706; PRD F1-3, F1-4, F1-7, F1-10, F6-1, F6-2, F6-8, F10-1, F10-2, F10-4]` `[activity: frontend-ui]`
+- [x] **T3.2 Layout panel and sheet** `[ref: SDD/Internal API Changes; lines: 688-706; PRD F1-3, F1-4, F1-7, F1-10, F6-1, F6-2, F6-8, F10-1, F10-2, F10-4]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/User Interface & UX; lines: 1275-1316]`; mockups C2a, C2b, C6, C10b, P3b; open
      points P2, P3, P9, P12.
@@ -101,7 +101,7 @@ column header menu, and the drop announcement hook in the interaction handler.
      - [ ] Keyboard-complete without a pointer; no drag path `[ref: PRD F10-1]`
      - [ ] The panel keeps no state but focus and the open flag `[ref: SDD/User Interface & UX]`
 
-- [ ] **T3.3 Board column header menu** `[ref: SDD/Internal API Changes; lines: 708-712; PRD F1-8, F6-5, F11-1]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.3 Board column header menu** `[ref: SDD/Internal API Changes; lines: 708-712; PRD F1-8, F6-5, F11-1]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Gotchas; lines: 1585-1588]`; mockups C5a, C5b, C5c; open point P7;
      the `Menu` mock and `obsidian.d.ts`.
@@ -119,7 +119,7 @@ column header menu, and the drop announcement hook in the interaction handler.
      per the README table (T3.3 row).
   5. Success: menu items match C5a–c exactly `[ref: PRD F11-1]`
 
-- [ ] **T3.4 `Draggable.describeDrop` announces after a successful drop** `[ref: SDD/Implementation Examples; lines: 906-920; PRD F7-3]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T3.4 `Draggable.describeDrop` announces after a successful drop** `[ref: SDD/Implementation Examples; lines: 906-920; PRD F7-3]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Architecture Decisions ADR-6; lines: 1452-1467]`; `interactionHandler.ts` pointer
      drop path, `describeKeyMove` and the per-file announce map (spec 020 ADR-10 rule).
@@ -136,7 +136,7 @@ column header menu, and the drop announcement hook in the interaction handler.
      clean; mutation-check per the README table (T3.4 row).
   5. Success: the one contract change is optional and symmetric to `describeKeyMove` `[ref: SDD/Cross-Component Boundaries]`
 
-- [ ] **T3.5 Phase Validation** `[activity: validate]`
+- [x] **T3.5 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, typecheck:test, typecheck:mock, build. Compare the panel DOM
     (text, row names, disabled states) with C2a, C2b, C6, C10b and the menu with C5a–c. Check every T3.x mutation result is in its

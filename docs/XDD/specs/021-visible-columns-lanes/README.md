@@ -63,6 +63,9 @@
 | 2026-12-29 | T2.2 review fix: `LaidBoard` carries `laid: Laid<BoardColumn>`; `columnCaps(laid, key, layout)` drops `groupBy` and reads `laid.reorderable` | Callers (T3.3, T4.1) get the laid object from `boardLayout` instead of rebuilding the subject; one source for reorderability. Signature differs from the SDD |
 | 2026-12-29 | T2.3: `LaidLanes`, `LaidPlotgrid`, `LaidGroups` also carry `laid` | Same reason as `LaidBoard` (panel actions need it; Plotlines reads collapse from `laid.items`) |
 | 2026-12-29 | T2.1: an unresolved link's stored name drops its `#heading` (`[[Ghost#x]]` → "Ghost") | Follows from the `resolveLink` strip; consistent naming for unresolved lanes |
+| 2026-12-29 | T3.2: Reset layout on a default layout is `aria-disabled` (described by "Nothing to reset"), not native `disabled` | Keeps focus on the button right after a reset; same pattern as the end Up/Down buttons (F6-1) |
+| 2026-12-29 | T3.2: end Up/Down carry the title "Already first" / "Already last"; a row's checkbox name includes its flag ("Salt Pact, unresolved, 1 scene, shown"); panel root `role="dialog"` with `aria-labelledby`, no `aria-modal` | The SDD asked for a named reason without text; the flag would otherwise be hidden from screen readers; non-modal per ADR-3 |
+| 2026-12-29 | T3.2: phone scrim closes on `click`, not `pointerdown` | A `pointerdown` close lets the tap's click land on the card underneath |
 
 ## Context
 
