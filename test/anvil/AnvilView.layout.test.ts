@@ -650,6 +650,37 @@ describe("the swimlane picker (F8-1)", () => {
 		expect(options.map((o) => o.textContent)).toEqual(["POV", "Location", "Plotline", "Character"]);
 	});
 
+	it("is named by a visible \"Group swimlanes by\" label between the mode toggle and the select (T1a)", async () => {
+		const a = await openAnvil(store(), "timeline");
+		a.mode("swimlane");
+		const label = a.bar("tl").querySelector<HTMLElement>(".sf-ws-tlkey-label");
+		const select = a.bar("tl").querySelector("select")!;
+		expect(label?.textContent).toBe("Group swimlanes by");
+		expect(label?.previousElementSibling?.classList.contains("sf-ws-tlmode")).toBe(true);
+		expect(label?.nextElementSibling).toBe(select);
+		expect(label?.classList.contains("sf-ws-tlkey-label--disabled")).toBe(false);
+		expect(label?.id).not.toBe("");
+		expect(select.getAttribute("aria-labelledby")).toBe(label?.id);
+		expect(select.hasAttribute("aria-label")).toBe(false);
+	});
+
+	it("dims the label with the select in Rail mode, and keeps both drawn (T1b)", async () => {
+		const a = await openAnvil(store(), "timeline");
+		const label = a.bar("tl").querySelector<HTMLElement>(".sf-ws-tlkey-label");
+		expect(label?.textContent).toBe("Group swimlanes by");
+		expect(label?.classList.contains("sf-ws-tlkey-label--disabled")).toBe(true);
+		expect(a.bar("tl").querySelector("select")?.classList.contains("sf-ws-tlkey-select--disabled")).toBe(true);
+		const css = readFileSync("styles.css", "utf8");
+		expect(css).toMatch(/\.sf-ws-tlkey-label--disabled\s*\{\s*opacity: 0\.5;/);
+	});
+
+	it("gives each Anvil its own label id", async () => {
+		const a = await openAnvil(store(), "timeline");
+		const b = await openAnvil(store(), "timeline", reopenOf(a));
+		const id = (x: Anvil): string | undefined => x.bar("tl").querySelector(".sf-ws-tlkey-label")?.id;
+		expect(id(a)).not.toBe(id(b));
+	});
+
 	it("choosing Character stores it for the scope and draws Character lanes", async () => {
 		const a = await swimlane(store(), "character");
 		expect(a.onSwimlaneByChange).toHaveBeenLastCalledWith(SCOPE, "character");

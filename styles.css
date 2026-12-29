@@ -3124,6 +3124,21 @@ body {
 	cursor: not-allowed;
 }
 
+/* "Group swimlanes by" (spec 021 mockups T1a/T1b): drawn like the Board's "Group by" label,
+   dimmed with the select in Rail mode. */
+.sf-ws-tlkey-label {
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.sf-ws-tlkey-label--disabled {
+	opacity: 0.5;
+}
+
+body.is-mobile .sf-ws-tlkey-label {
+	font-size: 12.5px;
+}
+
 /* ---- Board bar (spec 019 G1, ADR-12): "Group by" label + select, Board tab only ---- */
 .sf-ws-kbbar {
 	display: flex;

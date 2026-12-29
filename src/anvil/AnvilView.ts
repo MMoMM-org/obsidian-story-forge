@@ -507,6 +507,8 @@ function isBoardGroupBy(v: unknown): v is BoardGroupBy {
 
 /** Makes the Board bar's label id unique per Anvil, so two open Anvils never share it. */
 let boardBarSeq = 0;
+/** The same for the Timeline bar's "Group swimlanes by" label. */
+let timelineBarSeq = 0;
 
 export class AnvilView extends ItemView {
 	private _layout: AnvilLayout = "timeline";
@@ -567,6 +569,7 @@ export class AnvilView extends ItemView {
 	private _toggleEl: HTMLElement | null = null;
 	private _timelineBarEl: HTMLElement | null = null;
 	private _keySelectEl: HTMLSelectElement | null = null;
+	private _keyLabelEl: HTMLElement | null = null;
 	private _boardBarEl: HTMLElement | null = null;
 	private _plotgridBarEl: HTMLElement | null = null;
 	private _plotlinesBarEl: HTMLElement | null = null;
@@ -716,9 +719,12 @@ export class AnvilView extends ItemView {
 		modeGroup.createSpan({ cls: "sf-ws-tlmode-opt", text: "Rail" }).setAttribute("data-ws-tlmode", "rail");
 		modeGroup.createSpan({ cls: "sf-ws-tlmode-opt", text: "Swimlane" }).setAttribute("data-ws-tlmode", "swimlane");
 
-		// Group-by dropdown (Obsidian .dropdown). Enabled only in Swimlane mode.
+		// Group-by label and dropdown (Obsidian .dropdown), mockups T1a/T1b: both stay drawn,
+		// dimmed in Rail mode, where the select is disabled (_syncTimelineBar).
+		const keyLabelId = `sf-ws-tlkey-label-${++timelineBarSeq}`;
+		this._keyLabelEl = tlBar.createSpan({ cls: "sf-ws-tlkey-label", text: "Group swimlanes by", attr: { id: keyLabelId } });
 		const keySelect = tlBar.createEl("select", { cls: "dropdown sf-ws-tlkey-select" });
-		keySelect.setAttribute("aria-label", "Group swimlanes by");
+		keySelect.setAttribute("aria-labelledby", keyLabelId);
 		for (const k of SWIMLANE_KEYS) keySelect.createEl("option", { text: SWIMLANE_LABEL[k], value: k });
 		this.registerDomEvent(keySelect, "change", () => {
 			const k = keySelect.value;
@@ -1015,6 +1021,7 @@ export class AnvilView extends ItemView {
 			this._keySelectEl.disabled = railMode;
 			this._keySelectEl.classList.toggle("sf-ws-tlkey-select--disabled", railMode);
 		}
+		this._keyLabelEl?.classList.toggle("sf-ws-tlkey-label--disabled", this._timelineMode === "rail");
 		const lanes = this._layoutButtons.get("timeline");
 		if (lanes === undefined || this._timelineBarEl === null) return;
 		if (this._timelineMode === "rail") lanes.remove();
