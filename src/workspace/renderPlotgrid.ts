@@ -1,10 +1,10 @@
 /**
  * renderPlotgrid — read-only Scene × Plotline coverage matrix (M6 rework).
  *
- * Renders a grid where ROWS = ALL in-scope scenes, COLUMNS = ALL in-scope plotlines.
- * Columns are persistent: they come from the full plotline scope (resolvePlotlineScope),
- * so the grid NEVER collapses even when a plotline has zero scene memberships or when a
- * scene has zero plotlines.
+ * Renders a grid where ROWS = ALL in-scope scenes, COLUMNS = `model.plotlines`. The model's
+ * plotlines come from the full plotline scope (resolvePlotlineScope), so a plotline with zero
+ * scene memberships still has a column; the caller filters them by the view layout via
+ * `plotgridLayout` (spec 021). A scene with zero plotlines (or only hidden ones) keeps its row.
  *
  * This surface is READ-ONLY. There is NO click/keydown write path, no commit, no
  * processFrontMatter call, no InteractionHandler. Cells are purely informational.
@@ -69,7 +69,7 @@ export interface PlotgridLayoutDeps {
 /**
  * Render a read-only Scene × Plotline coverage matrix into `host`.
  *
- * Columns = all in-scope plotlines (persistent — never collapses).
+ * Columns = `model.plotlines`, already filtered and ordered by the caller via `plotgridLayout`.
  * Rows = all in-scope scenes (including 0-plotline scenes).
  *
  * @param host   Host element to render into

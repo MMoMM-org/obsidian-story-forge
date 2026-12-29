@@ -164,6 +164,18 @@ describe("renderPlotgrid — layout (spec 021 T4.4)", () => {
 		});
 	});
 
+	it("an empty scope with every column hidden draws only \"No scenes in scope.\", no note", () => {
+		const model = plotgridModelFromScope([], TWELVE.map(link), resolver(TWELVE));
+		const laid = plotgridLayout(model, hide(...TWELVE), "book");
+		expect(laid.summary.allHidden).toBe(true);
+
+		renderPlotgrid(host, laid.model, FORGE_STAGES, deps(laid));
+
+		expect(host.textContent).toBe("No scenes in scope.");
+		expect(host.querySelector(".sf-lp-note")).toBeNull();
+		expect(host.querySelector(".sf-pg-table")).toBeNull();
+	});
+
 	it("draws no note while a column is shown", () => {
 		const laid = plotgridLayout(twelveModel(), hide(...TWELVE.slice(1)), "book");
 

@@ -2,8 +2,8 @@
  * renderPlotgrid.test.ts — read-only Scene × Plotline coverage matrix (M6 rework).
  *
  * The Plotgrid is now a READ-ONLY coverage view. Tests assert:
- *   - ALL scope plotlines are columns (persistent — including 0-scene plotlines,
- *     grid never collapses)
+ *   - every plotline in `model.plotlines` is a column, including 0-scene plotlines
+ *     (the view layout filters that list before the renderer: renderPlotgrid.layout.test.ts)
  *   - ALL in-scope scenes are rows (including 0-plotline scenes)
  *   - Filled cell shows status·when content
  *   - Colour-coded column headers
