@@ -35,8 +35,8 @@ import {
 } from "../__mocks__/obsidian";
 import { AnvilView, type AnvilLayout } from "anvil/AnvilView";
 import { DEBOUNCE_MS, WORKSPACE_VIEW_TYPE } from "pluginConstants";
+import { createFileClassCache, type OwnedFileClassCache } from "fileclass/fileClassVault";
 import type { BoardGroupBy } from "workspace/boardGrouping";
-import { ANNOUNCE, MENU_TEXT } from "workspace/layoutViews";
 import type { ViewLayouts } from "workspace/viewLayout";
 import type { SwimlaneKey } from "workspace/workspaceModel";
 import type { UndoJournal } from "undo/undoJournal";
@@ -458,7 +458,7 @@ describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 		drag(a.card(sceneA(3)), a.col("status:done"));
 		await settle();
 		expect(first.app.fileManager._getFrontmatter(sceneA(3))).toMatchObject({ status: "done", order: 60 });
-		expect(a.live()).toBe(ANNOUNCE.dropped("done"));
+		expect(a.live()).toBe("Dropped in done, collapsed");
 		expect(a.col("status:done").querySelector(".sf-kb-col-count")?.textContent).toBe("2");
 
 		// Group by Act: reorder the acts (Act 4 is hidden below, after Status is checked).
@@ -556,9 +556,9 @@ describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 		a.resetLayout();
 		a.toggleCollapse("status:draft");
 		a.expandStrip("status:draft");
-		a.menuItem("status:revised", MENU_TEXT.collapse);
+		a.menuItem("status:revised", "Collapse");
 		a.expandStrip("status:revised"); // a strip is one button: no "…" on it
-		a.menuItem("status:outline", MENU_TEXT.hide);
+		a.menuItem("status:outline", "Hide");
 		click(a.view.contentEl.querySelector(".sf-kb-hidden-chip")!); // opens the panel, changes nothing
 		// Board, Act: panel move up/down and Alt+↑/↓; menu Move left/right; collapse; hide.
 		a.pickGroupBy("act");
@@ -567,17 +567,21 @@ describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 		a.moveUp("act:3");
 		a.altMove("act:2", "ArrowDown");
 		a.setChecked("act:4", false);
-		a.menuItem("act:3", MENU_TEXT.moveRight);
-		a.menuItem("act:1", MENU_TEXT.moveLeft);
+		a.menuItem("act:3", "Move right");
+		a.menuItem("act:1", "Move left");
 		a.toggleCollapse("act:1");
 		a.toggleCollapse("none");
 		expect(plugin.settings.viewLayouts.board?.[SCOPE_A]).toMatchObject({ act: { hidden: ["act:4"] }, status: { hidden: ["status:outline"] } });
 
-		// Timeline: Rail section collapse; lanes by Plotline and by Character: hide, move, Show all, Reset.
+		// Timeline: Rail section collapse and expand; lanes by Plotline and by Character: hide, move, Show all, Reset.
 		a.tab("timeline");
 		a.mode("rail");
 		a.toggleSection("act:2");
 		expect(a.sections()["act:2"]).toBe(false);
+		a.toggleSection("act:2");
+		expect(a.sections()["act:2"]).toBe(true);
+		a.toggleSection("act:1");
+		expect(a.sections()["act:1"]).toBe(false);
 		a.mode("swimlane");
 		a.pickSwimlane("plotline");
 		a.openPanel("tl");
@@ -593,7 +597,7 @@ describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 		a.moveDown("character:Ada");
 		expect(a.laneHeads().some((h) => h.includes("Bo"))).toBe(false);
 
-		// Plotgrid: hide, move, Show all, hide again.
+		// Plotgrid: hide, move, Show all, Reset layout, hide again.
 		a.tab("plotgrid");
 		a.openPanel("pg");
 		a.setChecked("unresolved:Ghost", false);
@@ -601,13 +605,26 @@ describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 		a.moveDown("plotline:Arc");
 		a.setChecked("plotline:Arc", false);
 		expect(a.pgCols()).toEqual(["Ghost"]);
+		a.resetLayout();
+		expect(a.pgCols()).toEqual(["Arc", "Ghost"]);
+		a.setChecked("plotline:Arc", false);
 
-		// Plotlines: section collapse, hide, move.
+		// Plotlines: section collapse and expand, hide, Show all, move, Reset layout, hide again.
 		a.tab("plotlines");
+		a.toggleSection("plotline:Arc");
+		expect(a.sections()["plotline:Arc"]).toBe(false);
+		a.toggleSection("plotline:Arc");
+		expect(a.sections()["plotline:Arc"]).toBe(true);
 		a.toggleSection("plotline:Arc");
 		a.openPanel("pl");
 		a.setChecked("unassigned", false);
+		a.showAll();
 		a.moveDown("plotline:Arc");
+		a.resetLayout();
+		expect(a.sections()["plotline:Arc"]).toBe(true);
+		a.toggleSection("unresolved:Ghost");
+		a.openPanel("pl");
+		a.setChecked("unassigned", false);
 		await flush();
 		expect(Object.keys(plugin.settings.viewLayouts).sort()).toEqual(["board", "plotgrid", "plotlines", "timeline"]);
 
@@ -711,11 +728,17 @@ interface World {
 }
 
 const worlds: AnvilView[] = [];
+const caches: OwnedFileClassCache[] = [];
 
 async function openWorld(
 	notes: Notes,
-	opts: { groupBy?: BoardGroupBy; swimlaneBy?: SwimlaneKey; layouts?: ViewLayouts; book?: string } = {},
+	opts: {
+		groupBy?: BoardGroupBy; swimlaneBy?: SwimlaneKey; layouts?: ViewLayouts; book?: string;
+		/** An fc-scene.md, read by the real FileClass cache: the stage list. Absent → the _forge default. */
+		fcScene?: Record<string, unknown>;
+	} = {},
 ): Promise<World> {
+	if (opts.fcScene) notes = { ...notes, [FC_PATH]: opts.fcScene };
 	const h = setup(notes);
 	const files = Object.keys(notes).map((p) => h.app.vault.getFileByPath(p)!);
 	wireMetadata(h.app, files);
@@ -724,8 +747,10 @@ async function openWorld(
 	const record = { value: opts.layouts ?? {} };
 	const leaf = new WorkspaceLeaf();
 	(leaf as unknown as { app: App }).app = h.app;
+	const fileClasses = opts.fcScene ? createFileClassCache(h.app, () => FC_FOLDER, () => {}) : undefined;
+	if (fileClasses) caches.push(fileClasses);
 	const view = new AnvilView(leaf, {
-		editor: { getDock: () => "bottom" },
+		editor: { getDock: () => "bottom", ...(fileClasses ? { fileClasses } : {}) },
 		undo: h.journal,
 		board: { getGroupBy: () => opts.groupBy ?? "status", onGroupByChange: () => {} },
 		timeline: { getSwimlaneBy: () => opts.swimlaneBy ?? "plotline", onSwimlaneByChange: () => {} },
@@ -743,6 +768,7 @@ async function closeWorlds(): Promise<void> {
 		view.contentEl.remove();
 		await view.onClose();
 	}
+	for (const cache of caches.splice(0)) cache.dispose();
 	teardownAndCheckUntouched();
 }
 
@@ -946,6 +972,69 @@ describe("spec 021 — drops across every column pair under a layout (F2-3, F6-7
 			expect(r.changed).toEqual({});
 		});
 	});
+
+	describe("refused columns: an unknown stage after a rename (W2, W5)", () => {
+		const m = STATUS_MATRIX;
+		// outline renamed to plan in fc-scene.md: M2 and M3 still hold outline, an unknown column.
+		const RENAMED = ["idea", "plan", "draft", "revised", "done", "final"];
+		const UNKNOWN = "status:outline";
+		const sources = ["status:idea", "status:draft", "status:revised", "status:done", "status:final", "none"];
+		const collapsedUnknown = { hidden: [], collapsed: [`unknown:${UNKNOWN}`] };
+
+		async function dropOnUnknown(from: string, layout: Matrix["layout"] | null, to = UNKNOWN): Promise<{ changed: Notes; el: Element }> {
+			const w = await openWorld(m.notes, { fcScene: fcSceneWith(RENAMED), ...(layout ? { layouts: record(m, layout) } : {}) });
+			const paths = Object.keys(m.notes);
+			const before = snapshotOf(w.h, paths);
+			const el = w.a.col(to);
+			drag(w.a.card(m.sourceOf[from]!), el);
+			await vi.runAllTimersAsync();
+			const changed = changes(w.h, paths, before);
+			await closeWorlds();
+			return { changed, el };
+		}
+
+		it("draws outline as an unknown column after plan, and as an unknown strip when collapsed", async () => {
+			const w = await openWorld(m.notes, { fcScene: fcSceneWith(RENAMED) });
+			expect(w.a.colKeys()).toEqual([...statusKeys(RENAMED), UNKNOWN, "none"]);
+			expect(w.a.col(UNKNOWN).hasAttribute("data-sf-col-unknown")).toBe(true);
+			await closeWorlds();
+			const c = await openWorld(m.notes, { fcScene: fcSceneWith(RENAMED), layouts: record(m, collapsedUnknown) });
+			expect(c.a.collapsedCols()).toEqual([UNKNOWN]);
+			expect(c.a.col(UNKNOWN).hasAttribute("data-sf-col-unknown")).toBe(true);
+		});
+
+		it.each(sources)("%s → the expanded unknown column writes nothing", async (from) => {
+			expect((await dropOnUnknown(from, null)).changed).toEqual({});
+		});
+
+		it.each(sources)("%s → the collapsed unknown strip writes nothing", async (from) => {
+			expect((await dropOnUnknown(from, collapsedUnknown)).changed).toEqual({});
+		});
+
+		it("control: the same drag onto the list column plan writes plan", async () => {
+			const { changed } = await dropOnUnknown("status:idea", null, "status:plan");
+			expect(changed[m.sourceOf["status:idea"]!]).toMatchObject({ status: "plan" });
+		});
+
+		// The DOM attribute refuses both drawn forms on its own; the model-side refusal shows when the
+		// two disagree: the card was armed while outline was unknown, and the list is restored while it
+		// is held, so the redrawn outline column carries no attribute (SDD W2: the strategy's columns
+		// are frozen at render).
+		it.each(sources)("%s → outline restored to the list while held: the strategy armed with it unknown refuses it", async (from) => {
+			const w = await openWorld(m.notes, { fcScene: fcSceneWith(RENAMED) });
+			const paths = Object.keys(m.notes);
+			const before = snapshotOf(w.h, paths);
+			startDrag(w.a.card(m.sourceOf[from]!));
+			w.h.outsideEdit(FC_PATH, { fields: fcSceneWith(FORGE).fields });
+			w.h.app.metadataCache.trigger("changed", w.h.app.vault.getFileByPath(FC_PATH));
+			await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
+			expect(w.a.colKeys()).toEqual([...statusKeys(FORGE), "none"]);
+			expect(w.a.col(UNKNOWN).hasAttribute("data-sf-col-unknown")).toBe(false);
+			endDrag(w.a.col(UNKNOWN));
+			await vi.runAllTimersAsync();
+			expect(changes(w.h, paths, before)).toEqual({});
+		});
+	});
 });
 
 // ---------------------------------------------------------------------------
@@ -997,10 +1086,21 @@ interface ParityCase {
 }
 
 /**
- * SHA-256 of the head and body DOM the pre-spec bundle draws for PARITY (git cf39b5c, the commit
- * before spec 021 code, rendered by the same AnvilView set-up in an isolated copy). The strings
- * were compared in full against HEAD as well; a digest keeps this file free of a 66 KB snapshot.
- * A deliberate DOM change in a later spec re-derives them (and says so in its decision log).
+ * SHA-256 of the head and body DOM the pre-spec bundle draws for PARITY. Derivation:
+ *
+ *   1. `git archive cf39b5c` (the commit before spec 021 code) into a temp dir, node_modules
+ *      symlinked, dist/*.json copied in;
+ *   2. this file copied in unchanged except for the assertion below, which instead appends the
+ *      digests to a file; the 11 PARITY_CASES run there against the pre-spec src/ with the same
+ *      fixture and the same AnvilView set-up;
+ *   3. each `.sf-ws-head` / `.sf-ws-body` goes through `withoutAdditions` and then sha256, so the
+ *      pre-spec DOM gets the same normalisation as HEAD (nothing to strip there; label ids and the
+ *      swimlane select's name normalised alike).
+ *
+ * `node scripts/parity-digests.mjs [<ref>]` does exactly that and prints this object (not part of
+ * `npm test`). The full strings were also compared against HEAD once; a digest keeps this file
+ * free of a 66 KB snapshot. A deliberate DOM change in a later spec re-derives them from its own
+ * pre-spec commit and says so in its decision log.
  */
 const PRE_SPEC: Record<string, { head: string; body: string }> = {
 	"board-status": {
