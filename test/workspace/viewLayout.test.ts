@@ -6,7 +6,7 @@
  * collapsed. `LAYOUT_FIELDS` is the one source of what a (view, grouping) may store.
  *
  * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples, Complex Logic, ADR-1, ADR-2, ADR-4
- * @ref docs/XDD/specs/021-visible-columns-lanes/plan/phase-1.md (T1.1)
+ * @ref docs/XDD/specs/021-visible-columns-lanes/plan/phase-1.md (T1.1, T1.2)
  */
 
 import { describe, it, expect } from "vitest";
@@ -18,9 +18,17 @@ import {
 	isDefaultLayout,
 	LAYOUT_FIELDS,
 	LAYOUT_VIEWS,
+	layoutOf,
+	moveItem,
+	resetLayout,
+	setHidden,
+	showAll,
+	toggleCollapsed,
+	withLayout,
 	type ItemKind,
 	type LayoutSubject,
 	type ViewLayout,
+	type ViewLayouts,
 } from "workspace/viewLayout";
 
 // ---------------------------------------------------------------------------
@@ -151,7 +159,7 @@ describe("applyLayout (rules)", () => {
 	it("keeps the item and kind on each laid item", () => {
 		const a = mv("a");
 		const laid = applyLayout(subjectOf([a]), EMPTY_LAYOUT);
-		expect(laid.items[0]).toEqual({ item: a, key: "a", kind: "movable", hidden: false, collapsed: false });
+		expect(laid.items[0]).toEqual({ item: a, key: "a", kind: "movable", hidden: false, collapsed: false, collapsible: true });
 	});
 });
 
@@ -354,5 +362,287 @@ describe("EMPTY_LAYOUT and isDefaultLayout", () => {
 		expect(isDefaultLayout(layout({ order: ["a"] }))).toBe(false);
 		expect(isDefaultLayout(layout({ hidden: ["a"] }))).toBe(false);
 		expect(isDefaultLayout(layout({ collapsed: ["a"] }))).toBe(false);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// T1.2 — mutations
+// ---------------------------------------------------------------------------
+
+const laidOf = (items: readonly Item[], lay: ViewLayout = EMPTY_LAYOUT, reorderable = true) =>
+	applyLayout(subjectOf(items, reorderable), lay);
+
+describe("setHidden", () => {
+	const items = [mv("a"), mv("b"), tl("t"), fx("none")];
+
+	it("hides and shows an item, keeping order and collapsed", () => {
+		const start = layout({ order: ["b", "a"], collapsed: ["a"] });
+		const hid = setHidden(start, laidOf(items, start), "a", true);
+		expect(hid).toEqual(layout({ order: ["b", "a"], hidden: ["a"], collapsed: ["a"] }));
+		const shown = setHidden(hid, laidOf(items, hid), "a", false);
+		expect(shown).toEqual(start);
+	});
+
+	it("keeps stale hidden keys when showing an item", () => {
+		const start = layout({ hidden: ["gone", "a"] });
+		expect(setHidden(start, laidOf(items, start), "a", false).hidden).toEqual(["gone"]);
+	});
+
+	it("refuses the last shown hideable item, a tail item counting (same object)", () => {
+		const start = layout({ hidden: ["a", "b"] });
+		expect(setHidden(start, laidOf(items, start), "t", true)).toBe(start);
+		const twoShown = layout({ hidden: ["a"] });
+		expect(setHidden(twoShown, laidOf(items, twoShown), "t", true).hidden).toEqual(["a", "t"]);
+		expect(setHidden(twoShown, laidOf(items, twoShown), "b", true).hidden).toEqual(["a", "b"]);
+	});
+
+	it("refuses from the layout passed in, not from a stale laid (F1-8)", () => {
+		const staleLaid = laidOf(items, EMPTY_LAYOUT);
+		const fresh = layout({ hidden: ["a", "t"] });
+		expect(setHidden(fresh, staleLaid, "b", true)).toBe(fresh);
+	});
+
+	it("refuses a fixed key, an unknown key, and a no-op (same object)", () => {
+		const start = layout();
+		const laid = laidOf(items, start);
+		expect(setHidden(start, laid, "none", true)).toBe(start);
+		expect(setHidden(start, laid, "gone", true)).toBe(start);
+		expect(setHidden(start, laid, "a", false)).toBe(start);
+		const hid = layout({ hidden: ["a"] });
+		expect(setHidden(hid, laidOf(items, hid), "a", true)).toBe(hid);
+	});
+});
+
+describe("moveItem", () => {
+	const items = [mv("a"), mv("b"), mv("c"), tl("t"), fx("none")];
+
+	it("swaps by one among movable items", () => {
+		expect(moveItem(EMPTY_LAYOUT, laidOf(items), "a", 1).order).toEqual(["b", "a", "c"]);
+		expect(moveItem(EMPTY_LAYOUT, laidOf(items), "c", -1).order).toEqual(["a", "c", "b"]);
+	});
+
+	it("moves past hidden items by default (the panel lists them)", () => {
+		const start = layout({ hidden: ["b"] });
+		const next = moveItem(start, laidOf(items, start), "a", 1);
+		expect(next.order).toEqual(["b", "a", "c"]);
+		expect(next.hidden).toEqual(["b"]);
+	});
+
+	it("stores no order after moving and moving back", () => {
+		const once = moveItem(EMPTY_LAYOUT, laidOf(items), "b", -1);
+		const back = moveItem(once, laidOf(items, once), "b", 1);
+		expect(back.order).toEqual([]);
+	});
+
+	it("refuses at the ends, for an unknown, tail or fixed key (same object)", () => {
+		const laid = laidOf(items);
+		expect(moveItem(EMPTY_LAYOUT, laid, "a", -1)).toBe(EMPTY_LAYOUT);
+		expect(moveItem(EMPTY_LAYOUT, laid, "c", 1)).toBe(EMPTY_LAYOUT);
+		expect(moveItem(EMPTY_LAYOUT, laid, "gone", 1)).toBe(EMPTY_LAYOUT);
+		expect(moveItem(EMPTY_LAYOUT, laid, "t", -1)).toBe(EMPTY_LAYOUT);
+		expect(moveItem(EMPTY_LAYOUT, laid, "none", -1)).toBe(EMPTY_LAYOUT);
+	});
+
+	it("refuses when the subject is not reorderable (Status)", () => {
+		expect(moveItem(EMPTY_LAYOUT, laidOf(items, EMPTY_LAYOUT, false), "a", 1)).toBe(EMPTY_LAYOUT);
+	});
+
+	it("with skipHidden swaps with the nearest shown neighbour", () => {
+		const start = layout({ hidden: ["b"] });
+		expect(moveItem(start, laidOf(items, start), "a", 1, true).order).toEqual(["c", "b", "a"]);
+		expect(moveItem(start, laidOf(items, start), "c", -1, true).order).toEqual(["c", "b", "a"]);
+	});
+
+	it("with skipHidden refuses when no shown neighbour exists in that direction", () => {
+		const start = layout({ hidden: ["b", "c"] });
+		expect(moveItem(start, laidOf(items, start), "a", 1, true)).toBe(start);
+	});
+
+	it("drops a stale order key on the next move, keeping stale hidden and collapsed (F6-4)", () => {
+		const start = layout({ order: ["gone", "c"], hidden: ["old"], collapsed: ["old"] });
+		const next = moveItem(start, laidOf(items, start), "a", 1);
+		expect(next).toEqual(layout({ order: ["c", "b", "a"], hidden: ["old"], collapsed: ["old"] }));
+	});
+});
+
+describe("toggleCollapsed", () => {
+	const items = [mv("a"), fx("new", false), fx("none")];
+
+	it("collapses and expands an item, including a fixed collapsible one", () => {
+		const once = toggleCollapsed(EMPTY_LAYOUT, laidOf(items), "none");
+		expect(once.collapsed).toEqual(["none"]);
+		expect(toggleCollapsed(once, laidOf(items, once), "none").collapsed).toEqual([]);
+	});
+
+	it("reports collapsible on each laid item", () => {
+		expect(laidOf(items).items.map((i) => i.collapsible)).toEqual([true, false, true]);
+	});
+
+	it("refuses a non-collapsible item and an unknown key (same object)", () => {
+		expect(toggleCollapsed(EMPTY_LAYOUT, laidOf(items), "new")).toBe(EMPTY_LAYOUT);
+		expect(toggleCollapsed(EMPTY_LAYOUT, laidOf(items), "gone")).toBe(EMPTY_LAYOUT);
+	});
+
+	it("keeps stale collapsed keys", () => {
+		const start = layout({ collapsed: ["old", "a"] });
+		expect(toggleCollapsed(start, laidOf(items, start), "a").collapsed).toEqual(["old"]);
+	});
+});
+
+describe("showAll and resetLayout", () => {
+	const items = [mv("a"), mv("b"), tl("t")];
+
+	it("showAll clears the hidden keys of present items, keeps stale ones, order and collapsed (F1-5)", () => {
+		const start = layout({ order: ["b"], hidden: ["a", "gone", "t"], collapsed: ["a"] });
+		expect(showAll(start, laidOf(items, start))).toEqual(layout({ order: ["b"], hidden: ["gone"], collapsed: ["a"] }));
+	});
+
+	it("resetLayout returns EMPTY_LAYOUT (F1-6)", () => {
+		expect(resetLayout()).toBe(EMPTY_LAYOUT);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// T1.2 — record helpers
+// ---------------------------------------------------------------------------
+
+function deepFreeze<T>(o: T): T {
+	if (o !== null && typeof o === "object") {
+		for (const v of Object.values(o)) deepFreeze(v);
+		Object.freeze(o);
+	}
+	return o;
+}
+
+/** The W6 record (SDD Runtime View). */
+function w6(): ViewLayouts {
+	return {
+		board: {
+			"book:B": {
+				status: { hidden: ["status:outline", "status:final"], collapsed: ["status:done"] },
+				act: { order: ["act:3", "act:2", "act:1"], hidden: ["act:4"] },
+			},
+		},
+		timeline: { "book:B": { rail: { collapsed: ["act:2"] }, pov: { hidden: ["pov:Bo"] } } },
+		plotlines: { "book:B": { groups: { hidden: ["unassigned"], collapsed: ["plotline:Heist"] } } },
+	};
+}
+
+describe("layoutOf", () => {
+	it("returns EMPTY_LAYOUT when absent at any level", () => {
+		const r = w6();
+		expect(layoutOf({}, "board", "book:B", "act")).toBe(EMPTY_LAYOUT);
+		expect(layoutOf(r, "plotgrid", "book:B", "plotlines")).toBe(EMPTY_LAYOUT);
+		expect(layoutOf(r, "board", "book:A", "act")).toBe(EMPTY_LAYOUT);
+		expect(layoutOf(r, "board", "book:B", "pov")).toBe(EMPTY_LAYOUT);
+	});
+
+	it("reads a stored layout with absent fields as empty arrays", () => {
+		expect(layoutOf(w6(), "board", "book:B", "act")).toEqual(
+			layout({ order: ["act:3", "act:2", "act:1"], hidden: ["act:4"] }),
+		);
+	});
+
+	it("keeps the same key under two groupings or views apart (F4-9, F8-5)", () => {
+		const r = w6();
+		expect(layoutOf(r, "timeline", "book:B", "rail").collapsed).toEqual(["act:2"]);
+		expect(layoutOf(r, "board", "book:B", "act").collapsed).toEqual([]);
+		expect(layoutOf(r, "timeline", "book:B", "pov").hidden).toEqual(["pov:Bo"]);
+		expect(layoutOf(r, "board", "book:B", "pov")).toBe(EMPTY_LAYOUT);
+	});
+
+	it("reads own keys only (__proto__, constructor as scope or grouping)", () => {
+		const r = w6();
+		expect(layoutOf(r, "board", "__proto__", "act")).toBe(EMPTY_LAYOUT);
+		expect(layoutOf(r, "board", "constructor", "act")).toBe(EMPTY_LAYOUT);
+		expect(layoutOf(r, "board", "book:B", "constructor")).toBe(EMPTY_LAYOUT);
+		const own: ViewLayouts = { board: Object.fromEntries([["__proto__", { act: { hidden: ["act:1"] } }]]) };
+		expect(layoutOf(own, "board", "__proto__", "act").hidden).toEqual(["act:1"]);
+	});
+});
+
+describe("withLayout", () => {
+	it("does not change the input record", () => {
+		const r = deepFreeze(w6());
+		const next = withLayout(r, "board", "book:B", "act", layout({ hidden: ["act:9"] }), []);
+		expect(r).toEqual(w6());
+		expect(next.board?.["book:B"]?.act).toEqual({ hidden: ["act:9"] });
+	});
+
+	it("Reset layout of board/status deletes only that entry (W6, F1-6)", () => {
+		const next = withLayout(w6(), "board", "book:B", "status", EMPTY_LAYOUT, []);
+		const expected = w6();
+		delete expected.board?.["book:B"]?.status;
+		expect(next).toEqual(expected);
+	});
+
+	it("prunes empty grouping, scope and view maps (F4-5)", () => {
+		const r: ViewLayouts = { plotgrid: { "book:B": { plotlines: { hidden: ["plotline:A"] } } }, board: w6().board };
+		expect(withLayout(r, "plotgrid", "book:B", "plotlines", EMPTY_LAYOUT, [])).toEqual({ board: w6().board });
+		expect(withLayout({}, "plotgrid", "book:B", "plotlines", EMPTY_LAYOUT, [])).toEqual({});
+	});
+
+	it("stores an order equal to natural as absent", () => {
+		const next = withLayout({}, "board", "none", "act", layout({ order: ["act:1", "act:2"], hidden: ["act:2"] }), ["act:1", "act:2"]);
+		expect(next).toEqual({ board: { none: { act: { hidden: ["act:2"] } } } });
+		const moved = withLayout({}, "board", "none", "act", layout({ order: ["act:2", "act:1"] }), ["act:1", "act:2"]);
+		expect(moved).toEqual({ board: { none: { act: { order: ["act:2", "act:1"] } } } });
+	});
+
+	it("writes only the fields LAYOUT_FIELDS allows (no order for Status, no hidden for Rail)", () => {
+		const all = layout({ order: ["x:2", "x:1"], hidden: ["x:1"], collapsed: ["x:2"] });
+		expect(withLayout({}, "board", "none", "status", all, ["x:1", "x:2"])).toEqual({
+			board: { none: { status: { hidden: ["x:1"], collapsed: ["x:2"] } } },
+		});
+		expect(withLayout({}, "timeline", "none", "rail", all, ["x:1", "x:2"])).toEqual({
+			timeline: { none: { rail: { collapsed: ["x:2"] } } },
+		});
+		expect(withLayout({}, "board", "none", "nope", all, [])).toEqual({});
+	});
+
+	it("keeps board/act and timeline/rail collapse of act:2 as separate entries (F7-9)", () => {
+		const a = withLayout({}, "board", "book:B", "act", layout({ collapsed: ["act:2"] }), []);
+		const b = withLayout(a, "timeline", "book:B", "rail", layout({ collapsed: ["act:2"] }), []);
+		const c = withLayout(b, "board", "book:B", "act", EMPTY_LAYOUT, []);
+		expect(c).toEqual({ timeline: { "book:B": { rail: { collapsed: ["act:2"] } } } });
+	});
+
+	it("leaves other scopes and views untouched (F4-2, F4-3, F4-4)", () => {
+		const r = w6();
+		const next = withLayout(r, "board", "book:A", "act", layout({ hidden: ["act:1"] }), []);
+		expect(next.board?.["book:B"]).toEqual(w6().board?.["book:B"]);
+		expect(next.timeline).toEqual(w6().timeline);
+		expect(next.plotlines).toEqual(w6().plotlines);
+		expect(next.board?.["book:A"]).toEqual({ act: { hidden: ["act:1"] } });
+	});
+
+	it("stores __proto__ and constructor scopes as own data properties", () => {
+		const next = withLayout({}, "board", "__proto__", "act", layout({ hidden: ["act:1"] }), []);
+		expect(Object.prototype.hasOwnProperty.call(next.board, "__proto__")).toBe(true);
+		expect(layoutOf(next, "board", "__proto__", "act").hidden).toEqual(["act:1"]);
+		expect(layoutOf(next, "board", "constructor", "act")).toBe(EMPTY_LAYOUT);
+	});
+
+	it("does not share arrays with the layout passed in", () => {
+		const hidden = ["act:1"];
+		const next = withLayout({}, "board", "none", "act", layout({ hidden }), []);
+		hidden.push("act:2");
+		expect(next.board?.none?.act?.hidden).toEqual(["act:1"]);
+	});
+});
+
+describe("rename case (F4-9)", () => {
+	it.each([
+		["plotline:Heist", "plotline:Heist Two"],
+		["character:Ada", "character:Ada Lind"],
+	])("a stored %s matches nothing after the note becomes %s, and is kept", (oldKey, newKey) => {
+		const stored = layout({ order: ["x", oldKey], hidden: [oldKey] });
+		const items = [mv(newKey), mv("x"), mv("y")];
+		const laid = laidOf(items, stored);
+		expect(laid.items.find((i) => i.key === newKey)?.hidden).toBe(false);
+		expect(keysOf(laid)).toEqual(["x", newKey, "y"]);
+		const record = withLayout({}, "timeline", "none", "plotline", stored, laid.natural);
+		expect(layoutOf(record, "timeline", "none", "plotline").hidden).toEqual([oldKey]);
+		expect(showAll(stored, laid)).toBe(stored);
 	});
 });

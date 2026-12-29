@@ -8,7 +8,10 @@
  * `LAYOUT_FIELDS` is the one source of what a (view, grouping) may store (ADR-2).
  * No DOM, no App, no `obsidian` import; grouping ids are literals pinned by a test.
  *
- * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples, Complex Logic, ADR-1, ADR-2, ADR-4
+ * Mutations return a new ViewLayout; a refused change returns the SAME object, so callers
+ * test `next !== layout`. `withLayout` is the only place a stored record is built.
+ *
+ * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples, Complex Logic, Error Handling, ADR-1, ADR-2, ADR-4
  */
 
 // ---------------------------------------------------------------------------
@@ -61,6 +64,8 @@ export interface LaidItem<T> {
 	kind: ItemKind;
 	hidden: boolean;
 	collapsed: boolean;
+	/** The subject's collapsible(item); toggleCollapsed refuses when false. */
+	collapsible: boolean;
 }
 
 export interface Laid<T> {
@@ -150,13 +155,15 @@ export function applyLayout<T>(subject: LayoutSubject<T>, layout: ViewLayout): L
 	const hiddenKeys = new Set(layout.hidden);
 	const collapsedKeys = new Set(layout.collapsed);
 	const entries = subject.items.map((item) => ({ item, key: subject.keyOf(item), kind: subject.kindOf(item) }));
-	const items = displayOrder(entries, subject, layout).map(
-		(e): LaidItem<T> => ({
+	const items = displayOrder(entries, subject, layout).map((e): LaidItem<T> => {
+		const collapsible = subject.collapsible?.(e.item) ?? true;
+		return {
 			...e,
 			hidden: e.kind !== "fixed" && hiddenKeys.has(e.key),
-			collapsed: (subject.collapsible?.(e.item) ?? true) && collapsedKeys.has(e.key),
-		}),
-	);
+			collapsed: collapsible && collapsedKeys.has(e.key),
+			collapsible,
+		};
+	});
 	const hideable = items.filter((i) => i.kind !== "fixed");
 	const shown = hideable.filter((i) => !i.hidden);
 	return {
@@ -168,4 +175,139 @@ export function applyLayout<T>(subject: LayoutSubject<T>, layout: ViewLayout): L
 		allHidden: hideable.length > 0 && shown.length === 0,
 		reorderable: subject.reorderable,
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Mutations — a refused change returns the same object
+// ---------------------------------------------------------------------------
+
+function findItem<T>(laid: Laid<T>, key: string): LaidItem<T> | undefined {
+	return laid.items.find((i) => i.key === key);
+}
+
+function sameKeys(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((k, i) => k === b[i]);
+}
+
+/** True when hiding `key` would leave no hideable item shown, counted from `layout` (F1-8). */
+function hidesLastShown<T>(layout: ViewLayout, laid: Laid<T>, key: string): boolean {
+	const hiddenKeys = new Set(layout.hidden);
+	return laid.items.every((i) => i.kind === "fixed" || i.key === key || hiddenKeys.has(i.key));
+}
+
+/** Hides or shows an item; refuses a fixed or unknown key, a no-op, and the last shown item. */
+export function setHidden<T>(layout: ViewLayout, laid: Laid<T>, key: string, hidden: boolean): ViewLayout {
+	const item = findItem(laid, key);
+	if (item === undefined || item.kind === "fixed") return layout;
+	if (layout.hidden.includes(key) === hidden) return layout;
+	if (!hidden) return { ...layout, hidden: layout.hidden.filter((k) => k !== key) };
+	if (hidesLastShown(layout, laid, key)) return layout;
+	return { ...layout, hidden: [...layout.hidden, key] };
+}
+
+/** The index `delta` steps from `from`, past hidden keys when `skipHidden`; -1 when none. */
+function neighbourIndex(keys: readonly string[], from: number, delta: -1 | 1, hidden: ReadonlySet<string> | null): number {
+	for (let to = from + delta; to >= 0 && to < keys.length; to += delta) {
+		const key = keys[to];
+		if (key !== undefined && (hidden === null || !hidden.has(key))) return to;
+	}
+	return -1;
+}
+
+/**
+ * Swaps a movable item with its neighbour in display order (hidden ones included, or the
+ * nearest shown one with `skipHidden`). `order` is rewritten from the result, so stale
+ * order keys drop out; equal to natural it is stored as []. Refuses when not reorderable.
+ */
+export function moveItem<T>(layout: ViewLayout, laid: Laid<T>, key: string, delta: -1 | 1, skipHidden = false): ViewLayout {
+	if (!laid.reorderable) return layout;
+	const movable = laid.items.filter((i) => i.kind === "movable").map((i) => i.key);
+	const from = movable.indexOf(key);
+	if (from < 0) return layout;
+	const to = neighbourIndex(movable, from, delta, skipHidden ? new Set(layout.hidden) : null);
+	if (to < 0) return layout;
+	[movable[from], movable[to]] = [movable[to] ?? key, key];
+	return { ...layout, order: sameKeys(movable, laid.natural) ? [] : movable };
+}
+
+/** Collapses or expands an item; refuses an unknown or non-collapsible one. Stale keys stay. */
+export function toggleCollapsed<T>(layout: ViewLayout, laid: Laid<T>, key: string): ViewLayout {
+	const item = findItem(laid, key);
+	if (item === undefined || !item.collapsible) return layout;
+	const collapsed = layout.collapsed.includes(key)
+		? layout.collapsed.filter((k) => k !== key)
+		: [...layout.collapsed, key];
+	return { ...layout, collapsed };
+}
+
+/** Clears the hidden keys of the items present now; stale hidden keys stay (PRD Rule 1). */
+export function showAll<T>(layout: ViewLayout, laid: Laid<T>): ViewLayout {
+	const present = new Set(laid.items.map((i) => i.key));
+	const hidden = layout.hidden.filter((k) => !present.has(k));
+	return hidden.length === layout.hidden.length ? layout : { ...layout, hidden };
+}
+
+/** The default layout (F1-6). */
+export function resetLayout(): ViewLayout {
+	return EMPTY_LAYOUT;
+}
+
+// ---------------------------------------------------------------------------
+// Record helpers (immutable, own keys only)
+// ---------------------------------------------------------------------------
+
+function ownValue<V>(map: Readonly<Record<string, V>> | undefined, key: string): V | undefined {
+	if (map === undefined || !Object.prototype.hasOwnProperty.call(map, key)) return undefined;
+	return map[key];
+}
+
+function storedArray(value: unknown): readonly string[] {
+	return Array.isArray(value) ? (value as string[]) : [];
+}
+
+/** The layout stored for (view, scope, grouping); EMPTY_LAYOUT when absent anywhere. */
+export function layoutOf(record: ViewLayouts, view: LayoutView, scope: string, grouping: string): ViewLayout {
+	const stored = ownValue(ownValue(ownValue(record, view), scope), grouping);
+	if (stored === undefined) return EMPTY_LAYOUT;
+	return { order: storedArray(stored.order), hidden: storedArray(stored.hidden), collapsed: storedArray(stored.collapsed) };
+}
+
+/** The stored form: allowed, non-empty fields only, `order` equal to natural omitted; null when default. */
+function canonical(view: LayoutView, grouping: string, layout: ViewLayout, natural: readonly string[]): StoredLayout | null {
+	const allowed = ownValue(LAYOUT_FIELDS[view], grouping) ?? [];
+	const stored: StoredLayout = {};
+	for (const field of allowed) {
+		const keys = field === "order" && sameKeys(layout.order, natural) ? [] : layout[field];
+		if (keys.length > 0) stored[field] = [...keys];
+	}
+	return Object.keys(stored).length > 0 ? stored : null;
+}
+
+/** A copy of `map` with `key` set to `value` in place, or removed when `value` is null; own data properties only. */
+function withEntry<V>(map: Readonly<Record<string, V>> | undefined, key: string, value: V | null): Record<string, V> {
+	const entries = Object.entries(map ?? {}).filter(([k]) => k !== key || value !== null);
+	const at = entries.findIndex(([k]) => k === key);
+	if (value !== null && at >= 0) entries[at] = [key, value];
+	else if (value !== null) entries.push([key, value]);
+	return Object.fromEntries(entries);
+}
+
+const nonEmpty = <V>(map: Record<string, V>): Record<string, V> | null => (Object.keys(map).length > 0 ? map : null);
+
+/**
+ * A new record with (view, scope, grouping) set to `layout` in canonical form. A default
+ * layout deletes the entry and prunes empty grouping, scope and view maps (F4-5).
+ */
+export function withLayout(
+	record: ViewLayouts,
+	view: LayoutView,
+	scope: string,
+	grouping: string,
+	layout: ViewLayout,
+	naturalOrder: readonly string[],
+): ViewLayouts {
+	const scopes = ownValue(record, view);
+	const groupings = withEntry(ownValue(scopes, scope), grouping, canonical(view, grouping, layout, naturalOrder));
+	const nextScopes = nonEmpty(withEntry(scopes, scope, nonEmpty(groupings)));
+	return withEntry(record, view, nextScopes);
 }
