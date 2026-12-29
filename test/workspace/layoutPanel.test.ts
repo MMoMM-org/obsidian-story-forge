@@ -30,8 +30,9 @@ const movable = (key: string, count: number, position: number, of: number, over:
 	canUp: position > 1, canDown: position < of, position, of, ...over,
 });
 
-const fixed = (key: string, label: string, whyNot: string): PanelItem => ({
-	key, label, count: 0, kind: "fixed", shown: true, canToggle: false, whyNot, canUp: false, canDown: false,
+/** A fixed row; `count` absent as the Board adapter gives "+ New" (mockup C6: empty count cell). */
+const fixed = (key: string, label: string, whyNot: string, count?: number): PanelItem => ({
+	key, label, ...(count === undefined ? {} : { count }), kind: "fixed", shown: true, canToggle: false, whyNot, canUp: false, canDown: false,
 });
 
 const ACT_ITEMS: readonly PanelItem[] = [
@@ -40,7 +41,7 @@ const ACT_ITEMS: readonly PanelItem[] = [
 	movable("2", 9, 3, 4, { label: "Act 2 · The Failing Light", flag: "unresolved" }),
 	movable("4", 2, 4, 4, { label: "Act 4", shown: false }),
 	fixed("new", "+ New act", "Keeps creating a group reachable"),
-	fixed("none", "No act", "Keeps clearing a field by drag"),
+	fixed("none", "No act", "Keeps clearing a field by drag", 0),
 ];
 
 /** C6: an Act grouping, Act 4 hidden, "+ New act" and "No act" fixed at the end. */
@@ -66,7 +67,7 @@ function statusModel(items?: PanelItem[]): PanelModel {
 		id: "board|Book|status",
 		title: "Board columns",
 		noun: { one: "column", many: "columns" },
-		items: items ?? [stage("idea", 0), stage("outline", 3), stage("draft", 3), fixed("none", "No status", "Keeps clearing a field by drag")],
+		items: items ?? [stage("idea", 0), stage("outline", 3), stage("draft", 3), fixed("none", "No status", "Keeps clearing a field by drag", 0)],
 		orderNote: "The order follows the scene FileClass.",
 		isDefault: true,
 		summary: { hiddenCount: 0, hiddenScenes: 0, allHidden: false },
@@ -261,6 +262,13 @@ describe("layoutPanel — names and disabled states (F10-2, F6-3)", () => {
 	it("names one scene in the singular and keeps the flag in the name", () => {
 		open(actModel([movable("p", 1, 1, 1, { label: "Salt Pact", flag: "unresolved" })]));
 		expect(checkOf("p").getAttribute("aria-label")).toBe("Salt Pact, unresolved, 1 scene, shown");
+	});
+
+	it("a row without a count: empty count cell, name without a count (C6 '+ New act')", () => {
+		open();
+		expect(rowOf("new").querySelector(".sf-lp-count")?.textContent).toBe("");
+		expect(checkOf("new").getAttribute("aria-label")).toBe("+ New act, shown");
+		expect(rowOf("none").querySelector(".sf-lp-count")?.textContent).toBe("0");
 	});
 
 	it("names the move buttons", () => {

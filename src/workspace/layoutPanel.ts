@@ -194,7 +194,8 @@ class LayoutPanel implements LayoutPanelHandle {
 		text.createSpan({ cls: "sf-lp-label", text: item.label });
 		if (item.flag !== undefined) text.createSpan({ cls: "sf-lp-flag", text: ROW_TEXT.flag(item.flag) });
 		if (!item.canToggle && item.whyNot !== undefined) this.drawReason(text, check, `${this.uid}-why-${index}`, item.whyNot);
-		row.createSpan({ cls: "sf-lp-count", text: String(item.count) });
+		// An empty cell when the item has no count ("+ New"), so the columns stay aligned (C6).
+		row.createSpan({ cls: "sf-lp-count", text: item.count === undefined ? "" : String(item.count) });
 		if (item.position !== undefined) this.drawMoveButtons(row, item);
 	}
 

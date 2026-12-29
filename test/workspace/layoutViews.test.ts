@@ -264,6 +264,16 @@ describe("boardLayout panel", () => {
 		expect([fresh.label, none.label]).toEqual(["+ New act", "No act"]);
 	});
 
+	it("the '+ New' row has no count; 'No act' keeps its 0 (mockup C6)", () => {
+		// Without S6, so "No act" is empty and still counts it: 0.
+		const columns = boardModel(wRows().filter((r) => r.title !== "S6"), "act", ctx());
+		const { panel } = boardLayout(columns, "act", EMPTY_LAYOUT, "book:B");
+		expect(rowOf(panel.items, "new").count).toBeUndefined();
+		expect("count" in rowOf(panel.items, "new")).toBe(false);
+		expect(rowOf(panel.items, "none").count).toBe(0);
+		expect(rowOf(panel.items, "act:1").count).toBeGreaterThan(0);
+	});
+
 	it("the last shown value column cannot be toggled, with its reason (F1-8)", () => {
 		const hidden = ["status:idea", "status:outline", "status:revised", "status:done", "status:final"];
 		const { panel } = boardLayout(statusColumns(), "status", layout({ hidden }), "book:B");
@@ -461,6 +471,7 @@ describe("texts", () => {
 		expect(ROW_TEXT.name("Draft", 3, true)).toBe("Draft, 3 scenes, shown");
 		expect(ROW_TEXT.name("outline", 1, false)).toBe("outline, 1 scene, hidden");
 		expect(ROW_TEXT.name("Salt Pact", 0, true, "unresolved")).toBe("Salt Pact, unresolved, 0 scenes, shown");
+		expect(ROW_TEXT.name("+ New act", undefined, true)).toBe("+ New act, shown");
 		expect(ROW_TEXT.flag("not in the list")).toBe("· not in the list");
 		expect(ROW_TEXT.moveUp("Draft")).toBe("Move Draft up");
 		expect(ROW_TEXT.moveDown("Draft")).toBe("Move Draft down");

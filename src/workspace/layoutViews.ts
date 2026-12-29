@@ -39,8 +39,8 @@ export interface LayoutSummary {
 export interface PanelItem {
 	key: string;
 	label: string;
-	/** Distinct scenes (by path) in the item. */
-	count: number;
+	/** Distinct scenes (by path) in the item; absent for the Board's "+ New" column (no scenes, mockup C6). */
+	count?: number;
 	kind: ItemKind;
 	shown: boolean;
 	flag?: "unresolved" | "not in the list";
@@ -161,8 +161,9 @@ const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Panel row texts (F10-2): the checkbox name, the flag, the move buttons' glyphs and names. */
 export const ROW_TEXT = {
-	name: (label: string, count: number, shown: boolean, flag?: PanelItem["flag"]): string =>
-		`${label}${flag === undefined ? "" : `, ${flag}`}, ${plural(count, "scene", "scenes")}, ${shown ? "shown" : "hidden"}`,
+	name: (label: string, count: number | undefined, shown: boolean, flag?: PanelItem["flag"]): string =>
+		[label, flag, count === undefined ? undefined : plural(count, "scene", "scenes"), shown ? "shown" : "hidden"]
+			.filter((part) => part !== undefined).join(", "),
 	flag: (flag: NonNullable<PanelItem["flag"]>): string => `· ${flag}`,
 	moveUp: (label: string): string => `Move ${label} up`,
 	moveDown: (label: string): string => `Move ${label} down`,
@@ -245,8 +246,8 @@ interface PanelSpec<T> {
 	scope: string;
 	grouping: string;
 	labelOf(item: T): string;
-	/** Distinct scenes (by path) in the item. */
-	countOf(item: T): number;
+	/** Distinct scenes (by path) in the item; undefined = the row shows no count. */
+	countOf(item: T): number | undefined;
 	flagOf(item: T): PanelItem["flag"];
 	fixedReason(item: T): string | undefined;
 }
@@ -268,10 +269,11 @@ function moveState<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, movable
 
 function panelItem<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, spec: PanelSpec<T>, movable: readonly string[]): PanelItem {
 	const flag = spec.flagOf(i.item);
+	const count = spec.countOf(i.item);
 	return {
 		key: i.key,
 		label: spec.labelOf(i.item),
-		count: spec.countOf(i.item),
+		...(count === undefined ? {} : { count }),
 		kind: i.kind,
 		shown: !i.hidden,
 		...(flag === undefined ? {} : { flag }),
@@ -322,7 +324,7 @@ function boardPanelSpec(groupBy: BoardGroupBy, scope: string): PanelSpec<BoardCo
 		scope,
 		grouping: groupBy,
 		labelOf: (c) => (c.role === "new" ? `+ ${c.label}` : c.label),
-		countOf: (c) => distinctScenes(c.scenes).size,
+		countOf: (c) => (c.role === "new" ? undefined : distinctScenes(c.scenes).size),
 		flagOf: (c) => (c.role === "unknown" ? "not in the list" : c.unresolved === true ? "unresolved" : undefined),
 		fixedReason: (c) => (c.role === "none" ? FIXED_REASON.none : c.role === "new" ? FIXED_REASON.new : undefined),
 	};
