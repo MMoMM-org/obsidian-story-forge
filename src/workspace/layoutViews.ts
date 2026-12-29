@@ -174,9 +174,21 @@ export const ROW_TEXT = {
 	down: "▼",
 } as const;
 
+/**
+ * Per view: the line drawn when a stale layout hides every hideable item (with `PANEL_TEXT.showAll`,
+ * SDD Error Handling, C7b), and the link after the "only in hidden …" note that opens the panel
+ * (T1a, P2). The Board's chip carries `PANEL_TEXT.chipAction` instead; the Plotgrid has no note,
+ * since its rows are never dropped (F5-4).
+ */
+export const LAYOUT_NOTE_TEXT: Readonly<Record<LayoutView, { allHidden: string; link: string | null }>> = {
+	board: { allHidden: "No columns shown.", link: null },
+	timeline: { allHidden: "No lanes shown.", link: "Lanes…" },
+	plotgrid: { allHidden: "No plotline columns shown.", link: null },
+	plotlines: { allHidden: "No groups shown.", link: "Groups…" },
+};
+
 /** The Board's own layout texts: header tools, the collapsed strip and the allHidden note (C1, C4a/b, C7b, P5). */
 export const BOARD_TEXT = {
-	noColumns: "No columns shown.",
 	collapse: (label: string): string => `Collapse ${label}`,
 	options: (label: string): string => `Options for ${label}`,
 	/** The strip's accessible name: "Draft, collapsed, 3 scenes. Expand"; a flag follows the label (P5). */

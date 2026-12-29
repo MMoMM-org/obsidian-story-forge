@@ -20,6 +20,8 @@ import { createMockTFile } from "../__mocks__/obsidian";
 import { boardModel, type BoardColumn, type BoardGroupBy } from "workspace/boardGrouping";
 import {
 	ANNOUNCE,
+	BOARD_TEXT,
+	LAYOUT_NOTE_TEXT,
 	PANEL_TEXT,
 	ROW_TEXT,
 	boardKey,
@@ -476,6 +478,25 @@ describe("texts", () => {
 		expect(ROW_TEXT.moveUp("Draft")).toBe("Move Draft up");
 		expect(ROW_TEXT.moveDown("Draft")).toBe("Move Draft down");
 		expect([ROW_TEXT.up, ROW_TEXT.down]).toEqual(["▲", "▼"]);
+	});
+
+	it("per-view fallback lines and note links (C7b, T1a, P2; SDD Error Handling)", () => {
+		expect(LAYOUT_NOTE_TEXT).toEqual({
+			board: { allHidden: "No columns shown.", link: null },
+			timeline: { allHidden: "No lanes shown.", link: "Lanes…" },
+			plotgrid: { allHidden: "No plotline columns shown.", link: null },
+			plotlines: { allHidden: "No groups shown.", link: "Groups…" },
+		});
+	});
+
+	it("Board texts: header tools, strip, collapsed key move (C1, C4a/b, C9, P5)", () => {
+		expect(BOARD_TEXT.collapse("Draft")).toBe("Collapse Draft");
+		expect(BOARD_TEXT.options("Act 2")).toBe("Options for Act 2");
+		expect(BOARD_TEXT.strip("Revised", 0)).toBe("Revised, collapsed, 0 scenes. Expand");
+		expect(BOARD_TEXT.strip("outline", 1, "not in the list")).toBe("outline · not in the list, collapsed, 1 scene. Expand");
+		expect(BOARD_TEXT.stripTitle("outline", "not in the list")).toBe("outline · not in the list");
+		expect(BOARD_TEXT.collapsedMove).toBe(", collapsed");
+		expect([BOARD_TEXT.collapseGlyph, BOARD_TEXT.expandGlyph, BOARD_TEXT.menuGlyph]).toEqual(["▾", "▸", "…"]);
 	});
 });
 

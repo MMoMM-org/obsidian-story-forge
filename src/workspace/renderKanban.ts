@@ -81,6 +81,7 @@ import { renderLayoutNote } from "./layoutPanel";
 import {
 	ANNOUNCE,
 	BOARD_TEXT,
+	LAYOUT_NOTE_TEXT,
 	PANEL_TEXT,
 	boardKey,
 	chipText,
@@ -223,7 +224,7 @@ export function makeBoardDraggable(
 			el.classList.add(REFUSE_CLASS);
 		} else if (el) {
 			el.classList.add(OVER_CLASS);
-			const target = columns.find((c) => c.key === el.getAttribute("data-sf-col-key"));
+			const target = columnOf(el);
 			const label = target?.role === "new" ? moveLabel(target) : null;
 			if (label !== null) setNewHint(el, label);
 		}
@@ -233,6 +234,11 @@ export function makeBoardDraggable(
 	/** A column element not in the stage list, other than the card's own: no drop there (P5). Reads the render-time `data-sf-col-unknown` attribute, so a column drawn as unknown stays refused until the next redraw (intended, conservative). */
 	function refuses(colEl: Element): boolean {
 		return colEl.hasAttribute(UNKNOWN_ATTR) && colEl.getAttribute("data-sf-col-key") !== own?.key;
+	}
+
+	/** The model column an element stands for, by its `data-sf-col-key` (ADR-2). */
+	function columnOf(colEl: Element): BoardColumn | undefined {
+		return columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
 	}
 
 	/**
@@ -247,10 +253,6 @@ export function makeBoardDraggable(
 	function refusedByModel(colEl: Element): boolean {
 		const target = columnOf(colEl);
 		return target !== undefined && refusedTarget(target);
-	}
-
-	function columnOf(colEl: Element): BoardColumn | undefined {
-		return columns.find((c) => c.key === colEl.getAttribute("data-sf-col-key"));
 	}
 
 	/** The column a drop onto `dropTarget` writes to, with its element and the drop target; null → no write. */
@@ -479,7 +481,7 @@ function drawColumn(board: BoardDraw, column: BoardColumn): void {
 function renderLayoutSlot(boardEl: HTMLElement, layout: KanbanLayoutDeps): void {
 	const { allHidden, hiddenCount, hiddenScenes } = layout.summary;
 	if (allHidden) {
-		renderLayoutNote(boardEl, BOARD_TEXT.noColumns, PANEL_TEXT.showAll, () => layout.showAll());
+		renderLayoutNote(boardEl, LAYOUT_NOTE_TEXT.board.allHidden, PANEL_TEXT.showAll, () => layout.showAll());
 		return;
 	}
 	const text = chipText(hiddenCount, hiddenScenes);
