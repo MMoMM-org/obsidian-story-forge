@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-28 |
-| **Current Phase** | SDD |
-| **Decomposition tier** | {{DECOMPOSITION_TIER}} |
-| **Model tier** | {{MODEL_TIER}} |
+| **Current Phase** | PLAN |
+| **Decomposition tier** | Incremental |
+| **Model tier** | hard |
 | **Last Updated** | 2026-12-29 |
 
 ## Documents
@@ -16,8 +16,8 @@
 |----------|--------|-------|
 | requirements.md | completed | Approved 2026-12-29: 12 features (10 Must, 1 Should, 1 Could), 74 acceptance criteria; reviewed and revised once |
 | solution.md | completed | Approved 2026-12-29: ADR-1–6 confirmed; one review round applied |
-| mockups.html | in_progress | States C1–C10, T1, P1–P3, L1 for sign-off before any code |
-| plan/ | pending | |
+| mockups.html | completed | Signed off 2026-12-29: C1–C10, T1, P1–P3, L1, S1; P1–P12 as recommended |
+| plan/ | in_progress | Incremental tier |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -49,6 +49,9 @@
 | 2026-12-29 | PRD corrected: F1-8 reads "visible item that can be hidden" (neutral lane, "Unassigned" count) | A tail item is hideable, so the last-visible rule must count it |
 | 2026-12-29 | PRD corrected: F1-10 says the panel lists the items the view still has (Status stage columns with 0 scenes) | The Board grouped by Status is never itemless |
 | 2026-12-29 | SDD approved; mockups next, before the plan | User choice: mockup sign-off gates the plan and all code |
+| 2026-12-29 | Mockups signed off: all states, open points P1–P12 as recommended | User sign-off; the implementation builds what was signed off |
+| 2026-12-29 | Decomposition tier: Incremental | Classifier recommended Incremental (10 Must features, 6 new components, 74 ACs). Accepted. |
+| 2026-12-29 | Model tier: hard | Classifier recommended hard (3 High-impact risks, 6 ADRs; no new pattern listed, novel_pattern=false). Accepted. |
 
 ## Context
 
