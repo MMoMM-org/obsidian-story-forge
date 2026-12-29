@@ -162,7 +162,7 @@ Terms used below:
 - **Fixed item:** a Board column that can be neither hidden nor reordered: the "No …" column of a
   grouping ("No status", "No POV", and so on) and, for the Act and Chapter groupings only, the
   "+ New act" / "+ New chapter" column. Status, POV and Location have no "+ New" column. Fixed items
-  always sit last, "No …" before "+ New …".
+  always sit last, "+ New …" before "No …" (the spec 019 order).
 - **Layout:** one view's hidden set, order and collapsed set for one scope and one grouping (Timeline
   lanes: per swimlane key). Collapsed set means Board columns, Timeline Rail sections or Plotlines
   sections.
@@ -193,14 +193,16 @@ Terms used below:
         grouping return to the default, And other groupings, scopes and views are untouched
   - [ ] Given a view with no customisation, When the writer chooses "Reset layout", Then nothing changes
         and the panel says there is nothing to reset
-  - [ ] Given exactly one movable item is shown in any of the four views (on the Board, fixed columns do
-        not count), When the writer looks at its checkbox in the panel or at Hide in the Board column
-        menu (Feature 11), Then it is disabled with the reason "At least one stays visible", And the
-        writer cannot hide it
+  - [ ] Given exactly one visible item that can be hidden in any of the four views (on the Board, fixed
+        columns do not count; a neutral lane or "Unassigned" group does), When the writer looks at its
+        checkbox in the panel or at Hide in the Board column menu (Feature 11), Then it is disabled with
+        the reason "At least one stays visible", And the writer cannot hide it
   - [ ] Given the Timeline in Rail mode, When the bar is shown, Then there is no Lanes button, And the
         writer's lane choices are kept for the next time swimlane mode is used
-  - [ ] Given a scope with no scenes, When the button is activated, Then the panel opens with an empty
-        list and a short "Nothing to show" line, And no error occurs
+  - [ ] Given a scope with no scenes, When the button is activated, Then the panel opens without error
+        and lists the items the view still has (on the Board grouped by Status, the stage columns, each
+        with 0 scenes; when a view has no items at all, an empty list with a short "Nothing to show"
+        line)
 
 #### Feature 2: Hide Board columns
 - **User Story:** As a planning writer, I want to hide Board columns I do not use so that the Board fits
@@ -471,7 +473,7 @@ how many scenes they hold.
 2. They activate "Columns" and uncheck "outline" and "final". The Board redraws with four stage
    columns and "No status". The button reads "Columns · 2 hidden".
 3. A chip at the end of the Board reads "2 hidden columns, 3 scenes". They activate it; the control opens.
-4. They tick "final". The chip reads "1 hidden column, 0 scenes" and the button "Columns · 1 hidden".
+4. They tick "final". "outline" still holds no scenes, so the chip is gone; the button reads "Columns · 1 hidden".
 5. They change Group by to Act. The Board shows acts with the control for acts; nothing is hidden there.
 6. They reorder Act 3 above Act 2, hide Act 4, and restart Obsidian.
 7. The Board opens grouped by Act in book A with that layout; grouped by Status, it keeps its own.

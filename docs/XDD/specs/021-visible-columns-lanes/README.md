@@ -42,6 +42,11 @@
 | 2026-12-29 | Collapse: new collapse-to-strip on the Board; the existing Timeline and Plotlines section collapse is now saved per scope too; no Plotgrid collapse | PRD review: a collapsed Plotgrid column is hiding by another name; today's collapse (CollapseStore) lasts only until the Anvil closes |
 | 2026-12-29 | Kept from the research: Board column header menu (Should), "Reset all view layouts" in settings (Could), the last-visible rule in every view | User confirmed after the PRD review flagged them as research-derived |
 | 2026-12-29 | PRD approved; next phase SDD | User approval after one review round (89 → 74 ACs, two factual fixes) |
+| 2026-12-29 | SDD ADR-4, ADR-5, ADR-6 confirmed (ADR-1 to ADR-3 confirmed earlier) | ADR-4: layout keys are the model's keys, `unknown:` prefix for unknown-stage columns, grouping level; ADR-5: Anvil section collapse moves to the layout record, `CollapseStore` stays for the Navigator; ADR-6: collapsed Board column is a card-less strip that stays a drop target, drops announced |
+| 2026-12-29 | PRD corrected: fixed Board order is "+ New ..." then "No ..." (spec 019 order) | The SDD found the PRD sentence contradicted the code and spec 019; behaviour is kept |
+| 2026-12-29 | PRD corrected: the "1 hidden column, 0 scenes" chip example removed | It contradicted F5-2 (no chip when hidden columns hold no scenes) |
+| 2026-12-29 | PRD corrected: F1-8 reads "visible item that can be hidden" (neutral lane, "Unassigned" count) | A tail item is hideable, so the last-visible rule must count it |
+| 2026-12-29 | PRD corrected: F1-10 says the panel lists the items the view still has (Status stage columns with 0 scenes) | The Board grouped by Status is never itemless |
 
 ## Context
 
