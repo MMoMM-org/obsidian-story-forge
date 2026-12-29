@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-28 |
-| **Current Phase** | PLAN |
+| **Current Phase** | Ready |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
 | **Last Updated** | 2026-12-29 |
@@ -17,7 +17,7 @@
 | requirements.md | completed | Approved 2026-12-29: 12 features (10 Must, 1 Should, 1 Could), 74 acceptance criteria; reviewed and revised once |
 | solution.md | completed | Approved 2026-12-29: ADR-1–6 confirmed; one review round applied |
 | mockups.html | completed | Signed off 2026-12-29: C1–C10, T1, P1–P3, L1, S1; P1–P12 as recommended |
-| plan/ | in_progress | Incremental tier |
+| plan/ | completed | 2026-12-29: 6 phases, 29 tasks (23 + 6 validations, 12 parallel); validated, fixes applied |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
 
@@ -53,6 +53,7 @@
 | 2026-12-29 | Decomposition tier: Incremental | Classifier recommended Incremental (10 Must features, 6 new components, 74 ACs). Accepted. |
 | 2026-12-29 | Model tier: hard | Classifier recommended hard (3 High-impact risks, 6 ADRs; no new pattern listed, novel_pattern=false). Accepted. |
 | 2026-12-29 | Mockups corrected after sign-off: end rows "No characters"/"Unassigned" not movable (T1a, P2); phone sheet returns focus to the button (C10b); AC numbering | Planner found mockup/PRD contradictions; user chose the PRD and SDD side for both |
+| 2026-12-29 | Plan written and validated (PASS with warnings; fixes applied) | 74 ACs traced; F4-9 rename tests added; ready for /implement 021 |
 
 ## Context
 
