@@ -136,6 +136,10 @@ export const PANEL_TEXT = {
 	resetLayout: "Reset layout",
 	nothingToReset: "Nothing to reset",
 	chipAction: "Show…",
+	nothingToShow: "Nothing to show",
+	/** The title of an end Up / Down button (aria-disabled, still focusable). */
+	alreadyFirst: "Already first",
+	alreadyLast: "Already last",
 } as const;
 
 /** The Board header "…" menu items (mockups C5a–c). */
@@ -154,6 +158,17 @@ export function disabledItemTitle(title: string, reason: string): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Panel row texts (F10-2): the checkbox name, the flag, the move buttons' glyphs and names. */
+export const ROW_TEXT = {
+	name: (label: string, count: number, shown: boolean, flag?: PanelItem["flag"]): string =>
+		`${label}${flag === undefined ? "" : `, ${flag}`}, ${plural(count, "scene", "scenes")}, ${shown ? "shown" : "hidden"}`,
+	flag: (flag: NonNullable<PanelItem["flag"]>): string => `· ${flag}`,
+	moveUp: (label: string): string => `Move ${label} up`,
+	moveDown: (label: string): string => `Move ${label} down`,
+	up: "▲",
+	down: "▼",
+} as const;
 
 /** The bar button: "Columns · 2 hidden", accessible name "Columns, 2 hidden"; no count at 0. */
 export function buttonText(view: LayoutView, hiddenCount: number): { text: string; label: string } {

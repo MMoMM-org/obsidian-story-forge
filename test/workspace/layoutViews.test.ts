@@ -21,6 +21,7 @@ import { boardModel, type BoardColumn, type BoardGroupBy } from "workspace/board
 import {
 	ANNOUNCE,
 	PANEL_TEXT,
+	ROW_TEXT,
 	boardKey,
 	boardLayout,
 	buttonText,
@@ -450,7 +451,20 @@ describe("texts", () => {
 			resetLayout: "Reset layout",
 			nothingToReset: "Nothing to reset",
 			chipAction: "Show…",
+			nothingToShow: "Nothing to show",
+			alreadyFirst: "Already first",
+			alreadyLast: "Already last",
 		});
+	});
+
+	it("panel row texts", () => {
+		expect(ROW_TEXT.name("Draft", 3, true)).toBe("Draft, 3 scenes, shown");
+		expect(ROW_TEXT.name("outline", 1, false)).toBe("outline, 1 scene, hidden");
+		expect(ROW_TEXT.name("Salt Pact", 0, true, "unresolved")).toBe("Salt Pact, unresolved, 0 scenes, shown");
+		expect(ROW_TEXT.flag("not in the list")).toBe("· not in the list");
+		expect(ROW_TEXT.moveUp("Draft")).toBe("Move Draft up");
+		expect(ROW_TEXT.moveDown("Draft")).toBe("Move Draft down");
+		expect([ROW_TEXT.up, ROW_TEXT.down]).toEqual(["▲", "▼"]);
 	});
 });
 
