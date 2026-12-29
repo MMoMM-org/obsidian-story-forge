@@ -4,6 +4,7 @@ import { SCHEMA_KINDS, type SchemaKind } from "schema/generatedKinds";
 import { normalizeFolderList } from "scoping/folderScope";
 import { BOARD_GROUP_BY, type BoardGroupBy } from "workspace/boardGrouping";
 import { isSwimlaneKey, type SwimlaneKey } from "workspace/workspaceModel";
+import { LAYOUT_FIELDS, LAYOUT_VIEWS, type LayoutField, type LayoutView, type StoredLayout, type ViewLayouts } from "workspace/viewLayout";
 import { normalizePreviousEntityTags, toEntityTagOverrides, type EntityTagOverrides, type PreviousEntityTags } from "tags/entityTagOverrides";
 
 export interface PluginSettings {
@@ -84,6 +85,15 @@ export interface PluginSettings {
 	 * @ref SDD/Data Storage Changes — timelineSwimlaneBy
 	 */
 	timelineSwimlaneBy: Record<string, SwimlaneKey>;
+	/**
+	 * What each workspace view shows (spec 021, ADR-2): view → Anvil scope key (as
+	 * `boardGroupBy`) → grouping → `{ order, hidden, collapsed }`. Operational state (CON-2),
+	 * never written to a note. A layout equal to the default is never stored; an absent entry
+	 * reads as the default layout. `LAYOUT_FIELDS` limits the fields per (view, grouping), so
+	 * Status never stores an order. Readers read own keys only. Default `{}`.
+	 * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Data Storage Changes
+	 */
+	viewLayouts: ViewLayouts;
 	/**
 	 * The Card a collection is rendered with (T4.4), keyed by collection id. Operational
 	 * state (CON-2) — which Card draws a collection's entries, never story data, and never
@@ -209,6 +219,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	boardGroupBy: {},
 	writtenFrom: null,
 	timelineSwimlaneBy: {},
+	viewLayouts: {},
 	cardByCollection: {},
 	dismissedHints: [],
 	keepUndoHistory: true,
@@ -390,6 +401,62 @@ export function normalizeTimelineSwimlaneBy(v: unknown): Record<string, Swimlane
 	return Object.fromEntries(valid);
 }
 
+function hasOwnKey(o: object, key: string): boolean {
+	return Object.prototype.hasOwnProperty.call(o, key);
+}
+
+/** The non-empty string entries of `v`, de-duplicated (first occurrence wins); `[]` when not an array. */
+function normalizeLayoutEntries(v: unknown): string[] {
+	if (!Array.isArray(v)) return [];
+	return [...new Set(v.filter((x): x is string => typeof x === "string" && x !== ""))];
+}
+
+/** The allowed, non-empty fields of one stored layout; `null` when nothing is left. */
+function normalizeStoredLayout(v: unknown, allowed: readonly LayoutField[]): StoredLayout | null {
+	if (!isRecordObject(v)) return null;
+	const kept = allowed
+		.filter((field) => hasOwnKey(v, field))
+		.map((field): [LayoutField, string[]] => [field, normalizeLayoutEntries(v[field])])
+		.filter(([, entries]) => entries.length > 0);
+	return kept.length > 0 ? Object.fromEntries(kept) : null;
+}
+
+/** The grouping map of one scope: groupings the view knows, each with a non-empty layout. */
+function normalizeLayoutGroupings(v: unknown, fields: Readonly<Record<string, readonly LayoutField[]>>): Record<string, StoredLayout> | null {
+	if (!isRecordObject(v)) return null;
+	const kept = Object.keys(v)
+		.filter((grouping) => hasOwnKey(fields, grouping))
+		.map((grouping): [string, StoredLayout | null] => [grouping, normalizeStoredLayout(v[grouping], fields[grouping] ?? [])])
+		.filter((e): e is [string, StoredLayout] => e[1] !== null);
+	return kept.length > 0 ? Object.fromEntries(kept) : null;
+}
+
+/** The scope map of one view; any string scope key, built as data properties (`__proto__` too). */
+function normalizeLayoutScopes(v: unknown, view: LayoutView): Record<string, Record<string, StoredLayout>> | null {
+	if (!isRecordObject(v)) return null;
+	const kept = Object.keys(v)
+		.map((scope): [string, Record<string, StoredLayout> | null] => [scope, normalizeLayoutGroupings(v[scope], LAYOUT_FIELDS[view])])
+		.filter((e): e is [string, Record<string, StoredLayout>] => e[1] !== null);
+	return kept.length > 0 ? Object.fromEntries(kept) : null;
+}
+
+/**
+ * Normalizer for `viewLayouts` (spec 021, ADR-2), fail closed: a non-object is `{}`; own keys
+ * only; unknown views and groupings, disallowed fields (a `board/status` order) and non-array
+ * fields are dropped; entries are non-empty strings, first occurrence wins; empty fields,
+ * layouts, scopes and views are pruned. Never throws, idempotent, always a fresh object.
+ */
+export function normalizeViewLayouts(v: unknown): ViewLayouts {
+	if (!isRecordObject(v)) return {};
+	const out: ViewLayouts = {};
+	for (const view of LAYOUT_VIEWS) {
+		if (!hasOwnKey(v, view)) continue;
+		const scopes = normalizeLayoutScopes(v[view], view);
+		if (scopes) out[view] = scopes;
+	}
+	return out;
+}
+
 /** Type guard: returns true if `v` is a valid `dismissedHints` value (an array of strings). */
 export function isDismissedHints(v: unknown): v is string[] {
 	return Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -498,6 +565,7 @@ export function normalizeSettings(raw: unknown): PluginSettings {
 		boardGroupBy: normalizeBoardGroupBy(stored.boardGroupBy),
 		writtenFrom: normalizeWrittenFrom(stored.writtenFrom),
 		timelineSwimlaneBy: normalizeTimelineSwimlaneBy(stored.timelineSwimlaneBy),
+		viewLayouts: normalizeViewLayouts(stored.viewLayouts),
 		cardByCollection: normalizeCardByCollection(stored.cardByCollection),
 		dismissedHints: normalizeDismissedHints(stored.dismissedHints),
 		keepUndoHistory: typeof stored.keepUndoHistory === "boolean" ? stored.keepUndoHistory : DEFAULT_SETTINGS.keepUndoHistory,

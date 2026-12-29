@@ -39,6 +39,7 @@ import {
 	normalizeBoardGroupBy,
 	normalizeWrittenFrom,
 	normalizeTimelineSwimlaneBy,
+	normalizeViewLayouts,
 } from "../../src/types/index";
 import { SWIMLANE_KEYS, isSwimlaneKey } from "../../src/workspace/workspaceModel";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
@@ -654,6 +655,45 @@ describe("normalizeSettings — timelineSwimlaneBy (spec 020 T1.5, ADR-6)", () =
 	it("returns a fresh object, never the stored one", () => {
 		const stored = { none: "pov" };
 		expect(normalizeTimelineSwimlaneBy(stored)).not.toBe(stored);
+	});
+});
+
+describe("normalizeSettings — viewLayouts (spec 021 T1.3, ADR-2)", () => {
+	it("defaults to no stored layout: an absent key loads as {}", () => {
+		expect(DEFAULT_SETTINGS.viewLayouts).toEqual({});
+		expect(normalizeSettings({}).viewLayouts).toEqual({});
+	});
+
+	it("routes the stored value through normalizeViewLayouts", () => {
+		const stored = {
+			board: { none: { status: { order: ["done"], hidden: ["idea", "idea", ""] }, scene: { hidden: ["x"] } } },
+			outline: { none: {} },
+			timeline: "broken",
+		};
+		const out = normalizeSettings({ viewLayouts: stored }).viewLayouts;
+		expect(out).toEqual(normalizeViewLayouts(stored));
+		expect(out).toEqual({ board: { none: { status: { hidden: ["idea"] } } } });
+		expect(normalizeSettings({ viewLayouts: ["board"] }).viewLayouts).toEqual({});
+	});
+
+	it("round-trips a full record through serialise and normalizeSettings identically", () => {
+		const viewLayouts = {
+			board: {
+				none: { status: { hidden: ["done"], collapsed: ["draft"] }, act: { order: ["2", "1"], hidden: ["3"], collapsed: ["1"] } },
+				"book:Books/One.md": { chapter: { order: ["c2"] }, pov: { hidden: ["Ann"] }, location: { collapsed: ["unknown:Mars"] } },
+			},
+			timeline: { "plotline:P/Heist.md": { pov: { order: ["Ann", "Bo"], hidden: ["Cy"] }, location: { hidden: ["Rome"] }, plotline: { order: ["P/A.md"] }, character: { hidden: ["Dee"] }, rail: { collapsed: ["unplaced"] } } },
+			plotgrid: { none: { plotlines: { order: ["P/A.md", "P/B.md"], hidden: ["P/C.md"] } } },
+			plotlines: { none: { groups: { order: ["g2", "g1"], hidden: ["g3"], collapsed: ["g1"] } } },
+		};
+		const settings = { ...DEFAULT_SETTINGS, viewLayouts };
+		const loaded = normalizeSettings(JSON.parse(JSON.stringify(settings)));
+		expect(loaded.viewLayouts).toEqual(viewLayouts);
+		expect(loaded).toEqual(settings);
+	});
+
+	it("does not share the default's object", () => {
+		expect(normalizeSettings({}).viewLayouts).not.toBe(DEFAULT_SETTINGS.viewLayouts);
 	});
 });
 

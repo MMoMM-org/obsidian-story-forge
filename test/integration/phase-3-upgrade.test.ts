@@ -54,6 +54,7 @@ const FIXTURE_ALL_FIELDS_STORED = {
 		boardGroupBy: { "book:Books/One.md": "act" },
 		writtenFrom: "  revised ",
 		timelineSwimlaneBy: { "book:Books/One.md": "pov" },
+		viewLayouts: { board: { none: { status: { order: ["done"], hidden: ["idea"] } } } },
 		cardByCollection: { character: "table" },
 		dismissedHints: ["bases-disabled"],
 		keepUndoHistory: false,
@@ -194,7 +195,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 		expect("exampleSetting" in plugin.settings).toBe(false);
 	});
 
-	it("round-trips all twenty-two declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
+	it("round-trips all twenty-three declared fields when every one is stored, and carries no stray key (a stale built-in tag is dropped, spec 011 ADR-56)", async () => {
 		const plugin = await makePlugin();
 		plugin.loadData.mockResolvedValue(FIXTURE_ALL_FIELDS_STORED);
 
@@ -213,6 +214,7 @@ describe("Phase 3 upgrade — settings load through main.ts's loadSettings()", (
 			boardGroupBy: { "book:Books/One.md": "act" },
 			writtenFrom: "revised",
 			timelineSwimlaneBy: { "book:Books/One.md": "pov" },
+			viewLayouts: { board: { none: { status: { hidden: ["idea"] } } } },
 			cardByCollection: { character: "table" },
 			dismissedHints: ["bases-disabled"],
 			keepUndoHistory: false,
@@ -257,6 +259,7 @@ describe("Phase 3 upgrade — settings save through main.ts's saveSettings()", (
 			boardGroupBy: {},
 			writtenFrom: null,
 			timelineSwimlaneBy: {},
+			viewLayouts: {},
 			cardByCollection: {},
 			dismissedHints: [],
 			keepUndoHistory: true,
