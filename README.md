@@ -42,8 +42,8 @@ story data.
 - **Columns, lanes and groups** (Board, Timeline, Plotgrid, Plotlines): one button in each
   view's bar (**Columns**, **Lanes** or **Groups**) hides and reorders what the view shows, and
   Board columns collapse to a strip that still takes a drop. Status columns keep the order of
-  your scene FileClass. The Timeline can also group swimlanes by Character. Choices are
-  remembered per book, plotline and the all-scenes view, and never write to a note. See
+  your scene FileClass. The Timeline can also group swimlanes by Character. Display only: no
+  note is written. See
   [docs/anvil.md](docs/anvil.md#columns-lanes-and-groups)
   ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147), part of
   [#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)).

@@ -164,24 +164,18 @@ and in the Story files status line.
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| Reset all view layouts | (button: **Reset…**) | Shows every column, lane and group again, in natural order, and expands every collapsed column and section. Group by and swimlane choices stay. Your notes are not changed. **Reset…** asks first: "Reset all view layouts?" with **Cancel** and **Reset all**. Cancel changes nothing. |
+| Reset all view layouts | (button: **Reset…**) | Shows every column, lane and group again, in natural order, and expands everything collapsed. Asks first. |
 
-The Board, Timeline, Plotgrid and Plotlines tabs remember which columns, lanes and groups you
-hid, the order you put them in and which columns and sections you collapsed, for each book,
-each plotline and the all-scenes view ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)).
-You change these in the views themselves; see
-[Columns, lanes and groups](anvil.md#columns-lanes-and-groups). **Reset all view layouts** clears
-them all at once, for every book, plotline and the vault, in all four views. To reset one view
-only, use **Reset layout** in its panel.
+The Board, Timeline, Plotgrid and Plotlines tabs remember what you hid, reordered and collapsed
+([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)); see
+[Columns, lanes and groups](anvil.md#columns-lanes-and-groups). **Reset…** asks "Reset all view
+layouts?" with **Cancel** and **Reset all**. **Reset all** clears the saved layout of every book,
+plotline and the vault, in all four views. Group by and swimlane choices stay, and no note is
+written. **Cancel** changes nothing. To reset one view only, use **Reset layout** in its panel.
 
-They are stored under the `viewLayouts` key of the settings in `data.json`, in Story Forge's
-plugin folder: view (`board`, `timeline`, `plotgrid`, `plotlines`), then scope (`book:<path>`,
-`plotline:<path>` or `none` for all scenes), then grouping (the Board's Group by, the Timeline's
-swimlane choice or `rail` for its folded acts, `plotlines` for the Plotgrid, `groups` for
-Plotlines), then `{ order, hidden, collapsed }`. A layout that matches
-the default is not stored. The Board's Status grouping never stores an order, because the scene
-FileClass owns the order of the stages. Entries Story Forge cannot read are ignored when it
-loads, without an error. Nothing here is written to a note.
+**Where it is stored** (for advanced readers): under the `viewLayouts` key of the settings in
+`data.json`, as view → scope → grouping → `{ order, hidden, collapsed }`. A layout equal to the
+default is not stored, and entries Story Forge cannot read are ignored when it loads.
 
 ### Undo history
 

@@ -81,11 +81,11 @@ Two modes:
 
 - **Rail:** one scene card per row along a line, with the `when` text beside it. The dot's
   colour shows the plotline. The card links to the POV character, the location and the other
-  characters. Click an act heading to fold it. The folded acts are remembered per scope, so
-  they stay folded after a restart.
+  characters. Click an act heading to fold it. Folded acts are remembered; see
+  [Remembered per scope and grouping](#remembered-per-scope-and-grouping).
 - **Swimlane:** one lane per point-of-view character, location, plotline or character, with
-  each scene placed in its lane. Use **Group swimlanes by**, labelled in the Timeline's bar, to
-  choose **POV**, **Location**, **Plotline** or **Character**.
+  each scene placed in its lane. Use **Group swimlanes by** in the Timeline's bar to choose
+  **POV**, **Location**, **Plotline** or **Character**.
 
 **Character lanes** ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)).
 Grouped by Character, the lanes come from each scene's `characters` field. A scene that lists
@@ -96,8 +96,8 @@ with no characters go in a "No characters" lane at the end, and a name with no n
 of its own, flagged "unresolved".
 
 **Lanes.** In swimlane mode the bar also has a **Lanes** button, to hide and reorder lanes. See
-[Columns, lanes and groups](#columns-lanes-and-groups). In Rail mode the button is not shown,
-and your lane choices are kept for the next time you switch to swimlanes.
+[Columns, lanes and groups](#columns-lanes-and-groups). In Rail mode the button is not shown;
+your lane choices are kept for the next time you switch to swimlanes ([Remembered per scope and grouping](#remembered-per-scope-and-grouping)).
 
 **Remembered per scope.** Story Forge remembers the **Group swimlanes by** choice for each
 scope, so it survives a restart. A scope you never changed groups by plotline. The choice is
@@ -120,8 +120,8 @@ The Plotgrid is read-only. Clicking a cell changes nothing.
 ## Plotlines
 
 Plotlines lists your scenes grouped by plotline, with a scene count on each group. Scenes
-without a plotline appear under "Unassigned" at the end. Click a group heading to fold it. The
-folded groups are remembered per scope, so they stay folded after a restart.
+without a plotline appear under "Unassigned" at the end. Click a group heading to fold it.
+Folded groups are remembered; see [Remembered per scope and grouping](#remembered-per-scope-and-grouping).
 
 The Plotlines tab has a bar with a **Groups** button, to hide and reorder groups. A scene in a
 hidden group stays listed under its other plotlines. See
@@ -213,14 +213,16 @@ The **Columns** button in the Board's bar hides and reorders columns; see
 header ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)):
 
 - **Collapse.** The chevron (▾, named "Collapse Draft" for the Draft column) folds the column
-  to a narrow strip with its dot, its name written vertically and its scene count. Click the strip
-  to expand it again. A screen reader reads the strip as one button, such as "Draft, collapsed,
-  3 scenes. Expand". A collapsed column is still a drop target: drop a card on the strip and it
-  is written to that column, and a screen reader hears "Dropped in Draft, collapsed". While you
-  drag, the strip under the pointer is outlined. The left and right arrows move a card onto a
-  collapsed column too, but Tab does not reach the cards inside it. "No …" columns can be
-  collapsed and still clear a field when you drop on them. "+ New act" and "+ New chapter"
-  cannot be collapsed.
+  to a narrow strip with its dot, its name written vertically and its scene count.
+  - **Expand:** click the strip. A screen reader reads the strip as one button, such as
+    "Draft, collapsed, 3 scenes. Expand".
+  - **Still a drop target:** drop a card on the strip and it is written to that column; a
+    screen reader hears "Dropped in Draft, collapsed". While you drag, the strip under the
+    pointer is outlined.
+  - **Keyboard:** the left and right arrows move a card onto a collapsed column too, but Tab
+    does not reach the cards inside it.
+  - **Which columns:** "No …" columns can be collapsed and still clear a field when you drop on
+    them. "+ New act" and "+ New chapter" cannot be collapsed.
 - **The "…" menu** ("Options for Draft") offers **Hide**, **Collapse** (or **Expand**),
   **Move left** and **Move right**. Move left and Move right are not offered for Status columns
   or for "No …" and "+ New …" columns, and Hide is not offered for "No …" and "+ New …". When a
@@ -232,8 +234,8 @@ On phones and touch screens the chevron and the "…" button are always shown, w
 arrows skip it. Its scenes are not changed. When hidden columns hold scenes, a chip after the
 last shown column says so, for example "2 hidden columns, 5 scenes" (each scene counted once),
 with **Show…**, which opens the Columns panel. A column that is hidden and collapsed comes back
-collapsed when you show it again. Hiding an act does not free its number: **+ New act** still
-counts it.
+collapsed when you show it again. **+ New act** still counts hidden acts: it numbers the new act
+after the highest act in scope, hidden or not, so two acts never get the same number.
 
 ### Moving cards
 
@@ -283,7 +285,9 @@ button in their bar to choose what the view shows
 
 When something is hidden, the button says how many, for example "Columns · 2 hidden".
 
-**The panel** lists each item with a checkbox (ticked means shown), its name and how many
+### The panel
+
+The panel lists each item with a checkbox (ticked means shown), its name and how many
 scenes it holds. A screen reader reads a row as, for example, "Draft, 3 scenes, shown".
 
 - **Hide or show** an item with its checkbox. The view redraws at once and the panel stays open.
@@ -302,7 +306,7 @@ scenes it holds. A screen reader reads a row as, for example, "Draft, 3 scenes, 
 
 The panel ends with "Display only. Your notes are not changed."
 
-**What stays put.**
+### What stays put
 
 - **Status columns keep their order.** Grouped by Status, the stage rows have no ▲ ▼ buttons,
   and the panel says "The order follows the scene FileClass." The FileClass is the only place
@@ -315,14 +319,18 @@ The panel ends with "Display only. Your notes are not changed."
 - **End lanes and groups can be hidden but not moved.** "No POV", "No location", "No
   characters" and "Unassigned" stay last.
 
-**Scenes in hidden lanes and groups.** A scene whose only lane is hidden is not shown in any
+### Scenes in hidden lanes and groups
+
+A scene whose only lane is hidden is not shown in any
 lane, and is not moved to another. A note under the view counts them, for example "3 scenes
 only in hidden lanes" (or "groups"), with **Lanes…** or **Groups…** to open the panel. A scene
 still shown in another lane does not count. The Plotgrid counts only hidden columns, because
 its rows are always drawn. If a saved layout hides every item, the view says "No columns
 shown." (or lanes, plotline columns, groups) with **Show all**.
 
-**Remembered per scope and per grouping.** Story Forge remembers each view's hidden items,
+### Remembered per scope and grouping
+
+Story Forge remembers each view's hidden items,
 order and collapsed columns or sections for each book, each plotline and once for "all scenes
 in the vault", so they survive a restart. Each grouping keeps its own: hide columns under
 Status, switch Group by to Act and back, and your Status choices return. The Timeline keeps one
@@ -339,18 +347,13 @@ way.
 - **If saving fails,** the change still shows, and a notice says "Couldn't save the view layout.
   It shows now and is lost when Obsidian restarts." It is shown once until a save works again.
 
-**Display only.** Hiding, showing, reordering, collapsing, expanding, **Show all** and
-**Reset layout** never write to a note, a FileClass or the `longform.scenes` list, and add
-nothing to [undo](undo.md). The layouts are kept in Story Forge's plugin folder (the
-`viewLayouts` setting, see [Configuration](configuration.md#view-layouts)). To clear every saved
-layout at once, use **Reset all view layouts** in the settings.
+### Display only
 
-**For contributors.** The four views share one layout step (`applyLayout` in
-`src/workspace/viewLayout.ts`): it takes a view's items and a stored layout record
-(`{ order, hidden, collapsed }`) and returns the items in display order, marked hidden or
-collapsed. `LAYOUT_FIELDS` says which fields each view and grouping may store. A later view
-that lists columns, lanes or groups can reuse the record, the step and the panel
-(`src/workspace/layoutViews.ts`, `src/workspace/layoutPanel.ts`) instead of building its own.
+Hiding, showing, reordering, collapsing, expanding, **Show all** and
+**Reset layout** never write to a note, a FileClass or the `longform.scenes` list, and add
+nothing to [undo](undo.md). The layouts are kept in Story Forge's plugin folder. To clear every
+saved layout at once, use **Reset all view layouts** in the settings; see
+[Configuration](configuration.md#view-layouts).
 
 ## The editor pane
 
@@ -391,3 +394,13 @@ If the note is renamed while it is open, the pane follows it. If the note is del
 closes and tells you.
 
 <!-- screenshot: the editor pane docked at the bottom, with a character's sections -->
+
+## For contributors: adding a view to the layout system
+
+The four views share one layout step (`applyLayout` in `src/workspace/viewLayout.ts`): it takes
+a view's items and a stored layout record (`{ order, hidden, collapsed }`) and returns the items
+in display order, marked hidden or collapsed. `LAYOUT_FIELDS` says which fields each view and
+grouping may store. A later view that lists columns, lanes or groups can reuse the record, the
+step and the panel (`src/workspace/layoutViews.ts`, `src/workspace/layoutPanel.ts`) instead of
+building its own. The stored shape is described under
+[View layouts](configuration.md#view-layouts) in the configuration page.
