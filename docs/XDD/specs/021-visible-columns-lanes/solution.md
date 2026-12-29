@@ -232,7 +232,7 @@ graph LR
   Writer -->|Reset all view layouts| ST[SettingsTab row]
   AV -->|get / set viewLayouts| MN[main.ts layouts opts]
   ST -->|resetViewLayouts| MN
-  MN -->|saveSettings| Data[(data.json: settings.viewLayouts)]
+  MN -->|_saveLayouts → dataFile.update| Data[(data.json: settings.viewLayouts)]
   MN -->|Notice on a failed save| Obs[Obsidian Notice]
   AV -->|read only| Vault[(Scene notes via metadataCache)]
   AV -->|card drag / key move, unchanged| Notes[(Scene frontmatter via commitMany)]
@@ -266,7 +266,7 @@ outbound:
     data_flow: "settings.viewLayouts (whole record replaced, immutable update)"
   - name: "Notice"
     type: obsidian Notice
-    data_flow: "'Couldn't save the layout …' when the save rejects"
+    data_flow: "'Couldn't save the view layout. It shows now and is lost when Obsidian restarts.' once per run of rejected saves"
   - name: "aria-live region (.sf-ws-live)"
     type: AnvilView._announce
     data_flow: "hide/show/move/collapse/drop texts"
@@ -326,7 +326,7 @@ npm run dev             # esbuild watch into test/StoryForge/
     H[Board header, chevron, strip, chip, section toggle] --> X
     X -->|withLayout| N[new record]
     N -->|set| M
-    M -->|saveSettings, Notice on failure| S
+    M -->|_saveLayouts → dataFile.update, Notice on failure| S
     X -->|_render + announce| A
   ```
 
@@ -787,7 +787,7 @@ KEYS (ADR-4)
     - data_flow: "get() each render; set(next) on each layout action"
 - from: main.ts
   to: data.json
-    - protocol: saveSettings → dataFile.update (existing queue; read-modify-write)
+    - protocol: _saveLayouts → dataFile.update (existing queue; read-modify-write; not saveSettings, see Error Handling)
     - data_flow: "settings.viewLayouts"
 - from: renderKanban strategy
   to: InteractionHandler
@@ -983,7 +983,7 @@ sequenceDiagram
   VL-->>AV: layout'
   AV->>VL: withLayout(record, board, scope, status, layout', natural)
   AV->>MN: layouts.set(record')
-  MN->>D: saveSettings (async; Notice on failure)
+  MN->>D: _saveLayouts → dataFile.update (async; Notice on failure)
   AV->>AV: _render()
   AV->>LV: boardLayout(columns, status, layout', scope)
   LV-->>AV: columns (hidden flags), PanelModel, summary

@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Wiring in the Anvil, main.ts and settings"
-status: pending
+status: completed
 version: "1.0"
 phase: 5
 ---
@@ -63,7 +63,7 @@ phase: 5
 This phase connects the pure layout core and the renderers to the Anvil, persists every layout through
 plugin data, and adds the settings row that clears all layouts.
 
-- [ ] **T5.1 Anvil layout host: opts, `_layoutAction`, panel lifecycle, Board** `[ref: SDD/Primary Flow; lines: 955-992; PRD F1-1, F1-4, F1-5, F1-6, F1-8, F4-2, F4-3, F5-1, F5-5, F6-1, F6-2, F7-2]` `[activity: frontend-ui]`
+- [x] **T5.1 Anvil layout host: opts, `_layoutAction`, panel lifecycle, Board** `[ref: SDD/Primary Flow; lines: 955-992; PRD F1-1, F1-4, F1-5, F1-6, F1-8, F4-2, F4-3, F5-1, F5-5, F6-1, F6-2, F7-2]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Error Handling; lines: 1158-1169]`; `AnvilView.ts` `_renderKanban`, `_scopeKey`,
      `_announce`, the Board bar in `onOpen`; mockups C1, C2a, C3, C6, C7a.
@@ -94,7 +94,7 @@ plugin data, and adds the settings row that clears all layouts.
      - [ ] Every layout entry point reaches one `_layoutAction` `[ref: SDD/Responsibility matrix; AnvilView]`
      - [ ] A layout action never writes a note `[ref: PRD F9-1]`
 
-- [ ] **T5.2 Timeline, Plotgrid and Plotlines bars; section collapse; Character picker** `[ref: SDD/Secondary flows; lines: 994-1010; PRD F1-1, F1-2, F1-9, F4-3, F4-4, F4-11, F5-4, F7-9, F8-1, F8-5, F10-5]` `[activity: frontend-ui]`
+- [x] **T5.2 Timeline, Plotgrid and Plotlines bars; section collapse; Character picker** `[ref: SDD/Secondary flows; lines: 994-1010; PRD F1-1, F1-2, F1-9, F4-3, F4-4, F4-11, F5-4, F7-9, F8-1, F8-5, F10-5]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Architecture Decisions ADR-5; lines: 1438-1450]`; `_syncToggle`, `_render` switch,
      `_renderTimeline`, the section toggle router (:1758); mockups T1a, T1b, P1, P2, P3a; P8.
@@ -125,7 +125,7 @@ plugin data, and adds the settings row that clears all layouts.
      - [ ] 4 of 4 views have the control; 4 swimlane keys offered `[ref: PRD/Success Metrics; Adoption]`
      - [ ] Rail and Plotlines section collapse survive closing the Anvil `[ref: PRD F4-11]`
 
-- [ ] **T5.3 Settings row: Reset all view layouts** `[ref: SDD/Directory Map; lines: 503-505; PRD F12-1, F12-2]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T5.3 Settings row: Reset all view layouts** `[ref: SDD/Directory Map; lines: 503-505; PRD F12-1, F12-2]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: mockup S1; open point P10; `src/settings/sceneStagesRows.ts` (a drawn row) and
      `test/settings/sceneStagesRows.test.ts`.
@@ -141,7 +141,7 @@ plugin data, and adds the settings row that clears all layouts.
      (T5.3 row).
   5. Success: the row matches S1 in both states `[ref: mockups S1]`
 
-- [ ] **T5.4 Plugin wiring: persistence, save notice, Reset all** `[ref: SDD/Integration Points; lines: 781-800; PRD F4-1, F4-5, F4-10, F7-7, F9-1, F12-1, F12-3]` `[activity: backend-api]`
+- [x] **T5.4 Plugin wiring: persistence, save notice, Reset all** `[ref: SDD/Integration Points; lines: 781-800; PRD F4-1, F4-5, F4-10, F7-7, F9-1, F12-1, F12-3]` `[activity: backend-api]`
 
   1. Prime: `[ref: SDD/Error Handling; lines: 1143-1151]`; `[ref: SDD/Runtime View W6]`; `main.ts` opts
      wiring, `_saveOperational`, `setWrittenFrom` (refresh pattern); `SettingsTab.ts` groups.
@@ -167,7 +167,7 @@ plugin data, and adds the settings row that clears all layouts.
      - [ ] 100 % of layout choices survive a restart in their scope and grouping `[ref: PRD/Success Metrics; Quality]`
      - [ ] 0 story-data writes from any layout action `[ref: PRD F9-1]`
 
-- [ ] **T5.5 Phase Validation** `[activity: validate]`
+- [x] **T5.5 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, typecheck:test, typecheck:mock, build. Run `npm run dev` into
     the test vault only if the user asks; otherwise jsdom only. Compare bar order and texts with C1, T1a,

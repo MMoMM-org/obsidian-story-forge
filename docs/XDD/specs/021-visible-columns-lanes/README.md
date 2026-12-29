@@ -72,6 +72,9 @@
 | 2026-12-29 | T4.2 (T4.1 nit): a collapsed strip only gets a click listener when layout deps are wired; without them it is only a drop target | Avoids a button that does nothing |
 | 2026-12-29 | T4.6: the layout note class is `.sf-lp-note` (as `renderLayoutNote` emits), not `.sf-ws-layout-note`; SDD updated | One name for one element |
 | 2026-12-29 | T4.6: touch rules mirrored under `@media (hover: none)`; header tools drawn 32 px with a 44 px `::before` hit area; panel checkbox drawn 24 px with a 44 px tap area from the row label | Spec 018 ADR-4 rule (twin rules); honours both mockup C10a/C10b sizes and the SDD's 44 px targets |
+| 2026-12-29 | T5.2: the Timeline bar draws a visible "Group swimlanes by" label, dimmed with the select in Rail mode | Mockups T1a/T1b (gate) show it; the code had only an aria-label |
+| 2026-12-29 | Phase 5 drift: SDD Interface/Integration/Primary Flow text said layouts save through `saveSettings` and gave a short Notice text; corrected to `_saveLayouts → dataFile.update` and the full Error Handling Notice | Error Handling and the phase-5 Key Decisions were binding; the code follows them |
+| 2026-12-29 | Phase 5: no focus restore after the Board chevron/strip or the settings row's return to its first state; deferred to a follow-up | The spec has no focus rule for these; review and drift check classed it as a spec gap |
 
 ## Context
 

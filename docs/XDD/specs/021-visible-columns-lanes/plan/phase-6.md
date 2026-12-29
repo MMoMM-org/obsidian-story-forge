@@ -33,6 +33,12 @@ phase: 6
 - On a phone, a tap anywhere on a panel row's 44 px cell toggles its checkbox (the tap area is the label's `::before`).
 - Light theme (L1): contrast of the muted strip, chip and note text has only been reasoned about, not seen.
 
+**Notes from phase 5 (2026-12-29)**:
+- Focus is not restored after the Board header chevron, the collapsed strip, or the settings row returning to its first state (Cancel / Reset all settled); the spec has no rule for these. Check them in the live run with the keyboard; candidate follow-up issue, not a 021 defect.
+- `docs/anvil.md:86` still lists only POV / Location / Plotline under "Group swimlanes by": add Character (T6.3).
+- The Timeline bar now draws a visible "Group swimlanes by" label (`.sf-ws-tlkey-label`, dimmed with the select in Rail mode) per T1a/T1b; check it in both themes.
+- A layout save goes through `_saveLayouts → dataFile.update`, not `saveSettings` (SDD corrected); the save-failure Notice is once per run of failures.
+
 **Dependencies**:
 - Phases 1–5.
 
