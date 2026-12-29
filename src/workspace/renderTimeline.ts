@@ -27,7 +27,7 @@
 import { section, emptyLine } from "../panel/components";
 import { actBeatLink, type Group, type SceneRow, type SwimlaneGrid } from "./workspaceModel";
 import { appendDot, appendStatusBadge, fieldLink, rowColor } from "./renderShared";
-import { LAYOUT_NOTE_TEXT, PANEL_TEXT, noteText, type LayoutSummary } from "./layoutViews";
+import { LAYOUT_NOTE_TEXT, NOTE_SEPARATOR, PANEL_TEXT, noteText, type LayoutSummary } from "./layoutViews";
 import { renderLayoutNote } from "./layoutPanel";
 
 export type TimelineMode = "rail" | "swimlane";
@@ -231,7 +231,7 @@ function renderSwimlane(
 /**
  * The line above the lanes (P11, mockup T1a): "No lanes shown." with Show all when every lane
  * is hidden, else "1 scene only in a hidden lane · " with the "Lanes…" link; nothing at 0.
- * The " · " separator is the renderer's, in the note text (as Plotlines does), not CSS.
+ * The separator is `NOTE_SEPARATOR`, in the note text (as Plotlines does), not CSS.
  */
 function renderLaneNote(host: HTMLElement, layout: TimelineLayoutDeps): void {
 	const { allHidden, hiddenScenes } = layout.summary;
@@ -242,7 +242,7 @@ function renderLaneNote(host: HTMLElement, layout: TimelineLayoutDeps): void {
 	}
 	const note = noteText("timeline", hiddenScenes);
 	if (note === null || texts.link === null) return;
-	renderLayoutNote(host, `${note} · `, texts.link, () => layout.openPanel());
+	renderLayoutNote(host, `${note}${NOTE_SEPARATOR}`, texts.link, () => layout.openPanel());
 }
 
 /** Sequence cell (grid col 1): order index + a storyDay/when badge. */

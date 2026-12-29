@@ -216,6 +216,9 @@ export function chipText(hiddenCount: number, hiddenScenes: number): string | nu
 	return `${plural(hiddenCount, "hidden column", "hidden columns")}, ${plural(hiddenScenes, "scene", "scenes")}`;
 }
 
+/** Between the note text and its link (T1a, P2); drawn by the renderer, not CSS, so the allHidden note gets none. */
+export const NOTE_SEPARATOR = " · ";
+
 /** The note above lanes or groups; null when no scene is shown nowhere. */
 export function noteText(view: "timeline" | "plotlines", scenes: number): string | null {
 	if (scenes <= 0) return null;

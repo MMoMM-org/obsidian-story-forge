@@ -16,7 +16,7 @@
  */
 
 import { section, stampLinkEl, emptyLine } from "../panel/components";
-import { LAYOUT_NOTE_TEXT, PANEL_TEXT, noteText, type LayoutSummary } from "./layoutViews";
+import { LAYOUT_NOTE_TEXT, NOTE_SEPARATOR, PANEL_TEXT, noteText, type LayoutSummary } from "./layoutViews";
 import { renderLayoutNote } from "./layoutPanel";
 import { plotlineColor, type Group, type GroupKind } from "./workspaceModel";
 import { NEUTRAL_DOT_COLOR, appendDot, rowColor } from "./renderShared";
@@ -36,9 +36,6 @@ export interface PlotlinesDeps {
 	isCollapsed: (groupKey: string) => boolean;
 	layout?: PlotlinesLayoutDeps;
 }
-
-/** The separator between the note and its link is drawn here, not by CSS (mockup P2). */
-const NOTE_SEPARATOR = " · ";
 
 function dotColor(kind: GroupKind, label: string): string {
 	if (kind === "plotline") return plotlineColor(label);

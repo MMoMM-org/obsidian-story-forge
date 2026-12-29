@@ -22,6 +22,7 @@ import {
 	ANNOUNCE,
 	BOARD_TEXT,
 	LAYOUT_NOTE_TEXT,
+	NOTE_SEPARATOR,
 	PANEL_TEXT,
 	ROW_TEXT,
 	boardKey,
@@ -440,6 +441,7 @@ describe("texts", () => {
 		expect(noteText("plotlines", 1)).toBe("1 scene only in a hidden group");
 		expect(noteText("plotlines", 2)).toBe("2 scenes only in hidden groups");
 		expect(noteText("timeline", 0)).toBeNull();
+		expect(NOTE_SEPARATOR).toBe(" · ");
 	});
 
 	it("ANNOUNCE entries", () => {
