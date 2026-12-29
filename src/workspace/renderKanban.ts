@@ -41,6 +41,14 @@
  *     .sf-kb-col-body — card drop zone; an empty "none" column holds .sf-kb-col-hint
  *   .sf-kb-col.sf-kb-col--new[data-sf-col-key="new"] — "+ New act/chapter" label and hint
  *
+ * Layout (spec 021; the `hidden`/`collapsed` flags come from `boardLayout`, the tools, chip and
+ * note only with `deps.layout`):
+ *   a hidden column is not in the DOM; the strategy still gets every column (ADR-1, ADR-6)
+ *   button.sf-kb-col.sf-kb-col--collapsed[data-sf-col-key][aria-expanded=false] — the strip:
+ *     dot, .sf-kb-col-label, .sf-kb-col-count, no cards; same attributes as the column
+ *   .sf-kb-col-head > .sf-kb-col-tools > button.sf-kb-col-tool--collapse, button.sf-kb-col-tool--menu
+ *   button.sf-kb-hidden-chip, or the allHidden .sf-lp-note — after the last value column (P4, C7b)
+ *
  * @ref docs/XDD/specs/019-kanban-group-by/solution.md — ADR-2..4, ADR-8..11, User Interface & UX
  * @ref docs/XDD/specs/007-interactive-views/plan/phase-5.md — T5.1
  * @ref docs/XDD/specs/007-interactive-views/solution.md — ADR-14, ADR-15, ADR-17
@@ -64,6 +72,17 @@ import {
 import { placeInColumn, type Placement } from "./placeInColumn";
 import type { Draggable, GestureContext, InteractionHandler } from "./interactionHandler";
 import type { JournalGroup } from "../undo/journalTypes";
+import { openColumnMenu } from "./boardColumnMenu";
+import { renderLayoutNote } from "./layoutPanel";
+import {
+	BOARD_TEXT,
+	PANEL_TEXT,
+	boardKey,
+	chipText,
+	columnFlag,
+	type ColumnMenuCaps,
+	type LayoutSummary,
+} from "./layoutViews";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -82,6 +101,23 @@ const ORDER_FIELD = {
 export interface RenumberWrite {
 	file: TFile;
 	order: number;
+}
+
+/**
+ * The Board's layout seam (spec 021): plain data and callbacks, the renderer reads no settings.
+ * Every `key` is the column's layout key from `boardKey` (`unknown:<key>` for an unknown stage).
+ */
+export interface KanbanLayoutDeps {
+	toggleCollapsed(key: string): void;
+	hide(key: string): void;
+	/** From the header menu: moveItem(..., skipHidden = true). */
+	move(key: string, delta: -1 | 1): void;
+	/** The chip. */
+	openPanel(): void;
+	/** The allHidden note's "Show all". */
+	showAll(): void;
+	caps(key: string): ColumnMenuCaps;
+	summary: LayoutSummary;
 }
 
 /** Dependencies injected into renderKanban (testable seam). */
@@ -109,6 +145,11 @@ export interface KanbanDeps {
 	 * ADR-9): the board may have been drawn from an older list while a drag was armed.
 	 */
 	stages: () => readonly string[];
+	/**
+	 * The layout seam (spec 021). Absent → no header tools, chip or note; the board draws as
+	 * before. Hidden and collapsed flags on the columns are honoured either way.
+	 */
+	layout?: KanbanLayoutDeps;
 }
 
 /**
@@ -342,20 +383,71 @@ export function renderKanban(
 		return;
 	}
 
-	const boardEl = host.createDiv({ cls: "sf-kb-board" });
-	const stages = deps.stages();
+	const board: BoardDraw = {
+		boardEl: host.createDiv({ cls: "sf-kb-board" }),
+		columns, groupBy, deps, handler,
+		stages: deps.stages(),
+	};
+	// The chip or the allHidden note sits after the last value column, before the fixed ones (P4).
+	const slot = layoutSlot(columns);
+	columns.slice(0, slot).forEach((column) => drawColumn(board, column));
+	if (deps.layout) renderLayoutSlot(board.boardEl, deps.layout);
+	columns.slice(slot).forEach((column) => drawColumn(board, column));
+}
 
-	for (const column of columns) {
-		if (column.role === "new") {
-			renderNewColumn(boardEl, column);
-			continue;
-		}
-		const bodyEl = renderColumn(boardEl, column, groupBy);
-		for (const scene of column.scenes) {
-			const cardEl = renderCard(bodyEl, scene, column.key, groupBy, stages, deps.popoverHost);
-			handler.bind(cardEl, scene.file, makeBoardDraggable(scene, columns, groupBy, deps));
-		}
+/** One render's shared state: the strategy of every card gets the full `columns` (ADR-1). */
+interface BoardDraw {
+	boardEl: HTMLElement;
+	columns: BoardColumn[];
+	groupBy: BoardGroupBy;
+	deps: KanbanDeps;
+	handler: InteractionHandler;
+	stages: readonly string[];
+}
+
+const isFixed = (column: BoardColumn): boolean => column.role === "none" || column.role === "new";
+
+/** The index after the last non-fixed column, hidden ones included (they hold the place). */
+function layoutSlot(columns: readonly BoardColumn[]): number {
+	let slot = 0;
+	columns.forEach((column, i) => {
+		if (!isFixed(column)) slot = i + 1;
+	});
+	return slot;
+}
+
+/** A hidden column is not drawn at all (ADR-6); a collapsed one is a strip without cards. */
+function drawColumn(board: BoardDraw, column: BoardColumn): void {
+	const { boardEl, columns, groupBy, deps, handler, stages } = board;
+	if (column.hidden === true) return;
+	if (column.role === "new") {
+		renderNewColumn(boardEl, column);
+		return;
 	}
+	if (column.collapsed === true) {
+		renderStrip(boardEl, column, groupBy, deps.layout);
+		return;
+	}
+	const bodyEl = renderColumn(boardEl, column, groupBy, deps.layout);
+	for (const scene of column.scenes) {
+		const cardEl = renderCard(bodyEl, scene, column.key, groupBy, stages, deps.popoverHost);
+		handler.bind(cardEl, scene.file, makeBoardDraggable(scene, columns, groupBy, deps));
+	}
+}
+
+/** Every value column hidden (a stale layout): the note with Show all (C7b); else the chip, if any. */
+function renderLayoutSlot(boardEl: HTMLElement, layout: KanbanLayoutDeps): void {
+	const { allHidden, hiddenCount, hiddenScenes } = layout.summary;
+	if (allHidden) {
+		renderLayoutNote(boardEl, BOARD_TEXT.noColumns, PANEL_TEXT.showAll, () => layout.showAll());
+		return;
+	}
+	const text = chipText(hiddenCount, hiddenScenes);
+	if (text === null) return;
+	const chipEl = boardEl.createEl("button", { cls: "sf-kb-hidden-chip", attr: { type: "button" } });
+	chipEl.createSpan({ cls: "sf-kb-hidden-chip-text", text });
+	chipEl.createSpan({ cls: "sf-kb-hidden-chip-action", text: PANEL_TEXT.chipAction });
+	chipEl.addEventListener("click", () => layout.openPanel());
 }
 
 const COLUMN_CLASS: Readonly<Record<BoardColumn["role"], string>> = {
@@ -365,24 +457,42 @@ const COLUMN_CLASS: Readonly<Record<BoardColumn["role"], string>> = {
 	new: "sf-kb-col sf-kb-col--new",
 };
 
+/** A collapsed column's strip (spec 021 F7-1); the dashed look comes from `sf-kb-col--unknown`. */
+const COLLAPSED_CLASS = "sf-kb-col--collapsed";
+
 /** The visible marker after the value of a column not in the stage list (mockup M2). */
 const NOT_IN_LIST = "· not in the list";
 
-/** A value, unknown or "none" column with its header; returns the body, the drop zone. */
-function renderColumn(boardEl: HTMLElement, column: BoardColumn, groupBy: BoardGroupBy): HTMLElement {
-	const role = column.role;
-	const colEl = boardEl.createDiv({ cls: COLUMN_CLASS[role] });
+/**
+ * The attributes the drop, the styles and the live helpers read, on a column and on its
+ * collapsed strip alike (ADR-2, spec 021 ADR-6).
+ */
+function setColumnAttrs(colEl: HTMLElement, column: BoardColumn, groupBy: BoardGroupBy): void {
 	colEl.setAttribute("data-sf-col-key", column.key);
-	if (role === "unknown") {
+	if (column.role === "unknown") {
 		// Not a target: the drop reads this attribute; data-sf-status stays for list columns (spec 020).
 		colEl.setAttribute(UNKNOWN_ATTR, "");
-		const n = column.scenes.length;
-		colEl.setAttribute("aria-label", `${column.label}, not in the stage list, ${n} ${n === 1 ? "scene" : "scenes"}`);
 	} else if (groupBy === "status") {
 		// Status columns keep data-sf-status for CSS and the live helpers (ADR-2).
 		colEl.setAttribute("data-sf-status", column.value?.kind === "text" ? column.value.text : "");
 	}
-	renderColumnHead(colEl, column);
+}
+
+/** A value, unknown or "none" column with its header; returns the body, the drop zone. */
+function renderColumn(
+	boardEl: HTMLElement,
+	column: BoardColumn,
+	groupBy: BoardGroupBy,
+	layout: KanbanLayoutDeps | undefined,
+): HTMLElement {
+	const role = column.role;
+	const colEl = boardEl.createDiv({ cls: COLUMN_CLASS[role] });
+	setColumnAttrs(colEl, column, groupBy);
+	if (role === "unknown") {
+		const n = column.scenes.length;
+		colEl.setAttribute("aria-label", `${column.label}, not in the stage list, ${n} ${n === 1 ? "scene" : "scenes"}`);
+	}
+	renderColumnHead(colEl, column, layout);
 
 	const bodyEl = colEl.createDiv({ cls: "sf-kb-col-body" });
 	if (role === "none" && column.scenes.length === 0) {
@@ -391,8 +501,8 @@ function renderColumn(boardEl: HTMLElement, column: BoardColumn, groupBy: BoardG
 	return bodyEl;
 }
 
-/** Dot (Status only), label (beat, unresolved, "not in the list" marker) and count. */
-function renderColumnHead(colEl: HTMLElement, column: BoardColumn): void {
+/** Dot (Status only), label (beat, unresolved, "not in the list" marker), count, then the layout tools. */
+function renderColumnHead(colEl: HTMLElement, column: BoardColumn, layout: KanbanLayoutDeps | undefined): void {
 	const headEl = colEl.createDiv({ cls: "sf-kb-col-head" });
 	if (column.stageClass !== undefined) appendColumnDot(headEl, column.stageClass);
 	const labelEl = headEl.createSpan({
@@ -408,6 +518,64 @@ function renderColumnHead(colEl: HTMLElement, column: BoardColumn): void {
 	if (column.role === "unknown") labelEl.createSpan({ cls: "sf-kb-col-nil", text: ` ${NOT_IN_LIST}` });
 	if (column.unresolved) labelEl.setAttribute("title", UNRESOLVED_NAME_TITLE);
 	headEl.createSpan({ cls: "sf-kb-col-count", text: String(column.scenes.length) });
+	if (layout) renderColumnTools(headEl, column, layout);
+}
+
+/**
+ * The collapse chevron and the "…" menu button (F11-1, mockup C1). Both are native buttons with
+ * the `sf-kb-col-tool` class, which the touch rule keeps visible (F11-2, P6). The caps are read
+ * when the menu opens.
+ */
+function renderColumnTools(headEl: HTMLElement, column: BoardColumn, layout: KanbanLayoutDeps): void {
+	const key = boardKey(column);
+	const toolsEl = headEl.createDiv({ cls: "sf-kb-col-tools" });
+	const chevron = toolButton(toolsEl, "collapse", BOARD_TEXT.collapseGlyph, BOARD_TEXT.collapse(column.label));
+	chevron.setAttribute("aria-expanded", "true");
+	chevron.addEventListener("click", () => layout.toggleCollapsed(key));
+	const more = toolButton(toolsEl, "menu", BOARD_TEXT.menuGlyph, BOARD_TEXT.options(column.label));
+	more.addEventListener("click", () => {
+		openColumnMenu(more, layout.caps(key), {
+			hide: () => layout.hide(key),
+			toggleCollapsed: () => layout.toggleCollapsed(key),
+			move: (delta) => layout.move(key, delta),
+		});
+	});
+}
+
+function toolButton(parent: HTMLElement, which: "collapse" | "menu", glyph: string, label: string): HTMLButtonElement {
+	return parent.createEl("button", {
+		cls: `sf-kb-col-tool sf-kb-col-tool--${which}`,
+		text: glyph,
+		attr: { type: "button", "aria-label": label },
+	});
+}
+
+/**
+ * A collapsed column (F7-1, ADR-6): one native button with the dot, the label and the count,
+ * no cards (not in the accessibility tree, no Tab stops). It keeps the column's attributes, so
+ * it stays a drop target (an unknown stage stays refused); activating it expands (F7-2). An
+ * unknown stage's "· not in the list" has no room in the strip: it is in the name and the
+ * title (P5).
+ */
+function renderStrip(
+	boardEl: HTMLElement,
+	column: BoardColumn,
+	groupBy: BoardGroupBy,
+	layout: KanbanLayoutDeps | undefined,
+): void {
+	const n = column.scenes.length;
+	const flag = columnFlag(column);
+	const stripEl = boardEl.createEl("button", {
+		cls: `${COLUMN_CLASS[column.role]} ${COLLAPSED_CLASS}`,
+		attr: { type: "button", "aria-expanded": "false", "aria-label": BOARD_TEXT.strip(column.label, n, flag) },
+	});
+	setColumnAttrs(stripEl, column, groupBy);
+	if (flag !== undefined) stripEl.setAttribute("title", BOARD_TEXT.stripTitle(column.label, flag));
+	appendColumnDot(stripEl, column.stageClass ?? "");
+	stripEl.createSpan({ cls: "sf-kb-col-label", text: column.label });
+	stripEl.createSpan({ cls: "sf-kb-col-count", text: String(n) });
+	stripEl.createSpan({ cls: "sf-kb-col-expand", text: BOARD_TEXT.expandGlyph });
+	stripEl.addEventListener("click", () => layout?.toggleCollapsed(boardKey(column)));
 }
 
 /**

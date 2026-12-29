@@ -159,6 +159,9 @@ export function disabledItemTitle(title: string, reason: string): string {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** "outline · not in the list": a label with its flag, as the panel row draws it. */
+const flagged = (label: string, flag: PanelItem["flag"]): string => (flag === undefined ? label : `${label} ${ROW_TEXT.flag(flag)}`);
+
 /** Panel row texts (F10-2): the checkbox name, the flag, the move buttons' glyphs and names. */
 export const ROW_TEXT = {
 	name: (label: string, count: number | undefined, shown: boolean, flag?: PanelItem["flag"]): string =>
@@ -169,6 +172,21 @@ export const ROW_TEXT = {
 	moveDown: (label: string): string => `Move ${label} down`,
 	up: "▲",
 	down: "▼",
+} as const;
+
+/** The Board's own layout texts: header tools, the collapsed strip and the allHidden note (C1, C4a/b, C7b, P5). */
+export const BOARD_TEXT = {
+	noColumns: "No columns shown.",
+	collapse: (label: string): string => `Collapse ${label}`,
+	options: (label: string): string => `Options for ${label}`,
+	/** The strip's accessible name: "Draft, collapsed, 3 scenes. Expand"; a flag follows the label (P5). */
+	strip: (label: string, scenes: number, flag?: PanelItem["flag"]): string =>
+		`${flagged(label, flag)}, collapsed, ${plural(scenes, "scene", "scenes")}. Expand`,
+	/** The strip's tooltip when its label carries a flag it has no room for (P5). */
+	stripTitle: (label: string, flag: NonNullable<PanelItem["flag"]>): string => flagged(label, flag),
+	collapseGlyph: "▾",
+	expandGlyph: "▸",
+	menuGlyph: "…",
 } as const;
 
 /** The bar button: "Columns · 2 hidden", accessible name "Columns, 2 hidden"; no count at 0. */
@@ -305,6 +323,12 @@ export function boardKey(column: BoardColumn): string {
 	return column.role === "unknown" ? `unknown:${column.key}` : column.key;
 }
 
+/** A Board column's flag: "not in the list" (unknown stage) or "unresolved" (a link with no note). */
+export function columnFlag(column: BoardColumn): PanelItem["flag"] {
+	if (column.role === "unknown") return "not in the list";
+	return column.unresolved === true ? "unresolved" : undefined;
+}
+
 function boardLaid(columns: readonly BoardColumn[], groupBy: BoardGroupBy, layout: ViewLayout): Laid<BoardColumn> {
 	return applyLayout<BoardColumn>(
 		{
@@ -325,7 +349,7 @@ function boardPanelSpec(groupBy: BoardGroupBy, scope: string): PanelSpec<BoardCo
 		grouping: groupBy,
 		labelOf: (c) => (c.role === "new" ? `+ ${c.label}` : c.label),
 		countOf: (c) => (c.role === "new" ? undefined : distinctScenes(c.scenes).size),
-		flagOf: (c) => (c.role === "unknown" ? "not in the list" : c.unresolved === true ? "unresolved" : undefined),
+		flagOf: columnFlag,
 		fixedReason: (c) => (c.role === "none" ? FIXED_REASON.none : c.role === "new" ? FIXED_REASON.new : undefined),
 	};
 }
