@@ -15,7 +15,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { augmentEl, createMockTFile } from "../__mocks__/obsidian";
 import { groupLayout, type LaidGroups } from "workspace/layoutViews";
-import { EMPTY_LAYOUT, type ViewLayout } from "workspace/viewLayout";
+import type { ViewLayout } from "workspace/viewLayout";
 import { plotlineModel, type Group, type SceneRow } from "workspace/workspaceModel";
 import { renderPlotlines, type PlotlinesDeps } from "workspace/renderPlotlines";
 
@@ -159,26 +159,33 @@ describe("renderPlotlines — layout (spec 021 T4.5)", () => {
 			expect(showAll).not.toHaveBeenCalled();
 		});
 
-		it("counts only scenes shown nowhere; absent when every hidden scene sits under another group", () => {
+		it("counts the distinct scenes whose groups are all hidden", () => {
 			const { el, laid } = draw({ hidden: ["plotline:Smugglers' Tide", "plotline:The Lantern Mystery"] });
 			expect(laid.summary.hiddenCount).toBe(2);
-			const note = el.querySelector(".sf-lp-note");
 			// The Long Watch stays under The Old Debt; the four other scenes are shown nowhere.
-			expect(note?.textContent).toBe("4 scenes only in hidden groups · Groups…");
-			const none = draw({ hidden: ["plotline:Salt Pact"] }).el;
-			expect(none.querySelector(".sf-lp-note")).toBeNull();
+			expect(el.querySelector(".sf-lp-note")?.textContent).toBe("4 scenes only in hidden groups · Groups…");
+		});
+
+		it("is absent when every scene of the hidden group sits under a shown group", () => {
 			const shared = groupLayout(
 				plotlineModel([row("Both", 1, ["[[The Old Debt]]", "[[Smugglers' Tide]]"])], resolve),
 				layout({ hidden: ["plotline:The Old Debt"] }),
 				"book:B",
 			);
-			const sharedEl = host();
-			renderPlotlines(sharedEl, shared.groups, {
+			const el = host();
+			renderPlotlines(el, shared.groups, {
 				isCollapsed: () => false,
 				layout: { summary: shared.summary, openPanel: vi.fn(), showAll: vi.fn() },
 			});
-			expect(sharedEl.querySelector(".sf-lp-note")).toBeNull();
-			expect(rowTitles(sectionOf(sharedEl, "plotline:Smugglers' Tide"))).toEqual(["Both"]);
+			expect(el.querySelector(".sf-lp-note")).toBeNull();
+			expect(rowTitles(sectionOf(el, "plotline:Smugglers' Tide"))).toEqual(["Both"]);
+		});
+
+		it("is absent when the hidden key is stale and matches no group (ADR-4)", () => {
+			// Salt Pact is unresolved: its key is "unresolved:Salt Pact", so this key hides nothing.
+			const { el, laid } = draw({ hidden: ["plotline:Salt Pact"] });
+			expect(laid.summary.hiddenCount).toBe(0);
+			expect(el.querySelector(".sf-lp-note")).toBeNull();
 		});
 	});
 
