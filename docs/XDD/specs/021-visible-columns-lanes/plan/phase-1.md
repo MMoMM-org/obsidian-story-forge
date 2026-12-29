@@ -1,6 +1,6 @@
 ---
 title: "Phase 1: Layout core"
-status: pending
+status: completed
 version: "1.0"
 phase: 1
 ---
@@ -43,7 +43,7 @@ phase: 1
 This phase establishes the pure layout model: what a layout is, how it is applied to any list of items,
 how it changes, and how it is stored and loaded without trusting `data.json`.
 
-- [ ] **T1.1 Layout types and `applyLayout`** `[ref: SDD/Internal API Changes; lines: 588-640; PRD F2-1, F4-6, F4-7, F6-5, F6-6, F7-8]` `[activity: domain-modeling]`
+- [x] **T1.1 Layout types and `applyLayout`** `[ref: SDD/Internal API Changes; lines: 588-640; PRD F2-1, F4-6, F4-7, F6-5, F6-6, F7-8]` `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Implementation Examples; lines: 804-850]`; `[ref: SDD/Complex Logic; lines: 1177-1192]`;
      `[ref: SDD/Test Examples as Interface Documentation; lines: 922-949]`.
@@ -72,7 +72,7 @@ how it changes, and how it is stored and loaded without trusting `data.json`.
      - [ ] A non-reorderable subject can never be reordered by stored data `[ref: PRD F6-5]`
      - [ ] Stale keys never throw and never match `[ref: PRD F4-6]`
 
-- [ ] **T1.2 Layout mutations and record helpers** `[ref: SDD/Internal API Changes; lines: 628-646; PRD F1-5, F1-6, F1-8, F4-2, F4-3, F4-4, F4-5, F4-9, F6-4, F7-7, F7-9, F8-5]` `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.2 Layout mutations and record helpers** `[ref: SDD/Internal API Changes; lines: 628-646; PRD F1-5, F1-6, F1-8, F4-2, F4-3, F4-4, F4-5, F4-9, F6-4, F7-7, F7-9, F8-5]` `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples; lines: 852-878]`; `[ref: SDD/Runtime View W6; lines: 1106-1124]`;
      `[ref: SDD/Error Handling; lines: 1141-1173]` (refused changes return the same object).
@@ -108,7 +108,7 @@ how it changes, and how it is stored and loaded without trusting `data.json`.
      - [ ] A layout equal to the default leaves no trace in the record `[ref: PRD F4-5]`
      - [ ] Reset of one (view, scope, grouping) touches nothing else `[ref: PRD F1-6]`
 
-- [ ] **T1.3 `viewLayouts` setting and its fail-closed normaliser** `[ref: SDD/Data Storage Changes; lines: 554-586; PRD F4-8, F6-5]` `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T1.3 `viewLayouts` setting and its fail-closed normaliser** `[ref: SDD/Data Storage Changes; lines: 554-586; PRD F4-8, F6-5]` `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Internal API Changes; lines: 744-755]`; `src/types/index.ts` normalisers and the
      compile-time guard in `normalizeSettings`; `test/settings/pluginSettings.test.ts` patterns.
@@ -135,7 +135,7 @@ how it changes, and how it is stored and loaded without trusting `data.json`.
      - [ ] Damaged, old and newer layouts load their readable parts with no error `[ref: PRD F4-8]`
      - [ ] No stored order survives for Status `[ref: SDD/Runtime View W4]`
 
-- [ ] **T1.4 Phase Validation** `[activity: validate]`
+- [x] **T1.4 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, typecheck:test, build. Confirm `viewLayout.ts` has no runtime
     import of `obsidian`, `boardGrouping` or `workspaceModel` (types only) and that `types/index.ts` →

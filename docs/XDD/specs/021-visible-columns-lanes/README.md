@@ -54,6 +54,7 @@
 | 2026-12-29 | Model tier: hard | Classifier recommended hard (3 High-impact risks, 6 ADRs; no new pattern listed, novel_pattern=false). Accepted. |
 | 2026-12-29 | Mockups corrected after sign-off: end rows "No characters"/"Unassigned" not movable (T1a, P2); phone sheet returns focus to the button (C10b); AC numbering | Planner found mockup/PRD contradictions; user chose the PRD and SDD side for both |
 | 2026-12-29 | Plan written and validated (PASS with warnings; fixes applied) | 74 ACs traced; F4-9 rename tests added; ready for /implement 021 |
+| 2026-12-29 | T1.2: `LaidItem` gains `collapsible: boolean` (set by `applyLayout`, default true) | `toggleCollapsed(layout, laid, key)` has no other way to refuse a non-collapsible item ("+ New"); additive interface change |
 
 ## Context
 

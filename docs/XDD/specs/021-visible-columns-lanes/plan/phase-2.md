@@ -37,6 +37,12 @@ phase: 2
 - Tail rows ("No characters", "No POV", "Unassigned") have a checkbox but no move buttons (PRD F6-6;
   mockups T1a and P2 corrected 2026-12-29).
 
+**Notes from phase 1 (drift check, 2026-12-29)** — API traps the adapters must avoid:
+- Compute each subject's `reorderable` as `canReorder(view, grouping)`; test it per adapter (a Status subject that claims `reorderable: true` would make `moveItem` return a changed layout that `withLayout` then drops).
+- Timeline lane subjects pass `collapsible: () => false` (`LAYOUT_FIELDS` stores no `collapsed` there), so `toggleCollapsed` refuses instead of returning a change that never persists.
+- Callers of `withLayout` pass `laid.natural` as `naturalOrder`, never the display order.
+- `LaidItem.collapsible` exists (T1.2 decision); `layoutOf` returns copies.
+
 **Dependencies**:
 - Phase 1 (T1.1 `applyLayout`, `canReorder`, `LAYOUT_FIELDS`; T1.2 `setHidden`, `moveItem`).
 
