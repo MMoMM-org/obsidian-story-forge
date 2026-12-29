@@ -87,6 +87,13 @@ export interface Draggable {
 	 */
 	describeKeyMove?(card: HTMLElement, key: string): string | null;
 
+	/**
+	 * Text announced after a successful pointer drop; absent or null → nothing is announced
+	 * (spec 021 ADR-6). Asked once, with the drop target, when `computeDrop` returned entries;
+	 * called before the write, announced only on success (the ADR-10 rule).
+	 */
+	describeDrop?(card: HTMLElement, dropTarget: Element | null): string | null;
+
 	/** Called on pointer move while armed, with the element under the pointer (null on leave) (ADR-11). */
 	onDragOver?(target: Element | null): void;
 
@@ -160,12 +167,12 @@ export class InteractionHandler {
 	/**
 	 * Per-file announce flag.
 	 * Set to true when the most recent _apply for this file came from the keyboard
-	 * path, so _flush() knows to call announce() on success.
-	 * Pointer-drop applies set it to false, preventing spurious announcements.
+	 * path, or from a pointer drop whose describeDrop gave a text, so _flush() knows to
+	 * call announce() on success. Other pointer drops set it to false.
 	 */
 	private readonly _announceOnFlush = new Map<string, boolean>();
 
-	/** Per-file announcement text from the most recent key move's describeKeyMove (ADR-10). */
+	/** Per-file announcement text from the most recent describeKeyMove or describeDrop (ADR-10). */
 	private readonly _keyMoveText = new Map<string, string>();
 
 	/**
@@ -440,8 +447,9 @@ export class InteractionHandler {
 			return; // no-op (AC-F1.6, AC-F3.5)
 		}
 
-		// Pointer drop — no announce.
-		this._apply(drag.file, entries, false);
+		// Pointer drop — announced only with the strategy's describeDrop text (spec 021 ADR-6).
+		const text = dropText(drag.strategy, drag.card, dropTarget);
+		this._apply(drag.file, entries, text !== null, text);
 	}
 
 	private _onPointerCancel(_e: PointerEvent): void {
@@ -513,9 +521,9 @@ export class InteractionHandler {
 	 * Merge rule (ADR-23): latest value wins per key.
 	 * Entries from different files flush independently.
 	 *
-	 * @param shouldAnnounce — true when called from the keyboard path; announce()
-	 *   will be called on successful flush. The pointer path passes false.
-	 * @param keyMoveText — the strategy's describeKeyMove text; null → the default text.
+	 * @param shouldAnnounce — true when called from the keyboard path, or from a pointer
+	 *   drop with a describeDrop text; announce() will be called on successful flush.
+	 * @param keyMoveText — the describeKeyMove / describeDrop text; null → the default text.
 	 */
 	private _apply(
 		file: TFile,
@@ -645,6 +653,16 @@ function keyMoveText(strategy: Draggable, card: HTMLElement, key: string): strin
 		return strategy.describeKeyMove?.(card, key) ?? null;
 	} catch (err) {
 		console.error("[story-forge] describeKeyMove failed", err);
+		return null;
+	}
+}
+
+/** The strategy's drop text; absent, null or a throwing hook → null (no announcement), keeping the drop. */
+function dropText(strategy: Draggable, card: HTMLElement, dropTarget: Element | null): string | null {
+	try {
+		return strategy.describeDrop?.(card, dropTarget) ?? null;
+	} catch (err) {
+		console.error("[story-forge] describeDrop failed", err);
 		return null;
 	}
 }
