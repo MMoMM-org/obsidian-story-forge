@@ -14,7 +14,8 @@ The settings page lists, from the top:
 - two entries that open a page of their own: **Library**, which shows how many collections and
   Cards you have, and **Entity tags**, which says "All default" or how many types use a tag of
   their own. A warning icon on Entity tags means notes still carry a tag you changed away from;
-- the groups **Vault folders**, **Story files** and **Undo history**.
+- the groups **Vault folders**, **Scene stages**, **View layouts**, **Story files** and
+  **Undo history**.
 
 Select an entry to open its page. The arrow in the page's title bar takes you back. Obsidian's
 settings search finds the settings on the main page and the two entries.
@@ -159,6 +160,29 @@ until the next Story Forge version. Neither changes any file. Story files that s
 old entity tag, because rewriting them during a tag change failed, also count as updates here
 and in the Story files status line.
 
+### View layouts
+
+| Name | Default | What it does |
+|------|---------|--------------|
+| Reset all view layouts | (button: **Reset…**) | Shows every column, lane and group again, in natural order, and expands every collapsed column and section. Group by and swimlane choices stay. Your notes are not changed. **Reset…** asks first: "Reset all view layouts?" with **Cancel** and **Reset all**. Cancel changes nothing. |
+
+The Board, Timeline, Plotgrid and Plotlines tabs remember which columns, lanes and groups you
+hid, the order you put them in and which columns and sections you collapsed, for each book,
+each plotline and the all-scenes view ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)).
+You change these in the views themselves; see
+[Columns, lanes and groups](anvil.md#columns-lanes-and-groups). **Reset all view layouts** clears
+them all at once, for every book, plotline and the vault, in all four views. To reset one view
+only, use **Reset layout** in its panel.
+
+They are stored under the `viewLayouts` key of the settings in `data.json`, in Story Forge's
+plugin folder: view (`board`, `timeline`, `plotgrid`, `plotlines`), then scope (`book:<path>`,
+`plotline:<path>` or `none` for all scenes), then grouping (the Board's Group by, the Timeline's
+swimlane choice or `rail` for its folded acts, `plotlines` for the Plotgrid, `groups` for
+Plotlines), then `{ order, hidden, collapsed }`. A layout that matches
+the default is not stored. The Board's Status grouping never stores an order, because the scene
+FileClass owns the order of the stages. Entries Story Forge cannot read are ignored when it
+loads, without an error. Nothing here is written to a note.
+
 ### Undo history
 
 | Name | Default | What it does |
@@ -220,7 +244,9 @@ Two changes in a row run one after the other.
 
 - **Some choices are remembered without a setting.** Story Forge saves the Card you pick for
   each collection in the Anvil, where you dock the Anvil's editor pane (bottom by default) and
-  the Board's [Group by](anvil.md#group-by) for each book, plotline and the all-scenes view.
+  the Board's [Group by](anvil.md#group-by) and the Timeline's swimlane choice for each book,
+  plotline and the all-scenes view, and the [view layouts](#view-layouts) of the Board,
+  Timeline, Plotgrid and Plotlines tabs.
   It also remembers which one-time hints you closed, such as the
   [capability screen](glossary.md#capability-screen) and the two story files hints.
 - **None of this is stored in your notes.** Settings and remembered choices live in Story

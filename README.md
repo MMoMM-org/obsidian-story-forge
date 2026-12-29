@@ -39,6 +39,14 @@ story data.
   chapter, POV or location. Dragging a card writes that field and `order` to the scene;
   dropping it on "No …" removes the field; every move can be undone. See
   [docs/anvil.md](docs/anvil.md#group-by).
+- **Columns, lanes and groups** (Board, Timeline, Plotgrid, Plotlines): one button in each
+  view's bar (**Columns**, **Lanes** or **Groups**) hides and reorders what the view shows, and
+  Board columns collapse to a strip that still takes a drop. Status columns keep the order of
+  your scene FileClass. The Timeline can also group swimlanes by Character. Choices are
+  remembered per book, plotline and the all-scenes view, and never write to a note. See
+  [docs/anvil.md](docs/anvil.md#columns-lanes-and-groups)
+  ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147), part of
+  [#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)).
 - **Workbench** (right sidebar, **Open Workbench**): the active note's story context, a scene
   Navigator and your collection tabs. See [docs/workbench.md](docs/workbench.md).
 - **Relation editing** (both): add and remove `[[wikilink]]` chips in relation fields such as
@@ -172,8 +180,8 @@ New here? Start with [Getting started](docs/getting-started.md). The full docume
   (Settings → Story Forge → Vault folders), as one undoable step.
 - **DataviewJS collections run code** (through the Dataview plugin), and only after you have
   read the code and consented. Bases and Dataview (DQL) collections run no code.
-- **In the plugin folder** (`.obsidian/plugins/story-forge/`): `data.json` holds your settings
-  and collection list, and `undo-journal.json` holds the undo history.
+- **In the plugin folder** (`.obsidian/plugins/story-forge/`): `data.json` holds your settings,
+  collection list and view layouts, and `undo-journal.json` holds the undo history.
 
 See [PRIVACY.md](PRIVACY.md) for the details.
 
