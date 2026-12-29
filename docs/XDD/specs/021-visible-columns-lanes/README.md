@@ -55,6 +55,14 @@
 | 2026-12-29 | Mockups corrected after sign-off: end rows "No characters"/"Unassigned" not movable (T1a, P2); phone sheet returns focus to the button (C10b); AC numbering | Planner found mockup/PRD contradictions; user chose the PRD and SDD side for both |
 | 2026-12-29 | Plan written and validated (PASS with warnings; fixes applied) | 74 ACs traced; F4-9 rename tests added; ready for /implement 021 |
 | 2026-12-29 | T1.2: `LaidItem` gains `collapsible: boolean` (set by `applyLayout`, default true) | `toggleCollapsed(layout, laid, key)` has no other way to refuse a non-collapsible item ("+ New"); additive interface change |
+| 2026-12-29 | T2.1: `sceneMapper.resolveLink` strips a `#heading`/`#^block` before `getFirstLinkpathDest` (pov, location, characters, plotlines) | Required for `[[Ada#Intro]]` → Ada (T2.1); `getFirstLinkpathDest` takes a linkpath without subpath, so such links were unresolved before. Small fix outside the SDD file list |
+| 2026-12-29 | T2.2: `PanelItem.position`/`of` optional (absent for Status, tail and fixed rows) | The task says those rows have no position; the SDD typed them as required numbers |
+| 2026-12-29 | T2.2: `ColumnMenuCaps` reading — `canHide` false without `whyNotHide` = Hide absent (fixed); with a reason = Hide disabled, reason in the title (last shown) | One producer for both cases; T3.3 must read it this way |
+| 2026-12-29 | T2.2: panel label "+ New act" (model label "New act", the renderer draws the "+ ") | Matches mockup C6 |
+| 2026-12-29 | T2.2: announcement texts the SDD left open — "Column outline shown", "All columns shown", "<label> collapsed/expanded", "Column revised hidden" (no scenes), "At least one stays visible"; view titles/nouns in `VIEW_TEXT` | Consistent with the specified texts ("Column outline hidden, 3 scenes stay in it", "Act 2 moved to position 1 of 4", "Layout reset") |
+| 2026-12-29 | T2.2 review fix: `LaidBoard` carries `laid: Laid<BoardColumn>`; `columnCaps(laid, key, layout)` drops `groupBy` and reads `laid.reorderable` | Callers (T3.3, T4.1) get the laid object from `boardLayout` instead of rebuilding the subject; one source for reorderability. Signature differs from the SDD |
+| 2026-12-29 | T2.3: `LaidLanes`, `LaidPlotgrid`, `LaidGroups` also carry `laid` | Same reason as `LaidBoard` (panel actions need it; Plotlines reads collapse from `laid.items`) |
+| 2026-12-29 | T2.1: an unresolved link's stored name drops its `#heading` (`[[Ghost#x]]` → "Ghost") | Follows from the `resolveLink` strip; consistent naming for unresolved lanes |
 
 ## Context
 

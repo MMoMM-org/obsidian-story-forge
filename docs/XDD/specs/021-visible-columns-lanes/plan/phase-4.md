@@ -37,6 +37,16 @@ phase: 4
   green unchanged.
 - `KanbanLayoutDeps` is plain data and callbacks; renderers never read settings.
 
+**Notes from phase 2 (drift check, 2026-12-29)** — read before coding (see also phase 3):
+- `ColumnMenuCaps` is three-state: `canHide` true = enabled; false without `whyNotHide` = Hide absent; false with `whyNotHide` = disabled, reason in the title.
+- Call `columnCaps` with `boardKey(column)`, never `column.key` (unknown-stage columns use `unknown:`).
+- `PanelItem.position`/`of` are absent for Status, tail and fixed rows; panel Up/Down step through hidden items (counts include them), the header menu uses `skipHidden`.
+- `PanelItem.label` for "+ New" already includes "+ "; flags ("unresolved", "not in the list") need the "· " prefix from the renderer.
+- Texts with no owner yet (add beside `PANEL_TEXT`/`ANNOUNCE` in `layoutViews.ts`): "No columns shown." + "Show all" (C7b); note links "Lanes…"/"Groups…" (T1a, P2); menu items "Hide", "Collapse", "Expand", "Move left", "Move right"; strip name "Revised, collapsed, 0 scenes. Expand" (C4, C9).
+
+- Timeline: `laneLayout` filters `grid.lanes` but `actRows` and `laneOf` are unfiltered — the renderer must restrict `laneOf` keys to the shown lanes.
+- The Timeline swimlane picker (`AnvilView.ts` ~:571) still lacks "Character" (F8-1, T5.2).
+
 **Dependencies**:
 - Phase 2 (adapters, `ANNOUNCE`, `chipText`, `noteText`, `columnCaps`), Phase 3 (T3.2
   `renderLayoutNote`, T3.3 `openColumnMenu`, T3.4 `describeDrop` hook).

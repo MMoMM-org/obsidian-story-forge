@@ -32,6 +32,13 @@ phase: 3
 - Esc returns focus to the bar button on every device, the phone sheet included; scrim tap and outside
   click close without moving focus; no extra Close button (mockup C10b corrected 2026-12-29).
 
+**Notes from phase 2 (drift check, 2026-12-29)** — read before coding:
+- `ColumnMenuCaps` is three-state: `canHide` true = enabled; false without `whyNotHide` = Hide absent; false with `whyNotHide` = disabled, reason in the title.
+- Call `columnCaps` with `boardKey(column)`, never `column.key` (unknown-stage columns use `unknown:`).
+- `PanelItem.position`/`of` are absent for Status, tail and fixed rows; panel Up/Down step through hidden items (counts include them), the header menu uses `skipHidden`.
+- `PanelItem.label` for "+ New" already includes "+ "; flags ("unresolved", "not in the list") need the "· " prefix from the renderer.
+- Texts with no owner yet (add beside `PANEL_TEXT`/`ANNOUNCE` in `layoutViews.ts`): "No columns shown." + "Show all" (C7b); note links "Lanes…"/"Groups…" (T1a, P2); menu items "Hide", "Collapse", "Expand", "Move left", "Move right"; strip name "Revised, collapsed, 0 scenes. Expand" (C4, C9).
+
 **Dependencies**:
 - Phase 2 (T2.2 `PanelModel`, `PanelItem`, `ColumnMenuCaps`, `ANNOUNCE`).
 

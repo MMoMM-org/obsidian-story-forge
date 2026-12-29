@@ -1,6 +1,6 @@
 ---
 title: "Phase 2: Character lanes and view adapters"
-status: pending
+status: completed
 version: "1.0"
 phase: 2
 ---
@@ -53,7 +53,7 @@ phase: 2
 This phase adds the Character swimlane key to the Timeline model and the four pure adapters that turn a
 model plus a layout into the renderer's input, the panel's rows and the hidden-count summary.
 
-- [ ] **T2.1 Character swimlanes in the model** `[ref: SDD/Secondary flow: Timeline lanes by Character; lines: 994-1002; PRD F8-1, F8-2, F8-3, F8-4]` `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.1 Character swimlanes in the model** `[ref: SDD/Secondary flow: Timeline lanes by Character; lines: 994-1002; PRD F8-1, F8-2, F8-3, F8-4]` `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Runtime View W7; lines: 1136-1139]`; `[ref: SDD/Complex Logic; lines: 1203-1213]`;
      `workspaceModel.ts` `swimlaneModel`, `laneKeysFor`, `NEUTRAL_LANE`; `schema/scene.json` `characters`.
@@ -83,7 +83,7 @@ model plus a layout into the renderer's input, the panel's rows and the hidden-c
      - [ ] A scene appears once in the lane of each distinct listed character; the POV is not added `[ref: PRD F8-2, F8-4]`
      - [ ] "No characters" and unresolved lanes behave as for POV and plotline `[ref: PRD F8-3]`
 
-- [ ] **T2.2 Board adapter, panel model and layout texts** `[ref: SDD/Internal API Changes; lines: 648-686; PRD F1-3, F1-7, F1-8, F1-10, F2-1, F2-2, F5-1, F5-2, F6-3, F6-4, F6-5, F7-6, F11-1]` `[activity: domain-modeling]` `[parallel: true]`
+- [x] **T2.2 Board adapter, panel model and layout texts** `[ref: SDD/Internal API Changes; lines: 648-686; PRD F1-3, F1-7, F1-8, F1-10, F2-1, F2-2, F5-1, F5-2, F6-3, F6-4, F6-5, F7-6, F11-1]` `[activity: domain-modeling]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Examples; lines: 880-904]`; `[ref: SDD/Runtime View W1, W4, W5]`;
      `[ref: SDD/Complex Logic; lines: 1179-1189, 1215-1220]`; mockups C2a, C2b, C3, C5a–c, C6, C7a, C8a/b.
@@ -120,7 +120,7 @@ model plus a layout into the renderer's input, the panel's rows and the hidden-c
      - [ ] One producer for row flags and menu caps, both derived from the Phase 1 mutations `[ref: SDD/Responsibility matrix F1-8]`
      - [ ] Every user-visible layout text lives in `layoutViews.ts` `[ref: SDD/System-Wide Patterns; i18n]`
 
-- [ ] **T2.3 Lane, Plotgrid and group adapters with distinct counts** `[ref: SDD/Internal API Changes; lines: 672-677; PRD F3-1, F3-2, F3-6, F3-7, F4-9, F4-11, F5-3, F5-4, F6-6, F8-5]` `[activity: domain-modeling]`
+- [x] **T2.3 Lane, Plotgrid and group adapters with distinct counts** `[ref: SDD/Internal API Changes; lines: 672-677; PRD F3-1, F3-2, F3-6, F3-7, F4-9, F4-11, F5-3, F5-4, F6-6, F8-5]` `[activity: domain-modeling]`
 
   1. Prime: `[ref: SDD/Runtime View W7; lines: 1126-1135]`; `[ref: SDD/Complex Logic; lines: 1194-1213]`;
      mockups T1a, P1, P2.
@@ -151,7 +151,7 @@ model plus a layout into the renderer's input, the panel's rows and the hidden-c
      - [ ] Every hidden total counts distinct scenes `[ref: PRD Business Rule 9]`
      - [ ] Each plotline view keeps its own keys and choices `[ref: PRD F4-4]`
 
-- [ ] **T2.4 Phase Validation** `[activity: validate]`
+- [x] **T2.4 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, typecheck:test, build. Compare panel texts, reasons and counts
     against mockups C2a, C2b, C3, C6, C7a, C8a/b, T1a, P1, P2 (string level). Check every T2.x mutation result is in its commit body.
