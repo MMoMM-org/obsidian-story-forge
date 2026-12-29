@@ -70,6 +70,8 @@ export interface PanelModel {
 
 export interface LaidBoard {
 	columns: BoardColumn[];
+	/** The layout step's result; pass it to `columnCaps` (one Laid for panel and menu). */
+	laid: Laid<BoardColumn>;
 	panel: PanelModel;
 	summary: LayoutSummary;
 }
@@ -189,6 +191,8 @@ function moveState<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, movable
 	const canUp = moveItem(layout, laid, i.key, -1) !== layout;
 	const canDown = moveItem(layout, laid, i.key, 1) !== layout;
 	if (!laid.reorderable || i.kind !== "movable") return { canUp, canDown };
+	// Counted over every movable item, hidden ones included, on purpose: the panel lists them
+	// all and moveItem swaps through them, so "position 2 of 4" matches the rows the writer sees.
 	return { canUp, canDown, position: movable.indexOf(i.key) + 1, of: movable.length };
 }
 
@@ -263,6 +267,7 @@ export function boardLayout(columns: BoardColumn[], groupBy: BoardGroupBy, layou
 	const summary = summarise(laid, (i) => i.item.scenes);
 	return {
 		columns: laid.items.map((i) => ({ ...i.item, hidden: i.hidden, collapsed: i.collapsed })),
+		laid,
 		panel: panelModel(laid, layout, boardPanelSpec(groupBy, scope), summary),
 		summary,
 	};
@@ -272,15 +277,19 @@ const NO_CAPS: ColumnMenuCaps = {
 	canHide: false, canCollapse: false, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
 };
 
-/** The header "…" menu for one column (key from `boardKey`); moves skip hidden neighbours (F11-1). */
-export function columnCaps(laid: Laid<BoardColumn>, key: string, groupBy: BoardGroupBy, layout: ViewLayout): ColumnMenuCaps {
+/**
+ * The header "…" menu for one column (key from `boardKey`, laid from `boardLayout`); moves skip
+ * hidden neighbours (F11-1). Hide is absent for a fixed or an already hidden column.
+ */
+export function columnCaps(laid: Laid<BoardColumn>, key: string, layout: ViewLayout): ColumnMenuCaps {
 	const item = laid.items.find((i) => i.key === key);
 	if (item === undefined) return { ...NO_CAPS };
 	const canHide = setHidden(layout, laid, key, true) !== layout;
-	const showMove = canReorder("board", groupBy) && item.kind === "movable";
+	const hideAbsent = canHide || item.kind === "fixed" || item.hidden;
+	const showMove = laid.reorderable && item.kind === "movable";
 	return {
 		canHide,
-		...(canHide || item.kind === "fixed" ? {} : { whyNotHide: LAST_VISIBLE }),
+		...(hideAbsent ? {} : { whyNotHide: LAST_VISIBLE }),
 		canCollapse: item.collapsible,
 		collapsed: item.collapsed,
 		canMoveLeft: showMove && moveItem(layout, laid, key, -1, true) !== layout,

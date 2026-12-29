@@ -25,7 +25,7 @@ import {
 	noteText,
 	type PanelItem,
 } from "workspace/layoutViews";
-import { EMPTY_LAYOUT, applyLayout, canReorder, moveItem, type ViewLayout } from "workspace/viewLayout";
+import { EMPTY_LAYOUT, moveItem, type ViewLayout } from "workspace/viewLayout";
 import type { Link, SceneRow } from "workspace/workspaceModel";
 
 // ---------------------------------------------------------------------------
@@ -84,17 +84,9 @@ const rowOf = (items: PanelItem[], key: string): PanelItem => {
 	return found;
 };
 
+/** The Laid production builds: boardLayout(...).laid. */
 const laidBoard = (columns: BoardColumn[], groupBy: BoardGroupBy, lay: ViewLayout) =>
-	applyLayout<BoardColumn>(
-		{
-			items: columns,
-			keyOf: boardKey,
-			kindOf: (c) => (c.role === "none" || c.role === "new" ? "fixed" : "movable"),
-			reorderable: canReorder("board", groupBy),
-			collapsible: (c) => c.role !== "new",
-		},
-		lay,
-	);
+	boardLayout(columns, groupBy, lay, "book:B").laid;
 
 // ---------------------------------------------------------------------------
 // boardKey
@@ -343,41 +335,53 @@ describe("W5 unknown column keys (F2-1)", () => {
 describe("columnCaps", () => {
 	it("Status column: Hide and Collapse, no Move", () => {
 		const laid = laidBoard(statusColumns(), "status", EMPTY_LAYOUT);
-		expect(columnCaps(laid, "status:draft", "status", EMPTY_LAYOUT)).toEqual({
+		expect(columnCaps(laid, "status:draft", EMPTY_LAYOUT)).toEqual({
 			canHide: true, canCollapse: true, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
 	});
 
 	it("fixed column: no Hide (no reason), no Move; none collapsible, new not", () => {
 		const laid = laidBoard(actColumns(), "act", layout({ collapsed: ["none"] }));
-		expect(columnCaps(laid, "none", "act", layout({ collapsed: ["none"] }))).toEqual({
+		expect(columnCaps(laid, "none", layout({ collapsed: ["none"] }))).toEqual({
 			canHide: false, canCollapse: true, collapsed: true, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
-		expect(columnCaps(laid, "new", "act", layout({ collapsed: ["none"] })).canCollapse).toBe(false);
+		expect(columnCaps(laid, "new", layout({ collapsed: ["none"] })).canCollapse).toBe(false);
 	});
 
 	it("last shown column: Hide disabled with the reason", () => {
 		const lay = layout({ hidden: ["act:1", "act:2", "act:4"] });
-		const caps = columnCaps(laidBoard(actColumns(), "act", lay), "act:3", "act", lay);
+		const caps = columnCaps(laidBoard(actColumns(), "act", lay), "act:3", lay);
 		expect([caps.canHide, caps.whyNotHide]).toEqual([false, "At least one stays visible"]);
 	});
 
 	it("Act: Move left/right skip hidden neighbours and stop at the shown ends", () => {
 		const lay = layout({ hidden: ["act:2"] });
 		const laid = laidBoard(actColumns(), "act", lay);
-		const c1 = columnCaps(laid, "act:1", "act", lay);
-		const c3 = columnCaps(laid, "act:3", "act", lay);
-		const c4 = columnCaps(laid, "act:4", "act", lay);
+		const c1 = columnCaps(laid, "act:1", lay);
+		const c3 = columnCaps(laid, "act:3", lay);
+		const c4 = columnCaps(laid, "act:4", lay);
 		expect([c1.showMove, c1.canMoveLeft, c1.canMoveRight]).toEqual([true, false, true]);
 		expect([c3.canMoveLeft, c3.canMoveRight]).toEqual([true, true]);
 		expect([c4.canMoveLeft, c4.canMoveRight]).toEqual([true, false]);
 		const onlyHiddenLeft = layout({ hidden: ["act:1", "act:2"] });
-		expect(columnCaps(laidBoard(actColumns(), "act", onlyHiddenLeft), "act:3", "act", onlyHiddenLeft).canMoveLeft).toBe(false);
+		expect(columnCaps(laidBoard(actColumns(), "act", onlyHiddenLeft), "act:3", onlyHiddenLeft).canMoveLeft).toBe(false);
+	});
+
+	it("an already-hidden column: Hide not applicable, without the last-visible reason", () => {
+		const lay = layout({ hidden: ["act:2"] });
+		const caps = columnCaps(laidBoard(actColumns(), "act", lay), "act:2", lay);
+		expect(caps.canHide).toBe(false);
+		expect(caps.whyNotHide).toBeUndefined();
+	});
+
+	it("takes the laid that boardLayout returns, reorderable from canReorder", () => {
+		expect(boardLayout(statusColumns(), "status", EMPTY_LAYOUT, "book:B").laid.reorderable).toBe(false);
+		expect(boardLayout(actColumns(), "act", EMPTY_LAYOUT, "book:B").laid.reorderable).toBe(true);
 	});
 
 	it("an unknown key offers nothing", () => {
 		const laid = laidBoard(actColumns(), "act", EMPTY_LAYOUT);
-		expect(columnCaps(laid, "act:9", "act", EMPTY_LAYOUT)).toEqual({
+		expect(columnCaps(laid, "act:9", EMPTY_LAYOUT)).toEqual({
 			canHide: false, canCollapse: false, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
 	});
