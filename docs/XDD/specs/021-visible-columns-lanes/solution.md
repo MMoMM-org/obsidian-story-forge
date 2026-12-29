@@ -504,7 +504,7 @@ src/
     ├── viewLayoutsRow.ts      NEW  renderResetLayoutsRow(setting, deps): two-step confirm  (~70)
     └── SettingsTab.ts         MOD  group "View layouts" with one drawn row after "Scene stages"  (+12)
 styles.css                     MOD  .sf-ws-layout-btn, .sf-ws-pgbar/.sf-ws-plbar, .sf-lp* panel and sheet, .sf-kb-col--collapsed strip,
-                                    .sf-kb-col-tools, .sf-kb-hidden-chip, .sf-ws-layout-note, mobile and reduced-motion rules  (+280)
+                                    .sf-kb-col-tools, .sf-kb-hidden-chip, .sf-lp-note, mobile and reduced-motion rules  (+280)
 
 test/workspace/viewLayout.test.ts                     NEW  applyLayout table + property tests, mutations, canonical form, record helpers
 test/workspace/layoutViews.test.ts                    NEW  adapters, counts (distinct scenes), texts, PanelModel flags
@@ -1041,7 +1041,7 @@ S4.
 - Pointer over the done strip: `elementFromPoint` → `closest("[data-sf-col-key]")` finds
   `status:done` (the strip keeps the attribute; `done` is role `value`, known) → not refused → highlighted → drop →
   `moveTo(done, beforePath = null)`; `placeInColumn(done, S4, null)` reads `done.scenes` from the model
-  (empty), so `order` is 1 and no sibling is renumbered. Entries `[status = done, order = 1]`. The
+  (empty), so `order` is 10 (`placeInColumn` STEP for an empty column) and no sibling is renumbered. Entries `[status = done, order = 10]`. The
   handler's flush announces `describeDrop` → "Dropped in done, collapsed" after the write succeeds.
 - Pointer over the gap where outline would be: that column is not in the DOM, so the element under the
   pointer is the board; `closest` returns null → `computeDrop` returns `[]` → nothing is written.

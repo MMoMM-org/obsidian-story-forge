@@ -47,6 +47,12 @@ phase: 5
 - Panel styles (`.sf-lp*`, sheet, scrim) are still unstyled — T4.6. Placement uses `--sf-fixed-top/-left` (renamed from `--sf-kb-more-*`).
 - `PanelItem.count` is optional (absent for "+ New"); the column header menu is `openColumnMenu(anchor, columnCaps(laid, boardKey(column), layout), actions)`; drop text comes from the strategy's optional `describeDrop`.
 
+**Notes from phase 4 (T4.6, 2026-12-29)**:
+- Use exactly the styled class names: `.sf-ws-layout-btn`, `.sf-ws-pgbar`, `.sf-ws-plbar`; hide a bar by toggling its `--hidden` class (`.sf-ws-pgbar--hidden`, `.sf-ws-plbar--hidden`), never `el.hidden` on an element whose class sets `display`.
+- Renderer layout deps: `KanbanDeps.layout` (KanbanLayoutDeps), `TimelineOptions.layout` (TimelineLayoutDeps {summary, openPanel, showAll}), `renderPlotgrid(host, model, stages, layout?)` (PlotgridLayoutDeps {summary, showAll}), `PlotlinesDeps.layout` (PlotlinesLayoutDeps {summary, openPanel, showAll}); renderers get `boardLayout(...).columns` / `laneLayout(...).grid` / `plotgridLayout(...).model` / `groupLayout(...).groups`.
+
+- The layout button must sit inside `.sf-ws-head` (its CSS is scoped `.sf-ws-head button.sf-ws-layout-btn` to beat Obsidian's `button:not(.clickable-icon)`); the Plotgrid/Plotlines bars too.
+
 **Dependencies**:
 - Phases 1–4.
 

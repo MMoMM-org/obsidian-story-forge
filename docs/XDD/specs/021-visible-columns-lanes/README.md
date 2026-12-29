@@ -66,6 +66,12 @@
 | 2026-12-29 | T3.2: Reset layout on a default layout is `aria-disabled` (described by "Nothing to reset"), not native `disabled` | Keeps focus on the button right after a reset; same pattern as the end Up/Down buttons (F6-1) |
 | 2026-12-29 | T3.2: end Up/Down carry the title "Already first" / "Already last"; a row's checkbox name includes its flag ("Salt Pact, unresolved, 1 scene, shown"); panel root `role="dialog"` with `aria-labelledby`, no `aria-modal` | The SDD asked for a named reason without text; the flag would otherwise be hidden from screen readers; non-modal per ADR-3 |
 | 2026-12-29 | T3.2: phone scrim closes on `click`, not `pointerdown` | A `pointerdown` close lets the tap's click land on the card underneath |
+| 2026-12-29 | T4.1: strip name uses the column label as is ("draft, collapsed, 3 scenes. Expand"; unknown: "outline · not in the list, collapsed, 2 scenes. Expand"); `allHidden` draws the note instead of the chip (C7b); names "Collapse <label>" / "Options for <label>" for the header buttons | Same casing as `ANNOUNCE` and the panel rows; the SDD named no accessible names for the header buttons |
+| 2026-12-29 | T4.1: the strip count is `column.scenes.length`, as the column header | A scene sits in exactly one Board column, so it equals the distinct count (Rule 9) |
+| 2026-12-29 | SDD W2 corrected: a drop on an empty collapsed column writes `order = 10`, not 1 | `placeInColumn` (unchanged, CON-5) uses STEP 10 for an empty column; found in T4.2 |
+| 2026-12-29 | T4.2 (T4.1 nit): a collapsed strip only gets a click listener when layout deps are wired; without them it is only a drop target | Avoids a button that does nothing |
+| 2026-12-29 | T4.6: the layout note class is `.sf-lp-note` (as `renderLayoutNote` emits), not `.sf-ws-layout-note`; SDD updated | One name for one element |
+| 2026-12-29 | T4.6: touch rules mirrored under `@media (hover: none)`; header tools drawn 32 px with a 44 px `::before` hit area; panel checkbox drawn 24 px with a 44 px tap area from the row label | Spec 018 ADR-4 rule (twin rules); honours both mockup C10a/C10b sizes and the SDD's 44 px targets |
 
 ## Context
 

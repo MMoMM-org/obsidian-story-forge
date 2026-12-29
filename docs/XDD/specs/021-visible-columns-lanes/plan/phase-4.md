@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Renderers for the four views"
-status: pending
+status: completed
 version: "1.0"
 phase: 4
 ---
@@ -66,7 +66,7 @@ This phase makes each view draw its laid-out items: the Board's hidden, collapse
 header controls and the chip, a safe drop and keyboard strategy, and the filtered Timeline lanes,
 Plotgrid columns and Plotlines groups with their notes and fallbacks.
 
-- [ ] **T4.1 Board columns: omitted, strip, header controls, chip, fallback** `[ref: SDD/Building Block View; renderKanban row; PRD F2-1, F2-5, F5-2, F7-1, F7-2, F7-6, F10-3, F11-1, F11-2]` `[activity: frontend-ui]`
+- [x] **T4.1 Board columns: omitted, strip, header controls, chip, fallback** `[ref: SDD/Building Block View; renderKanban row; PRD F2-1, F2-5, F5-2, F7-1, F7-2, F7-6, F10-3, F11-1, F11-2]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Runtime View W1; lines: 1019-1033]`; `[ref: SDD/UI Visualization Guide; lines: 1317-1326]`;
      mockups C1, C3, C4a/b, C7a, C7b, C8b, C10a, L1; P4, P5, P6.
@@ -97,7 +97,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      - [ ] The Board matches C1, C3, C4a/b, C7b, C10a at the DOM level `[ref: mockups]`
      - [ ] No hidden column is ever in the DOM `[ref: SDD/Architecture Decisions ADR-6]`
 
-- [ ] **T4.2 Board strategy: skip hidden, refuse non-targets, announce collapsed** `[ref: SDD/Runtime View W2, W3; lines: 1035-1075; PRD F2-3, F2-4, F6-7, F7-3, F7-4, F7-5, F9-2]` `[activity: frontend-ui]`
+- [x] **T4.2 Board strategy: skip hidden, refuse non-targets, announce collapsed** `[ref: SDD/Runtime View W2, W3; lines: 1035-1075; PRD F2-3, F2-4, F6-7, F7-3, F7-4, F7-5, F9-2]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Runtime View W2; lines: 1035-1060]` (including the named mutation test);
      `[ref: SDD/Implementation Gotchas; lines: 1569-1575]`; mockups C4a, C4b, C9.
@@ -106,7 +106,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
        move into a collapsed column is announced "Moved <title> to <label>, collapsed, position n of m"
        (F2-3, F7-5);
      - W2: drop on a visible column writes `[status, order]` as before; drop on a collapsed known strip
-       writes `[status = done, order = 1]`, renumbers no sibling, and `describeDrop` returns
+       writes `[status = done, order = 10]`, renumbers no sibling, and `describeDrop` returns
        "Dropped in done, collapsed" (F7-3); `describeDrop` returns null for a visible or own column;
        a drop on the gap of a hidden column (pointer over the board) writes nothing (F2-3);
      - **named: "a card dropped on a collapsed unknown-stage strip writes nothing"** — run its two
@@ -131,7 +131,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      - [ ] 0 hidden columns reachable as a drop target or by the keyboard move `[ref: PRD/Success Metrics; Quality]`
      - [ ] Card writes are exactly those before this spec `[ref: PRD F9-2]`
 
-- [ ] **T4.3 Timeline swimlanes: filtered lanes, note, fallback** `[ref: SDD/Building Block View; renderTimeline row; PRD F3-1, F3-3, F5-3]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T4.3 Timeline swimlanes: filtered lanes, note, fallback** `[ref: SDD/Building Block View; renderTimeline row; PRD F3-1, F3-3, F5-3]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: `[ref: SDD/Implementation Gotchas; lines: 1591-1593]`; mockups T1a, T1b; P11.
   2. Test (RED, `test/workspace/renderTimeline.layout.test.ts` NEW):
@@ -148,7 +148,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      (T4.3 row).
   5. Success: Timeline lanes match T1a `[ref: mockups T1a]`
 
-- [ ] **T4.4 Plotgrid: filtered columns, rows kept, fallback** `[ref: SDD/Building Block View; renderPlotgrid row; PRD F3-4, F3-5, F3-6]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T4.4 Plotgrid: filtered columns, rows kept, fallback** `[ref: SDD/Building Block View; renderPlotgrid row; PRD F3-4, F3-5, F3-6]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: mockups P1, P3a; `renderPlotgrid.ts` (`model.plotlines`, `has()`).
   2. Test (RED, `test/workspace/renderPlotgrid.layout.test.ts` NEW):
@@ -162,7 +162,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      (T4.4 row).
   5. Success: Plotgrid matches P1 `[ref: mockups P1]`
 
-- [ ] **T4.5 Plotlines: filtered groups, note, collapse from the layout** `[ref: SDD/Secondary flow: section collapse; lines: 1004-1010; PRD F3-7, F4-11, F5-3]` `[activity: frontend-ui]` `[parallel: true]`
+- [x] **T4.5 Plotlines: filtered groups, note, collapse from the layout** `[ref: SDD/Secondary flow: section collapse; lines: 1004-1010; PRD F3-7, F4-11, F5-3]` `[activity: frontend-ui]` `[parallel: true]`
 
   1. Prime: mockup P2; `renderPlotlines.ts` (`PlotlinesDeps.isCollapsed`).
   2. Test (RED, `test/workspace/renderPlotlines.layout.test.ts` NEW):
@@ -177,7 +177,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      (T4.5 row).
   5. Success: Plotlines matches P2 `[ref: mockups P2]`
 
-- [ ] **T4.6 Styles: buttons, bars, panel, sheet, strip, chip, note** `[ref: SDD/User Interface & UX; lines: 1262-1266; PRD F1-2, F7-1, F10-4, F10-5, F10-6, F10-7, F11-2]` `[activity: frontend-ui]`
+- [x] **T4.6 Styles: buttons, bars, panel, sheet, strip, chip, note** `[ref: SDD/User Interface & UX; lines: 1262-1266; PRD F1-2, F7-1, F10-4, F10-5, F10-6, F10-7, F11-2]` `[activity: frontend-ui]`
 
   1. Prime: `[ref: SDD/Quality Requirements; Accessibility, Contrast; lines: 1486-1491]`; mockups C3,
      C4a/b, C10a/b, P3a/b, L1; P6, P9, P12; existing `test/styles/*.test.ts` patterns; the troubleshooting
@@ -201,7 +201,7 @@ Plotgrid columns and Plotlines groups with their notes and fallbacks.
      row).
   5. Success: CSS matches the signed-off sizes and the light and dark states C3/L1 `[ref: mockups L1]`
 
-- [ ] **T4.7 Phase Validation** `[activity: validate]`
+- [x] **T4.7 Phase Validation** `[activity: validate]`
 
   - Run the full suite, lint, typecheck, typecheck:test, build. Confirm the parity tests (no layout deps)
     are unchanged in every renderer. Compare DOM snapshots with C1, C3, C4a/b, C7b, C9, C10a, T1a, P1,

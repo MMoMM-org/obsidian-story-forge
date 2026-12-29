@@ -29,6 +29,10 @@ phase: 6
 - Live keys are trusted CDP key events (the Obsidian keymap note); placement is asserted, not only
   content (fixed-position lesson); one launch per device (mobile emulation reloads the window).
 
+**Notes from phase 4 (T4.6, 2026-12-29)** — check in the live run:
+- On a phone, a tap anywhere on a panel row's 44 px cell toggles its checkbox (the tap area is the label's `::before`).
+- Light theme (L1): contrast of the muted strip, chip and note text has only been reasoned about, not seen.
+
 **Dependencies**:
 - Phases 1–5.
 
