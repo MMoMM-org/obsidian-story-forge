@@ -15,6 +15,7 @@
 
 import type { App, FrontmatterLinkCache, TFile } from "obsidian";
 import type { Link, SceneRow } from "./workspaceModel";
+import { stripLinkSuffix } from "links/wikilinkText";
 
 function fmNumber(v: unknown): number | null {
 	return typeof v === "number" ? v : null;
@@ -69,10 +70,12 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 
 	// Resolve a link text to a {name, path} Link. Null only when there is no link text;
 	// an unresolved link keeps its text as the name with an empty path (not clickable).
+	// The API takes a linkpath: a `#heading` / `#^block` subpath is dropped first ([[Ada#Intro]] → Ada).
 	const resolveLink = (linktext: string | null): Link | null => {
 		if (!linktext) return null;
-		const dest = app.metadataCache.getFirstLinkpathDest(linktext, file.path);
-		return dest ? { name: dest.basename, path: dest.path } : { name: linktext, path: "" };
+		const linkpath = stripLinkSuffix(linktext) || linktext;
+		const dest = app.metadataCache.getFirstLinkpathDest(linkpath, file.path);
+		return dest ? { name: dest.basename, path: dest.path } : { name: linkpath, path: "" };
 	};
 
 	// A frontmatter link → Link, carrying its display text as `label` only for [[Note|Label]].

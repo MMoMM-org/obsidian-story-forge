@@ -15,6 +15,7 @@
 
 import { describe, it, expect } from "vitest";
 import { BOARD_GROUP_BY, type BoardColumn } from "workspace/boardGrouping";
+import { SWIMLANE_KEYS } from "workspace/workspaceModel";
 import {
 	applyLayout,
 	canReorder,
@@ -328,6 +329,10 @@ describe("LAYOUT_FIELDS", () => {
 
 	it("pins the board grouping ids to BOARD_GROUP_BY", () => {
 		expect(Object.keys(LAYOUT_FIELDS.board)).toEqual([...BOARD_GROUP_BY]);
+	});
+
+	it("pins the timeline grouping ids to SWIMLANE_KEYS plus rail (spec 021 T2.1)", () => {
+		expect(Object.keys(LAYOUT_FIELDS.timeline)).toEqual([...SWIMLANE_KEYS, "rail"]);
 	});
 });
 

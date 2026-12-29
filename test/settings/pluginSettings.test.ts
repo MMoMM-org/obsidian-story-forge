@@ -642,6 +642,12 @@ describe("normalizeSettings — timelineSwimlaneBy (spec 020 T1.5, ADR-6)", () =
 		expect(out).toEqual({ "book:A.md": "pov" });
 	});
 
+	it("keeps a stored character key and still drops unknown values (spec 021 T2.1)", () => {
+		const out = normalizeTimelineSwimlaneBy({ "book:A.md": "character", "book:B.md": "characters", "book:C.md": "pov", "book:D.md": "Character" });
+		expect(out).toEqual({ "book:A.md": "character", "book:C.md": "pov" });
+		expect(normalizeSettings({ timelineSwimlaneBy: { none: "character" } }).timelineSwimlaneBy).toEqual({ none: "character" });
+	});
+
 	it("reads own keys only, never an inherited one", () => {
 		const stored = Object.create({ "book:Inherited.md": "pov" }) as Record<string, unknown>;
 		stored["book:Own.md"] = "location";
@@ -698,12 +704,13 @@ describe("normalizeSettings — viewLayouts (spec 021 T1.3, ADR-2)", () => {
 });
 
 describe("isSwimlaneKey / SWIMLANE_KEYS (spec 020 T1.5, ADR-6)", () => {
-	it("lists the three swimlane keys", () => {
-		expect(SWIMLANE_KEYS).toEqual(["pov", "location", "plotline"]);
+	it("lists the four swimlane keys, Character last (spec 021 F8-1)", () => {
+		expect(SWIMLANE_KEYS).toEqual(["pov", "location", "plotline", "character"]);
+		expect(isSwimlaneKey("character")).toBe(true);
 	});
 
 	it("accepts each swimlane key and nothing else", () => {
 		for (const k of SWIMLANE_KEYS) expect(isSwimlaneKey(k)).toBe(true);
-		for (const v of ["act", "status", "POV", "", " pov", null, undefined, 3, ["pov"], { pov: true }]) expect(isSwimlaneKey(v)).toBe(false);
+		for (const v of ["act", "status", "POV", "Character", "characters", "", " pov", null, undefined, 3, ["pov"], { pov: true }]) expect(isSwimlaneKey(v)).toBe(false);
 	});
 });

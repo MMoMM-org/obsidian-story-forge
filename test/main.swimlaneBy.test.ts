@@ -173,6 +173,34 @@ describe("main.ts — the Timeline swimlane key wiring (spec 020 T3.3, ADR-6)", 
 		expect(reloaded.get()).toBe("plotline");
 	});
 
+	it("a stored character key loads and is kept beside an older key; unknown ones still drop (spec 021 T2.1)", async () => {
+		const plugin = await makePersistentPlugin(withSettings({ timelineSwimlaneBy: { [BOOK]: "character", [PLOTLINE]: "pov", none: "characters" } }));
+		await plugin.onload();
+		const bar = await openBar(plugin);
+
+		expect(plugin.settings.timelineSwimlaneBy).toEqual({ [BOOK]: "character", [PLOTLINE]: "pov" });
+		const view = buildAnvil(plugin);
+		expect(view["getSwimlaneBy"](BOOK)).toBe("character");
+		bar.scope(PLOTLINE_FILE);
+		expect(bar.get()).toBe("pov");
+	});
+
+	it("onSwimlaneByChange stores character for the scope and it survives a reload (spec 021 T2.1)", async () => {
+		const blob = withSettings({});
+		const plugin = await makePersistentPlugin(blob);
+		await plugin.onload();
+		buildAnvil(plugin)["onSwimlaneByChange"](BOOK, "character");
+		await flush();
+		expect(blob.data.settings?.timelineSwimlaneBy).toEqual({ [BOOK]: "character" });
+		plugin._runCleanup();
+		await flush();
+
+		const reloaded = await makePersistentPlugin(blob);
+		await reloaded.onload();
+		expect(reloaded.settings.timelineSwimlaneBy).toEqual({ [BOOK]: "character" });
+		expect(buildAnvil(reloaded)["getSwimlaneBy"](BOOK)).toBe("character");
+	});
+
 	it("a bad stored value falls back to plotline after load", async () => {
 		const plugin = await makePersistentPlugin(withSettings({ timelineSwimlaneBy: { [BOOK]: "act", [PLOTLINE]: 4 } }));
 		await plugin.onload();

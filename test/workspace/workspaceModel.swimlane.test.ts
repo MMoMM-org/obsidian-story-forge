@@ -300,8 +300,8 @@ describe('swimlaneModel("plotline")', () => {
 // ---------------------------------------------------------------------------
 
 describe("SwimlaneKey", () => {
-	it("accepts all three valid keys without type error", () => {
-		const keys: SwimlaneKey[] = ["pov", "location", "plotline"];
+	it("accepts all four valid keys without type error", () => {
+		const keys: SwimlaneKey[] = ["pov", "location", "plotline", "character"];
 		for (const k of keys) {
 			expect(() => swimlaneModel([], k)).not.toThrow();
 		}
