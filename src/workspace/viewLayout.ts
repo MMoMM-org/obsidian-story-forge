@@ -261,8 +261,9 @@ function ownValue<V>(map: Readonly<Record<string, V>> | undefined, key: string):
 	return map[key];
 }
 
+/** A copy, so a layout read from the record never aliases the persisted arrays. */
 function storedArray(value: unknown): readonly string[] {
-	return Array.isArray(value) ? (value as string[]) : [];
+	return Array.isArray(value) ? [...(value as string[])] : [];
 }
 
 /** The layout stored for (view, scope, grouping); EMPTY_LAYOUT when absent anywhere. */

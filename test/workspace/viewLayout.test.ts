@@ -1,11 +1,15 @@
 /**
- * viewLayout.test.ts — spec 021 Phase 1, T1.1 (RED first).
+ * viewLayout.test.ts — spec 021 Phase 1, T1.1 and T1.2.
  *
- * The pure layout step: one `applyLayout` puts any view's items in display order
+ * T1.1, the pure layout step: one `applyLayout` puts any view's items in display order
  * (ordered movable + unmentioned movable + tail + fixed) and marks them hidden and
  * collapsed. `LAYOUT_FIELDS` is the one source of what a (view, grouping) may store.
  *
- * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples, Complex Logic, ADR-1, ADR-2, ADR-4
+ * T1.2, the mutations (`setHidden`, `moveItem`, `toggleCollapsed`, `showAll`,
+ * `resetLayout`; a refused change returns the same object) and the record helpers
+ * (`layoutOf`, `withLayout`: immutable, own keys only, canonical form, pruning).
+ *
+ * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples, Complex Logic, Runtime View W6, Error Handling, ADR-1, ADR-2, ADR-4
  * @ref docs/XDD/specs/021-visible-columns-lanes/plan/phase-1.md (T1.1, T1.2)
  */
 
@@ -541,6 +545,14 @@ describe("layoutOf", () => {
 		expect(layoutOf(w6(), "board", "book:B", "act")).toEqual(
 			layout({ order: ["act:3", "act:2", "act:1"], hidden: ["act:4"] }),
 		);
+	});
+
+	it("returns arrays that do not alias the stored record", () => {
+		const r = w6();
+		const read = layoutOf(r, "board", "book:B", "act");
+		expect(read.order).not.toBe(r.board?.["book:B"]?.act?.order);
+		(read.hidden as string[]).push("act:9");
+		expect(r.board?.["book:B"]?.act?.hidden).toEqual(["act:4"]);
 	});
 
 	it("keeps the same key under two groupings or views apart (F4-9, F8-5)", () => {
