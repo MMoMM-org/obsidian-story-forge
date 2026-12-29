@@ -20,16 +20,16 @@ export interface ColumnMenuActions {
 }
 
 /** One item: enabled with its action, or disabled without one. */
-function addEntry(menu: Menu, title: string, enabled: boolean, run: () => void): void {
+function addEntry(menu: Menu, title: string, enabled: boolean, run?: () => void): void {
 	menu.addItem((item) => {
 		item.setTitle(title).setDisabled(!enabled);
-		if (enabled) item.onClick(run);
+		if (enabled && run !== undefined) item.onClick(run);
 	});
 }
 
 function addHide(menu: Menu, caps: ColumnMenuCaps, actions: ColumnMenuActions): void {
 	if (caps.canHide) addEntry(menu, MENU_TEXT.hide, true, () => actions.hide());
-	else if (caps.whyNotHide !== undefined) addEntry(menu, disabledItemTitle(MENU_TEXT.hide, caps.whyNotHide), false, () => {});
+	else if (caps.whyNotHide !== undefined) addEntry(menu, disabledItemTitle(MENU_TEXT.hide, caps.whyNotHide), false);
 }
 
 /** Opens the header menu for one column at `anchor`, in the anchor's window (popouts). */

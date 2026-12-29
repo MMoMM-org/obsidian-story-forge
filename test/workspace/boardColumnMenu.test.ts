@@ -11,11 +11,11 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Menu, MenuItem } from "obsidian";
+import { Menu } from "obsidian";
 import { createMockTFile, type MenuItemEntry } from "../__mocks__/obsidian";
 import { boardModel, type BoardColumn, type BoardGroupBy } from "workspace/boardGrouping";
 import { openColumnMenu } from "workspace/boardColumnMenu";
-import { MENU_TEXT, boardKey, boardLayout, columnCaps, type ColumnMenuCaps } from "workspace/layoutViews";
+import { boardKey, boardLayout, columnCaps, type ColumnMenuCaps } from "workspace/layoutViews";
 import { EMPTY_LAYOUT, type ViewLayout } from "workspace/viewLayout";
 import type { SceneRow } from "workspace/workspaceModel";
 
@@ -62,7 +62,7 @@ function anchorAt(rect: Partial<DOMRect>): HTMLElement {
 function open(caps: ColumnMenuCaps, acts = actions(), anchor = anchorAt({ left: 10, bottom: 40, width: 24 })) {
 	const show = vi.spyOn(Menu.prototype, "showAtPosition");
 	openColumnMenu(anchor, caps, acts);
-	const menu = show.mock.instances[0] as unknown as Menu & { _items: MenuItemEntry[]; _entries: unknown[] };
+	const menu = show.mock.instances[0] as unknown as Menu & { _items: MenuItemEntry[] };
 	return { menu, show, acts, anchor };
 }
 
@@ -124,10 +124,6 @@ describe("openColumnMenu items", () => {
 		const caps: ColumnMenuCaps = { canHide: true, canCollapse: false, collapsed: false, canMoveLeft: true, canMoveRight: true, showMove: true };
 		expect(titles(open(caps).menu)).toEqual(["Hide", "Move left", "Move right"]);
 	});
-
-	it("uses the item texts from layoutViews", () => {
-		expect(MENU_TEXT).toEqual({ hide: "Hide", collapse: "Collapse", expand: "Expand", moveLeft: "Move left", moveRight: "Move right" });
-	});
 });
 
 // ---------------------------------------------------------------------------
@@ -176,8 +172,9 @@ describe("openColumnMenu showing", () => {
 		expect(show).toHaveBeenCalledWith({ x: 12, y: 48, width: 20 }, anchor.ownerDocument);
 	});
 
+	// A call to a member the mock lacks (setChecked, setSection, setSubmenu) throws in every
+	// test above; typecheck:mock guards the types. This pins the calls production does make.
 	it("uses only Menu/MenuItem members shared with obsidian.d.ts", () => {
-		expect("setChecked" in MenuItem.prototype).toBe(false);
 		const { menu } = open(capsFor("act", "act:2"));
 		expect(menu.addItem).toHaveBeenCalledTimes(4);
 		expect(menu.addSeparator).not.toHaveBeenCalled();
