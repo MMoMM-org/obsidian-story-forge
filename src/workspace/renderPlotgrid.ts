@@ -34,18 +34,33 @@
  *       [role="rowheader"].sf-pg-row-head           (scene order + title)
  *       [role="cell"].sf-pg-cell                    (one per plotline, read-only)
  *
+ * Layout (spec 021, ADR-1): the caller passes the filtered model (`plotgridLayout(...).model`), so
+ * only shown plotline columns are drawn; scene rows are never dropped (F3-4, F3-5). With every
+ * column hidden by a stale layout, "No plotline columns shown." with Show all sits before the
+ * table, and the rows are still drawn. No collapse in the Plotgrid (PRD Won't Have).
+ *
  * @ref docs/XDD/specs/007-interactive-views/plan/ — M6 rework
  * @ref docs/XDD/specs/007-interactive-views/solution.md — ADR-14
  * @ref docs/XDD/specs/020-management-view-config/solution.md — User Interface & UX (Plotgrid cell)
+ * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Error Handling, Building Block View (renderPlotgrid)
  */
 
 import { emptyLine } from "../panel/components";
+import { renderLayoutNote } from "./layoutPanel";
+import { LAYOUT_NOTE_TEXT, PANEL_TEXT, type LayoutSummary } from "./layoutViews";
 import {
 	type PlotgridModel,
 	plotlineColor,
 	type SceneRow,
 } from "./workspaceModel";
 import { appendDot, appendStatusBadge, notInListLabel, stageStyle } from "./renderShared";
+
+/** The layout's part in the Plotgrid: plain data and one callback; the renderer reads no settings. */
+export interface PlotgridLayoutDeps {
+	summary: LayoutSummary;
+	/** The allHidden note's "Show all". */
+	showAll(): void;
+}
 
 // ---------------------------------------------------------------------------
 // Main render (read-only)
@@ -60,15 +75,21 @@ import { appendDot, appendStatusBadge, notInListLabel, stageStyle } from "./rend
  * @param host   Host element to render into
  * @param model  Output of plotgridModelFromScope()
  * @param stages The scene stage list the cell badges follow (`sceneStages(…).stages`)
+ * @param layout Absent: drawn as before spec 021 (CON-6)
  */
 export function renderPlotgrid(
 	host: HTMLElement,
 	model: PlotgridModel,
 	stages: readonly string[],
+	layout?: PlotgridLayoutDeps,
 ): void {
 	if (model.scenes.length === 0) {
 		emptyLine(host, "No scenes in scope.");
 		return;
+	}
+
+	if (layout?.summary.allHidden === true) {
+		renderLayoutNote(host, LAYOUT_NOTE_TEXT.plotgrid.allHidden, PANEL_TEXT.showAll, () => layout.showAll());
 	}
 
 	// Build the grid table
