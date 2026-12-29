@@ -460,12 +460,6 @@ body {
 	.sf-skel {
 		animation: none;
 	}
-
-	/* Spec 021 F10-7: the collapsed strip and the header "…" reveal do not animate. */
-	.sf-kb-col--collapsed,
-	.sf-kb-col-tool--menu {
-		transition: none;
-	}
 }
 
 /* Error state (S9) */
@@ -3177,15 +3171,17 @@ body.is-mobile .sf-ws-kbkey-select {
 }
 
 /* The Columns / Lanes / Groups button (spec 021 F1-1): the bar's 26 px control height,
-   32 px on the mobile app like the Group by select. The hidden count is text (F5-1). */
-.sf-ws-layout-btn {
+   32 px on the mobile app like the Group by select. The hidden count is text (F5-1).
+   Obsidian styles `button:not(.clickable-icon)` at (0,1,1), which beats a bare class on a
+   <button>: every spec 021 button rule is scoped under its container, as in the settings. */
+.sf-ws-head button.sf-ws-layout-btn {
 	height: 26px;
 	padding: 0 10px;
 	font-size: 11px;
 	white-space: nowrap;
 }
 
-body.is-mobile .sf-ws-layout-btn {
+body.is-mobile .sf-ws-head button.sf-ws-layout-btn {
 	height: 32px;
 	font-size: 13px;
 }
@@ -3448,7 +3444,7 @@ body.is-mobile .sf-ws-plbar {
 	flex-shrink: 0;
 }
 
-.sf-kb-col-tool {
+.sf-kb-col-tools button.sf-kb-col-tool {
 	height: 20px;
 	min-width: 20px;
 	padding: 0 4px;
@@ -3460,7 +3456,7 @@ body.is-mobile .sf-ws-plbar {
 	cursor: pointer;
 }
 
-.sf-kb-col-tool:hover {
+.sf-kb-col-tools button.sf-kb-col-tool:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
 }
@@ -3487,14 +3483,14 @@ body.is-mobile .sf-kb-col-tools {
 	gap: 6px;
 }
 
-body.is-mobile .sf-kb-col-tool {
+body.is-mobile .sf-kb-col-tools button.sf-kb-col-tool {
 	position: relative;
 	width: 32px;
 	height: 32px;
 	font-size: 14px;
 }
 
-body.is-mobile .sf-kb-col-tool::before {
+body.is-mobile .sf-kb-col-tools button.sf-kb-col-tool::before {
 	content: "";
 	position: absolute;
 	top: -6px;
@@ -3505,8 +3501,12 @@ body.is-mobile .sf-kb-col-tool::before {
 
 /* A collapsed column (F7-1, mockup C4): one 40 px button with the dot, the label written
    vertically, the count and the chevron. Label and count use the muted text colour, not the
-   stage colour; the dot is decoration only (L1). It overrides Obsidian's button look. */
-.sf-kb-col--collapsed {
+   stage colour; the dot is decoration only (L1). It is a <button>, so Obsidian's
+   `button:not(.clickable-icon)` (0,1,1) beats .sf-kb-col (0,1,0): the rule is scoped under
+   the board and sets the column's own display, background and radius again. */
+.sf-kb-board button.sf-kb-col--collapsed {
+	display: flex;
+	flex-direction: column;
 	flex: 0 0 40px;
 	min-width: 40px;
 	max-width: 40px;
@@ -3516,6 +3516,8 @@ body.is-mobile .sf-kb-col-tool::before {
 	gap: 6px;
 	padding: 8px 0;
 	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
 	box-shadow: none;
 	color: var(--text-muted);
 	font-size: 11px;
@@ -3523,21 +3525,23 @@ body.is-mobile .sf-kb-col-tool::before {
 	transition: background-color 0.12s ease;
 }
 
-.sf-kb-col--collapsed:hover {
+.sf-kb-board button.sf-kb-col--collapsed:hover {
 	background: var(--background-modifier-hover);
 }
 
-.sf-kb-col--collapsed.sf-kb-col--neutral {
+.sf-kb-board button.sf-kb-col--collapsed.sf-kb-col--neutral {
 	border: 1px dashed var(--background-modifier-border);
+	background: transparent;
 }
 
 /* An unknown stage: dashed like its full column, no highlight while refused (C4b, P5). */
-.sf-kb-col--collapsed.sf-kb-col--unknown {
+.sf-kb-board button.sf-kb-col--collapsed.sf-kb-col--unknown {
 	border: 1px dashed var(--text-faint);
+	background: transparent;
 }
 
 /* Under an armed drag: the same accent outline as an expanded column's card area (C4a). */
-.sf-kb-col--collapsed.sf-kb-col--over {
+.sf-kb-board button.sf-kb-col--collapsed.sf-kb-col--over {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: -2px;
 }
@@ -3559,7 +3563,7 @@ body.is-mobile .sf-kb-col-tool::before {
 	line-height: 1;
 }
 
-body.is-mobile .sf-kb-col--collapsed {
+body.is-mobile .sf-kb-board button.sf-kb-col--collapsed {
 	flex-basis: 44px;
 	min-width: 44px;
 	max-width: 44px;
@@ -3567,7 +3571,7 @@ body.is-mobile .sf-kb-col--collapsed {
 
 /* "2 hidden columns, 3 scenes · Show…" (F5-2, mockup C3, P4): a button before the fixed
    columns. The text carries the meaning; the dashed border only sets it apart from a column. */
-.sf-kb-hidden-chip {
+.sf-kb-board button.sf-kb-hidden-chip {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -3588,7 +3592,7 @@ body.is-mobile .sf-kb-col--collapsed {
 	cursor: pointer;
 }
 
-.sf-kb-hidden-chip:hover {
+.sf-kb-board button.sf-kb-hidden-chip:hover {
 	background: var(--background-modifier-hover);
 }
 
@@ -3597,7 +3601,7 @@ body.is-mobile .sf-kb-col--collapsed {
 	text-decoration: underline;
 }
 
-body.is-mobile .sf-kb-hidden-chip {
+body.is-mobile .sf-kb-board button.sf-kb-hidden-chip {
 	min-height: 44px;
 }
 
@@ -3612,14 +3616,14 @@ body.is-mobile .sf-kb-hidden-chip {
 		gap: 6px;
 	}
 
-	.sf-kb-col-tool {
+	.sf-kb-col-tools button.sf-kb-col-tool {
 		position: relative;
 		width: 32px;
 		height: 32px;
 		font-size: 14px;
 	}
 
-	.sf-kb-col-tool::before {
+	.sf-kb-col-tools button.sf-kb-col-tool::before {
 		content: "";
 		position: absolute;
 		top: -6px;
@@ -3628,14 +3632,23 @@ body.is-mobile .sf-kb-hidden-chip {
 		left: -6px;
 	}
 
-	.sf-kb-col--collapsed {
+	.sf-kb-board button.sf-kb-col--collapsed {
 		flex-basis: 44px;
 		min-width: 44px;
 		max-width: 44px;
 	}
 
-	.sf-kb-hidden-chip {
+	.sf-kb-board button.sf-kb-hidden-chip {
 		min-height: 44px;
+	}
+}
+
+/* F10-7: the strip and the "…" reveal do not animate. After the rules it overrides: same
+   specificity, so the later rule wins. */
+@media (prefers-reduced-motion: reduce) {
+	.sf-kb-board button.sf-kb-col--collapsed,
+	.sf-kb-col-tool--menu {
+		transition: none;
 	}
 }
 
@@ -3799,6 +3812,7 @@ body.is-mobile .sf-kb-hidden-chip {
 /* ---- Layout panel (spec 021 ADR-3, mockups C2, C6): a non-modal popover under the bar
  * button, placed by placeFixed through --sf-fixed-top/-left, with the +N list's weight. ---- */
 .sf-lp {
+	--sf-lp-move-w: 22px;
 	position: fixed;
 	top: var(--sf-fixed-top, 0);
 	left: var(--sf-fixed-left, 0);
@@ -3850,7 +3864,7 @@ body.is-mobile .sf-kb-hidden-chip {
 	background: var(--background-modifier-hover);
 }
 
-.sf-lp-check {
+.sf-lp-row .sf-lp-check {
 	flex-shrink: 0;
 	margin: 0;
 }
@@ -3903,11 +3917,12 @@ body.is-mobile .sf-kb-hidden-chip {
 	color: var(--text-muted);
 }
 
-.sf-lp-up,
-.sf-lp-down {
+/* Up/Down: one size, --sf-lp-move-w, so the fixed rows' count offset below follows it. */
+.sf-lp button.sf-lp-up,
+.sf-lp button.sf-lp-down {
 	flex-shrink: 0;
-	width: 22px;
-	height: 22px;
+	width: var(--sf-lp-move-w);
+	height: var(--sf-lp-move-w);
 	padding: 0;
 	background: transparent;
 	box-shadow: none;
@@ -3916,23 +3931,23 @@ body.is-mobile .sf-kb-hidden-chip {
 	cursor: pointer;
 }
 
-.sf-lp-up:hover,
-.sf-lp-down:hover {
+.sf-lp button.sf-lp-up:hover,
+.sf-lp button.sf-lp-down:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
 }
 
 /* End buttons stay focusable (aria-disabled, not disabled), so only the look says "no". */
-.sf-lp-up[aria-disabled="true"],
-.sf-lp-down[aria-disabled="true"],
-.sf-lp-reset[aria-disabled="true"] {
+.sf-lp button.sf-lp-up[aria-disabled="true"],
+.sf-lp button.sf-lp-down[aria-disabled="true"],
+.sf-lp button.sf-lp-reset[aria-disabled="true"] {
 	opacity: 0.4;
 	cursor: default;
 }
 
 /* Rows without Up/Down (fixed rows) keep their count in line with the movable rows (C6). */
 .sf-lp-list:has(.sf-lp-up) .sf-lp-row:not(:has(.sf-lp-up)) .sf-lp-count {
-	margin-right: 56px;
+	margin-right: calc(2 * var(--sf-lp-move-w) + 12px);
 }
 
 .sf-lp-footer {
@@ -3948,8 +3963,8 @@ body.is-mobile .sf-kb-hidden-chip {
 	gap: 8px;
 }
 
-.sf-lp-show-all,
-.sf-lp-reset {
+.sf-lp button.sf-lp-show-all,
+.sf-lp button.sf-lp-reset {
 	font-size: 11.5px;
 }
 
@@ -3962,8 +3977,6 @@ body.is-mobile .sf-kb-hidden-chip {
 	left: 0;
 	min-width: 0;
 	max-width: none;
-	max-height: 70vh;
-	overflow-y: auto;
 	padding: 12px 16px 16px;
 	border-width: 1px 0 0;
 	border-radius: var(--radius-l) var(--radius-l) 0 0;
@@ -3984,6 +3997,10 @@ body.is-mobile .sf-kb-hidden-chip {
 /* Touch targets (F10-4): rows, the checkbox cell, Up/Down and the buttons are 44 px. The
    checkbox stays 24 px; the label (for the checkbox) lays its ::before over the 44 px cell,
    so a tap anywhere in the cell toggles it. */
+body.is-mobile .sf-lp {
+	--sf-lp-move-w: 44px;
+}
+
 body.is-mobile .sf-lp-row {
 	min-height: 44px;
 	padding: 0;
@@ -4004,19 +4021,13 @@ body.is-mobile .sf-lp-text::before {
 	width: 44px;
 }
 
-body.is-mobile .sf-lp-up,
-body.is-mobile .sf-lp-down {
-	width: 44px;
-	height: 44px;
+body.is-mobile .sf-lp button.sf-lp-up,
+body.is-mobile .sf-lp button.sf-lp-down {
 	font-size: 14px;
 }
 
-body.is-mobile .sf-lp-list:has(.sf-lp-up) .sf-lp-row:not(:has(.sf-lp-up)) .sf-lp-count {
-	margin-right: 100px;
-}
-
-body.is-mobile .sf-lp-show-all,
-body.is-mobile .sf-lp-reset {
+body.is-mobile .sf-lp button.sf-lp-show-all,
+body.is-mobile .sf-lp button.sf-lp-reset {
 	min-height: 44px;
 	font-size: 14px;
 }
@@ -4034,7 +4045,7 @@ body.is-mobile .sf-lp-reset {
 	font-size: 11.5px;
 }
 
-.sf-lp-note-action {
+.sf-lp-note button.sf-lp-note-action {
 	height: auto;
 	padding: 0;
 	border: none;

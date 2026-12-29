@@ -26,6 +26,9 @@ type Context = "top" | "hover-none" | "reduced-motion";
 
 const MIN_TOUCH_PX = 44;
 
+/** The collapsed strip is a native <button>: scoped so it beats Obsidian's button rule. */
+const STRIP_BUTTON = ".sf-kb-board button.sf-kb-col--collapsed";
+
 const norm = (s: string): string => s.trim().replace(/\s+/g, " ");
 
 function contextOf(rule: Rule): Context | null {
@@ -83,9 +86,9 @@ const isLayoutSelector = (s: string): boolean => LAYOUT_CLASSES.some((c) => s.in
 
 describe("layout button and bars (F1-2, F10-5)", () => {
 	it("gives the layout button the 26 px bar height, 32 px on the mobile app", () => {
-		expect(value(".sf-ws-layout-btn", "height")).toBe("26px");
-		expect(value(".sf-ws-layout-btn", "font-size")).toBe(value(".sf-ws-kbkey-select", "font-size"));
-		expect(value("body.is-mobile .sf-ws-layout-btn", "height")).toBe("32px");
+		expect(value(".sf-ws-head button.sf-ws-layout-btn", "height")).toBe("26px");
+		expect(value(".sf-ws-head button.sf-ws-layout-btn", "font-size")).toBe(value(".sf-ws-kbkey-select", "font-size"));
+		expect(value("body.is-mobile .sf-ws-head button.sf-ws-layout-btn", "height")).toBe("32px");
 	});
 
 	for (const bar of [".sf-ws-pgbar", ".sf-ws-plbar"]) {
@@ -112,6 +115,7 @@ describe("layout panel and phone sheet (F10-4, P9, P12)", () => {
 		expect(value(".sf-lp", "z-index")).toBe(value(".sf-kb-more-list", "z-index"));
 		expect(value(".sf-lp", "background")).toBe(value(".sf-kb-more-list", "background"));
 		expect(value(".sf-lp", "border")).toBe(value(".sf-kb-more-list", "border"));
+		expect(value(".sf-lp", "max-height")).toBe("70vh");
 		expect(value(".sf-lp", "overflow-y")).toBe("auto");
 	});
 
@@ -121,8 +125,10 @@ describe("layout panel and phone sheet (F10-4, P9, P12)", () => {
 		expect(value(".sf-lp--sheet", "left")).toBe("0");
 		expect(value(".sf-lp--sheet", "right")).toBe("0");
 		expect(value(".sf-lp--sheet", "max-width")).toBe("none");
-		expect(value(".sf-lp--sheet", "max-height")).toBe("70vh");
-		expect(value(".sf-lp--sheet", "overflow-y")).toBe("auto");
+		// Height cap and inner scroll come from .sf-lp (70vh, auto); the sheet must not undo them.
+		expect(value(".sf-lp--sheet", "max-height")).toBeUndefined();
+		expect(value(".sf-lp--sheet", "overflow-y")).toBeUndefined();
+		expect(value(".sf-lp", "max-height")).toBe("70vh");
 	});
 
 	it("covers the view with a scrim behind the sheet", () => {
@@ -134,17 +140,21 @@ describe("layout panel and phone sheet (F10-4, P9, P12)", () => {
 
 	it("makes rows, Up/Down and the panel buttons at least 44 px on the mobile app", () => {
 		expect(px("body.is-mobile .sf-lp-row", "min-height")).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
-		for (const button of [".sf-lp-up", ".sf-lp-down"]) {
-			expect(px(`body.is-mobile ${button}`, "width"), `${button} width`).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
-			expect(px(`body.is-mobile ${button}`, "height"), `${button} height`).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
+		// Up/Down are sized by --sf-lp-move-w, which the mobile app raises to 44 px.
+		expect(px("body.is-mobile .sf-lp", "--sf-lp-move-w")).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
+		for (const button of [".sf-lp button.sf-lp-up", ".sf-lp button.sf-lp-down"]) {
+			expect(value(button, "width"), `${button} width`).toBe("var(--sf-lp-move-w)");
+			expect(value(button, "height"), `${button} height`).toBe("var(--sf-lp-move-w)");
 		}
-		for (const button of [".sf-lp-show-all", ".sf-lp-reset"]) {
+		for (const button of [".sf-lp button.sf-lp-show-all", ".sf-lp button.sf-lp-reset"]) {
 			expect(px(`body.is-mobile ${button}`, "min-height"), button).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
 		}
 	});
 
 	it("gives the checkbox a 44 px cell the row label covers on the mobile app", () => {
 		const check = "body.is-mobile .sf-lp-check";
+		// The mobile rule (0,2,1) must still beat the desktop one, scoped above input[type=checkbox].
+		expect(value(".sf-lp-row .sf-lp-check", "margin")).toBe("0");
 		const margin = /^0 (\d+)px$/.exec(value(check, "margin") ?? "");
 		expect(px(check, "width") + 2 * Number(margin?.[1] ?? 0)).toBeGreaterThanOrEqual(MIN_TOUCH_PX);
 		// The label is `for` the checkbox: its ::before lies over the cell, so a tap there toggles.
@@ -168,7 +178,17 @@ describe("layout panel and phone sheet (F10-4, P9, P12)", () => {
 });
 
 describe("collapsed strip (F7-1, C4a/b, C10a, L1)", () => {
-	const STRIP = ".sf-kb-col--collapsed";
+	const STRIP = STRIP_BUTTON;
+
+	it("redraws the column look Obsidian's button rule would replace", () => {
+		expect(value(STRIP, "display")).toBe("flex");
+		expect(value(STRIP, "flex-direction")).toBe("column");
+		expect(value(STRIP, "background")).toBe(value(".sf-kb-col", "background"));
+		expect(value(STRIP, "border-radius")).toBe(value(".sf-kb-col", "border-radius"));
+		expect(value(STRIP, "box-shadow")).toBe("none");
+		expect(value(`${STRIP}.sf-kb-col--unknown`, "background")).toBe("transparent");
+		expect(value(`${STRIP}.sf-kb-col--neutral`, "background")).toBe("transparent");
+	});
 
 	it("is a 40 px strip, 44 px on the mobile app", () => {
 		expect(value(STRIP, "flex")).toBe("0 0 40px");
@@ -181,9 +201,9 @@ describe("collapsed strip (F7-1, C4a/b, C10a, L1)", () => {
 	});
 
 	it("writes the label vertically, label and count in the muted text colour (L1)", () => {
-		expect(value(`${STRIP} .sf-kb-col-label`, "writing-mode")).toBe("vertical-rl");
-		expect(value(`${STRIP} .sf-kb-col-label`, "color")).toBe("var(--text-muted)");
-		expect(value(`${STRIP} .sf-kb-col-count`, "color")).toBe("var(--text-muted)");
+		expect(value(".sf-kb-col--collapsed .sf-kb-col-label", "writing-mode")).toBe("vertical-rl");
+		expect(value(".sf-kb-col--collapsed .sf-kb-col-label", "color")).toBe("var(--text-muted)");
+		expect(value(".sf-kb-col--collapsed .sf-kb-col-count", "color")).toBe("var(--text-muted)");
 	});
 
 	it("draws an unknown-stage strip dashed (C4b)", () => {
@@ -197,9 +217,10 @@ describe("collapsed strip (F7-1, C4a/b, C10a, L1)", () => {
 
 describe("hidden chip and layout note (F5, F10-6)", () => {
 	it("draws the chip with a dashed border and muted text", () => {
-		expect(value(".sf-kb-hidden-chip", "border")).toBe("1px dashed var(--text-muted)");
-		expect(value(".sf-kb-hidden-chip", "color")).toBe("var(--text-muted)");
-		expect(value(".sf-kb-hidden-chip", "background")).toBe("transparent");
+		const chip = ".sf-kb-board button.sf-kb-hidden-chip";
+		expect(value(chip, "border")).toBe("1px dashed var(--text-muted)");
+		expect(value(chip, "color")).toBe("var(--text-muted)");
+		expect(value(chip, "background")).toBe("transparent");
 	});
 
 	it("draws the note in the muted text colour", () => {
@@ -242,7 +263,7 @@ describe("column header tools (F11-2, P6)", () => {
 	});
 
 	it("gives each tool a 44 px hit area on the mobile app", () => {
-		const tool = "body.is-mobile .sf-kb-col-tool";
+		const tool = "body.is-mobile .sf-kb-col-tools button.sf-kb-col-tool";
 		const hit = `${tool}::before`;
 		expect(value(tool, "position")).toBe("relative");
 		expect(value(hit, "position")).toBe("absolute");
@@ -258,8 +279,100 @@ describe("reduced motion (F10-7)", () => {
 		const moving = rulesWhere(isLayoutSelector)
 			.filter((r) => contextOf(r) === "top" && r.nodes.some((n) => n.type === "decl" && n.prop === "transition"))
 			.flatMap((r) => r.selectors.map(norm).filter(isLayoutSelector));
-		expect(moving).toContain(".sf-kb-col--collapsed");
+		expect(moving).toContain(STRIP_BUTTON);
 		const still = moving.filter((s) => value(s, "transition", "reduced-motion") !== "none");
 		expect(still).toEqual([]);
+	});
+
+	it("puts each reduced-motion override after the rule it overrides (same specificity: the later wins)", () => {
+		const offset = (s: string, context: Context): number => {
+			const rule = rulesWhere((x) => x === s).filter((r) => contextOf(r) === context).pop();
+			return rule?.source?.start?.offset ?? -1;
+		};
+		const moving = rulesWhere(isLayoutSelector)
+			.filter((r) => contextOf(r) === "top" && r.nodes.some((n) => n.type === "decl" && n.prop === "transition"))
+			.flatMap((r) => r.selectors.map(norm).filter(isLayoutSelector));
+		const early = moving.filter((s) => offset(s, "reduced-motion") < offset(s, "top"));
+		expect(early).toEqual([]);
+	});
+});
+
+/**
+ * CSS specificity as [ids, classes + attributes + pseudo-classes, elements + pseudo-elements].
+ * `:not()`, `:is()` and `:has()` count as their most specific argument.
+ */
+function specificity(selector: string): [number, number, number] {
+	const out: [number, number, number] = [0, 0, 0];
+	const identEnd = (i: number): number => { while (i < selector.length && /[\w-]/.test(selector[i] ?? "")) i++; return i; };
+	let i = 0;
+	while (i < selector.length) {
+		const ch = selector[i] ?? "";
+		if (ch === "#") { out[0]++; i = identEnd(i + 1); }
+		else if (ch === ".") { out[1]++; i = identEnd(i + 1); }
+		else if (ch === "[") { out[1]++; i = selector.indexOf("]", i) + 1; }
+		else if (ch === ":" && selector[i + 1] === ":") { out[2]++; i = identEnd(i + 2); }
+		else if (ch === ":") {
+			const end = identEnd(i + 1);
+			const name = selector.slice(i + 1, end);
+			if (selector[end] !== "(") { out[1]++; i = end; continue; }
+			let depth = 0;
+			let close = end;
+			for (; close < selector.length; close++) {
+				if (selector[close] === "(") depth++;
+				else if (selector[close] === ")" && --depth === 0) break;
+			}
+			if (["not", "is", "has"].includes(name)) {
+				const inner = selector.slice(end + 1, close).split(",").map((s) => specificity(s.trim()));
+				const best = inner.reduce((a, b) => (compare(a, b) >= 0 ? a : b), [0, 0, 0]);
+				out[0] += best[0]; out[1] += best[1]; out[2] += best[2];
+			} else out[1]++;
+			i = close + 1;
+		} else if (/[a-z]/i.test(ch)) { out[2]++; i = identEnd(i); }
+		else i++;
+	}
+	return out;
+}
+
+function compare(a: readonly number[], b: readonly number[]): number {
+	for (let k = 0; k < 3; k++) if ((a[k] ?? 0) !== (b[k] ?? 0)) return (a[k] ?? 0) - (b[k] ?? 0);
+	return 0;
+}
+
+/** Pseudo-classes (not pseudo-elements, not :not/:has arguments) on the selector's subject. */
+function subjectPseudoClasses(selector: string): number {
+	const last = selector.split(/\s+|>|\+|~/).filter(Boolean).pop() ?? "";
+	return (last.replace(/\((?:[^()]|\([^()]*\))*\)/g, "").match(/(?<!:):(?!:)[a-z-]+/g) ?? []).length;
+}
+
+describe("native buttons beat Obsidian's button rule", () => {
+	/** Classes this task puts on a native <button>. */
+	const BUTTON_CLASSES = [
+		"sf-kb-col--collapsed", "sf-kb-hidden-chip", "sf-kb-col-tool", "sf-lp-up", "sf-lp-down",
+		"sf-lp-show-all", "sf-lp-reset", "sf-lp-note-action", "sf-ws-layout-btn",
+	];
+	const BUTTON_LOOK = /^(height|box-shadow|background|padding|border)(-|$)/;
+
+	it("styles their box at a specificity above button:not(.clickable-icon) (0,1,1)", () => {
+		const weak: string[] = [];
+		root.walkRules((rule) => {
+			if (!rule.nodes.some((n) => n.type === "decl" && BUTTON_LOOK.test(n.prop))) return;
+			for (const raw of rule.selectors) {
+				const s = norm(raw);
+				const classes = subject(s).split(".").filter(Boolean);
+				if (!BUTTON_CLASSES.some((c) => classes.includes(c))) continue;
+				// Obsidian's own state rules (:hover) add their pseudo-class to (0,1,1).
+				const floor = [0, 1 + subjectPseudoClasses(s), 1];
+				if (compare(specificity(s), floor) <= 0) weak.push(`${s} (${specificity(s).join(",")})`);
+			}
+		});
+		expect(weak).toEqual([]);
+	});
+
+	it("computes specificity as the browser does (guard self-check)", () => {
+		expect(specificity("button:not(.clickable-icon)")).toEqual([0, 1, 1]);
+		expect(specificity(".sf-kb-board button.sf-kb-hidden-chip:hover")).toEqual([0, 3, 1]);
+		expect(specificity("body.is-mobile .sf-kb-col-tools button.sf-kb-col-tool::before")).toEqual([0, 3, 3]);
+		expect(specificity(".sf-lp-list:has(.sf-lp-up) .sf-lp-row:not(:has(.sf-lp-up)) .sf-lp-count")).toEqual([0, 5, 0]);
+		expect(subjectPseudoClasses(".sf-lp button.sf-lp-up[aria-disabled=\"true\"]:hover")).toBe(1);
 	});
 });
