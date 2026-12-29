@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-28 |
-| **Current Phase** | PRD |
+| **Current Phase** | SDD |
 | **Decomposition tier** | {{DECOMPOSITION_TIER}} |
 | **Model tier** | {{MODEL_TIER}} |
 | **Last Updated** | 2026-12-29 |
@@ -14,7 +14,7 @@
 
 | Document | Status | Notes |
 |----------|--------|-------|
-| requirements.md | pending | |
+| requirements.md | completed | Approved 2026-12-29: 12 features (10 Must, 1 Should, 1 Could), 74 acceptance criteria; reviewed and revised once |
 | solution.md | pending | |
 | plan/ | pending | |
 
@@ -39,6 +39,9 @@
 | 2026-12-29 | Timeline gets "Character" as a swimlane key in 021 | User choice; closes the gap to Storyline's lane options (POV, character, location, plotline) |
 | 2026-12-29 | Hiding/reordering columns is our extension: Storyline has none | Recorded deviation (reference model); Storyline README read, source not |
 | 2026-12-29 | Grouping by other FileClass Select fields filed as #148, outside 021 | #124 is card fields, not grouping; the work had no owner |
+| 2026-12-29 | Collapse: new collapse-to-strip on the Board; the existing Timeline and Plotlines section collapse is now saved per scope too; no Plotgrid collapse | PRD review: a collapsed Plotgrid column is hiding by another name; today's collapse (CollapseStore) lasts only until the Anvil closes |
+| 2026-12-29 | Kept from the research: Board column header menu (Should), "Reset all view layouts" in settings (Could), the last-visible rule in every view | User confirmed after the PRD review flagged them as research-derived |
+| 2026-12-29 | PRD approved; next phase SDD | User approval after one review round (89 → 74 ACs, two factual fixes) |
 
 ## Context
 
