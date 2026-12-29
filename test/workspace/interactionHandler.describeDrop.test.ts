@@ -180,6 +180,27 @@ describe("InteractionHandler — Draggable.describeDrop (spec 021 ADR-6)", () =>
 		expect(announce).not.toHaveBeenCalled();
 	});
 
+	it("treats an empty describeDrop text as no text: nothing is spoken, the drop is written", async () => {
+		const card = makeCard(host);
+		handler.bind(card, file, { computeDrop: () => [entry()], computeKey: () => [], describeDrop: () => "" });
+
+		drag(card);
+		await vi.runAllTimersAsync();
+
+		expect(onWrite).toHaveBeenCalledOnce();
+		expect(announce).not.toHaveBeenCalled();
+	});
+
+	it("treats an empty describeKeyMove text as no text: the default key-move text is spoken", async () => {
+		const card = makeCard(host);
+		handler.bind(card, file, { computeDrop: () => [entry()], computeKey: () => [entry("done")], describeKeyMove: () => "" });
+
+		keyDown(card, "ArrowRight");
+		await vi.runAllTimersAsync();
+
+		expect(announce).toHaveBeenCalledExactlyOnceWith(`Updated ${file.basename}: status=done`);
+	});
+
 	it("keeps a strategy without the hook silent on a pointer drop", async () => {
 		const card = makeCard(host);
 		const strategy: Draggable = { computeDrop: () => [entry()], computeKey: () => [] };
