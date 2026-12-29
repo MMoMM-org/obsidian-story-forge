@@ -55,14 +55,15 @@ import { capture, setDevice, setTheme, type CaptureRequest } from "./capture";
 import { describeDiff, diffSnapshots, frontmatterOf, isSameSnapshot, restoredProblems, snapshotVault, type Snapshot } from "./disk";
 import { PAUSE } from "./driver";
 import { SCENES_FOLDER } from "./fixtures";
-import { pressKey, SEL, tap } from "./flows";
+import { pressKey, SEL, tap, touchTap } from "./flows";
 import { launch, type Session } from "./harness";
 import { boardCardsProbe, chooseGroupBy, focusCard, KB, openBoard, outlinedColumns, startDrag, untilColumns, type CardView, type ColumnView } from "./kanban";
 import {
 	barWrapProbe, chipProbe, chooseOption, focusOn, focusProbe, layoutButtonProbe, layoutNotesProbe, layoutOnlyProblems, logFocus, LP,
-	panelPlacementProbe, panelPlacementProblems, panelProbe, pressLayoutKey, readPluginData, sheetPlacementProbe, sheetPlacementProblems,
+	panelPlacementProbe, panelPlacementProblems, panelProbe, pressLayoutKey, pressSettingsButton, readPluginData, SETTINGS_ROW, settingsRowFocusProbe,
+	settingsRowProbe, sheetPlacementProbe, sheetPlacementProblems,
 	sheetTouchProbe, snapshotPluginDir, storedLayout, stripProbe, toolTouchProbe, touchSizeProblems, touchTapAt,
-	type BarWrap, type ChipView, type FocusView, type LayoutButtonView, type PanelPlacement, type PanelView, type SheetPlacement,
+	type BarWrap, type ChipView, type FocusView, type LayoutButtonView, type PanelPlacement, type PanelView, type SettingsRowView, type SheetPlacement,
 	type SheetTouch, type StripView, type ToolTouch,
 } from "./layout";
 import { liveContext } from "./liveContext";
@@ -505,44 +506,24 @@ return { label: __text(label), dimmed: label.classList.contains("sf-ws-tlkey-lab
 	it("F12: Settings › View layouts › Reset all empties every layout and keeps Group by and the swimlane key (S1)", async () => {
 		const before = await diskNow(s);
 		await s.driver.eval(`(() => { app.setting.open(); app.setting.openTabById("story-forge"); return true; })()`);
-		const resetRow = (name: string): string => `
-const row = __all(".setting-item").find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});`;
-		// The row is marked for the capture: Obsidian's settings rows carry no id of their own.
-		const rowView = async (name: string): Promise<{ desc: string; buttons: string[]; heading: string | null } | null> => s.driver.until(
-			snippet(`${resetRow(name)}
-if (!row) return null;
-row.setAttribute("data-sf-live", "reset-row");
-const head = row.closest(".setting-group")?.querySelector(":scope > .setting-item-heading .setting-item-name");
-return { desc: __text(row.querySelector(".setting-item-description")), buttons: Array.from(row.querySelectorAll("button")).map(__text), heading: head ? __text(head) : null };`),
-			(v) => v !== null, `the settings row "${name}"`);
+		const rowView = async (name: string): Promise<SettingsRowView | null> =>
+			s.driver.until<SettingsRowView | null>(settingsRowProbe(name), (v) => v !== null, `the settings row "${name}"`);
 		const settingsFocus = async (after: string): Promise<void> => {
-			const f = await s.driver.run<unknown>(`
-const row = __find('[data-sf-live="reset-row"]');
-const el = row ? row.ownerDocument.activeElement : null;
-return el ? { tag: el.tagName.toLowerCase(), text: __text(el), inRow: !!row && row.contains(el) } : null;`);
-			s.log.line(`[live] focus after ${after}: ${JSON.stringify(f)}`);
+			s.log.line(`[live] focus after ${after}: ${JSON.stringify(await s.driver.eval<unknown>(settingsRowFocusProbe()))}`);
 		};
-		const press = async (name: string, button: string): Promise<void> => {
-			const ok = await s.driver.run<boolean>(`${resetRow(name)}
-const b = row ? Array.from(row.querySelectorAll("button")).find((x) => __text(x) === ${lit(button)}) : null;
-if (!b) return false;
-b.click();
-return true;`);
-			if (!ok) throw new Error(`no "${button}" in the settings row "${name}"`);
-			s.log.line(`[live] settings: ${button}`);
-		};
+		const press = (name: string, button: string): Promise<void> => pressSettingsButton(s, name, button);
 
 		expect(await rowView("Reset all view layouts")).toEqual({
 			desc: "Shows every column, lane and group again, in natural order, and expands every collapsed column and section. Group by and swimlane choices stay. Your notes are not changed.",
 			buttons: ["Reset…"],
 			heading: "View layouts",
 		});
-		await shots(s, "S1", "desktop", '[data-sf-live="reset-row"]', { reveal: { selector: '[data-sf-live="reset-row"]', block: "center" } });
+		await shots(s, "S1", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
 
 		await press("Reset all view layouts", "Reset…");
 		expect(await rowView("Reset all view layouts?")).toMatchObject({ desc: "This clears the saved layout of every book, plotline and the vault, in all four views.", buttons: ["Cancel", "Reset all"] });
 		await settingsFocus("Reset… (the confirm step)");
-		await shots(s, "S1-confirm", "desktop", '[data-sf-live="reset-row"]', { reveal: { selector: '[data-sf-live="reset-row"]', block: "center" } });
+		await shots(s, "S1-confirm", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
 		await press("Reset all view layouts?", "Cancel");
 		expect(await rowView("Reset all view layouts")).toMatchObject({ buttons: ["Reset…"] });
 		await settingsFocus("Cancel (back in the first state)");
@@ -605,18 +586,14 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (phone emulation)", 
 		for (const t of tools ?? []) expect({ what: t.what, opacity: t.opacity, hitOutside: t.hitOutside }).toEqual({ what: t.what, opacity: "1", hitOutside: true });
 		expect(touchSizeProblems(tools ?? [], 32)).toEqual([]);
 
-		const chevron = await s.driver.run<{ x: number; y: number } | null>(`const b = __find(${lit(LP.chevron("act:2"))}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
-		if (chevron === null) throw new Error("Act 2 has no header chevron");
-		await touchTapAt(s, chevron.x, chevron.y, "Act 2's chevron");
+		await touchTap(s, LP.chevron("act:2"));
 		await s.driver.until<StripView | null>(stripProbe("act:2"), (v) => v !== null, "Act 2 as a strip");
 		const stripWidth = await s.driver.run<number>(`return __find(${lit(LP.strip("act:2"))})?.getBoundingClientRect().width ?? 0;`);
 		expect(stripWidth).toBeGreaterThanOrEqual(44);
 		await shots(s, "C10a", "phone", SEL.anvil);
 		await atPhoneSize();
 
-		const button = await s.driver.run<{ x: number; y: number } | null>(`const b = __find(${lit(LP.button("board"))}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
-		if (button === null) throw new Error("no Columns button");
-		await touchTapAt(s, button.x, button.y, "Columns");
+		await touchTap(s, LP.button("board"));
 		const sheet = await untilPanel(s, (p) => p.sheet, "the Columns sheet");
 		expect(sheet).toMatchObject({ title: "Board columns", sheet: true, scrim: true });
 		const at = await s.driver.eval<SheetPlacement | null>(sheetPlacementProbe());
@@ -648,9 +625,7 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (phone emulation)", 
 		await s.driver.click(LP.tab("plotgrid"));
 		const pgBar = await s.driver.until<BarWrap | null>(barWrapProbe("plotgrid"), (v) => v !== null, "the Plotgrid bar");
 		expect(pgBar).toMatchObject({ flexWrap: "wrap", overflows: false });
-		const pgButton = await s.driver.run<{ x: number; y: number } | null>(`const b = __find(${lit(LP.button("plotgrid"))}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
-		if (pgButton === null) throw new Error("no Plotgrid Columns button");
-		await touchTapAt(s, pgButton.x, pgButton.y, "the Plotgrid's Columns");
+		await touchTap(s, LP.button("plotgrid"));
 		expect(await untilPanel(s, (p) => p.title === "Plotgrid columns", "the Plotgrid sheet")).toMatchObject({ sheet: true, scrim: true });
 		await shots(s, "P3b", "phone", SEL.anvil);
 		await atPhoneSize();

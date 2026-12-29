@@ -823,7 +823,10 @@ shipped `fc-scene.md` lists: idea, outline, draft, revised, done, final. The pla
   - The header chevron and "…" show without hover, are 32 px, and react to a tap up to 6 px outside
     their edge.
   - A collapsed strip is at least 44 px wide.
-  - The panel is a full-width bottom sheet over a scrim, at most 70 % of the screen high.
+  - The panel is a bottom sheet over a scrim. It must be as wide as the Anvil leaf and sit on the
+    leaf's bottom edge, not the window's: fixed elements are placed relative to the leaf in
+    Obsidian, and on the phone the leaf ends above the navbar. Its height is at most 70 % of the
+    window (`70vh`).
   - Rows, ▲/▼, Show all and Reset layout are at least 44 px.
   - A touch tap 4 px inside a row, outside the checkbox, toggles the checkbox (the label's `::before`
     covers the 44 px cell).

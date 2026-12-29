@@ -16,9 +16,9 @@ import { renderKanban } from "workspace/renderKanban";
 import type { SceneRow } from "workspace/workspaceModel";
 import { diffSnapshots } from "../live/disk";
 import {
-	chipProbe, focusProbe, layoutButtonProbe, layoutKeyEvents, layoutNotesProbe, layoutOnlyProblems, LP, panelPlacementProblems,
+	chipProbe, focusProbe, SETTINGS_ROW, settingsRowFocusProbe, settingsRowProbe, layoutButtonProbe, layoutKeyEvents, layoutNotesProbe, layoutOnlyProblems, LP, panelPlacementProblems,
 	panelProbe, sheetPlacementProblems, snapshotPluginDir, storedLayout, stripProbe, touchSizeProblems,
-	type ChipView, type FocusView, type LayoutButtonView, type PanelView, type StripView,
+	type ChipView, type FocusView, type SettingsRowView, type LayoutButtonView, type PanelView, type StripView,
 } from "../live/layout";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -178,6 +178,32 @@ describe("the Board layout probes against renderKanban", () => {
 	});
 });
 
+describe("the settings row probes", () => {
+	beforeEach(() => {
+		(globalThis as G).__laidOut = () => true;
+		document.body.innerHTML = `<div class="setting-group"><div class="setting-item setting-item-heading"><div class="setting-item-name">View layouts</div></div>
+<div class="setting-items"><div class="setting-item"><div class="setting-item-info"><div class="setting-item-name">Reset all view layouts</div>
+<div class="setting-item-description">Shows every column again.</div></div><div class="setting-item-control"><button>Reset…</button></div></div></div></div>`;
+	});
+
+	afterEach(() => {
+		document.body.innerHTML = "";
+		delete (globalThis as G).__laidOut;
+	});
+
+	it("reads a row by its name with its group heading, and marks it for the capture", async () => {
+		expect(await run<SettingsRowView | null>(settingsRowProbe("Reset all view layouts"))).toEqual({ desc: "Shows every column again.", buttons: ["Reset…"], heading: "View layouts" });
+		expect(document.querySelector(SETTINGS_ROW)?.querySelector(".setting-item-name")?.textContent).toBe("Reset all view layouts");
+		expect(await run<SettingsRowView | null>(settingsRowProbe("Reset all view layouts?"))).toBeNull();
+	});
+
+	it("reads the focused element of the marked row's window", async () => {
+		await run(settingsRowProbe("Reset all view layouts"));
+		document.querySelector("button")?.focus();
+		expect(await run<unknown>(settingsRowFocusProbe())).toEqual({ tag: "button", text: "Reset…", inRow: true });
+	});
+});
+
 describe("layoutKeyEvents", () => {
 	it("sends Tab as a raw key down and up", () => {
 		expect(layoutKeyEvents("Tab")).toEqual([
@@ -228,22 +254,39 @@ describe("panelPlacementProblems", () => {
 });
 
 describe("sheetPlacementProblems", () => {
+	// The emulated phone: the Anvil leaf ends above the mobile navbar, 60 px short of the window.
 	const viewport = { width: 390, height: 844 };
+	const leaf = { left: 0, top: 0, width: 390, height: 784 };
 
-	it("accepts a full-width sheet on the bottom edge, at most 70 % high", () => {
-		expect(sheetPlacementProblems({ panel: { left: 0, top: 444, width: 390, height: 400 }, viewport })).toEqual([]);
+	it("accepts a sheet as wide as the leaf on the leaf's bottom edge, at most 70 % of the window high", () => {
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 384, width: 390, height: 400 }, leaf, viewport })).toEqual([]);
 	});
 
-	it("flags a sheet that does not reach the bottom or the full width", () => {
-		expect(sheetPlacementProblems({ panel: { left: 0, top: 400, width: 300, height: 400 }, viewport })).toEqual([
-			"sheet is 300 px wide at 0 px, not the full 390 px",
-			"sheet bottom 800 px is not the window bottom 844 px",
+	it("measures against the leaf, not the window: a sheet on the window's bottom edge is off the leaf", () => {
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 444, width: 390, height: 400 }, leaf, viewport })).toEqual([
+			"sheet bottom 844 px is not the leaf bottom 784 px",
 		]);
 	});
 
-	it("flags a sheet taller than 70 % of the window", () => {
-		expect(sheetPlacementProblems({ panel: { left: 0, top: 44, width: 390, height: 800 }, viewport })).toEqual([
-			"sheet is 800 px high, over 70 % of 844 px (591 px)",
+	it("flags a sheet that does not reach the leaf's bottom or its full width", () => {
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 340, width: 300, height: 400 }, leaf, viewport })).toEqual([
+			"sheet is 300 px wide at 0 px, not the leaf's 390 px at 0 px",
+			"sheet bottom 740 px is not the leaf bottom 784 px",
+		]);
+	});
+
+	it("follows a leaf that does not start at the window's left edge", () => {
+		const inset = { left: 20, top: 0, width: 370, height: 784 };
+		expect(sheetPlacementProblems({ panel: { left: 20, top: 384, width: 370, height: 400 }, leaf: inset, viewport })).toEqual([]);
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 384, width: 390, height: 400 }, leaf: inset, viewport })).toEqual([
+			"sheet is 390 px wide at 0 px, not the leaf's 370 px at 20 px",
+		]);
+	});
+
+	it("caps the height at 70 % of the window (70vh), not of the leaf", () => {
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 194, width: 390, height: 590 }, leaf, viewport })).toEqual([]);
+		expect(sheetPlacementProblems({ panel: { left: 0, top: 0, width: 390, height: 784 }, leaf, viewport })).toEqual([
+			"sheet is 784 px high, over 70 % of the 844 px window (591 px)",
 		]);
 	});
 });

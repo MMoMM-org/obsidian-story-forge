@@ -217,32 +217,42 @@ export function panelPlacementProblems(p: PanelPlacement, tolerance = 4): string
 	return out;
 }
 
-/** The open sheet against the window (P9, mockup C10b). */
+/**
+ * The open sheet against the Anvil leaf and the window (P9, mockup C10b). The sheet is
+ * `position: fixed`, and Obsidian's leaf is the containing block of fixed descendants, so its
+ * `left`, `right` and `bottom: 0` are the leaf's edges: on the phone the leaf ends above the navbar.
+ */
 export interface SheetPlacement {
 	readonly panel: Rect;
+	readonly leaf: Rect;
 	readonly viewport: { readonly width: number; readonly height: number };
 }
 
 export function sheetPlacementProbe(): string {
 	return snippet(`
 const p = __find(${lit(LP.sheet)});
-if (!p) return null;
-const r = p.getBoundingClientRect();
+const leaf = __find(${lit(SEL.anvil)});
+if (!p || !leaf) return null;
+const rect = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
 const win = p.ownerDocument.defaultView;
-return { panel: { left: r.left, top: r.top, width: r.width, height: r.height }, viewport: { width: win.innerWidth, height: win.innerHeight } };`);
+return { panel: rect(p), leaf: rect(leaf), viewport: { width: win.innerWidth, height: win.innerHeight } };`);
 }
 
-/** Whether the sheet spans the window's width on its bottom edge, at most 70 % high (styles.css). Pure. */
+/**
+ * Whether the sheet spans the leaf's width on the leaf's bottom edge, and is at most 70 % of the
+ * window high (styles.css: `max-height: 70vh`, a viewport unit). Pure.
+ */
 export function sheetPlacementProblems(p: SheetPlacement, tolerance = 2): string[] {
-	const { panel, viewport } = p;
+	const { panel, leaf, viewport } = p;
 	const out: string[] = [];
-	if (Math.abs(panel.left) > tolerance || Math.abs(panel.width - viewport.width) > tolerance) {
-		out.push(`sheet is ${panel.width} px wide at ${panel.left} px, not the full ${viewport.width} px`);
+	if (Math.abs(panel.left - leaf.left) > tolerance || Math.abs(panel.width - leaf.width) > tolerance) {
+		out.push(`sheet is ${panel.width} px wide at ${panel.left} px, not the leaf's ${leaf.width} px at ${leaf.left} px`);
 	}
 	const bottom = panel.top + panel.height;
-	if (Math.abs(bottom - viewport.height) > tolerance) out.push(`sheet bottom ${bottom} px is not the window bottom ${viewport.height} px`);
+	const leafBottom = leaf.top + leaf.height;
+	if (Math.abs(bottom - leafBottom) > tolerance) out.push(`sheet bottom ${bottom} px is not the leaf bottom ${leafBottom} px`);
 	const cap = Math.round(viewport.height * 0.7);
-	if (panel.height > cap + tolerance) out.push(`sheet is ${panel.height} px high, over 70 % of ${viewport.height} px (${cap} px)`);
+	if (panel.height > cap + tolerance) out.push(`sheet is ${panel.height} px high, over 70 % of the ${viewport.height} px window (${cap} px)`);
 	return out;
 }
 
@@ -389,6 +399,50 @@ const r = bar.getBoundingClientRect();
 return { flexWrap: getComputedStyle(bar).flexWrap, rows, overflows: bar.scrollWidth > bar.clientWidth + 1, right: r.right, viewportWidth: bar.ownerDocument.defaultView.innerWidth };`);
 }
 
+// --- Settings › View layouts (F12, S1) ---------------------------------------------------
+
+/** The settings row the probe marks: Obsidian's settings rows carry no id of their own (the capture needs a selector). */
+export const SETTINGS_ROW = '[data-sf-live="reset-row"]';
+
+export interface SettingsRowView {
+	readonly desc: string;
+	readonly buttons: readonly string[];
+	/** The heading of the SettingGroup holding the row. */
+	readonly heading: string | null;
+}
+
+const settingsRow = (name: string): string =>
+	`const row = __all(".setting-item").find((r) => __text(r.querySelector(".setting-item-name")) === ${lit(name)});`;
+
+/** The settings row named `name` (marked as `SETTINGS_ROW`), or null. */
+export function settingsRowProbe(name: string): string {
+	return snippet(`${settingsRow(name)}
+if (!row) return null;
+row.setAttribute("data-sf-live", "reset-row");
+// SettingGroup's DOM (since 1.11): .setting-group > .setting-item-heading + .setting-items > rows.
+const head = row.closest(".setting-group")?.querySelector(":scope > .setting-item-heading .setting-item-name");
+return { desc: __text(row.querySelector(".setting-item-description")), buttons: Array.from(row.querySelectorAll("button")).map(__text), heading: head ? __text(head) : null };`);
+}
+
+/** The focused element of the marked row's window (Settings is its own window on desktop 1.15), for the log. */
+export function settingsRowFocusProbe(): string {
+	return snippet(`
+const row = __find(${lit(SETTINGS_ROW)});
+const el = row ? row.ownerDocument.activeElement : null;
+return el ? { tag: el.tagName.toLowerCase(), text: __text(el), inRow: !!row && row.contains(el) } : null;`);
+}
+
+/** Click `button` in the settings row named `name` (a synthetic click: the row may be in the Settings window). */
+export async function pressSettingsButton(p: Pilot, name: string, button: string): Promise<void> {
+	const ok = await p.driver.run<boolean>(`${settingsRow(name)}
+const b = row ? Array.from(row.querySelectorAll("button")).find((x) => __text(x) === ${lit(button)}) : null;
+if (!b) return false;
+b.click();
+return true;`);
+	if (!ok) throw new Error(`no "${button}" in the settings row "${name}"`);
+	p.driver.log.line(`[live] settings: ${button}`);
+}
+
 // --- what a layout action may write (F9-1) ------------------------------------------------
 
 const PLUGIN_DIR = (vaultDir: string): string => path.join(vaultDir, ".obsidian", "plugins", PLUGIN_ID);
@@ -447,6 +501,7 @@ export function layoutKeyEvents(key: LayoutKey): Record<string, unknown>[] {
 	return [{ type: "keyDown", ...base, text: " ", unmodifiedText: " " }, { type: "keyUp", ...base }];
 }
 
+/** Not `flows.pressKey`: its `Key` is the popover keys (arrows, Enter, Escape); Tab and Space live here so flows.ts stays as the spec 017 tests use it. */
 export async function pressLayoutKey(p: Pilot, key: LayoutKey): Promise<void> {
 	await p.cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => undefined);
 	for (const e of layoutKeyEvents(key)) await p.cdp.send("Input.dispatchKeyEvent", e);
