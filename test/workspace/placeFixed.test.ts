@@ -26,12 +26,12 @@ function place({ at, origin = { left: 0, top: 0 }, win = { innerWidth: 800, inne
 	const css = (name: string): number => parseFloat(el.style.getPropertyValue(name)) || 0;
 	vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(new DOMRect(at.left, at.top, 20, 16));
 	vi.spyOn(el, "getBoundingClientRect").mockImplementation(
-		() => new DOMRect(origin.left + css("--sf-kb-more-left"), origin.top + css("--sf-kb-more-top"), SIZE.width, SIZE.height),
+		() => new DOMRect(origin.left + css("--sf-fixed-left"), origin.top + css("--sf-fixed-top"), SIZE.width, SIZE.height),
 	);
 	vi.spyOn(el, "offsetWidth", "get").mockReturnValue(SIZE.width);
 	vi.spyOn(el, "offsetHeight", "get").mockReturnValue(SIZE.height);
 	placeFixed(el, anchor, win as unknown as Window);
-	return { top: el.style.getPropertyValue("--sf-kb-more-top"), left: el.style.getPropertyValue("--sf-kb-more-left") };
+	return { top: el.style.getPropertyValue("--sf-fixed-top"), left: el.style.getPropertyValue("--sf-fixed-left") };
 }
 
 describe("placeFixed (spec 021 T3.1)", () => {

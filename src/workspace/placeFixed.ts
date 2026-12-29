@@ -2,7 +2,7 @@
  * placeFixed — place a `position: fixed` element next to an anchor (spec 021 T3.1).
  *
  * Extracted from the +N hover list (spec 018) so the layout panel shares it. The element
- * reads its position from the CSS custom properties `--sf-kb-more-top` / `--sf-kb-more-left`.
+ * reads its position from the CSS custom properties `--sf-fixed-top` / `--sf-fixed-left`.
  * Obsidian's workspace leaf is a containing block for fixed descendants (CSS `contain` or a
  * transform), so coordinates are viewport coordinates shifted by that origin. The window
  * size comes from `win`, the anchor's own window, so popout windows work.
@@ -44,7 +44,7 @@ function fixedOrigin(el: HTMLElement): { top: number; left: number } {
 
 function setPosition(el: HTMLElement, top: number, left: number): void {
 	el.setCssProps({
-		"--sf-kb-more-top": `${top}px`,
-		"--sf-kb-more-left": `${left}px`,
+		"--sf-fixed-top": `${top}px`,
+		"--sf-fixed-left": `${left}px`,
 	});
 }

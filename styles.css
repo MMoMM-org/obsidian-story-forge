@@ -3515,8 +3515,8 @@ body.is-mobile .sf-ws-kbkey-select {
  * fixed to the viewport at the +N position hiddenNamesList computes. */
 .sf-kb-more-list {
 	position: fixed;
-	top: var(--sf-kb-more-top, 0);
-	left: var(--sf-kb-more-left, 0);
+	top: var(--sf-fixed-top, 0);
+	left: var(--sf-fixed-left, 0);
 	z-index: var(--layer-popover);
 	display: flex;
 	flex-direction: column;
