@@ -52,6 +52,7 @@
 | 2026-12-29 | Mockups signed off: all states, open points P1–P12 as recommended | User sign-off; the implementation builds what was signed off |
 | 2026-12-29 | Decomposition tier: Incremental | Classifier recommended Incremental (10 Must features, 6 new components, 74 ACs). Accepted. |
 | 2026-12-29 | Model tier: hard | Classifier recommended hard (3 High-impact risks, 6 ADRs; no new pattern listed, novel_pattern=false). Accepted. |
+| 2026-12-29 | Mockups corrected after sign-off: end rows "No characters"/"Unassigned" not movable (T1a, P2); phone sheet returns focus to the button (C10b); AC numbering | Planner found mockup/PRD contradictions; user chose the PRD and SDD side for both |
 
 ## Context
 
