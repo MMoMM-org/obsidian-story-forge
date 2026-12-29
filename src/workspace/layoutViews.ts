@@ -22,7 +22,7 @@ import {
 	type LayoutView,
 	type ViewLayout,
 } from "./viewLayout";
-import type { SceneRow } from "./workspaceModel";
+import type { Group, Link, PlotgridModel, SceneRow, SwimlaneGrid, SwimlaneKey, SwimlaneLane } from "./workspaceModel";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -65,6 +65,31 @@ export interface PanelModel {
 	/** Status only: "The order follows the scene FileClass." */
 	orderNote: string | null;
 	isDefault: boolean;
+	summary: LayoutSummary;
+}
+
+/** Results carry their `laid` for the panel actions (setHidden / moveItem) and collapse state. */
+export interface LaidLanes {
+	/** `lanes` filtered and in display order; `actRows` and `laneOf` unchanged. */
+	grid: SwimlaneGrid;
+	laid: Laid<SwimlaneLane>;
+	panel: PanelModel;
+	summary: LayoutSummary;
+}
+
+export interface LaidPlotgrid {
+	/** `plotlines` filtered and in display order; scene rows and `has` unchanged. */
+	model: PlotgridModel;
+	laid: Laid<Link>;
+	panel: PanelModel;
+	summary: LayoutSummary;
+}
+
+export interface LaidGroups {
+	/** Shown groups in display order; collapse state is on `laid.items[].collapsed`. */
+	groups: Group[];
+	laid: Laid<Group>;
+	panel: PanelModel;
 	summary: LayoutSummary;
 }
 
@@ -161,22 +186,38 @@ function distinctScenes(scenes: readonly SceneRow[]): Set<string> {
 	return new Set(scenes.map((s) => s.file.path));
 }
 
-/** Hidden items that exist now and the distinct scenes in them. */
+/** A summary with a view's own count of scenes shown nowhere; stale hidden keys never count. */
+function summaryOf<T>(laid: Laid<T>, hiddenScenes: number): LayoutSummary {
+	return { hiddenCount: laid.items.filter((i) => i.hidden).length, hiddenScenes, allHidden: laid.allHidden };
+}
+
+/** Hidden items that exist now and the distinct scenes in them (the Board: one column per scene). */
 export function summarise<T>(laid: Laid<T>, scenesOf: (i: LaidItem<T>) => readonly SceneRow[]): LayoutSummary {
 	const hidden = laid.items.filter((i) => i.hidden);
-	return {
-		hiddenCount: hidden.length,
-		hiddenScenes: distinctScenes(hidden.flatMap((i) => [...scenesOf(i)])).size,
-		allHidden: laid.allHidden,
-	};
+	return summaryOf(laid, distinctScenes(hidden.flatMap((i) => [...scenesOf(i)])).size);
 }
+
+/** Distinct scenes (by path) whose every place is hidden; every scene has a place (neutral, unassigned). */
+function scenesOnlyHidden(scenes: readonly SceneRow[], placesOf: (s: SceneRow) => readonly string[], hidden: ReadonlySet<string>): number {
+	const only = scenes.filter((s) => {
+		const places = placesOf(s);
+		return places.every((k) => hidden.has(k));
+	});
+	return distinctScenes(only).size;
+}
+
+const hiddenKeysOf = <T>(laid: Laid<T>): Set<string> => new Set(laid.items.filter((i) => i.hidden).map((i) => i.key));
+const shownItems = <T>(laid: Laid<T>): T[] => laid.items.filter((i) => !i.hidden).map((i) => i.item);
+const unresolvedFlag = (unresolved: boolean): PanelItem["flag"] => (unresolved ? "unresolved" : undefined);
+const noFixed = (): undefined => undefined;
 
 interface PanelSpec<T> {
 	view: LayoutView;
 	scope: string;
 	grouping: string;
 	labelOf(item: T): string;
-	scenesOf(item: T): readonly SceneRow[];
+	/** Distinct scenes (by path) in the item. */
+	countOf(item: T): number;
 	flagOf(item: T): PanelItem["flag"];
 	fixedReason(item: T): string | undefined;
 }
@@ -201,7 +242,7 @@ function panelItem<T>(laid: Laid<T>, layout: ViewLayout, i: LaidItem<T>, spec: P
 	return {
 		key: i.key,
 		label: spec.labelOf(i.item),
-		count: distinctScenes(spec.scenesOf(i.item)).size,
+		count: spec.countOf(i.item),
 		kind: i.kind,
 		shown: !i.hidden,
 		...(flag === undefined ? {} : { flag }),
@@ -252,7 +293,7 @@ function boardPanelSpec(groupBy: BoardGroupBy, scope: string): PanelSpec<BoardCo
 		scope,
 		grouping: groupBy,
 		labelOf: (c) => (c.role === "new" ? `+ ${c.label}` : c.label),
-		scenesOf: (c) => c.scenes,
+		countOf: (c) => distinctScenes(c.scenes).size,
 		flagOf: (c) => (c.role === "unknown" ? "not in the list" : c.unresolved === true ? "unresolved" : undefined),
 		fixedReason: (c) => (c.role === "none" ? FIXED_REASON.none : c.role === "new" ? FIXED_REASON.new : undefined),
 	};
@@ -296,4 +337,109 @@ export function columnCaps(laid: Laid<BoardColumn>, key: string, layout: ViewLay
 		canMoveRight: showMove && moveItem(layout, laid, key, 1, true) !== layout,
 		showMove,
 	};
+}
+
+// ---------------------------------------------------------------------------
+// Timeline lanes
+// ---------------------------------------------------------------------------
+
+/**
+ * Lays the swimlane lanes out under the swimlane key (ADR-4): `neutral` is a tail item;
+ * lanes never collapse (LAYOUT_FIELDS stores no `collapsed` for lanes). The note counts
+ * distinct scenes whose lanes are all hidden (W7).
+ */
+export function laneLayout(grid: SwimlaneGrid, key: SwimlaneKey, layout: ViewLayout, scope: string): LaidLanes {
+	const laid = applyLayout<SwimlaneLane>(
+		{
+			items: grid.lanes,
+			keyOf: (l) => l.key,
+			kindOf: (l) => (l.key === "neutral" ? "tail" : "movable"),
+			reorderable: canReorder("timeline", key),
+			collapsible: () => false,
+		},
+		layout,
+	);
+	const scenes = grid.actRows.flatMap((r) => r.scenes);
+	const summary = summaryOf(laid, scenesOnlyHidden(scenes, grid.laneOf, hiddenKeysOf(laid)));
+	const spec: PanelSpec<SwimlaneLane> = {
+		view: "timeline", scope, grouping: key,
+		labelOf: (l) => l.label, countOf: (l) => l.count,
+		flagOf: (l) => unresolvedFlag(l.kind === "unresolved"), fixedReason: noFixed,
+	};
+	return { grid: { ...grid, lanes: shownItems(laid) }, laid, panel: panelModel(laid, layout, spec, summary), summary };
+}
+
+// ---------------------------------------------------------------------------
+// Plotgrid
+// ---------------------------------------------------------------------------
+
+/** The Plotgrid column key: `plotline:<name>`, or `unresolved:<name>` when `path === ""` (ADR-4). */
+function plotgridKey(p: Link): string {
+	return p.path === "" ? `unresolved:${p.name}` : `plotline:${p.name}`;
+}
+
+/** Distinct scenes (by path) in a Plotgrid column. */
+function plotgridCount(model: PlotgridModel, p: Link): number {
+	return distinctScenes(model.scenes.filter((_, i) => model.has(i, p))).size;
+}
+
+/**
+ * Lays the Plotgrid's plotline columns out; scene rows are never dropped, so no scene is
+ * shown nowhere and `hiddenScenes` is not computed (F5-4). No collapse in the Plotgrid.
+ */
+export function plotgridLayout(model: PlotgridModel, layout: ViewLayout, scope: string): LaidPlotgrid {
+	const laid = applyLayout<Link>(
+		{
+			items: model.plotlines,
+			keyOf: plotgridKey,
+			kindOf: () => "movable",
+			reorderable: canReorder("plotgrid", "plotlines"),
+			collapsible: () => false,
+		},
+		layout,
+	);
+	const summary = summaryOf(laid, 0);
+	const spec: PanelSpec<Link> = {
+		view: "plotgrid", scope, grouping: "plotlines",
+		labelOf: (p) => p.name, countOf: (p) => plotgridCount(model, p),
+		flagOf: (p) => unresolvedFlag(p.path === ""), fixedReason: noFixed,
+	};
+	return { model: { ...model, plotlines: shownItems(laid) }, laid, panel: panelModel(laid, layout, spec, summary), summary };
+}
+
+// ---------------------------------------------------------------------------
+// Plotlines groups
+// ---------------------------------------------------------------------------
+
+/** The group keys each scene sits in. */
+function groupsByScene(groups: readonly Group[]): (s: SceneRow) => string[] {
+	const byPath = new Map<string, string[]>();
+	for (const g of groups) {
+		for (const s of g.scenes) byPath.set(s.file.path, [...(byPath.get(s.file.path) ?? []), g.key]);
+	}
+	return (s) => byPath.get(s.file.path) ?? [];
+}
+
+/**
+ * Lays the Plotlines groups out: `unassigned` is a tail item; a collapsed group stays drawn
+ * and is not hidden (F4-11). The note counts distinct scenes whose groups are all hidden.
+ */
+export function groupLayout(groups: Group[], layout: ViewLayout, scope: string): LaidGroups {
+	const laid = applyLayout<Group>(
+		{
+			items: groups,
+			keyOf: (g) => g.key,
+			kindOf: (g) => (g.kind === "unassigned" ? "tail" : "movable"),
+			reorderable: canReorder("plotlines", "groups"),
+		},
+		layout,
+	);
+	const scenes = groups.flatMap((g) => g.scenes);
+	const summary = summaryOf(laid, scenesOnlyHidden(scenes, groupsByScene(groups), hiddenKeysOf(laid)));
+	const spec: PanelSpec<Group> = {
+		view: "plotlines", scope, grouping: "groups",
+		labelOf: (g) => g.label, countOf: (g) => distinctScenes(g.scenes).size,
+		flagOf: (g) => unresolvedFlag(g.kind === "unresolved"), fixedReason: noFixed,
+	};
+	return { groups: shownItems(laid), laid, panel: panelModel(laid, layout, spec, summary), summary };
 }

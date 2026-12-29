@@ -1,6 +1,6 @@
 /**
  * layoutViews.test.ts — spec 021 Phase 2, T2.2: the Board adapter, the panel model, the
- * header-menu caps and every layout text.
+ * header-menu caps and every layout text; T2.3: the lane, Plotgrid and group adapters.
  *
  * `boardLayout` lays the Board's columns out with `applyLayout` (keys from `boardKey`,
  * `reorderable` from `canReorder`), keeps every column in the array with `hidden` and
@@ -8,7 +8,11 @@
  * `moveItem` refusing a change. Fixtures follow the SDD traced walkthroughs (W1, W4, W5).
  *
  * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes, Implementation Examples (Board adapter), Runtime View W1/W4/W5, Complex Logic (counts, texts), Implementation Gotchas
- * @ref docs/XDD/specs/021-visible-columns-lanes/plan/phase-2.md (T2.2)
+ * T2.3 adds the lane, Plotgrid and group adapters: hidden items filtered out of the
+ * renderer's input, tail items (neutral lane, "Unassigned") last and never moved, and
+ * every count distinct by scene path (W7, the Heist case).
+ *
+ * @ref docs/XDD/specs/021-visible-columns-lanes/plan/phase-2.md (T2.2, T2.3)
  */
 
 import { describe, it, expect } from "vitest";
@@ -22,11 +26,21 @@ import {
 	buttonText,
 	chipText,
 	columnCaps,
+	groupLayout,
+	laneLayout,
 	noteText,
+	plotgridLayout,
 	type PanelItem,
 } from "workspace/layoutViews";
 import { EMPTY_LAYOUT, moveItem, type ViewLayout } from "workspace/viewLayout";
-import type { Link, SceneRow } from "workspace/workspaceModel";
+import {
+	plotgridModelFromScope,
+	plotlineModel,
+	swimlaneGrid,
+	type Link,
+	type LinkResolver,
+	type SceneRow,
+} from "workspace/workspaceModel";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -437,5 +451,268 @@ describe("texts", () => {
 			nothingToReset: "Nothing to reset",
 			chipAction: "Show…",
 		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+// T2.3 fixtures
+// ---------------------------------------------------------------------------
+
+/** Resolves the plotline names given; anything else is unresolved. */
+const resolverOf = (...names: string[]): LinkResolver => (text) => (names.includes(text) ? { basename: text } : null);
+
+const persons = (...names: string[]): Link[] => names.map((n) => ({ name: n, path: `Characters/${n}.md` }));
+
+/** SDD W7: P1 [Heist, Romance], P2 [Heist], P3 []. */
+function w7Rows(): SceneRow[] {
+	return [
+		row({ title: "P1", act: 1, plotlines: ["[[Heist]]", "[[Romance]]"] }),
+		row({ title: "P2", act: 1, plotlines: ["[[Heist]]"] }),
+		row({ title: "P3", act: 2 }),
+	];
+}
+
+const w7Grid = () => swimlaneGrid(w7Rows(), "plotline", resolverOf("Heist", "Romance"));
+
+// ---------------------------------------------------------------------------
+// laneLayout
+// ---------------------------------------------------------------------------
+
+describe("laneLayout", () => {
+	const POVS = ["Ada", "Bo", "Cy", "Di", "Ed", "Fi", "Gu", "Hal"];
+	const povGrid = () =>
+		swimlaneGrid(POVS.map((n, i) => row({ title: `S${i}`, act: 1, pov: persons(n)[0] ?? null })), "pov");
+
+	it("eight POV lanes, five hidden: three lanes drawn, 'Lanes · 5 hidden' (F3-1)", () => {
+		const hidden = ["pov:Ada", "pov:Bo", "pov:Cy", "pov:Di", "pov:Ed"];
+		const laid = laneLayout(povGrid(), "pov", layout({ hidden }), "book:B");
+		expect(laid.grid.lanes.map((l) => l.key)).toEqual(["pov:Fi", "pov:Gu", "pov:Hal"]);
+		expect(buttonText("timeline", laid.summary.hiddenCount).text).toBe("Lanes · 5 hidden");
+		expect(laid.panel.items).toHaveLength(8);
+	});
+
+	it("keeps the grid's rows and laneOf, only filtering and ordering lanes", () => {
+		const grid = povGrid();
+		const laid = laneLayout(grid, "pov", layout({ order: ["pov:Hal"], hidden: ["pov:Ada"] }), "book:B");
+		expect(laid.grid.actRows).toBe(grid.actRows);
+		expect(laid.grid.laneOf).toBe(grid.laneOf);
+		expect(laid.grid.lanes.map((l) => l.key).slice(0, 2)).toEqual(["pov:Hal", "pov:Bo"]);
+		expect(grid.lanes).toHaveLength(8);
+	});
+
+	it("lists neutral and unresolved lanes; neutral is a tail item, last, hideable (F3-2, F6-6)", () => {
+		const rows = [
+			row({ title: "A", act: 1, pov: persons("Ada")[0] ?? null }),
+			row({ title: "B", act: 1, pov: { name: "Ghost", path: "" } }),
+			row({ title: "C", act: 1 }),
+		];
+		const laid = laneLayout(swimlaneGrid(rows, "pov"), "pov", layout({ order: ["neutral", "unresolved:Ghost"] }), "book:B");
+		expect(laid.panel.items.map((i) => [i.key, i.kind, i.flag])).toEqual([
+			["unresolved:Ghost", "movable", "unresolved"],
+			["pov:Ada", "movable", undefined],
+			["neutral", "tail", undefined],
+		]);
+		const neutral = rowOf(laid.panel.items, "neutral");
+		expect([neutral.label, neutral.canToggle, neutral.canUp, neutral.canDown, neutral.position]).toEqual([
+			"No POV", true, false, false, undefined,
+		]);
+		const hid = laneLayout(swimlaneGrid(rows, "pov"), "pov", layout({ hidden: ["neutral"] }), "book:B");
+		expect(hid.grid.lanes.map((l) => l.key)).toEqual(["pov:Ada", "unresolved:Ghost"]);
+	});
+
+	it.each([
+		[["plotline:Heist"], 1, "1 scene only in a hidden lane"],
+		[["plotline:Heist", "plotline:Romance"], 2, "2 scenes only in hidden lanes"],
+		[["plotline:Romance"], 0, null],
+	] as const)("W7 hidden %j → %i scenes only in hidden lanes (F5-3)", (hidden, scenes, note) => {
+		const laid = laneLayout(w7Grid(), "plotline", layout({ hidden: [...hidden] }), "book:B");
+		expect(laid.summary.hiddenScenes).toBe(scenes);
+		expect(noteText("timeline", laid.summary.hiddenScenes)).toBe(note);
+	});
+
+	it("W7: hiding the last shown lane is refused", () => {
+		const laid = laneLayout(w7Grid(), "plotline", layout({ hidden: ["plotline:Heist", "plotline:Romance"] }), "book:B");
+		const unassigned = rowOf(laid.panel.items, "neutral");
+		expect([unassigned.shown, unassigned.canToggle, unassigned.whyNot]).toEqual([true, false, "At least one stays visible"]);
+	});
+
+	it("the Heist case: [[Heist]] + [[Heist|H]] count once in the row and in the note", () => {
+		const rows = [row({ title: "P1", act: 1, plotlines: ["[[Heist]]", "[[Heist|H]]"] }), row({ title: "P2", act: 1 })];
+		const grid = swimlaneGrid(rows, "plotline", resolverOf("Heist"));
+		const laid = laneLayout(grid, "plotline", layout({ hidden: ["plotline:Heist"] }), "book:B");
+		expect(rowOf(laid.panel.items, "plotline:Heist").count).toBe(1);
+		expect(laid.summary.hiddenScenes).toBe(1);
+	});
+
+	it("does not count a stale hidden key", () => {
+		const laid = laneLayout(w7Grid(), "plotline", layout({ hidden: ["plotline:Gone", "plotline:Heist"] }), "book:B");
+		expect(laid.summary.hiddenCount).toBe(1);
+	});
+
+	it("Character lanes use their own grouping key and are reorderable (F8-5)", () => {
+		const rows = [row({ title: "A", act: 1, characters: persons("Ada", "Bo") })];
+		const laid = laneLayout(swimlaneGrid(rows, "character"), "character", EMPTY_LAYOUT, "book:B");
+		expect(laid.panel.id).toBe("timeline|book:B|character");
+		expect(laid.laid.reorderable).toBe(true);
+		expect(rowOf(laid.panel.items, "character:Ada").canDown).toBe(true);
+	});
+
+	it("lanes never collapse (no collapsed field stored for lanes)", () => {
+		const laid = laneLayout(w7Grid(), "plotline", layout({ collapsed: ["plotline:Heist"] }), "book:B");
+		expect(laid.laid.items.every((i) => !i.collapsible && !i.collapsed)).toBe(true);
+	});
+
+	it("names the panel 'Timeline lanes', noun lane(s)", () => {
+		const { panel } = laneLayout(w7Grid(), "plotline", EMPTY_LAYOUT, "book:B");
+		expect([panel.title, panel.noun, panel.orderNote]).toEqual(["Timeline lanes", { one: "lane", many: "lanes" }, null]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// plotgridLayout
+// ---------------------------------------------------------------------------
+
+describe("plotgridLayout", () => {
+	const scope: Link[] = [
+		{ name: "Heist", path: "Plotlines/Heist.md" },
+		{ name: "Old Debt", path: "Plotlines/Old Debt.md" },
+		{ name: "Romance", path: "Plotlines/Romance.md" },
+	];
+	const rows = () => [
+		row({ title: "P1", plotlines: ["[[Heist]]", "[[Heist|H]]", "[[Romance]]"] }),
+		row({ title: "P2", plotlines: ["[[Heist]]", "[[Salt Pact]]"] }),
+		row({ title: "P3" }),
+	];
+	const model = () => plotgridModelFromScope(rows(), scope, resolverOf("Heist", "Old Debt", "Romance"));
+
+	it("filters and orders columns, keeps every row (F3-6)", () => {
+		const m = model();
+		const laid = plotgridLayout(m, layout({ order: ["plotline:Romance"], hidden: ["plotline:Heist"] }), "book:B");
+		expect(laid.model.plotlines.map((p) => p.name)).toEqual(["Romance", "Old Debt", "Salt Pact"]);
+		expect(laid.model.scenes).toBe(m.scenes);
+		expect(laid.model.has(0, { name: "Romance", path: "" })).toBe(true);
+		expect(m.plotlines).toHaveLength(4);
+	});
+
+	it("keys an unresolved column unresolved:<name>, flagged, hideable, counted in hiddenCount", () => {
+		const laid = plotgridLayout(model(), layout({ hidden: ["unresolved:Salt Pact"] }), "book:B");
+		const salt = rowOf(laid.panel.items, "unresolved:Salt Pact");
+		expect([salt.flag, salt.shown, salt.canToggle, salt.count]).toEqual(["unresolved", false, true, 1]);
+		expect(laid.summary.hiddenCount).toBe(1);
+		expect(laid.model.plotlines.map((p) => p.name)).not.toContain("Salt Pact");
+	});
+
+	it("does not compute hiddenScenes (rows are unaffected, F5-4)", () => {
+		const laid = plotgridLayout(model(), layout({ hidden: ["plotline:Heist", "plotline:Romance"] }), "book:B");
+		expect(laid.summary.hiddenCount).toBe(2);
+		expect(laid.summary.hiddenScenes).toBe(0);
+	});
+
+	it("lists an empty plotline column with count 0, counts scenes once", () => {
+		const { panel } = plotgridLayout(model(), EMPTY_LAYOUT, "book:B");
+		expect(panel.items.map((i) => [i.key, i.count])).toEqual([
+			["plotline:Heist", 2], ["plotline:Old Debt", 0], ["plotline:Romance", 1], ["unresolved:Salt Pact", 1],
+		]);
+	});
+
+	it("names the panel 'Plotgrid columns', reorderable, no collapse", () => {
+		const laid = plotgridLayout(model(), layout({ collapsed: ["plotline:Heist"] }), "book:B");
+		expect([laid.panel.title, laid.panel.noun.many, laid.panel.id]).toEqual(["Plotgrid columns", "plotline columns", "plotgrid|book:B|plotlines"]);
+		expect(laid.laid.reorderable).toBe(true);
+		expect(laid.laid.items.some((i) => i.collapsed || i.collapsible)).toBe(false);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// groupLayout
+// ---------------------------------------------------------------------------
+
+describe("groupLayout", () => {
+	const resolve = resolverOf("Heist", "Old Debt", "Romance");
+	const groups = () =>
+		plotlineModel(
+			[
+				row({ title: "G1", plotlines: ["[[Heist]]", "[[Old Debt]]"] }),
+				row({ title: "G2", plotlines: ["[[Old Debt]]"] }),
+				row({ title: "G3", plotlines: ["[[Old Debt]]", "[[Old Debt|OD]]"] }),
+				row({ title: "G4", plotlines: ["[[Romance]]"] }),
+				row({ title: "G5" }),
+			],
+			resolve,
+		);
+
+	it("removes hidden groups, keeps unassigned as a tail item, last (F3-7, F6-6)", () => {
+		const laid = groupLayout(groups(), layout({ order: ["unassigned", "plotline:Romance"], hidden: ["plotline:Heist"] }), "book:B");
+		expect(laid.groups.map((g) => g.key)).toEqual(["plotline:Romance", "plotline:Old Debt", "unassigned"]);
+		const unassigned = rowOf(laid.panel.items, "unassigned");
+		expect([unassigned.kind, unassigned.canUp, unassigned.canDown, unassigned.position, unassigned.canToggle]).toEqual([
+			"tail", false, false, undefined, true,
+		]);
+	});
+
+	it("counts scenes whose groups are all hidden, distinct (F5-3)", () => {
+		const one = groupLayout(groups(), layout({ hidden: ["plotline:Old Debt"] }), "book:B");
+		expect(one.summary.hiddenScenes).toBe(2);
+		expect(noteText("plotlines", one.summary.hiddenScenes)).toBe("2 scenes only in hidden groups");
+		const two = groupLayout(groups(), layout({ hidden: ["plotline:Old Debt", "plotline:Heist"] }), "book:B");
+		expect(two.summary.hiddenScenes).toBe(3);
+	});
+
+	it("counts a group's scenes by distinct path", () => {
+		const { panel } = groupLayout(groups(), EMPTY_LAYOUT, "book:B");
+		expect(rowOf(panel.items, "plotline:Old Debt").count).toBe(3);
+	});
+
+	it("a collapsed group is still listed and drawn, and counts in no hidden total (F4-11)", () => {
+		const laid = groupLayout(groups(), layout({ collapsed: ["plotline:Heist", "plotline:Romance"] }), "book:B");
+		expect(laid.groups.map((g) => g.key)).toContain("plotline:Heist");
+		expect(rowOf(laid.panel.items, "plotline:Heist").shown).toBe(true);
+		expect(laid.summary).toEqual({ hiddenCount: 0, hiddenScenes: 0, allHidden: false });
+		expect(laid.laid.items.find((i) => i.key === "plotline:Heist")?.collapsed).toBe(true);
+	});
+
+	it("names the panel 'Plotlines groups', noun group(s)", () => {
+		const { panel } = groupLayout(groups(), EMPTY_LAYOUT, "book:B");
+		expect([panel.title, panel.noun, panel.id]).toEqual(["Plotlines groups", { one: "group", many: "groups" }, "plotlines|book:B|groups"]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Rename case (F4-9)
+// ---------------------------------------------------------------------------
+
+describe("rename case across the plotline views and Character lanes (F4-9)", () => {
+	const stored = layout({ order: ["plotline:Heist", "plotline:Romance"], hidden: ["plotline:Heist"] });
+	const renamedRows = () => [
+		row({ title: "P1", act: 1, plotlines: ["[[Heist Two]]", "[[Romance]]"] }),
+		row({ title: "P2", act: 1, plotlines: ["[[Alpha]]"] }),
+	];
+	const resolve = resolverOf("Heist Two", "Romance", "Alpha");
+
+	it("lanes: the renamed plotline is shown, in natural order, the stale entry not counted", () => {
+		const laid = laneLayout(swimlaneGrid(renamedRows(), "plotline", resolve), "plotline", stored, "book:B");
+		expect(laid.grid.lanes.map((l) => l.key)).toEqual(["plotline:Romance", "plotline:Alpha", "plotline:Heist Two"]);
+		expect(laid.summary.hiddenCount).toBe(0);
+	});
+
+	it("Plotgrid: the renamed column is shown, the stale entry not counted", () => {
+		const scope: Link[] = ["Alpha", "Heist Two", "Romance"].map((n) => ({ name: n, path: `Plotlines/${n}.md` }));
+		const laid = plotgridLayout(plotgridModelFromScope(renamedRows(), scope, resolve), stored, "book:B");
+		expect(laid.model.plotlines.map((p) => p.name)).toEqual(["Romance", "Alpha", "Heist Two"]);
+		expect(laid.summary.hiddenCount).toBe(0);
+	});
+
+	it("Plotlines: the renamed group is shown, the stale entry not counted", () => {
+		const laid = groupLayout(plotlineModel(renamedRows(), resolve), stored, "book:B");
+		expect(laid.groups.map((g) => g.key)).toEqual(["plotline:Romance", "plotline:Alpha", "plotline:Heist Two"]);
+		expect(laid.summary.hiddenCount).toBe(0);
+	});
+
+	it("Character lanes: character:Ada stored, the note renamed to Ada Lind", () => {
+		const rows = [row({ title: "A", act: 1, characters: persons("Ada Lind", "Bo") })];
+		const lay = layout({ order: ["character:Ada", "character:Bo"], hidden: ["character:Ada"] });
+		const laid = laneLayout(swimlaneGrid(rows, "character"), "character", lay, "book:B");
+		expect(laid.grid.lanes.map((l) => l.key)).toEqual(["character:Bo", "character:Ada Lind"]);
+		expect(laid.summary.hiddenCount).toBe(0);
 	});
 });
