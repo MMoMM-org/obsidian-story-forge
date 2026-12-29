@@ -138,6 +138,20 @@ export const PANEL_TEXT = {
 	chipAction: "Show…",
 } as const;
 
+/** The Board header "…" menu items (mockups C5a–c). */
+export const MENU_TEXT = {
+	hide: "Hide",
+	collapse: "Collapse",
+	expand: "Expand",
+	moveLeft: "Move left",
+	moveRight: "Move right",
+} as const;
+
+/** A disabled menu item cannot carry a reason line, so it goes in the title: "Hide (at least one stays visible)". */
+export function disabledItemTitle(title: string, reason: string): string {
+	return `${title} (${reason.charAt(0).toLowerCase()}${reason.slice(1)})`;
+}
+
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
