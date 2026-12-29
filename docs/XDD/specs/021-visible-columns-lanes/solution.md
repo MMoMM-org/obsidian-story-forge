@@ -96,10 +96,11 @@ version: "1.0"
   (settings row).
 - **CON-5 Longform (ADR-0004).** Column, lane and group order is presentation. `placeInColumn` +
   `renumberTracked` + `_writeCard` stay the only order write path and are not edited.
-- **CON-6 Default parity.** With an empty record every view draws exactly as today, except two
+- **CON-6 Default parity.** With an empty record every view draws exactly as today, except these
   deliberate, tested additions that are visible without any stored layout: the Layout button in each
-  bar (and the two new bars), the Board column header's collapse chevron and "…" button, and the
-  "Character" option in the swimlane picker.
+  bar (and the two new bars), the Board column header's collapse chevron and "…" button, the
+  "Character" option in the swimlane picker, and the visible "Group swimlanes by" label before that
+  picker (mockups T1a/T1b; added in T5.2).
 - **CON-7 Reference model.** Hide, collapse and reorder are extensions; Storyline documents none of
   them (decision log 2026-12-29). Character lanes reproduce a Storyline lane option.
 - **CON-8 No schema change.** `schema/*.json` is untouched. The Character lane reads the existing
@@ -1052,8 +1053,10 @@ S4.
   `target.role === "unknown" && target !== own` returns `[]` (the same rule the attribute encodes, no longer
   dependent on the DOM). The same model-side test returns `[]` for `target.hidden`. Both are guards on the
   strategy's own `columns`, which are frozen at render: a layout change made after a card's strategy was
-  bound shows in the DOM and in the strategy only at the next render, so the two always agree; the guards
-  protect against a wrong or missing attribute, not against a second window.
+  bound shows in the DOM at once (the panel redraws) and in a held card's strategy only at its next arm.
+  During a held drag the strategy may lag the DOM; the lag can only refuse a drop (a column shown while the
+  card is held stays refused), never write into a hidden or refused column. The guards protect against a
+  wrong or missing attribute, not against a second window.
 - Mutation test (named): `makeBoardDraggable.layout.test.ts` "a card dropped on a collapsed unknown-stage
   strip writes nothing". It must fail when (a) the strip stops carrying `data-sf-col-unknown` and the
   model-side refusal is removed, and when (b) only the model-side refusal is removed while the strip is
@@ -1168,7 +1171,8 @@ repeat of Ada collapses in a `Set`); C2 → `[neutral]` ("No characters"); C3 �
 - **Panel anchor gone** (the bar was re-synced, the tab switched): `_render` closes a panel whose `id`
   differs from the current `(view, scope, grouping)`; `onClose` closes it.
 - **Drop onto a column not drawn, a hidden model column, or a collapsed unknown-stage strip:** `[]`,
-  nothing written (W2). The strategy's `columns` are frozen at render, so strategy and DOM agree.
+  nothing written (W2). The strategy's `columns` are frozen at arm; during a held drag they may lag the DOM, which can only refuse
+  a drop, never write into a hidden or refused column.
 - **Two Anvil windows:** both read `layouts.get()` from the one in-memory settings object at their next
   render; no live sync is needed or built.
 

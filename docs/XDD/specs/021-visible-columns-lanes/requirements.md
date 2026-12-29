@@ -410,8 +410,9 @@ Terms used below:
 - **User Story:** As a planning writer, I want quick actions on a Board column's header so that small
   changes need no panel.
 - **Acceptance Criteria:**
-  - [ ] Given a Board column header, When the writer opens its "…" menu, Then it offers Hide, Collapse
-        (or Expand), Move left and Move right, And Move left or right is absent for Status columns and
+  - [ ] Given a Board column header, When the writer opens its "…" menu, Then it offers Hide, Collapse,
+        Move left and Move right (a collapsed column is a one-button strip with no "…"; activating the strip
+        expands it, see F7-2), And Move left or right is absent for Status columns and
         for fixed columns, And Hide is absent for fixed columns
   - [ ] Given a touch device, When the header is drawn, Then the "…" button is always visible
 

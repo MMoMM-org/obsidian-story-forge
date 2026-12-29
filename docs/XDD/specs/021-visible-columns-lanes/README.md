@@ -75,6 +75,9 @@
 | 2026-12-29 | T5.2: the Timeline bar draws a visible "Group swimlanes by" label, dimmed with the select in Rail mode | Mockups T1a/T1b (gate) show it; the code had only an aria-label |
 | 2026-12-29 | Phase 5 drift: SDD Interface/Integration/Primary Flow text said layouts save through `saveSettings` and gave a short Notice text; corrected to `_saveLayouts → dataFile.update` and the full Error Handling Notice | Error Handling and the phase-5 Key Decisions were binding; the code follows them |
 | 2026-12-29 | Phase 5: no focus restore after the Board chevron/strip or the settings row's return to its first state; deferred to a follow-up | The spec has no focus rule for these; review and drift check classed it as a spec gap |
+| 2026-12-29 | T6.1 review: SDD strategy/DOM wording corrected — a held card's strategy is frozen at arm and may lag the DOM; the lag only refuses a drop (a column shown while held stays refused), never writes into a hidden or refused column | Observed and pinned by the integration drop matrix; the PRD edge case only requires no write where a column is no longer drawn |
+| 2026-12-29 | T6.1 review: CON-6 lists the visible "Group swimlanes by" label as a fourth parity addition | Added in T5.2 per mockups T1a/T1b; the parity test allows it |
+| 2026-12-29 | T6.1 review: PRD F11 wording — the header menu offers Collapse; a collapsed column is a one-button strip without "…" and expands by activation (F7-2), so there is no menu Expand | Matches mockups C4a/C4b and F10-3; the PRD's "(or Expand)" was unreachable |
 
 ## Context
 
