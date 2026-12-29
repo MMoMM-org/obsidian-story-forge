@@ -1596,6 +1596,7 @@ export class AnvilView extends ItemView {
 			const grid = swimlaneGrid(rows, key, resolve);
 			const lanes = this._laidTarget("timeline", key, (layout) => laneLayout(grid, key, layout, scope));
 			const layout = this._layoutNoteDeps(lanes.summary);
+			// Lanes never collapse (LAYOUT_FIELDS stores no `collapsed` for them): isCollapsed is unused in Swimlane mode.
 			renderTimeline(body, [], { isCollapsed: () => false }, "swimlane", { stages, swimlane: lanes.grid, layout });
 			return;
 		}
@@ -1637,10 +1638,7 @@ export class AnvilView extends ItemView {
 			locations: entities("locations", "location"),
 		});
 		const scope = this._scopeKey;
-		const relayout = (layout: ViewLayout): LaidBoard => boardLayout(columns, groupBy, layout, scope);
-		const layout = layoutOf(this._layouts.get(), "board", scope, groupBy);
-		const board = relayout(layout);
-		this._target = { view: "board", scope, grouping: groupBy, relayout, ...board };
+		const board = this._laidTarget("board", groupBy, (layout): LaidBoard => boardLayout(columns, groupBy, layout, scope));
 		renderKanban(
 			body,
 			board.columns,
@@ -1657,7 +1655,7 @@ export class AnvilView extends ItemView {
 				},
 				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
 				popoverHost: this.contentEl,
-				layout: this._boardLayoutDeps(board, layout),
+				layout: this._boardLayoutDeps(board, board.layout),
 			},
 			this._handler,
 		);
@@ -1680,14 +1678,20 @@ export class AnvilView extends ItemView {
 	// -- layouts (spec 021) ---------------------------------------------------
 
 	/**
-	 * Lays a read-only view out by the record's `(view, scope, grouping)` and makes it the target
-	 * of the layout actions (`relayout` re-lays the same items by any layout).
+	 * Lays a view out by the record's `(view, scope, grouping)` and makes it the target of the
+	 * layout actions (`relayout` re-lays the same items by any layout). The one place `_target` is
+	 * built. `layout` is the record's layout as drawn (the Board's header menu reads it).
 	 */
-	private _laidTarget<L extends LaidView>(view: LayoutView, grouping: string, relayout: (layout: ViewLayout) => L): L {
+	private _laidTarget<L extends LaidView>(
+		view: LayoutView,
+		grouping: string,
+		relayout: (layout: ViewLayout) => L,
+	): L & { readonly layout: ViewLayout } {
 		const scope = this._scopeKey;
-		const laid = relayout(layoutOf(this._layouts.get(), view, scope, grouping));
+		const layout = layoutOf(this._layouts.get(), view, scope, grouping);
+		const laid = relayout(layout);
 		this._target = { view, scope, grouping, relayout, ...laid };
-		return laid;
+		return { ...laid, layout };
 	}
 
 	/** The note links of a lane, column or group view: "Lanes…" / "Groups…" open the panel, Show all. */
