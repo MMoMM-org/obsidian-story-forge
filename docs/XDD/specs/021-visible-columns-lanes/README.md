@@ -78,6 +78,8 @@
 | 2026-12-29 | T6.1 review: SDD strategy/DOM wording corrected — a held card's strategy is frozen at arm and may lag the DOM; the lag only refuses a drop (a column shown while held stays refused), never writes into a hidden or refused column | Observed and pinned by the integration drop matrix; the PRD edge case only requires no write where a column is no longer drawn |
 | 2026-12-29 | T6.1 review: CON-6 lists the visible "Group swimlanes by" label as a fourth parity addition | Added in T5.2 per mockups T1a/T1b; the parity test allows it |
 | 2026-12-29 | T6.1 review: PRD F11 wording — the header menu offers Collapse; a collapsed column is a one-button strip without "…" and expands by activation (F7-2), so there is no menu Expand | Matches mockups C4a/C4b and F10-3; the PRD's "(or Expand)" was unreachable |
+| 2026-12-29 | T6.4: `boardColumnMenu` keeps its Expand branch for a collapsed column although no UI path reaches it (a collapsed column is a one-button strip); left in place, follow-up | Harmless and unit-tested; removing it is a code change after review, not in 021's scope |
+| 2026-12-29 | T6.4: plan README trace table now names tests (74/74 ACs) and the mutation table carries every result from the commit bodies; T2.2 "tail row given move buttons" and T4.5 "isCollapsed from the old store" were not run as named (nearest kills recorded) | Spec 020 trace format; gaps stated, not hidden |
 
 ## Context
 
