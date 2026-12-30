@@ -99,7 +99,8 @@ export function mapSceneRow(app: App, file: TFile): SceneRow {
 	};
 
 	const beat = linkByKey("beat") ?? "";
-	const beatDest = beat !== "" ? app.metadataCache.getFirstLinkpathDest(beat, file.path) : null;
+	// Same linkpath rule as resolveLink: [[Beat#Midpoint]] resolves to Beat (#153). `beat` stays raw.
+	const beatDest = beat !== "" ? app.metadataCache.getFirstLinkpathDest(stripLinkSuffix(beat) || beat, file.path) : null;
 	const plotlineLinks = linksByField("plotlines");
 
 	return {
