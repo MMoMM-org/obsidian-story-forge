@@ -208,7 +208,7 @@ export class SettingsTab extends PluginSettingTab {
 	private readonly folderCommit: FolderScopeCommit;
 	/** Each drawn folder field's store subscription, by row name; released when the tab closes. */
 	private readonly folderFieldOffs = new Map<string, () => void>();
-	/** The entries' summaries, read asynchronously; a change calls `update()` (D1, D2). */
+	/** The entries' summaries, read at layout ready and on every root draw; a change calls `update()` (D1, D2, #154). */
 	private libraryValue = "";
 	private tagsWarning = false;
 	private summaryGen = 0;
@@ -280,6 +280,10 @@ export class SettingsTab extends PluginSettingTab {
 			...(library.browseRepo ? { browseRepo: library.browseRepo } : {}),
 			...(tagFields ? { tagFields, openEntityTags } : {}),
 		});
+		// #154: read the summaries once the vault is indexed, so the first open draws them. A draw
+		// then redraws the tab only if one changed since, not every first open (that redraw threw
+		// away an open confirm step, focus and a half-typed field).
+		app.workspace.onLayoutReady(() => { void this.refreshSummaries(); });
 	}
 
 	// ---------------------------------------------------------------------------
