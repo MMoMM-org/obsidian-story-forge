@@ -378,6 +378,35 @@ for (const sel of [${lit(LP.chevron(key))}, ${lit(LP.menu(key))}]) {
 return out;`);
 }
 
+export interface TapPoint {
+	/** The element's centre in the main window's viewport, after it was scrolled into view. */
+	readonly x: number;
+	readonly y: number;
+	/** The centre is inside the window: a tap outside it reaches nothing. */
+	readonly inView: boolean;
+	/** `elementFromPoint` at the centre is the element or inside it (nothing covers it). */
+	readonly hits: boolean;
+	/** What is at the centre (`tag.class`), for the failure log; null when not in view. */
+	readonly hit: string | null;
+}
+
+/**
+ * Where a finger tap on `sel` lands. `flows.centreOf` measures without scrolling: at 390 px a
+ * column header further right sits outside the window, and a synthesised tap there hits nothing.
+ */
+export function tapPointProbe(sel: string): string {
+	return snippet(`
+const el = __find(${lit(sel)});
+if (!el || el.ownerDocument !== document) return null;
+el.scrollIntoView({ block: "nearest", inline: "nearest" });
+const r = el.getBoundingClientRect();
+const x = r.left + r.width / 2, y = r.top + r.height / 2;
+const inView = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+const at = inView ? document.elementFromPoint(x, y) : null;
+const hit = at ? at.tagName.toLowerCase() + (at.getAttribute("class") ? "." + at.getAttribute("class").trim().split(" ").filter(Boolean).join(".") : "") : null;
+return { x, y, inView, hits: !!at && el.contains(at), hit };`);
+}
+
 export interface BarWrap {
 	readonly flexWrap: string;
 	/** Distinct rows the bar's visible children sit on (by their top, 2 px apart). */
@@ -516,6 +545,13 @@ export async function touchTapAt(p: Pilot, x: number, y: number, what: string): 
 	await p.cdp.send("Input.synthesizeTapGesture", { x, y, gestureSourceType: "touch" });
 	await PAUSE(400);
 	p.driver.log.line(`[live] touch tap at (${Math.round(x)}, ${Math.round(y)}): ${what}`);
+}
+
+/** A finger tap on `sel` once it is scrolled into view and nothing covers its centre (`tapPointProbe`). */
+export async function touchTapInView(p: Pilot, sel: string, what: string): Promise<void> {
+	const at = await p.driver.until<TapPoint | null>(tapPointProbe(sel), (v) => v !== null && v.inView && v.hits, `${what} in view, uncovered`);
+	if (at === null) throw new Error(`nothing to tap: ${sel}`);
+	await touchTapAt(p, at.x, at.y, what);
 }
 
 /** Choose `value` in a native select (its list is drawn by the OS): the value set, one `change`. */

@@ -37,7 +37,7 @@
  * Where the spec sets no focus rule (the header chevron, the collapsed strip, the settings Reset row
  * back in its first state), the run logs `document.activeElement` as `[live] focus after …`.
  *
- * STORY_FORGE_LIVE_SCREENSHOTS=1 captures C2a, C3, C4a, C9, T1a, P1, P2, S1, S1-confirm (desktop)
+ * STORY_FORGE_LIVE_SCREENSHOTS=1 captures C2a, C3, C4a, C9, T1a, P1, P2, S1 (its confirm step; desktop)
  * and C10a, C10b, P3b (phone), each dark and light, into test/live/output/screenshots-021-<ts>/; a
  * failed capture is logged, never fails a step. The light shots stand in for L1.
  *
@@ -55,14 +55,14 @@ import { capture, setDevice, setTheme, type CaptureRequest } from "./capture";
 import { describeDiff, diffSnapshots, frontmatterOf, isSameSnapshot, restoredProblems, snapshotVault, type Snapshot } from "./disk";
 import { PAUSE } from "./driver";
 import { SCENES_FOLDER } from "./fixtures";
-import { pressKey, SEL, tap, touchTap } from "./flows";
+import { pressKey, SEL, tap } from "./flows";
 import { launch, type Session } from "./harness";
 import { boardCardsProbe, chooseGroupBy, focusCard, KB, openBoard, outlinedColumns, startDrag, untilColumns, type CardView, type ColumnView } from "./kanban";
 import {
 	barWrapProbe, chipProbe, chooseOption, focusOn, focusProbe, layoutButtonProbe, layoutNotesProbe, layoutOnlyProblems, logFocus, LP,
 	panelPlacementProbe, panelPlacementProblems, panelProbe, pressLayoutKey, pressSettingsButton, readPluginData, SETTINGS_ROW, settingsRowFocusProbe,
 	settingsRowProbe, sheetPlacementProbe, sheetPlacementProblems,
-	sheetTouchProbe, snapshotPluginDir, storedLayout, stripProbe, toolTouchProbe, touchSizeProblems, touchTapAt,
+	sheetTouchProbe, snapshotPluginDir, storedLayout, stripProbe, toolTouchProbe, touchSizeProblems, touchTapAt, touchTapInView,
 	type BarWrap, type ChipView, type FocusView, type LayoutButtonView, type PanelPlacement, type PanelView, type SettingsRowView, type SheetPlacement,
 	type SheetTouch, type StripView, type ToolTouch,
 } from "./layout";
@@ -397,6 +397,8 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (desktop)", () => {
 		await s.driver.closeAll();
 		const before = await diskNow(s);
 
+		// The undo above leaves the note's markdown tab in front of the Anvil: bring it forward.
+		await s.driver.command("story-forge:open-anvil");
 		await s.driver.click(LP.tab("timeline"));
 		await s.driver.click(LP.tlMode("rail"));
 		// T1b: Rail mode draws no Lanes button; the label and the select stay, dimmed.
@@ -518,12 +520,12 @@ return { label: __text(label), dimmed: label.classList.contains("sf-ws-tlkey-lab
 			buttons: ["Reset…"],
 			heading: "View layouts",
 		});
-		await shots(s, "S1", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
 
 		await press("Reset all view layouts", "Reset…");
 		expect(await rowView("Reset all view layouts?")).toMatchObject({ desc: "This clears the saved layout of every book, plotline and the vault, in all four views.", buttons: ["Cancel", "Reset all"] });
 		await settingsFocus("Reset… (the confirm step)");
-		await shots(s, "S1-confirm", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
+		// One S1 capture, at the confirm step: the mockup's state is the row with its confirm step.
+		await shots(s, "S1", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
 		await press("Reset all view layouts?", "Cancel");
 		expect(await rowView("Reset all view layouts")).toMatchObject({ buttons: ["Reset…"] });
 		await settingsFocus("Cancel (back in the first state)");
@@ -586,14 +588,14 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (phone emulation)", 
 		for (const t of tools ?? []) expect({ what: t.what, opacity: t.opacity, hitOutside: t.hitOutside }).toEqual({ what: t.what, opacity: "1", hitOutside: true });
 		expect(touchSizeProblems(tools ?? [], 32)).toEqual([]);
 
-		await touchTap(s, LP.chevron("act:2"));
+		await touchTapInView(s, LP.chevron("act:2"), "Act 2's chevron");
 		await s.driver.until<StripView | null>(stripProbe("act:2"), (v) => v !== null, "Act 2 as a strip");
 		const stripWidth = await s.driver.run<number>(`return __find(${lit(LP.strip("act:2"))})?.getBoundingClientRect().width ?? 0;`);
 		expect(stripWidth).toBeGreaterThanOrEqual(44);
 		await shots(s, "C10a", "phone", SEL.anvil);
 		await atPhoneSize();
 
-		await touchTap(s, LP.button("board"));
+		await touchTapInView(s, LP.button("board"), "the Columns button");
 		const sheet = await untilPanel(s, (p) => p.sheet, "the Columns sheet");
 		expect(sheet).toMatchObject({ title: "Board columns", sheet: true, scrim: true });
 		const at = await s.driver.eval<SheetPlacement | null>(sheetPlacementProbe());
@@ -612,7 +614,7 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (phone emulation)", 
 		await atPhoneSize();
 
 		// A tap 4 px inside the row, outside the 24 px checkbox, toggles it (the label's ::before).
-		const cell = await s.driver.run<{ x: number; y: number } | null>(`const r = __find(${lit(LP.row("act:1"))}); if (!r) return null; const b = r.getBoundingClientRect(); return { x: b.left + 4, y: b.top + b.height / 2 };`);
+		const cell = await s.driver.run<{ x: number; y: number } | null>(`const r = __find(${lit(LP.row("act:1"))}); if (!r) return null; r.scrollIntoView({ block: "nearest", inline: "nearest" }); const b = r.getBoundingClientRect(); return { x: b.left + 4, y: b.top + b.height / 2 };`);
 		if (cell === null) throw new Error("no Act 1 row in the sheet");
 		await touchTapAt(s, cell.x, cell.y, "Act 1's checkbox cell");
 		await untilPanel(s, (p) => p.rows.some((r) => r.key === "act:1" && !r.checked), "Act 1 unticked by a tap in its cell");
@@ -625,7 +627,7 @@ describe.skipIf(skip !== null)("spec 021 T6.2: view layouts (phone emulation)", 
 		await s.driver.click(LP.tab("plotgrid"));
 		const pgBar = await s.driver.until<BarWrap | null>(barWrapProbe("plotgrid"), (v) => v !== null, "the Plotgrid bar");
 		expect(pgBar).toMatchObject({ flexWrap: "wrap", overflows: false });
-		await touchTap(s, LP.button("plotgrid"));
+		await touchTapInView(s, LP.button("plotgrid"), "the Plotgrid Columns button");
 		expect(await untilPanel(s, (p) => p.title === "Plotgrid columns", "the Plotgrid sheet")).toMatchObject({ sheet: true, scrim: true });
 		await shots(s, "P3b", "phone", SEL.anvil);
 		await atPhoneSize();

@@ -836,7 +836,7 @@ shipped `fc-scene.md` lists: idea, outline, draft, revised, done, final. The pla
 - Focus with no rule: the spec does not say where the focus goes after the header chevron, after
   the collapsed strip, or when the settings Reset row returns to its first state. The run does not
   check this. It logs `document.activeElement` as `[live] focus after …`.
-- `STORY_FORGE_LIVE_SCREENSHOTS=1` captures C2a, C3, C4a, C9, T1a, P1, P2, S1 and S1-confirm
+- `STORY_FORGE_LIVE_SCREENSHOTS=1` captures C2a, C3, C4a, C9, T1a, P1, P2 and S1 (the confirm step)
   (desktop) plus C10a, C10b and P3b (phone), each dark and light, into
   `test/live/output/screenshots-021-<ts>/`. A failed capture is logged and does not fail a step.
   Before each shot, the theme switch waits for every window (#141). The light shots stand in for L1.

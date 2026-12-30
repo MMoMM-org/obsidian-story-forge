@@ -17,8 +17,8 @@ import type { SceneRow } from "workspace/workspaceModel";
 import { diffSnapshots } from "../live/disk";
 import {
 	chipProbe, focusProbe, SETTINGS_ROW, settingsRowFocusProbe, settingsRowProbe, layoutButtonProbe, layoutKeyEvents, layoutNotesProbe, layoutOnlyProblems, LP, panelPlacementProblems,
-	panelProbe, sheetPlacementProblems, snapshotPluginDir, storedLayout, stripProbe, touchSizeProblems,
-	type ChipView, type FocusView, type SettingsRowView, type LayoutButtonView, type PanelView, type StripView,
+	panelProbe, sheetPlacementProblems, snapshotPluginDir, storedLayout, stripProbe, tapPointProbe, touchSizeProblems,
+	type ChipView, type FocusView, type SettingsRowView, type LayoutButtonView, type PanelView, type StripView, type TapPoint,
 } from "../live/layout";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -175,6 +175,48 @@ describe("the Board layout probes against renderKanban", () => {
 	it("selects the header chevron of an expanded column", () => {
 		expect(document.querySelector(LP.chevron("status:draft"))?.getAttribute("aria-label")).toBe("Collapse draft");
 		expect(document.querySelector(LP.chevron("status:done"))).toBeNull();
+	});
+
+	describe("tapPointProbe: where a finger tap on an element lands", () => {
+		/** The draft chevron, scrolled to `left` once scrollIntoView runs (jsdom has no layout). */
+		function placeChevron(before: number, after: number): { el: HTMLElement; scroll: ReturnType<typeof vi.fn> } {
+			const el = document.querySelector<HTMLElement>(LP.chevron("status:draft"));
+			if (el === null) throw new Error("no draft chevron");
+			let left = before;
+			const scroll = vi.fn(() => { left = after; });
+			el.scrollIntoView = scroll;
+			el.getBoundingClientRect = () => ({ left, top: 100, width: 24, height: 24, right: left + 24, bottom: 124, x: left, y: 100, toJSON: () => ({}) });
+			return { el, scroll };
+		}
+		const hitBy = (el: Element | null): void => { document.elementFromPoint = () => el; };
+		afterEach(() => { Reflect.deleteProperty(document, "elementFromPoint"); });
+
+		it("scrolls the element into view before it measures, so an off-screen column header is tapped where it now is", async () => {
+			const { el, scroll } = placeChevron(window.innerWidth + 200, 300);
+			hitBy(el.querySelector("svg") ?? el);
+			const at = await run<TapPoint | null>(tapPointProbe(LP.chevron("status:draft")));
+			expect(scroll).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+			expect(at).toMatchObject({ x: 312, y: 112, inView: true, hits: true });
+		});
+
+		it("reports a centre outside the window as not in view, and does not hit-test it", async () => {
+			const { el } = placeChevron(window.innerWidth + 200, window.innerWidth + 200);
+			hitBy(el);
+			expect(await run<TapPoint | null>(tapPointProbe(LP.chevron("status:draft")))).toMatchObject({ inView: false, hits: false, hit: null });
+		});
+
+		it("reports an element covered by another one as not hit, naming what is on top", async () => {
+			placeChevron(300, 300);
+			const scrim = document.createElement("div");
+			scrim.className = "sf-lp-scrim";
+			document.body.appendChild(scrim);
+			hitBy(scrim);
+			expect(await run<TapPoint | null>(tapPointProbe(LP.chevron("status:draft")))).toMatchObject({ inView: true, hits: false, hit: "div.sf-lp-scrim" });
+		});
+
+		it("is null when there is no such element", async () => {
+			expect(await run<TapPoint | null>(tapPointProbe(LP.chevron("status:nope")))).toBeNull();
+		});
 	});
 });
 
