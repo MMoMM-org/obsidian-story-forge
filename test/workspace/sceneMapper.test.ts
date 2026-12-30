@@ -116,6 +116,23 @@ describe("mapSceneRow", () => {
 		expect(mapSceneRow(app, scene).beatName).toBe("The Gathering Dark");
 	});
 
+	// #153: the API takes a linkpath, so a heading or block subpath must be dropped before the lookup.
+	it.each(["b#Midpoint", "b#^block-1"])("resolves a beat link with a subpath (%s) to the beat note", (linktext) => {
+		const scene = createMockTFile({ basename: "S", path: "S.md" });
+		const beat = createMockTFile({ basename: "b", path: "20 Planning/b.md" });
+		vi.mocked(app.metadataCache.getFileCache).mockImplementation((f): CachedMetadata | null => {
+			if (f === scene) return createMockCachedMetadata({ frontmatter: { act: 2 }, frontmatterLinks: [createMockFrontmatterLink("beat", linktext)] });
+			if (f === beat) return createMockCachedMetadata({ frontmatter: { title: "🎬 The Gathering Dark" } });
+			return null;
+		});
+		vi.mocked(app.metadataCache.getFirstLinkpathDest).mockImplementation((link) => (link === "b" ? beat : null));
+
+		const rowResult = mapSceneRow(app, scene);
+		expect(rowResult.beat).toBe(linktext);
+		expect(rowResult.beatName).toBe("The Gathering Dark");
+		expect(rowResult.beatPath).toBe(beat.path);
+	});
+
 	it("uses placeholders for a bare scene (no frontmatter) and title = basename", () => {
 		const scene = createMockTFile({ basename: "Untitled Scene", path: "Untitled Scene.md" });
 		vi.mocked(app.metadataCache.getFileCache).mockReturnValue(createMockCachedMetadata({}));
