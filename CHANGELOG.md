@@ -1,3 +1,9 @@
+# [0.11.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.10.1...0.11.0) (2026-12-30)
+
+### Features
+
+* **anvil:** visible columns, lanes and groups in the management views ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)) ([#149](https://github.com/MMoMM-org/obsidian-story-forge/issues/149)) ([0a0a8cb](https://github.com/MMoMM-org/obsidian-story-forge/commit/0a0a8cb93fc47e06e972776f31662a69b3bf7d89)), closes [#15](https://github.com/MMoMM-org/obsidian-story-forge/issues/15)
+
 ## [0.10.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.10.0...0.10.1) (2026-12-28)
 
 ### Bug Fixes
