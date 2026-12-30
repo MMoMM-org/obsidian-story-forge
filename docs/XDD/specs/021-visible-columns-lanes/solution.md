@@ -465,7 +465,7 @@ AC of Feature n in `requirements.md`):
 | F10-5 | The bar wraps on a phone instead of overflowing | AnvilView |
 | F10-6 | Contrast in both themes; no meaning by colour alone | styles.css |
 | F10-7 | Reduced motion: no animation when a column collapses | styles.css |
-| F11-1 | Header "…" menu: Hide, Collapse or Expand, Move left, Move right (skipping hidden neighbours), absent where not allowed | boardColumnMenu |
+| F11-1 | Header "…" menu: Hide, Collapse, Move left, Move right (skipping hidden neighbours), absent where not allowed | boardColumnMenu |
 | F11-2 | The "…" button is always visible on touch | renderKanban |
 | F12-1 | "Reset all view layouts" + confirm removes every hide, order, collapse; keeps group-by and swimlane | viewLayoutsRow |
 | F12-2 | Cancel changes nothing | viewLayoutsRow |
@@ -707,7 +707,7 @@ export function openLayoutPanel(host: HTMLElement, anchor: HTMLElement, model: P
 export function renderLayoutNote(host: HTMLElement, text: string, actionLabel: string, onAction: () => void): HTMLElement;
 
 // workspace/boardColumnMenu.ts — only addItem, addSeparator, setTitle, setIcon, setDisabled, onClick, showAtPosition (all in the mock)
-export interface ColumnMenuCaps { canHide: boolean; whyNotHide?: string; canCollapse: boolean; collapsed: boolean;
+export interface ColumnMenuCaps { canHide: boolean; whyNotHide?: string; canCollapse: boolean;
 	canMoveLeft: boolean; canMoveRight: boolean; showMove: boolean }
 export function openColumnMenu(anchor: HTMLElement, caps: ColumnMenuCaps,
 	actions: { hide(): void; toggleCollapsed(): void; move(delta: -1 | 1): void }): void;
@@ -1542,7 +1542,7 @@ stateDiagram-v2
 | F10 keys | WHEN the panel is open, THE SYSTEM SHALL move focus in, visit rows then Show all and Reset layout by Tab, and on Esc close and focus the button |
 | F10 phone | WHERE the app is mobile, THE SYSTEM SHALL draw the panel as a sheet with 44 px targets and always show the collapse chevron and "…" button |
 | F10 motion | WHERE reduced motion is set, THE SYSTEM SHALL not animate a collapse |
-| F11 menu | WHEN a Board column's "…" is opened, THE SYSTEM SHALL offer Hide, Collapse or Expand, Move left and Move right, without Move for Status or fixed columns and without Hide for fixed columns |
+| F11 menu | WHEN a Board column's "…" is opened, THE SYSTEM SHALL offer Hide, Collapse, Move left and Move right, without Move for Status or fixed columns and without Hide for fixed columns |
 | F12 reset all | WHEN "Reset all view layouts" is confirmed, THE SYSTEM SHALL clear every `viewLayouts` entry, keep group-by and swimlane choices, redraw open Anvils and write no note; WHEN cancelled, nothing changes |
 
 ## Risks and Technical Debt

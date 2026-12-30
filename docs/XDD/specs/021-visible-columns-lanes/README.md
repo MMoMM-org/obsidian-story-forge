@@ -83,6 +83,7 @@
 | 2026-12-30 | T6.2: host live run green, 6/6 (desktop and phone emulation, Obsidian 1.15.0) after three test-only fixes (63541d7, a07721c) | The first runs failed in the test, not the plugin: the Anvil was behind a Markdown tab, a phone tap hit an off-screen chevron, bare mockup ids (C3, S1) were refused, and Settings redraws once after its first open (SettingsTab.refreshSummaries → update()) and discarded the open confirm step. The test now waits for the row to settle and logs any redraw; the redraw itself is a follow-up (low priority: tens of ms, but it wipes every row's open state) |
 | 2026-12-30 | T6.4: final validation green | npm test 365 files / 7842 tests, lint, typecheck, typecheck:test, typecheck:mock and build all exit 0; traces 74/74 and the mutation table unchanged since 86b0f75 |
 | 2026-12-30 | Implementation complete | Branch spec/021-visible-columns-lanes (spec + code in one PR, Closes #147, part of #15); hide/collapse/reorder in Board, Timeline, Plotgrid and Plotlines, Character swimlanes, Board collapse strip and header menu, saved per scope + grouping in data.json, Settings › Reset all view layouts; no version bump in the diff |
+| 2026-12-30 | #151: the header menu's unreachable Expand branch removed, with `MENU_TEXT.expand` and `ColumnMenuCaps.collapsed` | A collapsed column is a strip without the "…" menu, and PRD F11 has no menu Expand. Removing it rather than giving the strip a menu needs no new mockup; SDD F11-1, the F11 EARS line and docs/anvil.md now say Collapse only |
 
 ## Context
 

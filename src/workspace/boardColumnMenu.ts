@@ -4,7 +4,7 @@
  * Builds an Obsidian `Menu` from `ColumnMenuCaps` and shows it under the anchor. Hide is
  * three-state: enabled; absent (fixed column, P7); or disabled with the reason in its
  * title, since a disabled item has no reason line. Move items only where the grouping can
- * be reordered. Uses only members present in obsidian.d.ts and the repo mock:
+ * be reordered. No Expand: a collapsed column is a strip without this menu (#151). Uses only members present in obsidian.d.ts and the repo mock:
  * addItem, setTitle, setDisabled, onClick, showAtPosition.
  *
  * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Internal API Changes (boardColumnMenu), ADR-3, Implementation Gotchas (Menu mock)
@@ -37,7 +37,7 @@ export function openColumnMenu(anchor: HTMLElement, caps: ColumnMenuCaps, action
 	const menu = new Menu();
 	addHide(menu, caps, actions);
 	if (caps.canCollapse) {
-		addEntry(menu, caps.collapsed ? MENU_TEXT.expand : MENU_TEXT.collapse, true, () => actions.toggleCollapsed());
+		addEntry(menu, MENU_TEXT.collapse, true, () => actions.toggleCollapsed());
 	}
 	if (caps.showMove) {
 		addEntry(menu, MENU_TEXT.moveLeft, caps.canMoveLeft, () => actions.move(-1));

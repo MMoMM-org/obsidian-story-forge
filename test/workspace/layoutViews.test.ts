@@ -364,14 +364,14 @@ describe("columnCaps", () => {
 	it("Status column: Hide and Collapse, no Move", () => {
 		const laid = laidBoard(statusColumns(), "status", EMPTY_LAYOUT);
 		expect(columnCaps(laid, "status:draft", EMPTY_LAYOUT)).toEqual({
-			canHide: true, canCollapse: true, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
+			canHide: true, canCollapse: true, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
 	});
 
 	it("fixed column: no Hide (no reason), no Move; none collapsible, new not", () => {
 		const laid = laidBoard(actColumns(), "act", layout({ collapsed: ["none"] }));
 		expect(columnCaps(laid, "none", layout({ collapsed: ["none"] }))).toEqual({
-			canHide: false, canCollapse: true, collapsed: true, canMoveLeft: false, canMoveRight: false, showMove: false,
+			canHide: false, canCollapse: true, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
 		expect(columnCaps(laid, "new", layout({ collapsed: ["none"] })).canCollapse).toBe(false);
 	});
@@ -410,7 +410,7 @@ describe("columnCaps", () => {
 	it("an unknown key offers nothing", () => {
 		const laid = laidBoard(actColumns(), "act", EMPTY_LAYOUT);
 		expect(columnCaps(laid, "act:9", EMPTY_LAYOUT)).toEqual({
-			canHide: false, canCollapse: false, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
+			canHide: false, canCollapse: false, canMoveLeft: false, canMoveRight: false, showMove: false,
 		});
 	});
 });
