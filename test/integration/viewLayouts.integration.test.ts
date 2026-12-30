@@ -41,23 +41,16 @@ import type { ViewLayouts } from "workspace/viewLayout";
 import type { SwimlaneKey } from "workspace/workspaceModel";
 import type { UndoJournal } from "undo/undoJournal";
 import type { StoryForgeData } from "store/types";
-import { generatedLookup } from "../helpers/generatedFileClasses";
+import { FC_FOLDER, FC_PATH, fcSceneWith, shippedFcScene, statusKeys } from "../helpers/sceneFixtures";
+import { installPointer } from "../helpers/pointerGestures";
 import { setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
 
 // ---------------------------------------------------------------------------
 // jsdom shims (as in the Kanban suites)
 // ---------------------------------------------------------------------------
 
-if (typeof globalThis.PointerEvent === "undefined") {
-	(globalThis as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class PointerEvent extends MouseEvent {};
-}
-/** What `elementFromPoint` returns: like the browser, only an element that is in the document. */
-let underPointer: Element | null = null;
-Object.defineProperty(document, "elementFromPoint", {
-	value: (): Element | null => (underPointer?.isConnected === true ? underPointer : null),
-	writable: true,
-	configurable: true,
-});
+const pointer = installPointer();
+const { startDrag, endDrag, drag } = pointer;
 
 beforeAll(async () => {
 	// The first import of `main` pulls in the whole plugin; pay for it once, not inside a test.
@@ -77,8 +70,6 @@ type Notes = Record<string, Record<string, unknown>>;
 // Book B: B1 outline · act 1, B2 final · act 2. Ghost has no note (an unresolved plotline).
 // ---------------------------------------------------------------------------
 
-const FC_FOLDER = "00 Meta/FileClasses";
-const FC_PATH = `${FC_FOLDER}/fc-scene.md`;
 const BOOK_A = "20 Planning/Book A.md";
 const BOOK_B = "20 Planning/Book B.md";
 const ARC = "20 Planning/Arc.md";
@@ -90,28 +81,10 @@ const sceneA = (n: number): string => `30 Scenes/A${n}.md`;
 const sceneB = (n: number): string => `30 Scenes/B${n}.md`;
 
 const FORGE = ["idea", "outline", "draft", "revised", "done", "final"] as const;
-const statusKeys = (stages: readonly string[]): string[] => stages.map((s) => `status:${s}`);
 
 const scene = (book: string, title: string, fm: Record<string, unknown>): Record<string, unknown> =>
 	({ type: "scene", title, book: `[[${book}]]`, ...fm });
 
-/** The shipped `fc-scene.md` frontmatter, as `metadataCache` hands it over. */
-function shippedFcScene(): Record<string, unknown> {
-	const fm = generatedLookup.getFileClassFrontmatter("fc-scene");
-	if (typeof fm !== "object" || fm === null) throw new Error("fc-scene.md has no frontmatter");
-	return structuredClone(fm as Record<string, unknown>);
-}
-
-interface FcField { name: string; options?: { valuesList?: Record<string, string> } }
-
-/** The shipped `fc-scene` with its `status` Select's values replaced by `values`. */
-function fcSceneWith(values: readonly string[]): Record<string, unknown> {
-	const fm = shippedFcScene();
-	const status = (fm.fields as FcField[]).find((f) => f.name === "status");
-	if (!status?.options) throw new Error("fc-scene.md declares no status options");
-	status.options.valuesList = Object.fromEntries(values.map((v, i) => [String(i + 1), v]));
-	return fm;
-}
 
 const VAULT: Notes = {
 	[BOOK_A]: {},
@@ -322,26 +295,6 @@ function driver(view: AnvilView): Driver {
 
 // ---- gestures ---------------------------------------------------------------
 
-const pointer = (type: string, x: number): PointerEvent =>
-	new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 100, button: 0, buttons: type === "pointerup" ? 0 : 1, pointerId: 1 });
-
-/** Press on `el` and move past the drag threshold: the drag is armed. */
-function startDrag(el: HTMLElement): void {
-	el.dispatchEvent(pointer("pointerdown", 100));
-	window.dispatchEvent(pointer("pointermove", 120));
-}
-
-/** Release over `onto`. */
-function endDrag(onto: Element): void {
-	underPointer = onto;
-	window.dispatchEvent(pointer("pointermove", 121));
-	window.dispatchEvent(pointer("pointerup", 121));
-}
-
-function drag(el: HTMLElement, onto: Element): void {
-	startDrag(el);
-	endDrag(onto);
-}
 
 // ---------------------------------------------------------------------------
 // Harness 1: the plugin (main.ts)
@@ -423,7 +376,7 @@ const storedLayouts = (blob: Blob): unknown =>
 
 describe("spec 021 — view layouts through the plugin (main.ts)", () => {
 	beforeEach(() => {
-		underPointer = null;
+		pointer.reset();
 		Notice._reset();
 	});
 
@@ -793,7 +746,7 @@ const snapshotOf = (h: Harness, paths: readonly string[]): Notes => Object.fromE
 describe("spec 021 — drops across every column pair under a layout (F2-3, F6-7, F9-2)", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		underPointer = null;
+		pointer.reset();
 		Notice._reset();
 	});
 
