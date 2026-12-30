@@ -1,3 +1,10 @@
+## [0.11.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.11.0...0.11.1) (2026-12-30)
+
+### Bug Fixes
+
+* **anvil:** keep keyboard focus after a column collapse and the Reset row ([#150](https://github.com/MMoMM-org/obsidian-story-forge/issues/150)) ([#156](https://github.com/MMoMM-org/obsidian-story-forge/issues/156)) ([3f78597](https://github.com/MMoMM-org/obsidian-story-forge/commit/3f785973709d91ac1823b668a7d9a488cb23f2c0)), closes [#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)
+* **workspace:** resolve beat links with a heading or block subpath ([#153](https://github.com/MMoMM-org/obsidian-story-forge/issues/153)) ([#155](https://github.com/MMoMM-org/obsidian-story-forge/issues/155)) ([16791df](https://github.com/MMoMM-org/obsidian-story-forge/commit/16791dfa0f29bb1247aaea929d5999cfd22bf3e5))
+
 # [0.11.0](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.10.1...0.11.0) (2026-12-30)
 
 ### Features
