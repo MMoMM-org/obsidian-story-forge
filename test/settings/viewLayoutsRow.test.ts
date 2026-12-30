@@ -87,6 +87,44 @@ describe("renderResetLayoutsRow (S1)", () => {
 		expect(confirm?.classList.contains("mod-cta")).toBe(true);
 	});
 
+	// #150: the confirm buttons are removed, so focus returns to the button that opened the step.
+	it("Cancel puts focus back on Reset…", () => {
+		const { setting } = draw();
+		click(setting, "Reset…");
+		click(setting, "Cancel");
+		expect(document.activeElement?.textContent).toBe("Reset…");
+		expect(setting.settingEl.contains(document.activeElement)).toBe(true);
+	});
+
+	it("Reset all puts focus back on Reset… once the reset settles", async () => {
+		const { setting } = draw();
+		click(setting, "Reset…");
+		click(setting, "Reset all");
+		await settle();
+		expect(document.activeElement?.textContent).toBe("Reset…");
+	});
+
+	it("Reset all leaves focus alone when the writer moved it elsewhere meanwhile", async () => {
+		let finish: () => void = () => undefined;
+		const { setting } = draw(vi.fn<() => Promise<void>>(() => new Promise<void>((resolve) => { finish = resolve; })));
+		click(setting, "Reset…");
+		click(setting, "Reset all");
+		const elsewhere = document.body.createEl("input");
+		elsewhere.focus();
+		finish();
+		await settle();
+		expect(document.activeElement).toBe(elsewhere);
+		elsewhere.remove();
+	});
+
+	it("the first draw takes no focus", () => {
+		const outside = document.body.createEl("input");
+		outside.focus();
+		draw();
+		expect(document.activeElement).toBe(outside);
+		outside.remove();
+	});
+
 	it("Cancel returns to the first state and calls nothing (F12-2)", async () => {
 		const { setting, reset } = draw();
 		click(setting, "Reset…");

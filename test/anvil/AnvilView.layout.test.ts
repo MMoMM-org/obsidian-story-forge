@@ -464,6 +464,27 @@ describe("Board entry points", () => {
 		expect(a.live()).toBe(ANNOUNCE.expanded("draft"));
 	});
 
+	// #150: the redraw replaces the activated control, so focus moves to its successor.
+	it("focus follows the column: chevron → its strip, strip → the column's chevron", async () => {
+		const s = store();
+		const a = await openAnvil(s);
+		const chevron = a.col("status:draft").querySelector<HTMLButtonElement>(".sf-kb-col-tool--collapse")!;
+		chevron.focus();
+		chevron.click();
+		expect(document.activeElement).toBe(a.col("status:draft"));
+		expect(a.col("status:draft").classList.contains("sf-kb-col--collapsed")).toBe(true);
+
+		a.col("status:draft").click();
+		expect(document.activeElement).toBe(a.col("status:draft").querySelector(".sf-kb-col-tool--collapse"));
+	});
+
+	it("the header menu's Collapse also lands focus on the strip", async () => {
+		const s = store();
+		const a = await openAnvil(s);
+		runItem(openMenu(a, "status:idea"), MENU_TEXT.collapse);
+		expect(document.activeElement).toBe(a.col("status:idea"));
+	});
+
 	it("the header menu's Hide hides the column", async () => {
 		const s = store();
 		const a = await openAnvil(s);
