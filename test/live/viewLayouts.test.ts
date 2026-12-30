@@ -59,10 +59,10 @@ import { pressKey, SEL, tap } from "./flows";
 import { launch, type Session } from "./harness";
 import { boardCardsProbe, chooseGroupBy, focusCard, KB, openBoard, outlinedColumns, startDrag, untilColumns, type CardView, type ColumnView } from "./kanban";
 import {
-	barWrapProbe, chipProbe, chooseOption, focusOn, focusProbe, layoutButtonProbe, layoutNotesProbe, layoutOnlyProblems, logFocus, LP,
+	barWrapProbe, chipProbe, chooseOption, expectSameSettingsRow, focusOn, focusProbe, layoutButtonProbe, layoutNotesProbe, layoutOnlyProblems, logFocus, LP,
 	panelPlacementProbe, panelPlacementProblems, panelProbe, pressLayoutKey, pressSettingsButton, readPluginData, SETTINGS_ROW, settingsRowFocusProbe,
 	settingsRowProbe, sheetPlacementProbe, sheetPlacementProblems,
-	sheetTouchProbe, snapshotPluginDir, storedLayout, stripProbe, toolTouchProbe, touchSizeProblems, touchTapAt, touchTapInView,
+	sheetTouchProbe, snapshotPluginDir, storedLayout, stripProbe, toolTouchProbe, touchSizeProblems, touchTapAt, touchTapInView, untilSettingsRowSettled,
 	type BarWrap, type ChipView, type FocusView, type LayoutButtonView, type PanelPlacement, type PanelView, type SettingsRowView, type SheetPlacement,
 	type SheetTouch, type StripView, type ToolTouch,
 } from "./layout";
@@ -515,6 +515,9 @@ return { label: __text(label), dimmed: label.classList.contains("sf-ws-tlkey-lab
 		};
 		const press = (name: string, button: string): Promise<void> => pressSettingsButton(s, name, button);
 
+		// The tab draws itself again once its Library and Entity tags summaries load (SettingsTab
+		// refreshSummaries → update()); a confirm step opened before that is lost. Wait it out.
+		const row = await untilSettingsRowSettled(s, "Reset all view layouts");
 		expect(await rowView("Reset all view layouts")).toEqual({
 			desc: "Shows every column, lane and group again, in natural order, and expands every collapsed column and section. Group by and swimlane choices stay. Your notes are not changed.",
 			buttons: ["Reset…"],
@@ -523,9 +526,11 @@ return { label: __text(label), dimmed: label.classList.contains("sf-ws-tlkey-lab
 
 		await press("Reset all view layouts", "Reset…");
 		expect(await rowView("Reset all view layouts?")).toMatchObject({ desc: "This clears the saved layout of every book, plotline and the vault, in all four views.", buttons: ["Cancel", "Reset all"] });
+		await expectSameSettingsRow(s, "Reset all view layouts?", row, "Reset…");
 		await settingsFocus("Reset… (the confirm step)");
 		// One S1 capture, at the confirm step: the mockup's state is the row with its confirm step.
 		await shots(s, "S1", "desktop", SETTINGS_ROW, { reveal: { selector: SETTINGS_ROW, block: "center" } });
+		await expectSameSettingsRow(s, "Reset all view layouts?", row, "the S1 capture");
 		await press("Reset all view layouts?", "Cancel");
 		expect(await rowView("Reset all view layouts")).toMatchObject({ buttons: ["Reset…"] });
 		await settingsFocus("Cancel (back in the first state)");
@@ -533,6 +538,7 @@ return { label: __text(label), dimmed: label.classList.contains("sf-ws-tlkey-lab
 
 		await press("Reset all view layouts", "Reset…");
 		await rowView("Reset all view layouts?");
+		await expectSameSettingsRow(s, "Reset all view layouts?", row, "the second Reset…");
 		await press("Reset all view layouts?", "Reset all");
 		expect(await rowView("Reset all view layouts")).toMatchObject({ buttons: ["Reset…"] });
 		await settingsFocus("Reset all (back in the first state)");

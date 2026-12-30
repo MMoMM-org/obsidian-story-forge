@@ -461,6 +461,66 @@ const el = row ? row.ownerDocument.activeElement : null;
 return el ? { tag: el.tagName.toLowerCase(), text: __text(el), inRow: !!row && row.contains(el) } : null;`);
 }
 
+/**
+ * A stamp on the settings row named `name`, set on first sight: the same element keeps it (also
+ * when the row renames itself to its confirm step); a row the tab drew again gets a new one.
+ */
+export function settingsRowStampProbe(name: string): string {
+	return snippet(`${settingsRow(name)}
+if (!row) return null;
+let stamp = row.getAttribute("data-sf-live-stamp");
+if (!stamp) {
+	globalThis.__sfLiveStamp = (globalThis.__sfLiveStamp ?? 0) + 1;
+	stamp = String(globalThis.__sfLiveStamp);
+	row.setAttribute("data-sf-live-stamp", stamp);
+}
+return stamp;`);
+}
+
+export interface StampReading {
+	readonly at: number;
+	readonly stamp: string | null;
+}
+
+/**
+ * The stamp that has held for `quietMs` up to the last reading (two readings at least), or null;
+ * and how often the stamp changed (each change is a redraw of the row).
+ */
+export function settledStamp(readings: readonly StampReading[], quietMs: number): { stamp: string | null; redraws: number } {
+	const seen = readings.map((r) => r.stamp).filter((st): st is string => st !== null);
+	const redraws = seen.filter((st, i) => i > 0 && st !== seen[i - 1]).length;
+	const last = readings.at(-1);
+	if (last?.stamp == null) return { stamp: null, redraws };
+	let from = readings.length - 1;
+	while (from > 0 && readings[from - 1]?.stamp === last.stamp) from--;
+	const held = from < readings.length - 1 && last.at - (readings[from]?.at ?? last.at) >= quietMs;
+	return { stamp: held ? last.stamp : null, redraws };
+}
+
+/** Wait until the settings row `name` stops being drawn again (Settings › Story Forge redraws once its summaries load); its stamp. */
+export async function untilSettingsRowSettled(p: Pilot, name: string, quietMs = 500, timeoutMs = 10_000): Promise<string> {
+	const start = Date.now();
+	const readings: StampReading[] = [];
+	while (Date.now() - start < timeoutMs) {
+		readings.push({ at: Date.now() - start, stamp: await p.driver.eval<string | null>(settingsRowStampProbe(name)) });
+		const { stamp, redraws } = settledStamp(readings, quietMs);
+		if (stamp !== null) {
+			p.driver.log.line(`[live] settings row "${name}" settled after ${readings.at(-1)?.at ?? 0} ms, ${redraws === 0 ? "no redraw" : `redrawn ${redraws}x`} after opening`);
+			return stamp;
+		}
+		await PAUSE(100);
+	}
+	throw new Error(`the settings row "${name}" did not settle in ${timeoutMs} ms: ${JSON.stringify(readings)}`);
+}
+
+/** Fail, and log, when the settings row `name` is no longer the element stamped `stamp` (the tab drew it again). */
+export async function expectSameSettingsRow(p: Pilot, name: string, stamp: string, after: string): Promise<void> {
+	const now = await p.driver.eval<string | null>(settingsRowStampProbe(name));
+	if (now === stamp) return;
+	p.driver.log.line(`[live] settings row redrawn after ${after}: stamp ${stamp} -> ${String(now)}`);
+	throw new Error(`the settings row "${name}" was drawn again after ${after} (stamp ${stamp} -> ${String(now)}): the step was lost`);
+}
+
 /** Click `button` in the settings row named `name` (a synthetic click: the row may be in the Settings window). */
 export async function pressSettingsButton(p: Pilot, name: string, button: string): Promise<void> {
 	const ok = await p.driver.run<boolean>(`${settingsRow(name)}

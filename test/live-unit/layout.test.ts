@@ -16,9 +16,9 @@ import { renderKanban } from "workspace/renderKanban";
 import type { SceneRow } from "workspace/workspaceModel";
 import { diffSnapshots } from "../live/disk";
 import {
-	chipProbe, focusProbe, SETTINGS_ROW, settingsRowFocusProbe, settingsRowProbe, layoutButtonProbe, layoutKeyEvents, layoutNotesProbe, layoutOnlyProblems, LP, panelPlacementProblems,
+	chipProbe, focusProbe, SETTINGS_ROW, settingsRowFocusProbe, settingsRowProbe, settingsRowStampProbe, settledStamp, layoutButtonProbe, layoutKeyEvents, layoutNotesProbe, layoutOnlyProblems, LP, panelPlacementProblems,
 	panelProbe, sheetPlacementProblems, snapshotPluginDir, storedLayout, stripProbe, tapPointProbe, touchSizeProblems,
-	type ChipView, type FocusView, type SettingsRowView, type LayoutButtonView, type PanelView, type StripView, type TapPoint,
+	type ChipView, type FocusView, type SettingsRowView, type LayoutButtonView, type PanelView, type StampReading, type StripView, type TapPoint,
 } from "../live/layout";
 
 type G = typeof globalThis & { __laidOut?: (el: Element) => boolean };
@@ -243,6 +243,45 @@ describe("the settings row probes", () => {
 		await run(settingsRowProbe("Reset all view layouts"));
 		document.querySelector("button")?.focus();
 		expect(await run<unknown>(settingsRowFocusProbe())).toEqual({ tag: "button", text: "Reset…", inRow: true });
+	});
+
+	it("stamps a row once: the same element keeps its stamp, also renamed to its confirm step; a redrawn row gets a new one", async () => {
+		const first = await run<string | null>(settingsRowStampProbe("Reset all view layouts"));
+		expect(first).toMatch(/./);
+		expect(await run<string | null>(settingsRowStampProbe("Reset all view layouts"))).toBe(first);
+		const name = document.querySelector(".setting-items .setting-item-name");
+		if (name === null) throw new Error("no row name");
+		name.textContent = "Reset all view layouts?";
+		expect(await run<string | null>(settingsRowStampProbe("Reset all view layouts?"))).toBe(first);
+		const items = document.querySelector(".setting-items");
+		items?.replaceChildren(...Array.from(items.children).map((c) => c.cloneNode(true)));
+		items?.querySelector(".setting-item")?.removeAttribute("data-sf-live-stamp");
+		const redrawn = await run<string | null>(settingsRowStampProbe("Reset all view layouts?"));
+		expect(redrawn).not.toBeNull();
+		expect(redrawn).not.toBe(first);
+		expect(await run<string | null>(settingsRowStampProbe("No such row"))).toBeNull();
+	});
+});
+
+describe("settledStamp", () => {
+	const at = (ms: number, stamp: string | null): StampReading => ({ at: ms, stamp });
+
+	it("settles once one stamp has held for the quiet time over at least two readings", () => {
+		expect(settledStamp([at(0, "1"), at(250, "1"), at(500, "1")], 500)).toEqual({ stamp: "1", redraws: 0 });
+		expect(settledStamp([at(0, "1"), at(400, "1")], 500)).toEqual({ stamp: null, redraws: 0 });
+		expect(settledStamp([at(0, "1")], 0)).toEqual({ stamp: null, redraws: 0 });
+	});
+
+	it("restarts the quiet time on a redraw and counts it", () => {
+		const r = [at(0, "1"), at(100, "1"), at(200, "2"), at(600, "2")];
+		expect(settledStamp(r, 500)).toEqual({ stamp: null, redraws: 1 });
+		expect(settledStamp([...r, at(700, "2")], 500)).toEqual({ stamp: "2", redraws: 1 });
+	});
+
+	it("does not settle while the row is missing, and a missing reading between two stamps is no redraw by itself", () => {
+		expect(settledStamp([at(0, "1"), at(600, null)], 500)).toEqual({ stamp: null, redraws: 0 });
+		expect(settledStamp([at(0, "1"), at(100, null), at(200, "1"), at(800, "1")], 500)).toEqual({ stamp: "1", redraws: 0 });
+		expect(settledStamp([at(0, "1"), at(100, null), at(200, "2"), at(800, "2")], 500)).toEqual({ stamp: "2", redraws: 1 });
 	});
 });
 
