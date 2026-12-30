@@ -37,49 +37,24 @@ import { FORGE_STAGES, sceneStages } from "workspace/sceneStages";
 import { DEBOUNCE_MS, NAVIGATOR_TAB_ID, SIDEBAR_VIEW_TYPE, WORKSPACE_VIEW_TYPE } from "pluginConstants";
 import type { BoardGroupBy } from "workspace/boardGrouping";
 import type { StoryForgeData } from "store/types";
-import { generatedLookup } from "../helpers/generatedFileClasses";
+import { FC_FOLDER, FC_PATH, fcSceneWith, shippedFcScene, statusKeys } from "../helpers/sceneFixtures";
+import { installPointer } from "../helpers/pointerGestures";
 import { setup, teardownAndCheckUntouched, type Harness } from "../undo/journalHarness";
 
 // ---------------------------------------------------------------------------
 // jsdom shims (as in the Kanban suites)
 // ---------------------------------------------------------------------------
 
-if (typeof globalThis.PointerEvent === "undefined") {
-	(globalThis as unknown as { PointerEvent: typeof MouseEvent }).PointerEvent = class PointerEvent extends MouseEvent {};
-}
-let dropTarget: Element | null = null;
-Object.defineProperty(document, "elementFromPoint", {
-	value: (): Element | null => dropTarget,
-	writable: true,
-	configurable: true,
-});
+const pointer = installPointer();
+const { startDrag, endDrag, drag } = pointer;
 
 // ---------------------------------------------------------------------------
 // The shipped FileClass and edits of its status values
 // ---------------------------------------------------------------------------
 
-const FC_FOLDER = "00 Meta/FileClasses";
-const FC_PATH = `${FC_FOLDER}/fc-scene.md`;
 const SCENE_TAG = "manuscript/scene";
 const THREE = ["todo", "writing", "done"] as const;
 
-/** The shipped `fc-scene.md` frontmatter, as `metadataCache` hands it over. */
-function shippedFcScene(): Record<string, unknown> {
-	const fm = generatedLookup.getFileClassFrontmatter("fc-scene");
-	if (typeof fm !== "object" || fm === null) throw new Error("fc-scene.md has no frontmatter");
-	return structuredClone(fm as Record<string, unknown>);
-}
-
-interface FcField { name: string; options?: { valuesList?: Record<string, string> } }
-
-/** The shipped `fc-scene` with its `status` Select's values replaced by `values`. */
-function fcSceneWith(values: readonly string[]): Record<string, unknown> {
-	const fm = shippedFcScene();
-	const status = (fm.fields as FcField[]).find((f) => f.name === "status");
-	if (!status?.options) throw new Error("fc-scene.md declares no status options");
-	status.options.valuesList = Object.fromEntries(values.map((v, i) => [String(i + 1), v]));
-	return fm;
-}
 
 // ---------------------------------------------------------------------------
 // Fixture vault: a book, one plotline, scenes (by path → frontmatter), and fc-scene.md
@@ -256,37 +231,16 @@ const navProgress = (nav: SidebarView): string =>
 
 // ---- gestures ---------------------------------------------------------------
 
-const pointer = (type: string, x: number): PointerEvent =>
-	new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 100, button: 0, buttons: 1, pointerId: 1 });
-
-/** Press on `el` and move past the drag threshold. */
-function startDrag(el: HTMLElement): void {
-	el.dispatchEvent(pointer("pointerdown", 100));
-	window.dispatchEvent(pointer("pointermove", 110));
-}
-
-/** Release over `onto`. */
-function endDrag(onto: Element): void {
-	dropTarget = onto;
-	window.dispatchEvent(pointer("pointerup", 110));
-}
-
-/** A whole drag of `el` onto `onto`. */
-function drag(el: HTMLElement, onto: Element): void {
-	startDrag(el);
-	endDrag(onto);
-}
 
 /** Let the cache's debounced notification and the Kanban's debounced write land. */
 const settle = async (): Promise<void> => { await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2); };
 
 const fmWrites = (h: Harness): number => vi.mocked(h.app.fileManager.processFrontMatter).mock.calls.length;
-const statusKeys = (stages: readonly string[]): string[] => stages.map((s) => `status:${s}`);
 
 describe("spec 020 — the stage list across the views (journal harness, real FileClass cache)", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		dropTarget = null;
+		pointer.reset();
 		Notice._reset();
 	});
 
