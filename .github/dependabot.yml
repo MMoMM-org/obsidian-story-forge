@@ -29,9 +29,13 @@ updates:
     commit-message:
       prefix: chore
       include: scope
-    # TypeScript 7 cannot install yet: typescript-eslint (also pulled in by
-    # eslint-plugin-obsidianmd) peers on typescript <6.1.0, so npm ci fails
-    # with ERESOLVE (#127). Drop this once typescript-eslint supports 7.
+    # Majors that are toolchain decisions, not updates: minors and patches still come.
+    # @types/node follows the Node the code runs on (Obsidian's Electron), not the
+    # newest Node; its majors add types that runtime lacks.
+    # typescript majors wait for typescript-eslint, whose peer range names the
+    # TypeScript it supports (#127).
     ignore:
-      - dependency-name: typescript
-        versions: [">=7.0.0"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
