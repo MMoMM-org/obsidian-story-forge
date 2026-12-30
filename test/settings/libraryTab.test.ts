@@ -24,7 +24,7 @@ import { TagChangeService } from "../../src/tags/TagChangeService";
 import type { TagChangeChoice, TagChangeOutcome } from "../../src/tags/applyTagChange";
 import type { TagChangePlan } from "../../src/tags/planTagChange";
 import { sentenceCaseViolations, visibleStrings } from "../helpers/sentenceCase";
-import { closeSettings, openEntityTagsPage, openLibraryPage, openRoot } from "../helpers/settingsPages";
+import { closeSettings, openEntityTagsPage, openLibraryPage, openRoot, settle } from "../helpers/settingsPages";
 import { DEFAULT_SETTINGS, LIBRARY_MIGRATED_HINT_ID, type PluginSettings } from "../../src/types/index";
 
 // ---------------------------------------------------------------------------
@@ -279,14 +279,29 @@ describe("D1 · the root page", () => {
 		for (const gone of ["Views", "Curated bases folder"]) expect(settingNames(page)).not.toContain(gone);
 	});
 
-	it("summarises the Library on its entry once the counts are read, and redraws the entries", async () => {
+	// #154: the summaries are read at layout ready, so the first open draws them and does not redraw
+	// (a redraw would throw away an open confirm step, focus or a half-typed field).
+	it("summarises the Library from layout ready: the first open draws the counts without a second draw", async () => {
 		const w = makeWorld();
+		await new Promise((resolve) => setTimeout(resolve, 0)); // the layout-ready read, through the store's loads
+		const update = vi.spyOn(w.tab, "update");
+		const root = await openRoot(w.tab);
+		await settle();
+		const cards = (await w.collections.cards()).length;
+		expect(text(q(rowNamed(root, "Library"), ".setting-item-value"))).toBe(`8 collections · ${cards} cards`);
+		expect(update).toHaveBeenCalledTimes(1);
+	});
+
+	it("still redraws the entries when a summary changed since it was last read", async () => {
+		const w = makeWorld();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const cards = await w.collections.cards();
+		vi.spyOn(w.collections, "cards").mockResolvedValue(cards.slice(1));
 		const update = vi.spyOn(w.tab, "update");
 		await openRoot(w.tab);
 		await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
 		const root = await openRoot(w.tab);
-		const cards = (await w.collections.cards()).length;
-		expect(text(q(rowNamed(root, "Library"), ".setting-item-value"))).toBe(`8 collections · ${cards} cards`);
+		expect(text(q(rowNamed(root, "Library"), ".setting-item-value"))).toBe(`8 collections · ${cards.length - 1} cards`);
 	});
 
 	it("keeps the note about a per-collection override on Excluded folders", async () => {
