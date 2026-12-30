@@ -4,7 +4,8 @@
  * One drawn row with a two-step reset. The first state offers "Reset…"; activating it replaces
  * the row's own content with an inline confirm step (open point P10: not a modal). "Reset all"
  * calls `deps.resetViewLayouts()` once; Cancel calls nothing. Either way the row returns to its
- * first state. The reset is display-only: it clears data.json layouts and writes no note.
+ * first state, with focus back on Reset… (#150; after a reset only if focus has not moved away).
+ * The reset is display-only: it clears data.json layouts and writes no note.
  *
  * @ref docs/XDD/specs/021-visible-columns-lanes/solution.md — Directory Map, settings/viewLayoutsRow.ts
  */
@@ -42,25 +43,32 @@ export function renderResetLayoutsRow(setting: Setting, deps: ViewLayoutsDeps): 
 		for (const button of buttons.splice(0)) button.buttonEl.remove();
 	};
 
-	const showFirst = (): void => {
+	const showFirst = (focus: boolean): void => {
 		clear();
 		setting.setName(RESET_ROW.name).setDesc(RESET_ROW.desc);
-		add(RESET_ROW.button, showConfirm);
+		const reset = add(RESET_ROW.button, showConfirm);
+		if (focus) reset.buttonEl.focus();
 	};
 	const showConfirm = (): void => {
 		clear();
 		setting.setName(CONFIRM_ROW.name).setDesc(CONFIRM_ROW.desc);
-		const cancel = add(CONFIRM_ROW.cancel, showFirst);
+		const cancel = add(CONFIRM_ROW.cancel, () => { showFirst(true); });
 		add(CONFIRM_ROW.confirm, runReset).setCta();
 		cancel.buttonEl.focus();
 	};
+	/** After the reset: focus goes back to Reset… (#150) unless the writer has moved it elsewhere. */
+	const focusStillHere = (): boolean => {
+		const active = setting.settingEl.ownerDocument.activeElement;
+		return active === null || active === setting.settingEl.ownerDocument.body || setting.settingEl.contains(active);
+	};
 	const runReset = (): void => {
 		for (const button of buttons) button.setDisabled(true);
-		deps.resetViewLayouts().then(showFirst, (err: unknown) => {
+		const done = (): void => { showFirst(focusStillHere()); };
+		deps.resetViewLayouts().then(done, (err: unknown) => {
 			console.debug("[StoryForge] settings: could not reset the view layouts", err);
-			showFirst();
+			done();
 		});
 	};
 
-	showFirst();
+	showFirst(false);
 }

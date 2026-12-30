@@ -1664,7 +1664,7 @@ export class AnvilView extends ItemView {
 	/** The Board's header tools, strip, chip and note, all through `_layoutAction` (spec 021). */
 	private _boardLayoutDeps(board: LaidBoard, layout: ViewLayout): KanbanLayoutDeps {
 		return {
-			toggleCollapsed: (key) => { this._layoutAction({ kind: "collapse", key }); },
+			toggleCollapsed: (key) => { if (this._layoutAction({ kind: "collapse", key })) this._focusBoardColumn(key); },
 			hide: (key) => { this._layoutAction({ kind: "toggle", key, shown: false }); },
 			move: (key, delta) => { this._layoutAction({ kind: "move", key, delta, skipHidden: true }); },
 			openPanel: () => { this._openLayoutPanel(); },
@@ -1731,19 +1731,33 @@ export class AnvilView extends ItemView {
 	 * another window, a scope change or a Reset all since the draw cannot hide the last shown
 	 * item. A refused action writes nothing and does not redraw. Never touches a note (F9-1).
 	 */
-	private _layoutAction(action: LayoutAction): void {
+	private _layoutAction(action: LayoutAction): boolean {
 		const target = this._layoutTarget();
-		if (target === null) return;
+		if (target === null) return false;
 		const { view, scope, grouping } = target;
 		const record = this._layouts.get();
 		const fresh = layoutOf(record, view, scope, grouping);
 		const before = target.relayout(fresh);
 		const next = mutateLayout(action, fresh, before.laid);
 		const after = next === fresh ? null : target.relayout(next);
-		if (!this._layoutAccepted(action, before, after)) return;
+		if (!this._layoutAccepted(action, before, after)) return false;
 		this._layouts.set(withLayout(record, view, scope, grouping, next, before.laid.natural));
 		this._render();
 		this._announce(layoutAnnouncement(action, before, after));
+		return true;
+	}
+
+	/**
+	 * After a Board collapse or expand the redraw has replaced the control that did it (#150):
+	 * focus the strip a collapsed column became, or the chevron of the column it expanded into.
+	 * Keys are compared as attributes, not in a selector, so no key needs escaping.
+	 */
+	private _focusBoardColumn(key: string): void {
+		const col = Array.from(this.contentEl.querySelectorAll<HTMLElement>(".sf-kb-col[data-sf-col-key]"))
+			.find((el) => el.getAttribute("data-sf-col-key") === key);
+		if (!col) return;
+		const target = col.classList.contains("sf-kb-col--collapsed") ? col : col.querySelector<HTMLElement>(".sf-kb-col-tool--collapse");
+		target?.focus();
 	}
 
 	/**
