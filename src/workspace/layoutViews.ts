@@ -109,7 +109,6 @@ export interface ColumnMenuCaps {
 	canHide: boolean;
 	whyNotHide?: string;
 	canCollapse: boolean;
-	collapsed: boolean;
 	canMoveLeft: boolean;
 	canMoveRight: boolean;
 	showMove: boolean;
@@ -146,7 +145,6 @@ export const PANEL_TEXT = {
 export const MENU_TEXT = {
 	hide: "Hide",
 	collapse: "Collapse",
-	expand: "Expand",
 	moveLeft: "Move left",
 	moveRight: "Move right",
 } as const;
@@ -387,7 +385,7 @@ export function boardLayout(columns: BoardColumn[], groupBy: BoardGroupBy, layou
 }
 
 const NO_CAPS: ColumnMenuCaps = {
-	canHide: false, canCollapse: false, collapsed: false, canMoveLeft: false, canMoveRight: false, showMove: false,
+	canHide: false, canCollapse: false, canMoveLeft: false, canMoveRight: false, showMove: false,
 };
 
 /**
@@ -404,7 +402,6 @@ export function columnCaps(laid: Laid<BoardColumn>, key: string, layout: ViewLay
 		canHide,
 		...(hideAbsent ? {} : { whyNotHide: LAST_VISIBLE }),
 		canCollapse: item.collapsible,
-		collapsed: item.collapsed,
 		canMoveLeft: showMove && moveItem(layout, laid, key, -1, true) !== layout,
 		canMoveRight: showMove && moveItem(layout, laid, key, 1, true) !== layout,
 		showMove,

@@ -223,8 +223,8 @@ header ([#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)):
     does not reach the cards inside it.
   - **Which columns:** "No …" columns can be collapsed and still clear a field when you drop on
     them. "+ New act" and "+ New chapter" cannot be collapsed.
-- **The "…" menu** ("Options for Draft") offers **Hide**, **Collapse** (or **Expand**),
-  **Move left** and **Move right**. Move left and Move right are not offered for Status columns
+- **The "…" menu** ("Options for Draft") offers **Hide**, **Collapse**, **Move left** and
+  **Move right**. Move left and Move right are not offered for Status columns
   or for "No …" and "+ New …" columns, and Hide is not offered for "No …" and "+ New …". When a
   column is the last one shown, Hide is greyed out: "Hide (at least one stays visible)".
 

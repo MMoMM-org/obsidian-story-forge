@@ -108,9 +108,10 @@ describe("openColumnMenu items", () => {
 		expect(titles(menu)).toEqual(["Collapse"]);
 	});
 
-	it("a collapsed column shows Expand", () => {
+	// #151: a collapsed column is drawn as a strip, which has no "…" menu, so the menu never offers Expand.
+	it("offers Collapse whatever the column's collapse state, never Expand", () => {
 		const { menu } = open(capsFor("act", "act:2", layout({ collapsed: ["act:2"] })));
-		expect(titles(menu)).toEqual(["Hide", "Expand", "Move left", "Move right"]);
+		expect(titles(menu)).toEqual(["Hide", "Collapse", "Move left", "Move right"]);
 	});
 
 	it("the last shown column's Hide is disabled with the reason in its title (F1-8)", () => {
@@ -121,7 +122,7 @@ describe("openColumnMenu items", () => {
 	});
 
 	it("a column that cannot collapse gets no Collapse item", () => {
-		const caps: ColumnMenuCaps = { canHide: true, canCollapse: false, collapsed: false, canMoveLeft: true, canMoveRight: true, showMove: true };
+		const caps: ColumnMenuCaps = { canHide: true, canCollapse: false, canMoveLeft: true, canMoveRight: true, showMove: true };
 		expect(titles(open(caps).menu)).toEqual(["Hide", "Move left", "Move right"]);
 	});
 });
@@ -143,12 +144,6 @@ describe("openColumnMenu actions", () => {
 		click("Move right");
 		expect(acts.move).toHaveBeenLastCalledWith(1);
 		expect(acts.move).toHaveBeenCalledTimes(2);
-	});
-
-	it("Expand also calls toggleCollapsed", () => {
-		const { menu, acts } = open(capsFor("act", "act:2", layout({ collapsed: ["act:2"] })));
-		entry(menu, "Expand").onClickFn?.(new MouseEvent("click"));
-		expect(acts.toggleCollapsed).toHaveBeenCalledTimes(1);
 	});
 
 	it("disabled items carry no action", () => {
