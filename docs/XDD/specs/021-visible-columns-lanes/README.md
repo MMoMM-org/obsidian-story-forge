@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Created** | 2026-12-28 |
-| **Current Phase** | Ready |
+| **Current Phase** | Implemented |
 | **Decomposition tier** | Incremental |
 | **Model tier** | hard |
-| **Last Updated** | 2026-12-29 |
+| **Last Updated** | 2026-12-30 |
 
 ## Documents
 
@@ -80,6 +80,9 @@
 | 2026-12-29 | T6.1 review: PRD F11 wording — the header menu offers Collapse; a collapsed column is a one-button strip without "…" and expands by activation (F7-2), so there is no menu Expand | Matches mockups C4a/C4b and F10-3; the PRD's "(or Expand)" was unreachable |
 | 2026-12-29 | T6.4: `boardColumnMenu` keeps its Expand branch for a collapsed column although no UI path reaches it (a collapsed column is a one-button strip); left in place, follow-up | Harmless and unit-tested; removing it is a code change after review, not in 021's scope |
 | 2026-12-29 | T6.4: plan README trace table now names tests (74/74 ACs) and the mutation table carries every result from the commit bodies; T2.2 "tail row given move buttons" and T4.5 "isCollapsed from the old store" were not run as named (nearest kills recorded) | Spec 020 trace format; gaps stated, not hidden |
+| 2026-12-30 | T6.2: host live run green, 6/6 (desktop and phone emulation, Obsidian 1.15.0) after three test-only fixes (63541d7, a07721c) | The first runs failed in the test, not the plugin: the Anvil was behind a Markdown tab, a phone tap hit an off-screen chevron, bare mockup ids (C3, S1) were refused, and Settings redraws once after its first open (SettingsTab.refreshSummaries → update()) and discarded the open confirm step. The test now waits for the row to settle and logs any redraw; the redraw itself is a follow-up (low priority: tens of ms, but it wipes every row's open state) |
+| 2026-12-30 | T6.4: final validation green | npm test 365 files / 7842 tests, lint, typecheck, typecheck:test, typecheck:mock and build all exit 0; traces 74/74 and the mutation table unchanged since 86b0f75 |
+| 2026-12-30 | Implementation complete | Branch spec/021-visible-columns-lanes (spec + code in one PR, Closes #147, part of #15); hide/collapse/reorder in Board, Timeline, Plotgrid and Plotlines, Character swimlanes, Board collapse strip and header menu, saved per scope + grouping in data.json, Settings › Reset all view layouts; no version bump in the diff |
 
 ## Context
 

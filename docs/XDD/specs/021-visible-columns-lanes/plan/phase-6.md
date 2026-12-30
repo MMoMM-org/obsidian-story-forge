@@ -1,6 +1,6 @@
 ---
 title: "Phase 6: Integration, live run and docs"
-status: pending
+status: completed
 version: "1.0"
 phase: 6
 ---
@@ -49,7 +49,7 @@ phase: 6
 This phase proves the feature end to end in jsdom and in real Obsidian on the test vault, and documents
 it for writers.
 
-- [ ] **T6.1 Integration tests across the four views** `[ref: SDD/Quality Requirements; lines: 1471-1493; PRD F2-3, F4-1, F4-6, F5-5, F6-7, F9-1, F9-2, F12-3]` `[activity: test-strategy]`
+- [x] **T6.1 Integration tests across the four views** `[ref: SDD/Quality Requirements; lines: 1471-1493; PRD F2-3, F4-1, F4-6, F5-5, F6-7, F9-1, F9-2, F12-3]` `[activity: test-strategy]`
 
   1. Prime: `test/integration/boardGroupBy.integration.test.ts` and
      `test/integration/sceneStages.integration.test.ts` (composition through `main.ts`).
@@ -71,7 +71,7 @@ it for writers.
   4. Validate: suite green; mutation-check per the README table (T6.1 row).
   5. Success: `[ref: PRD/Success Metrics; Quality]`; `[ref: SDD/Quality Requirements]`
 
-- [ ] **T6.2 Live run on the test vault** `[ref: SDD/System-Wide Patterns; Logging and observability; PRD F1-1, F1-2, F4-1, F7-3, F9-1, F10-1, F10-4, F10-5, F10-6]` `[activity: test-strategy]`
+- [x] **T6.2 Live run on the test vault** `[ref: SDD/System-Wide Patterns; Logging and observability; PRD F1-1, F1-2, F4-1, F7-3, F9-1, F10-1, F10-4, F10-5, F10-6]` `[activity: test-strategy]`
 
   1. Prime: `docs/live-testing.md` (spec 020 section as the pattern); `test/live/kanban.ts`,
      `test/live/capture.ts`; mockups C2a, C3, C4a, C9, C10a/b, T1a, P1, P2, P3b, L1, S1.
@@ -99,7 +99,7 @@ it for writers.
   5. Success: `[ref: PRD/Success Metrics; Adoption, Engagement]` — every view has the control on the
      real vault; hide, reorder and collapse each take at most 3 interactions from the bar.
 
-- [ ] **T6.3 Writer and project documentation** `[ref: SDD/Directory Map; lines: 530; PRD F1–F12]` `[activity: documentation]` `[parallel: true]`
+- [x] **T6.3 Writer and project documentation** `[ref: SDD/Directory Map; lines: 530; PRD F1–F12]` `[activity: documentation]` `[parallel: true]`
 
   1. Prime: `README.md` feature list, `docs/anvil.md`, `docs/configuration.md`, `docs/gap-analysis.md`
      G3, `docs/storyline-analysis.md` lane options table.
@@ -116,7 +116,7 @@ it for writers.
   4. Validate: markdown lint (if configured) clean; English only; links resolve.
   5. Success: docs match the shipped behaviour `[ref: SDD/Directory Map]`
 
-- [ ] **T6.4 Final Validation** `[activity: validate]`
+- [x] **T6.4 Final Validation** `[activity: validate]`
 
   - `npm test`, `npm run lint`, `npm run typecheck`, `npm run typecheck:test`, `npm run typecheck:mock`,
     `npm run build` green. Every PRD AC has a task and a test (trace table in plan/README.md; replace
