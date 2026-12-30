@@ -63,6 +63,10 @@ export interface BoardColumn {
 	 * "none" (no dot, mockup M2) and on every other grouping (no dot, spec 019 P4).
 	 */
 	stageClass?: string;
+	/** Layout step output only (spec 021 `boardLayout`); never set by `boardModel`. */
+	hidden?: boolean;
+	/** Layout step output only (spec 021 `boardLayout`); never set by `boardModel`. */
+	collapsed?: boolean;
 }
 
 export interface BoardContext {

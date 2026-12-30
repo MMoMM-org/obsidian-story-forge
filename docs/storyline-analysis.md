@@ -76,7 +76,7 @@ un-opinionated outcome. Verify during the Bases embedding spike (DESIGN §4).
 | **Stats — counts/coverage** (words per status, char coverage) | **②** | Dataview `GROUP BY` / sums |
 | **Locations — hierarchical** (world→area→building tree) | **③** | True nesting over `world` chain; Bases groups only flat |
 | **Board / Kanban** (scenes in columns, Group by status/act/chapter/POV/location) | **③ light** | Query declarative; column layout is custom DOM + drag→write the grouped field + `order`. Group by built in spec 019 (#4); deviations below |
-| **Timeline — swimlane** (horizontal lanes) | **③** | Horizontal lane positioning + drag |
+| **Timeline — swimlane** (horizontal lanes by POV, location, plotline or character) | **③** | Horizontal lane positioning + drag. Character lanes built in spec 021 (#147); hide and reorder below |
 | **Plotgrid** (matrix plotline × scene) | **③** | Cell state, sticky headers, zoom/pan; drag→write |
 | **Plotlines — subway map** | **③ + ①** | Track/lane spatial layout; port `StorylineView` (subway) |
 | **Story graph** (entities + relations as a network) | **③ + ①** | Force-directed SVG — **port `StoryGraph.ts`** |
@@ -102,6 +102,24 @@ here. Each row is a decision in the
 | Card unchanged by grouping | **K7: the card omits the grouped field** (no "POV:" pill under POV, no 📍 under Location); the announcement keeps it | The column header already says it. |
 | Act 0 shown as "Prologue", act 99 as "Epilogue"; empty acts/chapters from the project note's `acts:`/`chapters:` list | **Neither.** Acts stay numbers ("Act 0", "Act 99"). Act columns are the used values plus "+ New act" (max + 1); chapter columns are the used values plus "+ New chapter" (a name prompt) | We have no project-level list; story data stays in scene frontmatter. |
 | Custom dropdown/multi-select fields; Plotline | **Not offered** | FileClass Select groupings belong to #15/#124; Plotline is multi-value. |
+
+### Visible columns and lanes — extensions to Storyline (spec 021, #147)
+
+Storyline's Timeline offers swimlanes by POV, character, location or plotline. Ours offered POV,
+location and plotline; spec 021 adds **character** (read from `characters`, a scene fans out into
+each listed character's lane, as it does across plotlines). Storyline's README documents no way
+to hide, reorder or collapse columns, lanes or groups, so those are **our extension**, not a
+deviation from a Storyline behaviour. Each row is a decision in the
+[spec 021 decision log](XDD/specs/021-visible-columns-lanes/README.md#decisions-log)
+(Storyline's README read, its source not).
+
+| Storyline | Story Forge | Why |
+|---|---|---|
+| Swimlanes by POV, character, location or plotline | The same four (**Character** added) | Closes the gap to Storyline's lane options. Character does not add the POV: POV has its own key. |
+| No hide, reorder or collapse documented | **Hide and reorder** in all four views (Board, Timeline lanes, Plotgrid columns, Plotlines groups) through one Columns / Lanes / Groups control | Extension. Display-only operational state in plugin data, per scope and grouping; never in a note. |
+| — | **Board columns collapse** to a strip that stays a drop target; the Rail and Plotlines section collapse is now **saved** | Extension. No collapse in the Plotgrid: a collapsed plotline column would be hiding by another name. |
+| — | **Status columns are never reordered** in the plugin | The scene FileClass is the only place the stage order is kept (spec 020). |
+| — | "No …" and "+ New …" Board columns are fixed; each plotline view keeps its own choices | Keeps clearing a field and creating a group reachable by drag; simpler to reason about. |
 
 ## 6. What to adopt (①) — concrete list
 

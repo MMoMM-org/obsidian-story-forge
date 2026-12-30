@@ -773,3 +773,78 @@ npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.l
   eye against M10, and check the not-allowed cursor of M3b (CDP screenshots draw no cursor). Also
   by hand: a touch drag on a real phone, and the Timeline, Plotgrid and Navigator under three stages
   (covered in jsdom by the spec 020 integration tests).
+
+## Spec 021 — Visible columns and lanes (automated live run, T6.2, #147)
+
+`test/live/viewLayouts.test.ts` checks the view layouts of the four management views in real
+Obsidian, on a temp COPY of `test/StoryForge`. It launches three times: on desktop, on desktop again
+for the restart, and with `emulateMobile(true)` (the emulation reloads the window). Run it on the Mac
+host:
+
+```bash
+npm run build && npx vitest run --config vitest.live.config.ts test/live/viewLayouts.test.ts
+npm run build && STORY_FORGE_LIVE_SCREENSHOTS=1 npx vitest run --config vitest.live.config.ts test/live/viewLayouts.test.ts
+```
+
+All steps run in the book scope (Wardens of Moonharbor, six scenes). The stages are the ones the
+shipped `fc-scene.md` lists: idea, outline, draft, revised, done, final. The plan's `outline` and
+`done` exist as named. Three scenes are `outline`, three are `draft`.
+
+- Desktop:
+  - Keyboard and panel (F10-1, F1-1, C2a, C3): the Board's "Columns" button gets the focus, and a
+    trusted Enter opens the panel. The panel must sit directly under the button and inside the Anvil
+    leaf (placeFixed works relative to the leaf). Tab reaches the outline checkbox and Space hides
+    the column. The button then reads "Columns · 1 hidden" (name "Columns, 1 hidden"), the live
+    region says "Column outline hidden, 3 scenes stay in it", and the chip "1 hidden column,
+    3 scenes · Show…" sits between `final` and No status. Esc closes the panel and puts the focus
+    back on the button.
+  - Collapse and drop (F7-3, C4a, C9): the header chevron collapses Done to a strip ("done,
+    collapsed, 0 scenes. Expand"). A real mouse drag of The Salty Gull onto the strip outlines it,
+    writes only `status: done` (and `order`), and announces "Dropped in done, collapsed". One undo
+    restores the note. Then ← on the card skips the hidden outline and moves it into idea ("Moved
+    The Salty Gull to idea, position 1 of 1"). One undo restores that too.
+  - Timeline, Plotgrid, Plotlines (F1-1, F1-2, T1a, P1, P2): in Rail mode there is no Lanes button
+    and the "Group swimlanes by" label is dimmed. In Swimlane mode with Character there are five
+    lanes, and the label is no longer dimmed. Mara Stoneway is in every scene, so hiding her lane
+    alone leaves every scene visible in another lane, and no note appears. The run hides Jonas Kell
+    as well, which gives two hidden lanes as in T1a and the note "1 scene only in a hidden lane ·
+    Lanes…". The Plotgrid bar's "Columns" hides The Warden's Oath and shows no note (F5-4). The
+    Plotlines bar's "Groups" hides The Dying Light and shows "3 scenes only in hidden groups ·
+    Groups…". Each of the four panels must sit under its own button.
+  - Display only (F9-1): after every layout step the vault diff (notes, FileClasses) is empty, and
+    data.json is the only file that changed in the plugin folder.
+  - Restart (F4-1): the vault copy, with the data.json the first run left, is launched again. All
+    four views show the same layout as before, and `viewLayouts` in data.json is unchanged.
+  - Reset all (F12, S1): Settings › View layouts › Reset… shows the confirm step. Cancel goes back
+    with nothing cleared. Reset… › Reset all empties `viewLayouts`, the swimlane key stays
+    `character`, and no note is written.
+- Phone (F10-4, F10-5, C10a, C10b, P3b), measured at 390×844 on the Board grouped by Act:
+  - The bar wraps and fits the screen.
+  - The header chevron and "…" show without hover, are 32 px, and react to a tap up to 6 px outside
+    their edge.
+  - A collapsed strip is at least 44 px wide.
+  - The panel is a bottom sheet over a scrim. It must be as wide as the Anvil leaf and sit on the
+    leaf's bottom edge, not the window's: fixed elements are placed relative to the leaf in
+    Obsidian, and on the phone the leaf ends above the navbar. Its height is at most 70 % of the
+    window (`70vh`).
+  - Rows, ▲/▼, Show all and Reset layout are at least 44 px.
+  - A touch tap 4 px inside a row, outside the checkbox, toggles the checkbox (the label's `::before`
+    covers the 44 px cell).
+  - Esc returns the focus to the button.
+  - The Plotgrid sheet opens the same way.
+  - Only data.json is written.
+- Focus with no rule: the spec does not say where the focus goes after the header chevron, after
+  the collapsed strip, or when the settings Reset row returns to its first state. The run does not
+  check this. It logs `document.activeElement` as `[live] focus after …`.
+- `STORY_FORGE_LIVE_SCREENSHOTS=1` captures C2a, C3, C4a, C9, T1a, P1, P2 and S1 (the confirm step)
+  (desktop) plus C10a, C10b and P3b (phone), each dark and light, into
+  `test/live/output/screenshots-021-<ts>/`. A failed capture is logged and does not fail a step.
+  Before each shot, the theme switch waits for every window (#141). The light shots stand in for L1.
+- Still by hand:
+  - Compare the screenshots with `docs/XDD/specs/021-visible-columns-lanes/mockups.html`. The
+    mockups use other sample data (other counts, a "Ghost" lane, other plotlines), so compare the
+    look, not the numbers.
+  - Check by eye the light-theme contrast of the strip label and count, the chip, and the note text
+    against L1. So far it has only been reasoned about.
+  - On a real phone, do a touch drag onto a strip.
+  - Check the screen reader speech: button names, row names, the strip name, the announcements.

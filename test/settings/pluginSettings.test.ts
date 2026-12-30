@@ -39,6 +39,7 @@ import {
 	normalizeBoardGroupBy,
 	normalizeWrittenFrom,
 	normalizeTimelineSwimlaneBy,
+	normalizeViewLayouts,
 } from "../../src/types/index";
 import { SWIMLANE_KEYS, isSwimlaneKey } from "../../src/workspace/workspaceModel";
 import { DEFAULT_ARTIFACT_FOLDERS } from "../../src/artifacts/artifactTypes";
@@ -641,6 +642,12 @@ describe("normalizeSettings — timelineSwimlaneBy (spec 020 T1.5, ADR-6)", () =
 		expect(out).toEqual({ "book:A.md": "pov" });
 	});
 
+	it("keeps a stored character key and still drops unknown values (spec 021 T2.1)", () => {
+		const out = normalizeTimelineSwimlaneBy({ "book:A.md": "character", "book:B.md": "characters", "book:C.md": "pov", "book:D.md": "Character" });
+		expect(out).toEqual({ "book:A.md": "character", "book:C.md": "pov" });
+		expect(normalizeSettings({ timelineSwimlaneBy: { none: "character" } }).timelineSwimlaneBy).toEqual({ none: "character" });
+	});
+
 	it("reads own keys only, never an inherited one", () => {
 		const stored = Object.create({ "book:Inherited.md": "pov" }) as Record<string, unknown>;
 		stored["book:Own.md"] = "location";
@@ -657,13 +664,53 @@ describe("normalizeSettings — timelineSwimlaneBy (spec 020 T1.5, ADR-6)", () =
 	});
 });
 
+describe("normalizeSettings — viewLayouts (spec 021 T1.3, ADR-2)", () => {
+	it("defaults to no stored layout: an absent key loads as {}", () => {
+		expect(DEFAULT_SETTINGS.viewLayouts).toEqual({});
+		expect(normalizeSettings({}).viewLayouts).toEqual({});
+	});
+
+	it("routes the stored value through normalizeViewLayouts", () => {
+		const stored = {
+			board: { none: { status: { order: ["done"], hidden: ["idea", "idea", ""] }, scene: { hidden: ["x"] } } },
+			outline: { none: {} },
+			timeline: "broken",
+		};
+		const out = normalizeSettings({ viewLayouts: stored }).viewLayouts;
+		expect(out).toEqual(normalizeViewLayouts(stored));
+		expect(out).toEqual({ board: { none: { status: { hidden: ["idea"] } } } });
+		expect(normalizeSettings({ viewLayouts: ["board"] }).viewLayouts).toEqual({});
+	});
+
+	it("round-trips a full record through serialise and normalizeSettings identically", () => {
+		const viewLayouts = {
+			board: {
+				none: { status: { hidden: ["done"], collapsed: ["draft"] }, act: { order: ["2", "1"], hidden: ["3"], collapsed: ["1"] } },
+				"book:Books/One.md": { chapter: { order: ["c2"] }, pov: { hidden: ["Ann"] }, location: { collapsed: ["unknown:Mars"] } },
+			},
+			timeline: { "plotline:P/Heist.md": { pov: { order: ["Ann", "Bo"], hidden: ["Cy"] }, location: { hidden: ["Rome"] }, plotline: { order: ["P/A.md"] }, character: { hidden: ["Dee"] }, rail: { collapsed: ["unplaced"] } } },
+			plotgrid: { none: { plotlines: { order: ["P/A.md", "P/B.md"], hidden: ["P/C.md"] } } },
+			plotlines: { none: { groups: { order: ["g2", "g1"], hidden: ["g3"], collapsed: ["g1"] } } },
+		};
+		const settings = { ...DEFAULT_SETTINGS, viewLayouts };
+		const loaded = normalizeSettings(JSON.parse(JSON.stringify(settings)));
+		expect(loaded.viewLayouts).toEqual(viewLayouts);
+		expect(loaded).toEqual(settings);
+	});
+
+	it("does not share the default's object", () => {
+		expect(normalizeSettings({}).viewLayouts).not.toBe(DEFAULT_SETTINGS.viewLayouts);
+	});
+});
+
 describe("isSwimlaneKey / SWIMLANE_KEYS (spec 020 T1.5, ADR-6)", () => {
-	it("lists the three swimlane keys", () => {
-		expect(SWIMLANE_KEYS).toEqual(["pov", "location", "plotline"]);
+	it("lists the four swimlane keys, Character last (spec 021 F8-1)", () => {
+		expect(SWIMLANE_KEYS).toEqual(["pov", "location", "plotline", "character"]);
+		expect(isSwimlaneKey("character")).toBe(true);
 	});
 
 	it("accepts each swimlane key and nothing else", () => {
 		for (const k of SWIMLANE_KEYS) expect(isSwimlaneKey(k)).toBe(true);
-		for (const v of ["act", "status", "POV", "", " pov", null, undefined, 3, ["pov"], { pov: true }]) expect(isSwimlaneKey(v)).toBe(false);
+		for (const v of ["act", "status", "POV", "Character", "characters", "", " pov", null, undefined, 3, ["pov"], { pov: true }]) expect(isSwimlaneKey(v)).toBe(false);
 	});
 });

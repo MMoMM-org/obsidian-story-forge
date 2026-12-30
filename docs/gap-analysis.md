@@ -140,7 +140,7 @@ issue, or `—` for gaps with no issue yet.
 |---|---|---|
 | **G1** | Catalog and import flow cover **disjoint engines** | — |
 | **G2** | ~~The `_forge` view set is **hardcoded, not catalog data**~~ — resolved by spec 016 (2026-12-14) | #11 |
-| **G3** | Workspace views are **unconfigurable hardcoded renderers** — the Board's grouping key is now configurable (spec 019, 2026-12-18) | partial: #4 (done), #8 |
+| **G3** | Workspace views are **unconfigurable hardcoded renderers** — the Board's grouping key (spec 019, 2026-12-18), the status vocabulary (spec 020, 2026-12-28) and the visible columns/lanes (spec 021, 2026-12-29) are now configurable; scope remains | partial: #4 (done), #15 (#147 done), #3, #8 |
 | **G4** | ~~Folder settings exist (artifact folders, excluded folders); **no include scope** to a book or folder set~~ — resolved by spec 015 (2026-12-09) | #14 |
 | **G19** | Plugin ships **no custom Bases views** (hero cards) | — |
 | **G20** | **User cannot extend entities** with own fields and see them | — |
@@ -223,6 +223,16 @@ grouping key, the visible columns/lanes and the scope are **compile-time
 constants**, so #4 (Kanban by `act`) has to be shipped as a feature instead of
 being a dropdown. The substitutability requirement of §1.3 lands on the
 **entity/collection** surfaces instead (G19, G20).
+
+*Progress (2026-12-29).* Three of the four constants are now settings or view choices: the
+grouping key (spec 019, #4), the status vocabulary (spec 020, #15 part 1, read from the scene
+FileClass) and the **visible columns/lanes** (spec 021, #147, #15 part 2). The last is closed:
+the Board, Timeline, Plotgrid and Plotlines each have one Columns / Lanes / Groups control to
+hide and reorder items, Board columns collapse to a strip, the Timeline gains Character
+swimlanes, and the Rail and Plotlines section collapse is now saved. All of it is display-only
+operational state in `data.json` (`viewLayouts`), per scope and grouping; Status columns keep
+the FileClass order. What remains of G3 is **scope** (#3, pinning a view to a book or
+plotline), which waits on the "active version" question of ADR-0004.
 
 *Progress (spec 019, 2026-12-18, #4):* the Board's grouping key is no longer a constant.
 `src/workspace/boardGrouping.ts` holds a grouping table (`GROUPINGS`: status, act, chapter,
@@ -726,7 +736,7 @@ from this document `gap-analysis`.
 | G4 scope/folder settings (resolved by spec 015) | **#14** |
 | G25 ship the vault artifacts | **#27** |
 | G26 computed-stats seam for Cards (S91's scene count) | **#29** |
-| G3 management tabs **configurable** (revised) | **#15** ← absorbs #4 (Kanban by act; delivered by spec 019) |
+| G3 management tabs **configurable** (revised) | **#15** ← absorbs #4 (Kanban by act; delivered by spec 019); stages by spec 020; visible columns/lanes by spec 021 (#147) |
 | G24 the Anvil / Workbench / Codex vocabulary | **#26** |
 
 **#16 — Epic: Safe write-back — undo, then finish the interaction tier**
@@ -795,7 +805,9 @@ size. Nothing here is scheduled — this is the argument for an order, not a pla
    add-ons, ship the documentation rather than an integration (G14, §1.4, #19).
 7. **G3 — make the management tabs configurable** (grouping key, visible
    columns/lanes, status vocabulary, scope). A settings job, not a substrate job
-   (§1.3). Absorbs #4 — the Board's grouping key is done (spec 019).
+   (§1.3). Absorbs #4 — the Board's grouping key is done (spec 019), the status
+   vocabulary (spec 020) and visible columns/lanes (spec 021, #147) too; scope (#3)
+   remains.
 8. **The `③` backlog:** #7 and #8 (both unblocked by step 3), then **#5 — the
    subway map, now wanted in this version**, then G11 and G7.
 9. **G16 — user-defined calendars.** Self-contained; schedule it when the Timeline

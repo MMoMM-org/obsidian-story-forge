@@ -100,9 +100,12 @@ export const DEFAULT_VARIANTS: readonly Variant[] = [
 	{ device: "phone", theme: "dark" },
 ];
 
-/** `E3a-desktop-dark.png`, tiles `E3a-desktop-dark-p2.png`. Ids and parts are checked. */
+/**
+ * `E3a-desktop-dark.png`, tiles `E3a-desktop-dark-p2.png`. Ids and parts are checked: a capital,
+ * digits and at most one small letter (spec 021's mockups name states `C3`, `S1` with none).
+ */
 export function screenshotName(stateId: string, v: Variant, tile = 1): string {
-	if (!/^[A-Z]\d+[a-z]$/.test(stateId)) throw new Error(`not a mockup state id: ${stateId}`);
+	if (!/^[A-Z]\d+[a-z]?$/.test(stateId)) throw new Error(`not a mockup state id: ${stateId}`);
 	if (!Number.isInteger(tile) || tile < 1) throw new Error(`tile must be 1 or more, got ${tile}`);
 	return `${stateId}-${v.device}-${v.theme}${tile === 1 ? "" : `-p${tile}`}.png`;
 }

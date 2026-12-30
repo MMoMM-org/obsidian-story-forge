@@ -137,12 +137,9 @@ describe("AnvilView", () => {
 	it("persists Plotlines collapse across a re-render", () => {
 		view.setLayout("plotlines");
 		click(bodyOf(view).querySelector(`[data-sf-group-key="plotline:The Dying Light"]`));
+		// Spec 021 ADR-5: the collapse lives in the layout record (no CollapseStore); a re-render reads it back.
+		view.setLayout("plotlines");
 
-		const pv = view as unknown as {
-			_collapse: { isCollapsed: (s: string, sc: string, g: string) => boolean };
-			_scopeKey: string;
-		};
-		expect(pv._collapse.isCollapsed("main", pv._scopeKey, "plotline:The Dying Light")).toBe(true);
 		const sec = bodyOf(view).querySelector(`[data-sf-group-key="plotline:The Dying Light"]`)?.closest(".sf-section");
 		expect(sec?.querySelector(".sf-sec-body")?.classList.contains("sf-sec-body--collapsed")).toBe(true);
 	});

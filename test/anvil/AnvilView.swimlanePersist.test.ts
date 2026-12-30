@@ -143,6 +143,20 @@ describe("AnvilView — the Timeline swimlane key per scope (spec 020 T3.3)", ()
 		expect(tl.laneHeads()).toContain("Mara Stoneway");
 	});
 
+	// Spec 021 T5.2 (F8-1): Character, the fourth key, takes the same per-scope path.
+	it("Character is stored per scope like the other keys, and the scope switch restores it", async () => {
+		const tl = await openTimeline(new Map());
+		tl.pick("character");
+		expect(tl.onChange).toHaveBeenCalledWith(BOOK, "character");
+
+		tl.scope(tl.fx.plotline);
+		expect(tl.select().value).toBe("plotline");
+		tl.scope(tl.fx.book);
+		expect(tl.select().value).toBe("character");
+		// The fixture's scenes list no characters: one neutral lane.
+		expect(tl.laneHeads()).toEqual(["No characters"]);
+	});
+
 	it("a scope with no stored key groups by plotline", async () => {
 		const tl = await openTimeline(new Map([[BOOK, "pov"]]));
 

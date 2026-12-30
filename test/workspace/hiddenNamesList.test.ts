@@ -249,7 +249,7 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 				if (this === more) return new DOMRect(at.left, at.top, ANCHOR.width, ANCHOR.height);
 				if (!this.classList.contains("sf-kb-more-list")) return new DOMRect();
 				const css = (name: string): number => parseFloat(this.style.getPropertyValue(name)) || 0;
-				return new DOMRect(origin.left + css("--sf-kb-more-left"), origin.top + css("--sf-kb-more-top"), LIST.width, LIST.height);
+				return new DOMRect(origin.left + css("--sf-fixed-left"), origin.top + css("--sf-fixed-top"), LIST.width, LIST.height);
 			});
 			const listSize = (key: "offsetWidth" | "offsetHeight", value: number): void => {
 				vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
@@ -267,8 +267,8 @@ describe("hiddenNamesList — the +N hover list (spec 018 T2.3)", () => {
 			pointer(more, "pointerenter");
 			const list = theList();
 			return {
-				top: list.style.getPropertyValue("--sf-kb-more-top"),
-				left: list.style.getPropertyValue("--sf-kb-more-left"),
+				top: list.style.getPropertyValue("--sf-fixed-top"),
+				left: list.style.getPropertyValue("--sf-fixed-left"),
 			};
 		}
 

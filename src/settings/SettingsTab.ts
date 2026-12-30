@@ -3,8 +3,8 @@
  * signed-off mockups `docs/XDD/specs/013-declarative-settings/mockups.html` D1–D8).
  *
  * - The root page (D1): the brand header, the two link settings without a heading, the Library
- *   and Entity tags entries, then the groups Vault folders, Scene stages (spec 020), Story files
- *   and Undo history.
+ *   and Entity tags entries, then the groups Vault folders, Scene stages (spec 020), View layouts
+ *   (spec 021, mockup S1), Story files and Undo history.
  * - Library and Entity tags are sub-pages drawn by the sections that drew them before
  *   (`LibrarySection`, `CardsSection`, `EntityTagsSection`), so their rows behave as signed off in
  *   specs 008 and 011. Their entries summarise them (`displayValue`), and Entity tags warns while
@@ -61,6 +61,7 @@ import type { StoryFilesWiring } from "artifacts/storyFilesWiring";
 import { ScopingService } from "scoping/ScopingService";
 import { sceneStages } from "workspace/sceneStages";
 import { renderStagesRow, renderWrittenFromRow, STAGES_ROW, WRITTEN_FROM_ROW, type SceneStagesDeps } from "./sceneStagesRows";
+import { renderResetLayoutsRow, RESET_ROW } from "./viewLayoutsRow";
 
 /** Callback injected from main.ts to remove a view's command palette entry on deletion. */
 export type RemoveCommandCallback = (viewId: string) => void;
@@ -373,6 +374,17 @@ export class SettingsTab extends PluginSettingTab {
 				items: [
 					{ name: STAGES_ROW.name, desc: STAGES_ROW.desc, render: (setting) => renderStagesRow(setting, this.stageDeps) },
 					{ name: WRITTEN_FROM_ROW.name, desc: WRITTEN_FROM_ROW.desc, render: (setting) => renderWrittenFromRow(setting, this.stageDeps) },
+				],
+			},
+			{
+				type: "group",
+				heading: "View layouts",
+				items: [
+					{
+						name: RESET_ROW.name,
+						desc: RESET_ROW.desc,
+						render: (setting) => renderResetLayoutsRow(setting, { resetViewLayouts: () => this.plugin.resetViewLayouts() }),
+					},
 				],
 			},
 			{

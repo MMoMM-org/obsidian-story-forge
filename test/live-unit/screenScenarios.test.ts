@@ -76,6 +76,14 @@ describe("variants and names", () => {
 		expect(() => screenshotName("../x", { device: "phone", theme: "dark" })).toThrow(/not a mockup state id/);
 		expect(() => screenshotName("E3a", { device: "phone", theme: "dark" }, 0)).toThrow(/tile/);
 	});
+
+	it("takes a state id without a letter suffix (spec 021's C3, S1) and still refuses other shapes", () => {
+		expect(screenshotName("C3", { device: "desktop", theme: "light" })).toBe("C3-desktop-light.png");
+		expect(screenshotName("S1", { device: "phone", theme: "dark" })).toBe("S1-phone-dark.png");
+		for (const bad of ["S1-confirm", "c3", "C", "C3ab", "3a", "../C3", ""]) {
+			expect(() => screenshotName(bad, { device: "desktop", theme: "light" }), bad).toThrow(/not a mockup state id/);
+		}
+	});
 });
 
 describe("SCENARIOS", () => {

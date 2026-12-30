@@ -254,6 +254,7 @@ describe("D1 · the root page", () => {
 			"Excluded folders",
 			"Stages",
 			"Counts as written from",
+			"Reset all view layouts",
 			"Templates folder",
 			"Schema reference folder",
 			"Sections folder",
@@ -262,7 +263,7 @@ describe("D1 · the root page", () => {
 			"Clear undo history",
 		]);
 		expect(header.compareDocumentPosition(rowNamed(root, "Link click action")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect([...root.querySelectorAll(".setting-item-heading")].map(text)).toEqual(["Vault folders", "Scene stages", "Story files", "Undo history"]);
+		expect([...root.querySelectorAll(".setting-item-heading")].map(text)).toEqual(["Vault folders", "Scene stages", "View layouts", "Story files", "Undo history"]);
 		expect(w.tab.icon).toBe("hammer");
 	});
 

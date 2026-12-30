@@ -65,7 +65,7 @@ export interface SceneRow {
 	subtitle: string;
 }
 
-export type GroupKind = "act" | "plotline" | "pov" | "location" | "status" | "unassigned" | "no-act" | "unresolved";
+export type GroupKind = "act" | "plotline" | "pov" | "location" | "character" | "status" | "unassigned" | "no-act" | "unresolved";
 
 export interface Group {
 	key: string;
@@ -465,11 +465,11 @@ export function plotgridModelFromScope(
 // Swimlane (M6 — T1.4)
 // ---------------------------------------------------------------------------
 
-/** The three grouping dimensions for the swimlane view (ADR-20). */
-export type SwimlaneKey = "pov" | "location" | "plotline";
+/** The grouping dimensions for the swimlane view (ADR-20; `character` spec 021 F8). */
+export type SwimlaneKey = "pov" | "location" | "plotline" | "character";
 
 /** Every swimlane key, in the order the Timeline's swimlane picker lists them (ADR-6). */
-export const SWIMLANE_KEYS: readonly SwimlaneKey[] = ["pov", "location", "plotline"];
+export const SWIMLANE_KEYS: readonly SwimlaneKey[] = ["pov", "location", "plotline", "character"];
 
 /** Type guard: `v` is one of `SWIMLANE_KEYS` (ADR-6; guards the stored `timelineSwimlaneBy`). */
 export function isSwimlaneKey(v: unknown): v is SwimlaneKey {
@@ -481,7 +481,31 @@ const NEUTRAL_LANE: Record<SwimlaneKey, string> = {
 	pov: "No POV",
 	location: "No location",
 	plotline: "Unassigned",
+	character: "No characters",
 };
+
+/** One lane a scene occupies: key, label and kind, as `swimlaneModel` draws it. */
+interface LaneRef {
+	key: string;
+	label: string;
+	kind: GroupKind;
+}
+
+/**
+ * The character lanes of a scene (spec 021 F8): one per distinct listed character,
+ * keyed by the note's name (`[[Ada]]` and `[[Ada|A]]` are one lane); an unresolved
+ * link gets `unresolved:<name>`. The POV is not added (F8-4). `[]` = no characters.
+ */
+function characterLanes(scene: SceneRow): LaneRef[] {
+	const byKey = new Map<string, LaneRef>();
+	for (const c of scene.characters) {
+		const ref: LaneRef = c.path === ""
+			? { key: `unresolved:${c.name}`, label: c.name, kind: "unresolved" }
+			: { key: `character:${c.name}`, label: c.name, kind: "character" };
+		if (!byKey.has(ref.key)) byKey.set(ref.key, ref);
+	}
+	return [...byKey.values()];
+}
 
 /**
  * Group scenes into swimlane lanes by `key`. Rules:
@@ -489,6 +513,8 @@ const NEUTRAL_LANE: Record<SwimlaneKey, string> = {
  *   get their own flagged lane (path ""); scenes with null field → neutral bucket.
  * - `"plotline"`: multi-plotline scenes fan out into EACH of their plotline lanes
  *   (same as plotlineModel); unresolved → flagged lane; no plotlines → neutral.
+ * - `"character"`: a scene sits once in the lane of each distinct listed character
+ *   (`characterLanes`); unresolved → flagged lane; no characters → neutral.
  * - Lanes ordered by name (localeCompare), then neutral bucket last.
  * - Within each lane: scenes sorted by coalesce(storyDay, order) ascending,
  *   tiebroken by title.
@@ -548,6 +574,12 @@ export function swimlaneModel(rows: SceneRow[], key: SwimlaneKey, resolve?: Link
 				ensureLane(lk, r.location.name, "location").push(r);
 			}
 		}
+	} else if (key === "character") {
+		for (const r of rows) {
+			const refs = characterLanes(r);
+			if (refs.length === 0) neutral.push(r);
+			for (const ref of refs) ensureLane(ref.key, ref.label, ref.kind).push(r);
+		}
 	} else {
 		// plotline — fan-out
 		for (const r of rows) {
@@ -606,8 +638,14 @@ export function swimlaneModel(rows: SceneRow[], key: SwimlaneKey, resolve?: Link
  *    for an unresolved link, or `neutral` when the field is null.
  *  - plotline: one key per plotline (fan-out) — `plotline:<basename>` or
  *    `unresolved:<text>`; `neutral` when the scene has no plotlines.
+ *  - character: one de-duplicated key per listed character (`character:<name>` or
+ *    `unresolved:<name>`); `neutral` when the scene lists none.
  */
 export function laneKeysFor(scene: SceneRow, key: SwimlaneKey, resolve?: LinkResolver): string[] {
+	if (key === "character") {
+		const refs = characterLanes(scene);
+		return refs.length === 0 ? ["neutral"] : refs.map((ref) => ref.key);
+	}
 	if (key === "pov") {
 		if (scene.pov === null) return ["neutral"];
 		return [scene.pov.path === "" ? `unresolved:${scene.pov.name}` : `pov:${scene.pov.name}`];
@@ -640,6 +678,8 @@ export interface SwimlaneLane {
 	key: string;
 	label: string;
 	kind: GroupKind;
+	/** Distinct scenes in the lane, by path (spec 021): a scene listed twice counts once. */
+	count: number;
 }
 
 /** A full-width act divider row plus the scenes that fall in that act (timeline order). */
@@ -671,6 +711,7 @@ export function swimlaneGrid(rows: SceneRow[], key: SwimlaneKey, resolve?: LinkR
 		key: g.key,
 		label: g.label,
 		kind: g.kind,
+		count: new Set(g.scenes.map((s) => s.file.path)).size,
 	}));
 
 	const actRows: SwimlaneActRow[] = timelineModel(rows).map((g) => ({

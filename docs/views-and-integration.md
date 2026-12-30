@@ -198,6 +198,8 @@ DOM. Drag → writes the grouped field and `order`; a drop on "No …" removes t
 not frontmatter. We stay frontmatter-driven.
 **Configurable columns (done, #15):** the stages come from the `status` field of the scene
 FileClass, with the six `_forge` stages as the fallback. See [Scene stages](anvil.md#scene-stages).
+Which columns show, their order and collapse are a view choice (done, #147); see
+[Columns, lanes and groups](anvil.md#columns-lanes-and-groups).
 
 
 ### Plotgrid — yes

@@ -50,6 +50,8 @@ describe how Story Forge is built and why, and may describe plans that have chan
 - [live-testing.md](live-testing.md): manual live-testing checklists for the test vault.
 - [gap-analysis.md](gap-analysis.md): what the design promised against what the code does.
 - [storyline-analysis.md](storyline-analysis.md): what Story Forge takes from Storyline.
+- [Adding a view to the layout system](anvil.md#for-contributors-adding-a-view-to-the-layout-system):
+  the shared layout step behind the Columns, Lanes and Groups panels.
 - [view-roadmap.md](view-roadmap.md): per-view build specs and phasing.
 - [build-plan.md](build-plan.md): the milestone plan.
 - [XDD/specs/](XDD/specs/): the feature specifications (requirements, solution design, plans,

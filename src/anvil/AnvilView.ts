@@ -60,6 +60,8 @@ import {
 	plotgridModelFromScope,
 	swimlaneGrid,
 	isSwimlaneKey,
+	SWIMLANE_KEYS,
+	type Group,
 	type Link,
 	type LinkResolver,
 	type SwimlaneKey,
@@ -67,7 +69,7 @@ import {
 } from "workspace/workspaceModel";
 import { renderTimeline } from "workspace/renderTimeline";
 import { renderPlotlines } from "workspace/renderPlotlines";
-import { renderKanban, renumberTracked, type RenumberWrite } from "workspace/renderKanban";
+import { renderKanban, renumberTracked, type KanbanLayoutDeps, type RenumberWrite } from "workspace/renderKanban";
 import {
 	BOARD_GROUP_BY,
 	BOARD_GROUP_LABEL,
@@ -101,7 +103,32 @@ import {
 } from "undo/undoControls";
 import { reportRejectedUndo } from "undo/undoNotice";
 import { isEditableText } from "undo/undoKeys";
-import { CollapseStore } from "workspace/collapseStore";
+import {
+	applyLayout,
+	layoutOf,
+	moveItem,
+	resetLayout,
+	setHidden,
+	showAll,
+	toggleCollapsed,
+	withLayout,
+	type Laid,
+	type LayoutView,
+	type ViewLayout,
+	type ViewLayouts,
+} from "workspace/viewLayout";
+import {
+	ANNOUNCE,
+	boardLayout,
+	columnCaps,
+	groupLayout,
+	laneLayout,
+	plotgridLayout,
+	type LaidBoard,
+	type LayoutSummary,
+	type PanelModel,
+} from "workspace/layoutViews";
+import { labelLayoutButton, openLayoutPanel, type LayoutPanelHandle, type PanelActions } from "workspace/layoutPanel";
 import { buildAnvilTabStrip, isAnvilTab } from "./anvilTabs";
 import { createNavigationController } from "navigation/navigationController";
 import { walkTargetMarkers, type MarkerKindOf } from "navigation/domTargetWalk";
@@ -158,6 +185,14 @@ export type AnvilLayout = "codex" | "timeline" | "plotlines" | "kanban" | "plotg
 
 /** The Timeline sub-mode toggle (ADR-16 / mockup S62 vs S76). */
 type TimelineMode = "rail" | "swimlane";
+
+/** The swimlane picker's option texts; the options themselves come from `SWIMLANE_KEYS` (spec 021 F8-1). */
+const SWIMLANE_LABEL: Readonly<Record<SwimlaneKey, string>> = {
+	pov: "POV",
+	location: "Location",
+	plotline: "Plotline",
+	character: "Character",
+};
 
 /** The `order` field spec used by the Kanban renumber path. */
 const ORDER_FIELD = { name: "order", type: "number" as const };
@@ -325,6 +360,18 @@ export interface AnvilViewOpts {
 		onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
 	};
 
+	/**
+	 * The saved layouts (spec 021, ADR-2): hidden, order and collapsed per (view, scope,
+	 * grouping), persisted in `PluginSettings.viewLayouts`. `get` is read on every render and
+	 * every layout action; `set` replaces the record — write-through to settings only, never to
+	 * a note. A failed save is the host's to report. Absent: an in-memory record that lives as
+	 * long as the view.
+	 */
+	layouts?: {
+		get: () => ViewLayouts;
+		set: (next: ViewLayouts) => void;
+	};
+
 	/** Bases capability + hint dismissal (T4.6, ADR-36). */
 	bases?: {
 		/**
@@ -360,17 +407,112 @@ function inMemorySwimlaneBy(): NonNullable<AnvilViewOpts["timeline"]> {
 	};
 }
 
+/** The `layouts` options' stand-in when they are absent: one record that lives as long as the view. */
+function inMemoryLayouts(): NonNullable<AnvilViewOpts["layouts"]> {
+	let record: ViewLayouts = {};
+	return {
+		get: () => record,
+		set: (next) => { record = next; },
+	};
+}
+
+/**
+ * A view's items laid out by one layout: what the panel, the counts and the re-check read.
+ * `panel` is null where no panel exists (the Rail: section collapse only, W6); `labelOf` then
+ * names an item for the announcement.
+ */
+interface LaidView {
+	laid: Laid<unknown>;
+	panel: PanelModel | null;
+	summary: LayoutSummary;
+	labelOf?(key: string): string | undefined;
+}
+
+/** Nothing hidden: the Rail stores collapse only, which never counts as hidden (F4-11). */
+const NOTHING_HIDDEN: LayoutSummary = Object.freeze({ hiddenCount: 0, hiddenScenes: 0, allHidden: false });
+
+/**
+ * The Rail's acts laid out by `("timeline", scope, "rail")` (ADR-5): collapse only, so no
+ * order, no hiding and no panel. The Board's `act:N` is a separate record (F7-9).
+ */
+function railLayout(groups: readonly Group[], layout: ViewLayout): LaidView {
+	const laid = applyLayout<Group>(
+		{ items: groups, keyOf: (g) => g.key, kindOf: () => "movable", reorderable: false },
+		layout,
+	);
+	return { laid, panel: null, summary: NOTHING_HIDDEN, labelOf: (key) => groups.find((g) => g.key === key)?.label };
+}
+
+/** The renderers' `isCollapsed`, read from a layout's `collapsed` set (ADR-5). */
+function collapsedIn(laid: Laid<unknown>): (key: string) => boolean {
+	const keys = new Set(laid.items.filter((i) => i.collapsed).map((i) => i.key));
+	return (key) => keys.has(key);
+}
+
+/**
+ * What the last render laid out (spec 021): the (view, scope, grouping) a layout action writes,
+ * and `relayout`, which lays the SAME items out by any layout, so an action re-checks its
+ * mutation against the record as it is now, not as it was drawn (SDD Error Handling).
+ */
+interface LayoutTarget extends LaidView {
+	view: LayoutView;
+	scope: string;
+	grouping: string;
+	relayout(layout: ViewLayout): LaidView;
+}
+
+/** Every layout change, from every entry point (panel, header chevron and menu, strip, chip note). */
+type LayoutAction =
+	| { kind: "toggle"; key: string; shown: boolean }
+	| { kind: "move"; key: string; delta: -1 | 1; skipHidden?: boolean }
+	| { kind: "collapse"; key: string }
+	| { kind: "showAll" }
+	| { kind: "reset" };
+
+/** The layout `action` makes of `layout`; the same object when refused (viewLayout's contract). */
+function mutateLayout(action: LayoutAction, layout: ViewLayout, laid: Laid<unknown>): ViewLayout {
+	switch (action.kind) {
+		case "toggle": return setHidden(layout, laid, action.key, !action.shown);
+		case "move": return moveItem(layout, laid, action.key, action.delta, action.skipHidden ?? false);
+		case "collapse": return toggleCollapsed(layout, laid, action.key);
+		case "showAll": return showAll(layout, laid);
+		case "reset": return resetLayout();
+	}
+}
+
+/** True when `action` was refused because it would hide the last shown item (F1-8). */
+function refusedAsLastVisible(action: LayoutAction, laid: Laid<unknown>): boolean {
+	return action.kind === "toggle" && !action.shown && laid.lastShownKey === action.key;
+}
+
+/** The live-region text for an applied action; every text comes from `ANNOUNCE`. */
+function layoutAnnouncement(action: LayoutAction, before: LaidView, after: LaidView): string {
+	const noun = after.panel?.noun ?? { one: "", many: "" };
+	if (action.kind === "showAll") return ANNOUNCE.allShown(noun.many);
+	if (action.kind === "reset") return ANNOUNCE.reset();
+	const was = before.panel?.items.find((i) => i.key === action.key);
+	const now = after.panel?.items.find((i) => i.key === action.key);
+	const label = now?.label ?? was?.label ?? after.labelOf?.(action.key) ?? action.key;
+	if (action.kind === "toggle") {
+		return action.shown ? ANNOUNCE.shown(noun.one, label) : ANNOUNCE.hidden(noun.one, label, was?.count ?? 0);
+	}
+	if (action.kind === "move") return ANNOUNCE.moved(label, now?.position ?? 0, now?.of ?? 0);
+	const collapsed = after.laid.items.find((i) => i.key === action.key)?.collapsed === true;
+	return collapsed ? ANNOUNCE.collapsed(label) : ANNOUNCE.expanded(label);
+}
+
 function isBoardGroupBy(v: unknown): v is BoardGroupBy {
 	return (BOARD_GROUP_BY as readonly unknown[]).includes(v);
 }
 
 /** Makes the Board bar's label id unique per Anvil, so two open Anvils never share it. */
 let boardBarSeq = 0;
+/** The same for the Timeline bar's "Group swimlanes by" label. */
+let timelineBarSeq = 0;
 
 export class AnvilView extends ItemView {
 	private _layout: AnvilLayout = "timeline";
 	private _timelineMode: TimelineMode = "rail";
-	private readonly _collapse = new CollapseStore();
 	/** Which Codex collection this Anvil is showing — survives follow re-renders (T4.1). */
 	private readonly _codexSelection = new CodexSelectionStore();
 	/** Which note the editor pane is showing, and whether it is fullscreen (T5.1). */
@@ -427,7 +569,10 @@ export class AnvilView extends ItemView {
 	private _toggleEl: HTMLElement | null = null;
 	private _timelineBarEl: HTMLElement | null = null;
 	private _keySelectEl: HTMLSelectElement | null = null;
+	private _keyLabelEl: HTMLElement | null = null;
 	private _boardBarEl: HTMLElement | null = null;
+	private _plotgridBarEl: HTMLElement | null = null;
+	private _plotlinesBarEl: HTMLElement | null = null;
 	private _groupBySelectEl: HTMLSelectElement | null = null;
 	private _zoomSlotEl: HTMLElement | null = null;
 	private _liveEl: HTMLElement | null = null;
@@ -474,6 +619,14 @@ export class AnvilView extends ItemView {
 	private readonly onBoardGroupByChange: (scopeKey: string, groupBy: BoardGroupBy) => void;
 	private readonly getSwimlaneBy: (scopeKey: string) => SwimlaneKey;
 	private readonly onSwimlaneByChange: (scopeKey: string, key: SwimlaneKey) => void;
+	/** The saved layouts (spec 021), or the in-memory stand-in. */
+	private readonly _layouts: NonNullable<AnvilViewOpts["layouts"]>;
+	/** The bar buttons that open the layout panel, per view (spec 021 F1-1). */
+	private readonly _layoutButtons = new Map<LayoutView, HTMLButtonElement>();
+	/** What the last render laid out; null when the shown tab has no layout. */
+	private _target: LayoutTarget | null = null;
+	/** The open layout panel, if any (one per Anvil). */
+	private _panel: LayoutPanelHandle | null = null;
 	private readonly _debouncedRender: ReturnType<typeof debounce<[], void>>;
 	/** T7.4 S1: the host's "a view opened" call (the capability screen's first-run trigger). */
 	private readonly _onOpened: (() => void) | undefined;
@@ -524,6 +677,7 @@ export class AnvilView extends ItemView {
 		const timeline = opts?.timeline ?? inMemorySwimlaneBy();
 		this.getSwimlaneBy = timeline.getSwimlaneBy;
 		this.onSwimlaneByChange = timeline.onSwimlaneByChange;
+		this._layouts = opts?.layouts ?? inMemoryLayouts();
 		this._debouncedRender = debounce((): void => { this._reconcile(); }, DEBOUNCE_MS, true);
 	}
 
@@ -565,12 +719,13 @@ export class AnvilView extends ItemView {
 		modeGroup.createSpan({ cls: "sf-ws-tlmode-opt", text: "Rail" }).setAttribute("data-ws-tlmode", "rail");
 		modeGroup.createSpan({ cls: "sf-ws-tlmode-opt", text: "Swimlane" }).setAttribute("data-ws-tlmode", "swimlane");
 
-		// Group-by dropdown (Obsidian .dropdown). Enabled only in Swimlane mode.
+		// Group-by label and dropdown (Obsidian .dropdown), mockups T1a/T1b: both stay drawn,
+		// dimmed in Rail mode, where the select is disabled (_syncTimelineBar).
+		const keyLabelId = `sf-ws-tlkey-label-${++timelineBarSeq}`;
+		this._keyLabelEl = tlBar.createSpan({ cls: "sf-ws-tlkey-label", text: "Group swimlanes by", attr: { id: keyLabelId } });
 		const keySelect = tlBar.createEl("select", { cls: "dropdown sf-ws-tlkey-select" });
-		keySelect.setAttribute("aria-label", "Group swimlanes by");
-		([["pov", "POV"], ["location", "Location"], ["plotline", "Plotline"]] as const).forEach(([k, label]) => {
-			keySelect.createEl("option", { text: label, value: k });
-		});
+		keySelect.setAttribute("aria-labelledby", keyLabelId);
+		for (const k of SWIMLANE_KEYS) keySelect.createEl("option", { text: SWIMLANE_LABEL[k], value: k });
 		this.registerDomEvent(keySelect, "change", () => {
 			const k = keySelect.value;
 			if (isSwimlaneKey(k)) {
@@ -579,6 +734,8 @@ export class AnvilView extends ItemView {
 			}
 		});
 		this._keySelectEl = keySelect;
+		// The Lanes button: Swimlane mode only, detached in Rail mode (F1-9, mockup T1b; _syncToggle).
+		this._addLayoutButton(tlBar, "timeline");
 
 		this._timelineBarEl = tlBar;
 
@@ -598,7 +755,15 @@ export class AnvilView extends ItemView {
 			this._render();
 		});
 		this._groupBySelectEl = groupSelect;
+		this._addLayoutButton(kbBar, "board");
 		this._boardBarEl = kbBar;
+
+		// The Plotgrid and Plotlines bars (spec 021 F1-2, mockups P1/P2): the layout button alone,
+		// each shown on its own tab only (_syncToggle).
+		this._plotgridBarEl = head.createDiv({ cls: "sf-ws-pgbar" });
+		this._addLayoutButton(this._plotgridBarEl, "plotgrid");
+		this._plotlinesBarEl = head.createDiv({ cls: "sf-ws-plbar" });
+		this._addLayoutButton(this._plotlinesBarEl, "plotlines");
 
 		// The right-hand cluster (mockup U3): zoom, then ↶ ↷, kept together so a narrow
 		// header wraps them to a new row as one, and the undo controls stay last.
@@ -754,6 +919,10 @@ export class AnvilView extends ItemView {
 
 	async onClose(): Promise<void> {
 		this._closed = true;
+		// Before the DOM goes: the panel's document listener goes with it (spec 021).
+		this._panel?.close(false);
+		this._panel = null;
+		this._target = null;
 		this._releaseLibrary();
 		this._embed?.teardown();
 		this._debouncedRender.cancel();
@@ -774,7 +943,6 @@ export class AnvilView extends ItemView {
 		} finally {
 			for (const unregister of this._undoRegistrations.splice(0)) unregister();
 		}
-		this._collapse.clear();
 		this._codexSelection.clear();
 		this._editor.clear();
 		this._inFlight.clear();
@@ -823,11 +991,24 @@ export class AnvilView extends ItemView {
 		modes.forEach((m) => {
 			m.classList.toggle("sf-ws-mode--sel", m.getAttribute("data-ws-layout") === this._layout);
 		});
-		// Timeline sub-controls are only relevant for the Timeline layout.
-		this._timelineBarEl?.classList.toggle("sf-ws-tlbar--hidden", this._layout !== "timeline");
-		// The Board bar is only relevant for the Board, and shows the scope's grouping.
-		this._boardBarEl?.classList.toggle("sf-ws-kbbar--hidden", this._layout !== "kanban");
+		this._syncBars();
 		if (this._groupBySelectEl) this._groupBySelectEl.value = this.getBoardGroupBy(this._scopeKey);
+		this._syncTimelineBar();
+	}
+
+	/** Each tab's bar is shown on that tab only, by its `--hidden` class (never `el.hidden`; styles.css). */
+	private _syncBars(): void {
+		const bars: [HTMLElement | null, string, AnvilLayout][] = [
+			[this._timelineBarEl, "sf-ws-tlbar--hidden", "timeline"],
+			[this._boardBarEl, "sf-ws-kbbar--hidden", "kanban"],
+			[this._plotgridBarEl, "sf-ws-pgbar--hidden", "plotgrid"],
+			[this._plotlinesBarEl, "sf-ws-plbar--hidden", "plotlines"],
+		];
+		for (const [bar, hiddenCls, tab] of bars) bar?.classList.toggle(hiddenCls, this._layout !== tab);
+	}
+
+	/** Rail | Swimlane, the scope's swimlane key, and the Lanes button in Swimlane mode only (F1-9). */
+	private _syncTimelineBar(): void {
 		const tlModes = this._timelineBarEl?.querySelectorAll<HTMLElement>("[data-ws-tlmode]") ?? [];
 		tlModes.forEach((m) => {
 			m.classList.toggle("sf-ws-tlmode-opt--sel", m.getAttribute("data-ws-tlmode") === this._timelineMode);
@@ -840,6 +1021,11 @@ export class AnvilView extends ItemView {
 			this._keySelectEl.disabled = railMode;
 			this._keySelectEl.classList.toggle("sf-ws-tlkey-select--disabled", railMode);
 		}
+		this._keyLabelEl?.classList.toggle("sf-ws-tlkey-label--disabled", this._timelineMode === "rail");
+		const lanes = this._layoutButtons.get("timeline");
+		if (lanes === undefined || this._timelineBarEl === null) return;
+		if (this._timelineMode === "rail") lanes.remove();
+		else this._timelineBarEl.appendChild(lanes);
 	}
 
 	/**
@@ -1064,13 +1250,19 @@ export class AnvilView extends ItemView {
 	private _render(): void {
 		// A write landing after close (ADR-52) still triggers renders; the view's DOM is gone.
 		if (!this._bodyEl || this._closed) return;
+		this._target = null;
+		this._draw(this._bodyEl);
+		this._syncLayoutHost();
+	}
+
+	/** One render of the body; a layout tab sets `_target` on the way (spec 021). */
+	private _draw(body: HTMLElement): void {
 		this._paneStale = false;
 		// A render IS the reconcile: nothing is owed after it. Cleared at the
 		// start because `onNeedsReseed` sets it again while the pane is drawn.
 		this._reconcileOwed = false;
 		this._cancelDefer();
 		this._draftEl = null;
-		const body = this._bodyEl;
 		body.empty();
 		// What the previous render embedded is gone with the DOM; release its engine.
 		this._embed?.teardown();
@@ -1190,20 +1382,11 @@ export class AnvilView extends ItemView {
 			case "kanban":
 				this._renderKanban(scaledEl, rows);
 				break;
-			case "plotgrid": {
-				// Plotgrid is read-only: columns = all scope plotlines (persistent);
-				// rows = all scenes. No write deps — no app/component/onAfter needed.
-				const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getFolderScope());
-				renderPlotgrid(scaledEl, plotgridModelFromScope(rows, allPlotlines, resolve), this._stages());
+			case "plotgrid":
+				this._renderPlotgrid(scaledEl, rows, resolve);
 				break;
-			}
 			case "plotlines":
-				renderPlotlines(
-					scaledEl,
-					plotlineModel(rows, resolve),
-					{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
-					"list",
-				);
+				this._renderPlotlines(scaledEl, rows, resolve);
 		}
 
 		// The `codexOwnsSplit` path returned above having drawn its own pane;
@@ -1399,30 +1582,46 @@ export class AnvilView extends ItemView {
 		return { scope, rows: scenes.map((s) => mapSceneRow(this.app, s)) };
 	}
 
-	/** Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. */
+	/**
+	 * Timeline layout: rail or swimlane grid (read-only). `body` is `scaledEl`. The Rail's
+	 * section collapse is `("timeline", scope, "rail")` (ADR-5); the swimlane's lanes are
+	 * `("timeline", scope, key)`, one layout per key (F8-5).
+	 */
 	private _renderTimeline(body: HTMLElement, rows: SceneRow[]): void {
+		const stages = this._stages();
 		if (this._timelineMode === "swimlane") {
-			const key = this.getSwimlaneBy(this._scopeKey);
-			const resolve: LinkResolver = (t) =>
-				this.app.metadataCache.getFirstLinkpathDest(t, "");
-			renderTimeline(
-				body,
-				[],
-				{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
-				"swimlane",
-				{ stages: this._stages(), swimlane: swimlaneGrid(rows, key, resolve) },
-			);
+			const scope = this._scopeKey;
+			const key = this.getSwimlaneBy(scope);
+			const resolve: LinkResolver = (t) => this.app.metadataCache.getFirstLinkpathDest(t, "");
+			const grid = swimlaneGrid(rows, key, resolve);
+			const lanes = this._laidTarget("timeline", key, (layout) => laneLayout(grid, key, layout, scope));
+			const layout = this._layoutNoteDeps(lanes.summary);
+			// Lanes never collapse (LAYOUT_FIELDS stores no `collapsed` for them): isCollapsed is unused in Swimlane mode.
+			renderTimeline(body, [], { isCollapsed: () => false }, "swimlane", { stages, swimlane: lanes.grid, layout });
 			return;
 		}
-
 		// Rail: render into the zoom-scaled element (zoom already created in _render).
-		renderTimeline(
-			body,
-			timelineModel(rows),
-			{ isCollapsed: (g) => this._collapse.isCollapsed("main", this._scopeKey, g) },
-			"rail",
-			{ stages: this._stages() },
-		);
+		const groups = timelineModel(rows);
+		const rail = this._laidTarget("timeline", "rail", (layout) => railLayout(groups, layout));
+		renderTimeline(body, groups, { isCollapsed: collapsedIn(rail.laid) }, "rail", { stages });
+	}
+
+	/** Plotgrid layout (read-only): columns = the scope's plotlines by `("plotgrid", scope, "plotlines")`; every scene row stays. */
+	private _renderPlotgrid(body: HTMLElement, rows: SceneRow[], resolve: LinkResolver): void {
+		const allPlotlines = resolvePlotlineScope(this.app, this.getEntityTags, this.getFolderScope());
+		const model = plotgridModelFromScope(rows, allPlotlines, resolve);
+		const scope = this._scopeKey;
+		const grid = this._laidTarget("plotgrid", "plotlines", (layout) => plotgridLayout(model, layout, scope));
+		renderPlotgrid(body, grid.model, this._stages(), this._layoutNoteDeps(grid.summary));
+	}
+
+	/** Plotlines layout (read-only): groups and their collapse by `("plotlines", scope, "groups")` (ADR-5). */
+	private _renderPlotlines(body: HTMLElement, rows: SceneRow[], resolve: LinkResolver): void {
+		const groups = plotlineModel(rows, resolve);
+		const scope = this._scopeKey;
+		const laid = this._laidTarget("plotlines", "groups", (layout) => groupLayout(groups, layout, scope));
+		const deps = { isCollapsed: collapsedIn(laid.laid), layout: this._layoutNoteDeps(laid.summary) };
+		renderPlotlines(body, laid.groups, deps, "list");
 	}
 
 	/** Board layout: columns of the scope's grouping, drag → grouped field + order (spec 019). */
@@ -1438,9 +1637,11 @@ export class AnvilView extends ItemView {
 			characters: entities("characters", "character"),
 			locations: entities("locations", "location"),
 		});
+		const scope = this._scopeKey;
+		const board = this._laidTarget("board", groupBy, (layout): LaidBoard => boardLayout(columns, groupBy, layout, scope));
 		renderKanban(
 			body,
-			columns,
+			board.columns,
 			groupBy,
 			{
 				app: this.app,
@@ -1454,9 +1655,157 @@ export class AnvilView extends ItemView {
 				},
 				// The +N list sits outside the zoom wrapper and the scrolling board (spec 018 ADR-5).
 				popoverHost: this.contentEl,
+				layout: this._boardLayoutDeps(board, board.layout),
 			},
 			this._handler,
 		);
+	}
+
+	/** The Board's header tools, strip, chip and note, all through `_layoutAction` (spec 021). */
+	private _boardLayoutDeps(board: LaidBoard, layout: ViewLayout): KanbanLayoutDeps {
+		return {
+			toggleCollapsed: (key) => { this._layoutAction({ kind: "collapse", key }); },
+			hide: (key) => { this._layoutAction({ kind: "toggle", key, shown: false }); },
+			move: (key, delta) => { this._layoutAction({ kind: "move", key, delta, skipHidden: true }); },
+			openPanel: () => { this._openLayoutPanel(); },
+			showAll: () => { this._layoutAction({ kind: "showAll" }); },
+			// Display only: the action itself re-checks against the record as it is then.
+			caps: (key) => columnCaps(board.laid, key, layout),
+			summary: board.summary,
+		};
+	}
+
+	// -- layouts (spec 021) ---------------------------------------------------
+
+	/**
+	 * Lays a view out by the record's `(view, scope, grouping)` and makes it the target of the
+	 * layout actions (`relayout` re-lays the same items by any layout). The one place `_target` is
+	 * built. `layout` is the record's layout as drawn (the Board's header menu reads it).
+	 */
+	private _laidTarget<L extends LaidView>(
+		view: LayoutView,
+		grouping: string,
+		relayout: (layout: ViewLayout) => L,
+	): L & { readonly layout: ViewLayout } {
+		const scope = this._scopeKey;
+		const layout = layoutOf(this._layouts.get(), view, scope, grouping);
+		const laid = relayout(layout);
+		this._target = { view, scope, grouping, relayout, ...laid };
+		return { ...laid, layout };
+	}
+
+	/** The note links of a lane, column or group view: "Lanes…" / "Groups…" open the panel, Show all. */
+	private _layoutNoteDeps(summary: LayoutSummary): { summary: LayoutSummary; openPanel(): void; showAll(): void } {
+		return {
+			summary,
+			openPanel: () => { this._openLayoutPanel(); },
+			showAll: () => { this._layoutAction({ kind: "showAll" }); },
+		};
+	}
+
+	/**
+	 * Reset all view layouts (spec 021 F12, from main.ts): the record was replaced elsewhere.
+	 * An open panel closes first, then the view redraws from the record.
+	 */
+	refreshLayouts(): void {
+		this._panel?.close(false);
+		this._render();
+	}
+
+	/** A view bar's layout button ("Columns", "Lanes", "Groups"): opens or closes the panel. */
+	private _addLayoutButton(bar: HTMLElement, view: LayoutView): void {
+		const button = bar.createEl("button", { cls: "sf-ws-layout-btn", attr: { type: "button" } });
+		labelLayoutButton(button, view, 0, false);
+		this.registerDomEvent(button, "click", () => { this._toggleLayoutPanel(view); });
+		this._layoutButtons.set(view, button);
+	}
+
+	/** What a layout action applies to: the last render's (view, scope, grouping), or null. */
+	private _layoutTarget(): LayoutTarget | null {
+		return this._closed ? null : this._target;
+	}
+
+	/**
+	 * The one path of every layout change (SDD Primary Flow, Error Handling). The record is read
+	 * again and the mutation applied to the last render's items laid out by THAT layout, so
+	 * another window, a scope change or a Reset all since the draw cannot hide the last shown
+	 * item. A refused action writes nothing and does not redraw. Never touches a note (F9-1).
+	 */
+	private _layoutAction(action: LayoutAction): void {
+		const target = this._layoutTarget();
+		if (target === null) return;
+		const { view, scope, grouping } = target;
+		const record = this._layouts.get();
+		const fresh = layoutOf(record, view, scope, grouping);
+		const before = target.relayout(fresh);
+		const next = mutateLayout(action, fresh, before.laid);
+		const after = next === fresh ? null : target.relayout(next);
+		if (!this._layoutAccepted(action, before, after)) return;
+		this._layouts.set(withLayout(record, view, scope, grouping, next, before.laid.natural));
+		this._render();
+		this._announce(layoutAnnouncement(action, before, after));
+	}
+
+	/**
+	 * False when the change is refused (`after` null: the mutation returned the same layout) or
+	 * would leave nothing shown; announces "At least one stays visible" for the last-visible rule.
+	 */
+	private _layoutAccepted(action: LayoutAction, before: LaidView, after: LaidView | null): after is LaidView {
+		const lastVisible = after === null
+			? refusedAsLastVisible(action, before.laid)
+			// Defence in depth (SDD Error Handling, the third guard): setHidden refuses this first.
+			: after.laid.allHidden && !before.laid.allHidden;
+		if (lastVisible) this._announce(ANNOUNCE.lastVisible());
+		return after !== null && !lastVisible;
+	}
+
+	private _panelActions(): PanelActions {
+		return {
+			toggle: (key, shown) => { this._layoutAction({ kind: "toggle", key, shown }); },
+			move: (key, delta) => { this._layoutAction({ kind: "move", key, delta }); },
+			showAll: () => { this._layoutAction({ kind: "showAll" }); },
+			reset: () => { this._layoutAction({ kind: "reset" }); },
+		};
+	}
+
+	/** The bar button: opens the panel of its view, or closes the open one. */
+	private _toggleLayoutPanel(view: LayoutView): void {
+		if (this._panel !== null) {
+			this._panel.close(false);
+			return;
+		}
+		if (this._layoutTarget()?.view === view) this._openLayoutPanel();
+	}
+
+	/** Opens the panel for the last render, under its view's bar button (the chip comes here too). */
+	private _openLayoutPanel(): void {
+		const target = this._layoutTarget();
+		const anchor = target === null ? undefined : this._layoutButtons.get(target.view);
+		const model = target?.panel ?? null;
+		if (model === null || anchor === undefined || this._panel?.id === model.id) return;
+		this._panel?.close(false);
+		const handle = openLayoutPanel(this.contentEl, anchor, model, this._panelActions(), () => {
+			if (this._panel === handle) this._panel = null;
+		});
+		this._panel = handle;
+	}
+
+	/**
+	 * After every render: the open panel follows the new model, or closes when the (view, scope,
+	 * grouping) it was opened for is no longer drawn (tab switch, scope or grouping change); the
+	 * bar buttons show the new counts.
+	 */
+	private _syncLayoutHost(): void {
+		const target = this._target;
+		const model = target?.panel ?? null;
+		if (this._panel !== null) {
+			if (model === null || model.id !== this._panel.id) this._panel.close(false);
+			else this._panel.update(model);
+		}
+		for (const [view, button] of this._layoutButtons) {
+			const hidden = target?.view === view ? target.summary.hiddenCount : 0;
+			labelLayoutButton(button, view, hidden, this._panel !== null && target?.view === view);
+		}
 	}
 
 	/** The Board's one sibling-order write path (ADR-8, CON-5): each card's `order`, in `group`. */
@@ -1752,12 +2101,11 @@ export class AnvilView extends ItemView {
 			return;
 		}
 
+		// A Rail or Plotlines section header (they share the marker): the grouping written is the
+		// shown tab's — "rail" or "groups" — not the element's (ADR-5, spec 021).
 		if (nearest.hasAttribute("data-sf-section-toggle")) {
 			const key = nearest.getAttribute("data-sf-group-key");
-			if (key) {
-				this._collapse.toggle("main", this._scopeKey, key);
-				this._render();
-			}
+			if (key) this._layoutAction({ kind: "collapse", key });
 		}
 	}
 

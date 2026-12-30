@@ -52,6 +52,9 @@ function basenameNoMd(source: string): string {
 	return last.replace(/\.md$/, "");
 }
 
+/** The Notice of a failed layout save (spec 021, SDD/Error Handling). */
+const LAYOUT_SAVE_FAILED = "Couldn't save the view layout. It shows now and is lost when Obsidian restarts.";
+
 export default class StoryForgePlugin extends Plugin {
 	settings: PluginSettings = DEFAULT_SETTINGS;
 	store!: ViewStore;
@@ -82,6 +85,8 @@ export default class StoryForgePlugin extends Plugin {
 
 	/** Spec 016: the Codex section sources; told after every settings save (PRD F7 AC-2/3). */
 	private sectionSources: SectionSourcesWiring | null = null;
+	/** True from a failed layout save until the next good one: one Notice per run of failures. */
+	private _layoutSaveFailed = false;
 
 	/** Tracks which view-ids have a registered command-palette entry. */
 	readonly _commandIds: Set<string> = new Set();
@@ -300,6 +305,14 @@ export default class StoryForgePlugin extends Plugin {
 							const timelineSwimlaneBy = key === "plotline" ? rest : { ...rest, [scopeKey]: key };
 							this.settings = { ...this.settings, timelineSwimlaneBy };
 							void this._saveOperational();
+						},
+					},
+					layouts: {
+						// Spec 021 ADR-2: read on every render; operational state (CON-2), never a note.
+						get: () => this.settings.viewLayouts,
+						set: (next) => {
+							this.settings = { ...this.settings, viewLayouts: next };
+							void this._saveLayouts();
 						},
 					},
 					codex: buildAnvilCodexOpts({
@@ -683,6 +696,36 @@ export default class StoryForgePlugin extends Plugin {
 		return this.saveSettings().catch((err: unknown) => {
 			console.warn("[StoryForge] Couldn't save the settings.", err);
 		});
+	}
+
+	/**
+	 * Saves a view layout change (spec 021, SDD/Error Handling) straight through the data.json
+	 * queue: `saveSettings` would redraw the settings panels on every toggle. The in-memory record
+	 * already changed, so the screen keeps it (F4-10). A failure warns every time and shows one
+	 * Notice per run of failures; a good save ends the run.
+	 */
+	private async _saveLayouts(): Promise<void> {
+		try {
+			await this.dataFile.update((data) => { data.settings = this.settings; });
+			this._layoutSaveFailed = false;
+		} catch (err: unknown) {
+			console.warn("[StoryForge] Couldn't save the view layout.", err);
+			if (!this._layoutSaveFailed) new Notice(LAYOUT_SAVE_FAILED);
+			this._layoutSaveFailed = true;
+		}
+	}
+
+	/**
+	 * Settings › View layouts "Reset all" (spec 021 F12, Runtime View W6): empty the saved layouts,
+	 * save, and redraw every open Anvil from the emptied record. Group by, the swimlane key and the
+	 * written threshold stay; no note is written.
+	 */
+	async resetViewLayouts(): Promise<void> {
+		this.settings = { ...this.settings, viewLayouts: {} };
+		await this._saveLayouts();
+		for (const leaf of this.app.workspace.getLeavesOfType(WORKSPACE_VIEW_TYPE)) {
+			if (leaf.view instanceof AnvilView) leaf.view.refreshLayouts();
+		}
 	}
 
 	/**

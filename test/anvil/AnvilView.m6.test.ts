@@ -169,12 +169,13 @@ describe("AnvilView M6 — Timeline toolbar", () => {
 		await view.onOpen();
 	});
 
-	it("has a group-by <select> dropdown with POV / Location / Plotline options", () => {
+	// Spec 021 T5.2 (F8-1): the picker is built from SWIMLANE_KEYS, so Character is the fourth option.
+	it("has a group-by <select> dropdown with POV / Location / Plotline / Character options", () => {
 		const sel = view.contentEl.querySelector(".sf-ws-tlkey-select") as HTMLSelectElement;
 		expect(sel).not.toBeNull();
 		expect(sel.tagName).toBe("SELECT");
 		const opts = [...sel.querySelectorAll("option")].map((o) => (o as HTMLOptionElement).value);
-		expect(opts).toEqual(["pov", "location", "plotline"]);
+		expect(opts).toEqual(["pov", "location", "plotline", "character"]);
 	});
 
 	it("mounts the zoom controls in the head (not the tlbar) in rail mode", () => {

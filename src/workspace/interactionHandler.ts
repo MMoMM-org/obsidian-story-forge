@@ -87,6 +87,13 @@ export interface Draggable {
 	 */
 	describeKeyMove?(card: HTMLElement, key: string): string | null;
 
+	/**
+	 * Text announced after a successful pointer drop; absent or null → nothing is announced
+	 * (spec 021 ADR-6). Asked once, with the drop target, when `computeDrop` returned entries;
+	 * called before the write, announced only on success (the ADR-10 rule).
+	 */
+	describeDrop?(card: HTMLElement, dropTarget: Element | null): string | null;
+
 	/** Called on pointer move while armed, with the element under the pointer (null on leave) (ADR-11). */
 	onDragOver?(target: Element | null): void;
 
@@ -160,13 +167,13 @@ export class InteractionHandler {
 	/**
 	 * Per-file announce flag.
 	 * Set to true when the most recent _apply for this file came from the keyboard
-	 * path, so _flush() knows to call announce() on success.
-	 * Pointer-drop applies set it to false, preventing spurious announcements.
+	 * path, or from a pointer drop whose describeDrop gave a text, so _flush() knows to
+	 * call announce() on success. Other pointer drops set it to false.
 	 */
 	private readonly _announceOnFlush = new Map<string, boolean>();
 
-	/** Per-file announcement text from the most recent key move's describeKeyMove (ADR-10). */
-	private readonly _keyMoveText = new Map<string, string>();
+	/** Per-file announcement text from the most recent describeKeyMove or describeDrop (ADR-10). */
+	private readonly _announceText = new Map<string, string>();
 
 	/**
 	 * Per-file debounced flush functions.
@@ -286,7 +293,7 @@ export class InteractionHandler {
 		this._flushFns.clear();
 		this._pending.clear();
 		this._announceOnFlush.clear();
-		this._keyMoveText.clear();
+		this._announceText.clear();
 		this._cards.clear();
 		this._drag = null;
 		// Remove any live ghost (prevent leak if destroyed mid-drag).
@@ -440,8 +447,9 @@ export class InteractionHandler {
 			return; // no-op (AC-F1.6, AC-F3.5)
 		}
 
-		// Pointer drop — no announce.
-		this._apply(drag.file, entries, false);
+		// Pointer drop — announced only with the strategy's describeDrop text (spec 021 ADR-6).
+		const text = dropText(drag.strategy, drag.card, dropTarget);
+		this._apply(drag.file, entries, text !== null, text);
 	}
 
 	private _onPointerCancel(_e: PointerEvent): void {
@@ -513,15 +521,15 @@ export class InteractionHandler {
 	 * Merge rule (ADR-23): latest value wins per key.
 	 * Entries from different files flush independently.
 	 *
-	 * @param shouldAnnounce — true when called from the keyboard path; announce()
-	 *   will be called on successful flush. The pointer path passes false.
-	 * @param keyMoveText — the strategy's describeKeyMove text; null → the default text.
+	 * @param shouldAnnounce — true when called from the keyboard path, or from a pointer
+	 *   drop with a describeDrop text; announce() will be called on successful flush.
+	 * @param announceText — the describeKeyMove / describeDrop text; null → the default text.
 	 */
 	private _apply(
 		file: TFile,
 		entries: CommitEntry[],
 		shouldAnnounce: boolean,
-		keyMoveText: string | null = null,
+		announceText: string | null = null,
 	): void {
 		// Merge: build a key→entry map, latest wins per key.
 		const existing = this._pending.get(file.path) ?? [];
@@ -531,12 +539,12 @@ export class InteractionHandler {
 		}
 		this._pending.set(file.path, Array.from(map.values()));
 
-		// Update the per-file announce flag.
-		// Most-recent write determines whether the flush announces:
-		// if the last apply was a keyboard action, announce; otherwise don't.
+		// Update the per-file announce flag and text.
+		// The most recent gesture decides whether the flush announces: a key move, or a
+		// pointer drop whose describeDrop gave a text, announces; any other drop doesn't.
 		this._announceOnFlush.set(file.path, shouldAnnounce);
-		if (shouldAnnounce && keyMoveText !== null) this._keyMoveText.set(file.path, keyMoveText);
-		else this._keyMoveText.delete(file.path);
+		if (shouldAnnounce && announceText !== null) this._announceText.set(file.path, announceText);
+		else this._announceText.delete(file.path);
 
 		// Schedule or reset the per-file debounced flush.
 		if (!this._flushFns.has(file.path)) {
@@ -573,12 +581,12 @@ export class InteractionHandler {
 		if (!entries || entries.length === 0) return;
 
 		const shouldAnnounce = this._announceOnFlush.get(file.path) ?? false;
-		const keyMoveText = this._keyMoveText.get(file.path) ?? null;
+		const announceText = this._announceText.get(file.path) ?? null;
 
 		// Clear pending state before the write so re-entrant applies start fresh.
 		this._pending.delete(file.path);
 		this._announceOnFlush.delete(file.path);
-		this._keyMoveText.delete(file.path);
+		this._announceText.delete(file.path);
 		const group = this._groups.get(file.path) ?? null;
 		this._groups.delete(file.path);
 
@@ -600,7 +608,7 @@ export class InteractionHandler {
 			this._opts.onAfter(file);
 			if (shouldAnnounce && this._opts.announce) {
 				const keyStr = entries.map((e) => `${e.key}=${String(e.value)}`).join(", ");
-				this._opts.announce(keyMoveText ?? `Updated ${file.basename ?? file.name}: ${keyStr}`);
+				this._opts.announce(announceText ?? `Updated ${file.basename ?? file.name}: ${keyStr}`);
 			}
 		} else {
 			this._opts.onError?.(file, result);
@@ -639,12 +647,22 @@ export class InteractionHandler {
 	}
 }
 
-/** The strategy's key-move text; a throwing hook falls back to the default text (null), keeping the move. */
+/** The strategy's key-move text; an empty or null text, or a throwing hook, falls back to the default text (null), keeping the move. */
 function keyMoveText(strategy: Draggable, card: HTMLElement, key: string): string | null {
 	try {
-		return strategy.describeKeyMove?.(card, key) ?? null;
+		return strategy.describeKeyMove?.(card, key) || null;
 	} catch (err) {
 		console.error("[story-forge] describeKeyMove failed", err);
+		return null;
+	}
+}
+
+/** The strategy's drop text; absent, null, empty or a throwing hook → null (no announcement), keeping the drop. */
+function dropText(strategy: Draggable, card: HTMLElement, dropTarget: Element | null): string | null {
+	try {
+		return strategy.describeDrop?.(card, dropTarget) || null;
+	} catch (err) {
+		console.error("[story-forge] describeDrop failed", err);
 		return null;
 	}
 }

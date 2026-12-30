@@ -11,11 +11,12 @@ import type { ConsentGate } from "../../src/consent/ConsentGate";
 import type { ViewImporter } from "../../src/import/ViewImporter";
 import { DEFAULT_SETTINGS, type PluginSettings } from "../../src/types/index";
 import { DEFAULT_ENTITY_TAGS } from "../../src/tags/entityTags";
+import { CONFIRM_ROW, RESET_ROW } from "../../src/settings/viewLayoutsRow";
 import { openLibraryPage, openRoot } from "../helpers/settingsPages";
 
 afterEach(() => { document.body.innerHTML = ""; });
 
-function makeTab(): SettingsTab {
+function makeTab(resetViewLayouts = vi.fn(async () => {})): SettingsTab {
 	const app = new App();
 	const data = { views: {} };
 	const store = new ViewStore({ load: vi.fn(async () => data), save: vi.fn(async () => {}) });
@@ -24,6 +25,7 @@ function makeTab(): SettingsTab {
 		manifest: { id: "story-forge", name: "Story Forge", version: "0.0.0", minAppVersion: "1.12.7" },
 		settings: { ...DEFAULT_SETTINGS } as PluginSettings,
 		saveSettings: vi.fn(async () => {}),
+		resetViewLayouts,
 		entityTags: { current: () => DEFAULT_ENTITY_TAGS },
 	};
 	const none = { setPersistence: async () => {}, clear: async () => {} };
@@ -41,7 +43,7 @@ const groups = (el: HTMLElement): Array<[string, string[]]> =>
 	]);
 
 describe("settings groups (T7.1, spec 013 D1/D3)", () => {
-	it("groups the root page: header, the link settings and the Library entry without headings, then four headed groups", async () => {
+	it("groups the root page: header, the link settings and the Library entry without headings, then five headed groups", async () => {
 		const root = await openRoot(makeTab());
 		expect(groups(root)).toEqual([
 			["", []],
@@ -49,6 +51,7 @@ describe("settings groups (T7.1, spec 013 D1/D3)", () => {
 			["", ["Library"]],
 			["Vault folders", ["FileClasses folder", "Included folders", "Excluded folders"]],
 			["Scene stages", ["Stages", "Counts as written from"]],
+			["View layouts", [RESET_ROW.name]],
 			["Story files", ["Templates folder", "Schema reference folder", "Sections folder", "Set up story files"]],
 			["Undo history", ["Keep undo history across restarts", "Clear undo history"]],
 		]);
@@ -73,7 +76,25 @@ describe("settings groups (T7.1, spec 013 D1/D3)", () => {
 			"Folder for collections from the repo", "FileClasses folder", "Included folders", "Excluded folders", "Templates folder",
 			"Schema reference folder", "Sections folder", "Set up story files", "Link click action",
 			"Open note from card title", "Keep undo history across restarts", "Clear undo history",
-			"Stages", "Counts as written from",
+			"Stages", "Counts as written from", RESET_ROW.name,
 		]) expect(all.filter((n) => n === name), name).toHaveLength(1);
+	});
+
+	it("wires the View layouts row's Reset all to plugin.resetViewLayouts (spec 021 T5.4, F12)", async () => {
+		const reset = vi.fn(async () => {});
+		const root = await openRoot(makeTab(reset));
+		const row = (): HTMLElement => {
+			const group = [...root.querySelectorAll<HTMLElement>(".setting-group")]
+				.find((g) => g.querySelector(".setting-item-heading")?.textContent?.trim() === "View layouts");
+			return group!.querySelector<HTMLElement>(".setting-items .setting-item")!;
+		};
+		const button = (text: string): HTMLButtonElement =>
+			[...row().querySelectorAll("button")].find((b) => b.textContent === text)!;
+
+		button(RESET_ROW.button).click();
+		expect(reset).not.toHaveBeenCalled();
+		button(CONFIRM_ROW.confirm).click();
+
+		expect(reset).toHaveBeenCalledTimes(1);
 	});
 });
