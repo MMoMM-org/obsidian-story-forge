@@ -1,3 +1,9 @@
+## [0.11.2](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.11.1...0.11.2) (2026-12-30)
+
+### Bug Fixes
+
+* **settings:** read the entry summaries at layout ready, not on first open ([#154](https://github.com/MMoMM-org/obsidian-story-forge/issues/154)) ([#158](https://github.com/MMoMM-org/obsidian-story-forge/issues/158)) ([85ed9ef](https://github.com/MMoMM-org/obsidian-story-forge/commit/85ed9ef99f74cc0b32f2ae4301838c0cc8c5b1f2)), closes [#147](https://github.com/MMoMM-org/obsidian-story-forge/issues/147)
+
 ## [0.11.1](https://github.com/MMoMM-org/obsidian-story-forge/compare/0.11.0...0.11.1) (2026-12-30)
 
 ### Bug Fixes
