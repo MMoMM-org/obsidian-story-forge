@@ -15,7 +15,7 @@
 | Document | Status | Notes |
 |----------|--------|-------|
 | requirements.md | completed | 6 Must features, 38 ACs; approved 2026-12-30, tightened 2027-01-02 |
-| solution.md | pending | |
+| solution.md | completed | 12 ADRs confirmed 2027-01-02; resolver in boardSlot.ts, point to both calls, in-flow line |
 | plan/ | pending | |
 
 **Status values**: `pending` | `in_progress` | `completed` | `skipped`
@@ -39,6 +39,10 @@
 | 2026-12-30 | PRD approved; mockups next, then the SDD | User choice (recommended). Open at sign-off: header drop = top or end, line style |
 | 2027-01-02 | Mockups signed off with P1–P7 as recommended | P1 header drop = column top (today: end); P2 line 3 px + 8 px dot + 1 px halo, phone 4 px + 12 px; P3 ghost opposite the line (desktop ≥ 12 px, phone 56 px above the finger), a change to today's desktop ghost, new AC F1-10; P4 ≥ 2 screen px at any zoom (F6-4); P5 a column's whole box is its drop area (F1-6); P6 no new touch cue for refused columns; P7 own place = three zones (Rule 8) |
 | 2027-01-02 | PRD tightened after the mockups | F1-2..F1-6 "unless it is the card's own place"; F1-7 hint text only where a column has one; the outline is on the column body (F1-8); F1-10 added; Open Questions closed. 38 ACs |
+| 2027-01-02 | SDD approach: in-flow line element in the column body; the pointer point goes to onDragOver and computeDrop, both resolve with one pure resolver; onDragOver returns the line's screen y for the ghost | User choice (recommended) over a fixed overlay, a cached slot and a fixed CSS ghost offset |
+| 2027-01-02 | ADR-1..ADR-12 confirmed (solution.md) | Zoom-constant screen px; Esc cancels an armed drag (window blur not added); card hover suppressed while dragging via body class sf-drag-active (a look change); shared test helper, files migrated where their drop tests are rewritten; ghost height measured at arm, touch = pointerType "touch" |
+| 2027-01-02 | Fix in 022: a card without `order` dropped on its own place no longer writes an order (isSamePlace, ADR-4) | Found in SDD research (placeInColumn.ts:43 same-slot shortcut needs a non-null order); F3-1 requires no write |
+| 2027-01-02 | Esc during a drag is new behaviour (ADR-10) | SDD research found no Esc handling in interactionHandler.ts; F5-1 needs it |
 
 ## Context
 
