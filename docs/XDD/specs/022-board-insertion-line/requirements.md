@@ -83,7 +83,7 @@ starts.
 neighbouring column, where it lands at the end, and hears "Moved <scene> to <column>, position n of
 n". This spec keeps that behaviour unchanged (decided 2026-12-30); the persona is listed so that the
 line stays invisible to assistive technology and the spoken position stays the keyboard's
-indicator. In-column keyboard reorder is a follow-up issue.
+indicator. In-column keyboard reorder is a follow-up issue (#164).
 
 ## User Journey Maps
 
@@ -128,7 +128,8 @@ existing outline and hints say what will happen.
     Then no line is shown.
   - [ ] F1-2: Given a drag has started and the pointer is over a column with cards, When the pointer
     is over the upper half of card B, Then exactly one line is shown on the board, in the gap
-    directly above B.
+    directly above B. In F1-2 to F1-6 the line is shown unless that position is the dragged card's
+    own place (then F3-1 applies).
   - [ ] F1-3: Given the same drag, When the pointer is over the lower half of card B, Then the line
     is shown in the gap directly below B.
   - [ ] F1-4: Given the same drag, When the pointer is over the gap between two cards, Then the line
@@ -136,16 +137,19 @@ existing outline and hints say what will happen.
   - [ ] F1-5: Given the same drag, When the pointer is above the middle of the column's first card,
     Then the line is shown at the top of the column, above the first card.
   - [ ] F1-6: Given the same drag, When the pointer is below the middle of the column's last card,
-    including the empty space below it, Then the line is shown at the end of the column, below the
-    last card.
+    including the empty space below it (a column's whole box is its drop area), Then the line is
+    shown at the end of the column, below the last card.
   - [ ] F1-7: Given a drag over a column that has no cards (including an empty "No …" column), When
-    the pointer is anywhere in its body, Then the line is shown at the top of the empty body and the
-    column's hint text stays visible.
+    the pointer is anywhere in its body, Then the line is shown at the top of the empty body, and a
+    column that has a hint text (such as "No …") keeps it visible.
   - [ ] F1-8: Given a drag in progress, When the pointer moves from one column to another, Then the
-    line moves with the column outline; there is never a line in one column and an outline on
-    another.
+    line moves with the column outline (the outline is drawn on the column's body); there is never a
+    line in one column and an outline on another.
   - [ ] F1-9: Given a drag in progress, When the line is shown, Then it never covers a card's text,
     never takes focus and never becomes what the pointer is over.
+  - [ ] F1-10: Given a drag on the desktop, When the line is shown, Then the dragged card's ghost sits
+    on the side of the pointer away from the line, at least 12 px from it, so it never covers the line
+    (a change from today's ghost, 8 px below and right of the pointer; signed off P3).
 
 #### Feature 2: The drop lands where the line is
 - **User Story:** As a planning writer, I want the card to land exactly where the line was when I let
@@ -225,9 +229,10 @@ existing outline and hints say what will happen.
   - [ ] F6-2: Given the line, When it is shown, Then it is recognisable by shape and position, not by
     colour alone (a bar with a marked end), and the column outline stays as a second cue.
   - [ ] F6-3: Given a phone (touch, no hover), When the line is shown, Then it is thicker than on the
-    desktop, as signed off in the mockups, and the dragged card's ghost does not cover it.
+    desktop (4 px with a 12 px end dot), and the dragged card's ghost sits above the finger (56 px)
+    so it does not cover the line.
   - [ ] F6-4: Given the Board zoomed (any zoom level the Anvil allows), When the line is shown, Then
-    it sits in the same gap the drop will use.
+    it sits in the same gap the drop will use and is at least 2 screen pixels thick.
   - [ ] F6-5: Given a screen reader, When a pointer drag is in progress, Then the line is not
     announced and adds no announcements; the existing drop announcements stay as they are.
   - [ ] F6-6: Given the system's high-contrast (forced colours) mode, When the line is shown, Then it is
@@ -248,8 +253,8 @@ None in this phase (see Won't Have for the deferred items and their follow-ups).
 
 - **Keyboard changes.** ←/→ keep moving a card to the end of the neighbouring column with the spoken
   "position n of n"; no keyboard line, no "landed" outline. In-column reorder with Alt+↑/↓ is a
-  follow-up issue (decided 2026-12-30).
-- **Auto-scroll while dragging** near the board's or a column's edge. Follow-up issue.
+  follow-up issue, #164 (decided 2026-12-30).
+- **Auto-scroll while dragging** near the board's or a column's edge. Follow-up issue, #165.
 - **Making touch drag work** (it may be cancelled as a pan today). The live run verifies it; a
   failure becomes its own bug.
 - **Longform write redirection** (#3, ADR-0004). The line shows a position in the Board's own order;
@@ -287,8 +292,10 @@ rule looks for neighbours, so its own place is found as "no change".
 - Rule 5: Collapsed strips, "+ New act", "+ New chapter", refused columns and places outside every
   column get no line; their drop behaviour is today's.
 - Rule 6: The line and the drop must always agree (F2-5). The line is display only and writes nothing.
-- Rule 7: The pointer over a column's header counts as that column's top (to be confirmed at mockup
-  sign-off; see Open Questions).
+- Rule 7: The pointer over a column's header counts as that column's top (signed off P1; today a
+  header drop appends).
+- Rule 8: The own place covers three zones: the card's own slot, the lower half of the card above it
+  and the upper half of the card below it (signed off P7).
 
 **Edge Cases:**
 - Two neighbours with the same `order` or none → Expected: the drop renumbers the column as today and
@@ -364,9 +371,8 @@ tests and the live run:
 
 ## Open Questions
 
-- [ ] Header drop: does the pointer over a column's header mean the column's top (recommended by the
-  UX research) or its end (today)? Settled at mockup sign-off.
-- [ ] Line style details (thickness, end mark, inset, phone size): settled at mockup sign-off.
+None. The header drop (top) and the line style (3 px with an 8 px dot and a 1 px halo; 4 px with a
+12 px dot on a phone) were settled at mockup sign-off on 2027-01-02 (mockups.html P1–P7).
 
 ---
 
